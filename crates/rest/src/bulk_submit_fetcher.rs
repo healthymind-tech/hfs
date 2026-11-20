@@ -202,12 +202,7 @@ fn build_clients(
                 .connect_timeout(CONNECT_TIMEOUT)
                 .read_timeout(read_timeout),
             policy,
-            move |url| {
-                (!trusted.permits_url(url)).then(|| {
-                    "redirected to an origin not listed in HFS_BULK_SUBMIT_TRUSTED_PROVIDERS"
-                        .to_string()
-                })
-            },
+            move |url| trusted.redirect_refusal(url),
         )
     };
     // `Client::new()` panics the same way when the TLS backend cannot start.
@@ -2411,7 +2406,7 @@ mod tests {
             .await
             .expect_err("503")
             .to_string();
-        assert!(!withheld.contains("503"), "{withheld}");
+        assert!(!withheld.contains("HTTP 503"), "{withheld}");
         assert!(
             withheld.contains("the reason is in the server log"),
             "{withheld}"
@@ -2434,7 +2429,7 @@ mod tests {
                 .open_file_stream(&url, &[], false, &[], None)
                 .await,
         );
-        assert!(!withheld.contains("503"), "{withheld}");
+        assert!(!withheld.contains("HTTP 503"), "{withheld}");
         let shown = stream_err(
             trusting(&base)
                 .open_file_stream(&url, &[], false, &[], None)

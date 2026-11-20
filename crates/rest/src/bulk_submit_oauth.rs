@@ -29,13 +29,18 @@ use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
-fn guarded_client(policy: &OutboundPolicy, timeouts: ClientTimeouts) -> reqwest::Client {
+fn guarded_client(
+    policy: &OutboundPolicy,
+    timeouts: ClientTimeouts,
+    trusted_providers: &TrustedProviders,
+) -> reqwest::Client {
     // `Client::new()` panics the same way when the TLS backend cannot start.
     let builder = reqwest::Client::builder()
         .connect_timeout(timeouts.connect)
         .read_timeout(timeouts.read)
         .timeout(timeouts.total);
-    http_guard::guard(builder, policy)
+    let trusted = trusted_providers.clone();
+    http_guard::guard_with(builder, policy, move |url| trusted.redirect_refusal(url))
         .build()
         .expect("bulk-submit OAuth HTTP client configuration is valid")
 }
@@ -51,6 +56,7 @@ fn guarded_client(policy: &OutboundPolicy, timeouts: ClientTimeouts) -> reqwest:
 /// token to the origin of the token endpoint that issued it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TrustedProviders(Vec<String>);
+
 
 impl TrustedProviders {
     /// Parses one origin per entry. An entry must be an absolute URL with a
@@ -97,6 +103,19 @@ impl TrustedProviders {
     /// origin (an opaque scheme) is never permitted by a configured list.
     pub fn permits_url(&self, url: &str) -> bool {
         self.is_empty() || origin_of(url).is_some_and(|origin| self.contains(&origin))
+    }
+
+    /// Why a redirect hop of a client that sends `$bulk-submit` requests is
+    /// refused, on top of the outbound policy (`http_guard::guard_with`):
+    /// with a list configured a hop is followed only to a listed origin.
+    /// Both the file fetcher and
+    /// the OAuth client use it, so neither the manifest and file GETs nor the
+    /// metadata GET and the token POST (whose body is the signed client
+    /// assertion) leave the listed origins by way of a redirect.
+    pub(crate) fn redirect_refusal(&self, url: &str) -> Option<String> {
+        (!self.permits_url(url)).then(|| {
+            "redirected to an origin not listed in HFS_BULK_SUBMIT_TRUSTED_PROVIDERS".to_string()
+        })
     }
 
     /// With a list configured, refuses an origin outside it.
@@ -241,7 +260,7 @@ impl JwtClientCredentialsTokenProvider {
             .and_then(|jwk| jwk.get("kid").and_then(|v| v.as_str()).map(String::from));
         let policy = OutboundPolicy::from_env();
         Some(Arc::new(Self {
-            client: guarded_client(&policy, timeouts),
+            client: guarded_client(&policy, timeouts, &trusted_providers),
             timeouts,
             policy,
             client_id: client_id.to_string(),
@@ -256,7 +275,7 @@ impl JwtClientCredentialsTokenProvider {
     /// The same provider under another outbound policy.
     pub fn with_outbound_policy(self: Arc<Self>, policy: OutboundPolicy) -> Option<Arc<Self>> {
         let mut me = Arc::try_unwrap(self).ok()?;
-        me.client = guarded_client(&policy, me.timeouts);
+        me.client = guarded_client(&policy, me.timeouts, &me.trusted_providers);
         me.policy = policy;
         Some(Arc::new(me))
     }
