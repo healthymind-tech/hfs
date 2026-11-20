@@ -98,7 +98,7 @@ pub mod writer;
 
 // Re-export main types
 pub use chain_resolver::{
-    ChainResolveOptions, TerminologyExpander, TerminologyExpansion, infer_target_type,
+    ChainHopGuard, ChainResolveOptions, TerminologyExpander, TerminologyExpansion, infer_target_type,
     query_has_chains, resolve_chains, resolve_chains_with,
 };
 pub use composite_value::validate_composite_values;
