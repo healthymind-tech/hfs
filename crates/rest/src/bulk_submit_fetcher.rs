@@ -9,6 +9,19 @@
 //! the provider's origin policy decides whether a bearer travels there at all;
 //! a refusal fails the request with the provider's reason.
 //!
+//! # Destinations
+//!
+//! Every URL the fetcher requests comes from the submitter: the `manifestUrl`
+//! and `oauthMetadataUrl` of the kick-off, and the output URLs of the manifest
+//! fetched there. With `HFS_BULK_SUBMIT_TRUSTED_PROVIDERS` set, a request is
+//! sent only to a listed origin, redirects included, and the failure messages
+//! the submitter reads in the manifest's `error` artifact carry the HTTP
+//! status or transport error. Unset, any origin is accepted, as a Data
+//! Provider on the same host needs, and those messages say only that the
+//! fetch failed: the status or transport detail of a request HFS made on the
+//! submitter's behalf goes to the log at `warn`, so `$bulk-submit` cannot be
+//! used to map what the network around HFS answers.
+//!
 //! NDJSON bodies are streamed to the ingestion engine rather than buffered, so a
 //! manifest referencing multi-gigabyte files costs a fixed amount of memory per
 //! concurrent fetch. The one exception is `fileEncryptionKey` (JWE) files, whose
@@ -46,7 +59,9 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use futures::{Stream, StreamExt};
 use helios_persistence::core::bulk_submit_input::{error_chain, redact_url};
-use helios_persistence::core::{FileTokenProvider, RemoteManifest, SubmitInputFetcher};
+use helios_persistence::core::{
+    FileTokenError, FileTokenProvider, RemoteManifest, SubmitInputFetcher,
+};
 use helios_persistence::error::{BackendError, StorageError, StorageResult};
 use reqwest::header::{self, HeaderMap};
 use serde_json::Value;
@@ -56,6 +71,7 @@ use tokio_util::io::StreamReader;
 use helios_endpoints::OutboundPolicy;
 use helios_endpoints::http_guard;
 
+use crate::bulk_submit_oauth::TrustedProviders;
 use crate::jwe::{self, DecryptionKeys, PrivateKey};
 
 /// The default `fileEncryptionKey.coding` code (submit spec: "If omitted,
@@ -165,20 +181,33 @@ pub struct HttpSubmitInputFetcher {
     max_encrypted_file_bytes: u64,
     /// Wall-clock budget for reading one JWE file whole, retries included.
     encrypted_file_fetch_timeout: Duration,
+    /// The origins the fetcher may request at all
+    /// (`HFS_BULK_SUBMIT_TRUSTED_PROVIDERS`, #2687); empty permits every
+    /// origin the outbound policy permits.
+    trusted_providers: TrustedProviders,
 }
 
 /// Builds the decoding and the non-decoding client with the same timeouts,
-/// both under the outbound `policy`.
+/// both under the outbound `policy`. With trusted providers listed, a
+/// redirect is also followed only to a listed origin.
 fn build_clients(
     read_timeout: Duration,
     policy: &OutboundPolicy,
+    trusted_providers: &TrustedProviders,
 ) -> (reqwest::Client, reqwest::Client) {
     let base = || {
-        http_guard::guard(
+        let trusted = trusted_providers.clone();
+        http_guard::guard_with(
             reqwest::Client::builder()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .read_timeout(read_timeout),
             policy,
+            move |url| {
+                (!trusted.permits_url(url)).then(|| {
+                    "redirected to an origin not listed in HFS_BULK_SUBMIT_TRUSTED_PROVIDERS"
+                        .to_string()
+                })
+            },
         )
     };
     // `Client::new()` panics the same way when the TLS backend cannot start.
@@ -199,7 +228,9 @@ impl HttpSubmitInputFetcher {
     /// ([`OutboundPolicy::from_env`]); see [`Self::with_outbound_policy`].
     pub fn new(token_provider: Option<Arc<dyn FileTokenProvider>>, outbound_scope: String) -> Self {
         let policy = OutboundPolicy::from_env();
-        let (client, stream_client) = build_clients(DEFAULT_FETCH_READ_TIMEOUT, &policy);
+        let trusted_providers = TrustedProviders::default();
+        let (client, stream_client) =
+            build_clients(DEFAULT_FETCH_READ_TIMEOUT, &policy, &trusted_providers);
         Self {
             client,
             stream_client,
@@ -212,15 +243,14 @@ impl HttpSubmitInputFetcher {
             max_manifest_bytes: DEFAULT_MAX_MANIFEST_BYTES,
             max_encrypted_file_bytes: DEFAULT_MAX_ENCRYPTED_FILE_BYTES,
             encrypted_file_fetch_timeout: DEFAULT_ENCRYPTED_FILE_FETCH_TIMEOUT,
+            trusted_providers,
         }
     }
 
     /// Replaces the outbound policy (the clients are rebuilt under it).
     pub fn with_outbound_policy(mut self, policy: OutboundPolicy) -> Self {
-        let (client, stream_client) = build_clients(self.read_timeout, &policy);
-        self.client = client;
-        self.stream_client = stream_client;
         self.policy = policy;
+        self.rebuild_clients();
         self
     }
 
@@ -228,11 +258,16 @@ impl HttpSubmitInputFetcher {
     /// (`HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT`); the default is
     /// [`DEFAULT_FETCH_READ_TIMEOUT`].
     pub fn with_read_timeout(mut self, read_timeout: Duration) -> Self {
-        let (client, stream_client) = build_clients(read_timeout, &self.policy);
+        self.read_timeout = read_timeout;
+        self.rebuild_clients();
+        self
+    }
+
+    fn rebuild_clients(&mut self) {
+        let (client, stream_client) =
+            build_clients(self.read_timeout, &self.policy, &self.trusted_providers);
         self.client = client;
         self.stream_client = stream_client;
-        self.read_timeout = read_timeout;
-        self
     }
 
     /// Shortens the retry schedule so tests do not sleep for seconds.
@@ -276,6 +311,38 @@ impl HttpSubmitInputFetcher {
         self
     }
 
+    /// Confines every request, redirects included, to the listed origins
+    /// (`HFS_BULK_SUBMIT_TRUSTED_PROVIDERS`), and lets the failure messages
+    /// the submitter reads carry the HTTP status or transport error, which
+    /// without a list stay in the log.
+    pub fn with_trusted_providers(mut self, trusted_providers: TrustedProviders) -> Self {
+        self.trusted_providers = trusted_providers;
+        self.rebuild_clients();
+        self
+    }
+
+    /// Whether the submitter may read the status or transport detail of a
+    /// failed request: only when the operator chose the origins.
+    fn detail_to_submitter(&self) -> bool {
+        !self.trusted_providers.is_empty()
+    }
+
+    /// Refuses a URL outside the trusted providers before any request is sent.
+    fn check_source(&self, url: &str) -> StorageResult<()> {
+        if self.trusted_providers.permits_url(url) {
+            return Ok(());
+        }
+        Err(Self::err(format!(
+            "{} is not at a trusted Data Provider origin; list it in HFS_BULK_SUBMIT_TRUSTED_PROVIDERS",
+            redact_url(url)
+        )))
+    }
+
+    /// The error for a request that failed, worded for the submitter.
+    fn failure(&self, shown: &str, detail: String) -> StorageError {
+        Self::err(submitter_text(self.detail_to_submitter(), shown, detail))
+    }
+
     /// Everything needed to (re-)issue the GET for one input file, owned so a
     /// resuming body stream can outlive the `open_file_stream` call.
     fn file_request(
@@ -296,6 +363,7 @@ impl HttpSubmitInputFetcher {
             request_headers: request_headers.to_vec(),
             with_token,
             oauth_metadata_urls: oauth_metadata_urls.to_vec(),
+            detail_to_submitter: self.detail_to_submitter(),
         }
     }
 
@@ -432,7 +500,7 @@ impl HttpSubmitInputFetcher {
                 // The first GET failing to connect is final, as for a streamed
                 // file; only a transfer that already started is retried.
                 Err(Retry::Transient(message)) if retries == 0 => {
-                    return Err(Self::err(message));
+                    return Err(self.failure(shown, message));
                 }
                 Err(Retry::Transient(message)) => message,
                 // A server error on a re-fetch is as transient as the break was.
@@ -440,10 +508,10 @@ impl HttpSubmitInputFetcher {
                     format!("file GET {shown} returned HTTP {} on retry", resp.status())
                 }
                 Ok(resp) if !resp.status().is_success() => {
-                    return Err(Self::err(format!(
-                        "file GET {shown} returned HTTP {}",
-                        resp.status()
-                    )));
+                    return Err(self.failure(
+                        shown,
+                        format!("file GET {shown} returned HTTP {}", resp.status()),
+                    ));
                 }
                 Ok(resp) => match read_capped(
                     resp,
@@ -535,6 +603,21 @@ async fn read_capped(
     Ok(body)
 }
 
+/// The text of a failed request for the manifest's `error` artifact: the
+/// detail itself when the operator listed the Data Provider origins, otherwise
+/// a fixed sentence, with the detail logged at `warn`.
+fn submitter_text(detail_to_submitter: bool, shown: &str, detail: String) -> String {
+    if detail_to_submitter {
+        return detail;
+    }
+    tracing::warn!(
+        url = %shown,
+        error = %detail,
+        "bulk-submit request failed; without HFS_BULK_SUBMIT_TRUSTED_PROVIDERS the detail stays in the log"
+    );
+    format!("fetching {shown} failed; the reason is in the server log")
+}
+
 /// Interprets raw key material as an AES key.
 ///
 /// Accepts an `oct` JWK, a base64url-encoded key, or (for a CEK recovered from
@@ -590,6 +673,8 @@ struct FileRequest {
     request_headers: Vec<(String, String)>,
     with_token: bool,
     oauth_metadata_urls: Vec<String>,
+    /// See [`HttpSubmitInputFetcher::detail_to_submitter`].
+    detail_to_submitter: bool,
 }
 
 impl FileRequest {
@@ -620,7 +705,18 @@ impl FileRequest {
                 .token(&self.oauth_metadata_urls, &self.outbound_scope, &self.url)
                 .await
                 .map_err(|e| {
-                    HttpSubmitInputFetcher::err(format!("{shown} requires an access token: {e}"))
+                    let detail = format!("{shown} requires an access token: {e}");
+                    // A refusal by the origin policy names what to list; a
+                    // discovery or token failure can carry the status of a
+                    // request to the submitter's metadata URL.
+                    let text = match e {
+                        FileTokenError::Unavailable(_) => {
+                            submitter_text(self.detail_to_submitter, shown, detail)
+                        }
+                        FileTokenError::UntrustedProvider { .. }
+                        | FileTokenError::UntrustedDestination { .. } => detail,
+                    };
+                    HttpSubmitInputFetcher::err(text)
                 })?;
             rb = rb.bearer_auth(token);
         }
@@ -1059,19 +1155,22 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         // The manifest itself may be protected; attempt with a token when one is
         // configured, falling back to anonymous when not.
         let with_token = self.token_provider.is_some() && !oauth_metadata_urls.is_empty();
+        self.check_source(url)?;
         let shown = redact_url(url);
         let rb = self
             .build_get(url, request_headers, with_token, oauth_metadata_urls)
             .await?;
-        let resp = rb
-            .send()
-            .await
-            .map_err(|e| Self::err(format!("manifest GET {shown} failed: {}", error_chain(&e))))?;
+        let resp = rb.send().await.map_err(|e| {
+            self.failure(
+                &shown,
+                format!("manifest GET {shown} failed: {}", error_chain(&e)),
+            )
+        })?;
         if !resp.status().is_success() {
-            return Err(Self::err(format!(
-                "manifest GET {shown} returned HTTP {}",
-                resp.status()
-            )));
+            return Err(self.failure(
+                &shown,
+                format!("manifest GET {shown} returned HTTP {}", resp.status()),
+            ));
         }
         let bytes = read_capped(
             resp,
@@ -1081,7 +1180,10 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
             "HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES",
         )
         .await
-        .map_err(|e| Self::err(e.into_message()))?;
+        .map_err(|e| match e {
+            ReadCapped::TooLarge(message) => Self::err(message),
+            ReadCapped::Broken(message) => self.failure(&shown, message),
+        })?;
 
         // The spec has the provider encrypt the manifest as well as the files.
         // Manifests carry URLs rather than PHI and several providers leave them
@@ -1119,6 +1221,7 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         oauth_metadata_urls: &[String],
         encryption_key: Option<&Value>,
     ) -> StorageResult<(Box<dyn AsyncBufRead + Send + Unpin>, Option<u64>)> {
+        self.check_source(url)?;
         // Resolve the key before the fetch so a misconfigured submission fails
         // without pulling the file body.
         let keys = self.resolve_keys(encryption_key)?;
@@ -1168,13 +1271,14 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         );
         let shown = request.shown_url.clone();
         let resp = request.send(ACCEPT_GZIP, &[]).await.map_err(|e| match e {
-            Retry::Transient(message) | Retry::Fatal(message) => Self::err(message),
+            Retry::Transient(message) => self.failure(&shown, message),
+            Retry::Fatal(message) => Self::err(message),
         })?;
         if !resp.status().is_success() {
-            return Err(Self::err(format!(
-                "file GET {shown} returned HTTP {}",
-                resp.status()
-            )));
+            return Err(self.failure(
+                &shown,
+                format!("file GET {shown} returned HTTP {}", resp.status()),
+            ));
         }
         let encoding = body_encoding(resp.headers())
             .map_err(|e| Self::err(format!("file GET {shown}: {e}")))?;
@@ -1207,6 +1311,11 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         requires_access_token: bool,
         oauth_metadata_urls: &[String],
     ) -> StorageResult<Option<u64>> {
+        if !self.trusted_providers.permits_url(url) {
+            // The GET that follows refuses the URL with the reason; the probe
+            // is best-effort and says nothing.
+            return Ok(None);
+        }
         // Identity encoding on purpose: a gzip Content-Length would be the
         // compressed size, and the ingestion counts decompressed bytes. The
         // non-decoding client sends no `Accept-Encoding` of its own.
@@ -1259,7 +1368,6 @@ mod tests {
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     use aes_gcm::{Aes256Gcm, Nonce};
     use base64::Engine;
-    use helios_persistence::core::FileTokenError;
     use serde_json::json;
 
     const B64URL: base64::engine::general_purpose::GeneralPurpose =
@@ -2212,6 +2320,127 @@ mod tests {
             started.elapsed() < Duration::from_secs(10),
             "the budget, not the idle timeout, ended the read"
         );
+    }
+
+    /// The error text of a refused or failed `open_file_stream`; the reader
+    /// in the `Ok` arm has no `Debug`, so `expect_err` cannot be used.
+    fn stream_err(
+        result: StorageResult<(Box<dyn AsyncBufRead + Send + Unpin>, Option<u64>)>,
+    ) -> String {
+        match result {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("expected the file stream to be refused"),
+        }
+    }
+
+    fn trusting(base_url: &str) -> HttpSubmitInputFetcher {
+        fetcher().with_trusted_providers(TrustedProviders::parse([base_url]).unwrap())
+    }
+
+    #[tokio::test]
+    async fn test_a_url_outside_the_trusted_providers_is_refused_before_any_request() {
+        let (base, requests) = scripted_server(vec![Scripted::ok(b"{}")]).await;
+        let fetcher = fetcher()
+            .with_trusted_providers(TrustedProviders::parse(["https://provider.example"]).unwrap());
+
+        let err = fetcher
+            .fetch_manifest(
+                &format!("{base}/manifest.json?sig=secret123"),
+                &[],
+                &[],
+                None,
+            )
+            .await
+            .expect_err("an unlisted origin is refused")
+            .to_string();
+        assert!(err.contains("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS"), "{err}");
+        assert!(!err.contains("secret123"), "{err}");
+
+        let err = stream_err(
+            fetcher
+                .open_file_stream(&format!("{base}/file.ndjson"), &[], false, &[], None)
+                .await,
+        );
+        assert!(err.contains("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS"), "{err}");
+        assert_eq!(
+            fetcher
+                .file_size(&format!("{base}/file.ndjson"), &[], false, &[])
+                .await
+                .unwrap(),
+            None
+        );
+        assert!(requests.lock().unwrap().is_empty(), "no request was sent");
+    }
+
+    #[tokio::test]
+    async fn test_a_redirect_to_an_untrusted_origin_is_not_followed() {
+        let (elsewhere, elsewhere_requests) = scripted_server(vec![Scripted::ok(b"{}")]).await;
+        let redirect = Scripted {
+            status: "302 Found",
+            headers: vec![format!("Location: {elsewhere}/manifest.json")],
+            body: Vec::new(),
+            cut_after: None,
+        };
+        let (base, _) = scripted_server(vec![redirect]).await;
+
+        let err = trusting(&base)
+            .fetch_manifest(&format!("{base}/manifest.json"), &[], &[], None)
+            .await
+            .expect_err("the redirect is not followed")
+            .to_string();
+        assert!(err.contains("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS"), "{err}");
+        assert!(
+            elsewhere_requests.lock().unwrap().is_empty(),
+            "the unlisted origin was never contacted"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_the_status_of_a_failed_fetch_reaches_the_submitter_only_with_trusted_providers() {
+        let unavailable = || Scripted {
+            status: "503 Service Unavailable",
+            headers: Vec::new(),
+            body: Vec::new(),
+            cut_after: None,
+        };
+        let (base, _) = scripted_server(vec![unavailable()]).await;
+        let url = format!("{base}/manifest.json?sig=secret123");
+
+        let withheld = fetcher()
+            .fetch_manifest(&url, &[], &[], None)
+            .await
+            .expect_err("503")
+            .to_string();
+        assert!(!withheld.contains("503"), "{withheld}");
+        assert!(
+            withheld.contains("the reason is in the server log"),
+            "{withheld}"
+        );
+        assert!(withheld.contains("[redacted]"), "{withheld}");
+        assert!(!withheld.contains("secret123"), "{withheld}");
+
+        let shown = trusting(&base)
+            .fetch_manifest(&url, &[], &[], None)
+            .await
+            .expect_err("503")
+            .to_string();
+        assert!(shown.contains("HTTP 503"), "{shown}");
+        assert!(!shown.contains("secret123"), "{shown}");
+
+        let (base, _) = scripted_server(vec![unavailable()]).await;
+        let url = format!("{base}/file.ndjson");
+        let withheld = stream_err(
+            fetcher()
+                .open_file_stream(&url, &[], false, &[], None)
+                .await,
+        );
+        assert!(!withheld.contains("503"), "{withheld}");
+        let shown = stream_err(
+            trusting(&base)
+                .open_file_stream(&url, &[], false, &[], None)
+                .await,
+        );
+        assert!(shown.contains("HTTP 503"), "{shown}");
     }
 
     #[test]
