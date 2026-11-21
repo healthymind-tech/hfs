@@ -2262,6 +2262,7 @@ async fn init_auth_with_audit(
         audience = ?auth_config.expected_audience,
         mode = auth_config.effective_mode().as_str(),
         clock_skew_secs = auth_config.clock_skew_secs,
+        tenant_claim = %auth_config.tenant_claim,
         "Authentication ENABLED"
     );
 
