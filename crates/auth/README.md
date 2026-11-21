@@ -132,7 +132,7 @@ All configuration is via environment variables. Auth is a runtime toggle — no 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `HFS_AUTH_JWKS_MIN_REFRESH_INTERVAL` | `10` | Min seconds between JWKS refreshes |
+| `HFS_AUTH_JWKS_MIN_REFRESH_INTERVAL` | `10` | Min seconds between JWKS fetches triggered by an unknown `kid`, counted from the attempt whether it succeeded or failed; lookups arriving during a fetch wait for it |
 | `HFS_AUTH_JWKS_MAX_AGE_SECONDS` | `300` | Max seconds a fetched JWKS is trusted before refetching |
 
 ### SMART Discovery Endpoint
