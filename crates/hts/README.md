@@ -482,6 +482,12 @@ HTS_STORAGE_BACKEND=postgres HTS_DATABASE_URL="postgresql://hts:secret@db-host/h
 ```
 
 Every normalized table (CodeSystems, ValueSets, ConceptMaps, concepts, properties, designations, hierarchy, closure, reference set members, map elements, the persistent expansion cache) is streamed with binary `COPY`, ids preserved; the `bootstrap_imports` ledger is copied, so the PostgreSQL server does not re-import the bootstrap directory; the REST-created resources of the persistence store are copied at their latest version. Secondary indexes are dropped for the load and rebuilt afterwards, then the database is `VACUUM (ANALYZE)`d (statistics plus the visibility map that index-only scans rely on) and any missing closure is built. The command prints per-table source/copied row counts and fails if any differ. The source is opened read-only. Not copied: the SQLite FTS tables and `implicit_expansion_cache` (PostgreSQL derives these in memory), and persistence version history. `--replace` empties a non-empty target first; `--skip-resources` leaves the persistence store alone. A 6.6 GB production database (3,049 CodeSystems, 1.3 M concepts, 12.1 M closure rows, 23,142 ValueSets) migrates in about 2 minutes (128 s on the test server).
+The connection URL takes libpq's TLS parameters: `sslmode` (`disable`, `allow`, `prefer` (the default), `require`, `verify-ca`, `verify-full`), `sslrootcert` (a PEM file of trusted roots, or `system` with `verify-full`; the platform trust store when unset), and `sslcert` / `sslkey` for a client certificate. `prefer` encrypts when the server offers TLS without checking its certificate; use `verify-full` with the database's CA to check both chain and host name. Startup logs whether the link is encrypted.
+
+```bash
+hts run --storage-backend postgres \
+  --database-url "postgresql://user:pass@db.example.com/hts?sslmode=verify-full&sslrootcert=/etc/hts/db-ca.pem"
+```
 
 ## API Endpoints
 
