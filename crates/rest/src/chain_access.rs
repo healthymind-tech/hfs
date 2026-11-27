@@ -73,6 +73,18 @@ impl ChainAccess {
         self
     }
 
+    /// The principal whose grants judge the hops, or `None` when every hop is
+    /// permitted (authentication off).
+    pub fn principal(&self) -> Option<&Principal> {
+        self.0.as_ref()
+    }
+
+    /// The shared reference types a `patient/`-granted type may still be read
+    /// as (fork; see [`PatientSharedTypes`]).
+    pub fn shared_types(&self) -> &[String] {
+        &self.1
+    }
+
     /// The guard to hand the chain resolver for a search in `version`, or
     /// `None` when hops are not judged.
     pub fn guard(&self, version: FhirVersion) -> Option<ChainHopAccess<'_>> {
