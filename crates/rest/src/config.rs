@@ -1373,6 +1373,11 @@ pub struct BulkSubmitConfig {
     /// error and the worker moves on. Set with
     /// `HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT`.
     pub manifest_fetch_timeout_secs: u64,
+    /// Claims one manifest may use. A run that crashes the worker, hangs, or
+    /// loses its lease leaves the manifest to be claimed again; the claim past
+    /// this cap fails it instead. A graceful-shutdown release does not count.
+    /// Set with `HFS_BULK_SUBMIT_MAX_ATTEMPTS`.
+    pub max_attempts: u32,
     /// Ceiling, in decoded bytes, on a Bulk Export manifest the worker
     /// fetches; the manifest is read whole. Set with
     /// `HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES`.
@@ -1494,6 +1499,7 @@ impl fmt::Debug for BulkSubmitConfig {
             batch_writers,
             max_line_bytes,
             fetch_read_timeout_secs,
+            max_attempts,
             encrypted_file_fetch_timeout_secs,
             manifest_fetch_timeout_secs,
             max_manifest_bytes,
@@ -1541,6 +1547,7 @@ impl fmt::Debug for BulkSubmitConfig {
             .field("batch_writers", batch_writers)
             .field("max_line_bytes", max_line_bytes)
             .field("fetch_read_timeout_secs", fetch_read_timeout_secs)
+            .field("max_attempts", max_attempts)
             .field(
                 "encrypted_file_fetch_timeout_secs",
                 encrypted_file_fetch_timeout_secs,
@@ -1599,6 +1606,8 @@ impl Default for BulkSubmitConfig {
             batch_writers: 4,
             max_line_bytes: helios_persistence::core::bulk_submit::DEFAULT_MAX_LINE_BYTES,
             fetch_read_timeout_secs: 60,
+            max_attempts:
+                helios_persistence::core::bulk_submit_worker::DEFAULT_MAX_MANIFEST_ATTEMPTS,
             encrypted_file_fetch_timeout_secs: 600,
             manifest_fetch_timeout_secs: 600,
             max_manifest_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_MANIFEST_BYTES,
@@ -1773,6 +1782,7 @@ impl BulkSubmitConfig {
                 "HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT",
                 d.manifest_fetch_timeout_secs,
             ),
+            max_attempts: env_u32("HFS_BULK_SUBMIT_MAX_ATTEMPTS", d.max_attempts),
             max_manifest_bytes: env_u64("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES", d.max_manifest_bytes),
             encrypted_file_fetch_timeout_secs: env_u64(
                 "HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT",
@@ -1896,6 +1906,9 @@ impl BulkSubmitConfig {
         }
         if self.fetch_read_timeout_secs == 0 {
             errors.push("HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT must be > 0".to_string());
+        }
+        if self.max_attempts == 0 {
+            errors.push("HFS_BULK_SUBMIT_MAX_ATTEMPTS must be >= 1".to_string());
         }
         if self.encrypted_file_fetch_timeout_secs == 0 {
             errors.push("HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT must be > 0".to_string());
