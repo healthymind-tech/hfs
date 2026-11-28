@@ -1362,6 +1362,11 @@ pub struct BulkSubmitConfig {
     /// `Range` request, in seconds (#1127). Set with
     /// `HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT`.
     pub fetch_read_timeout_secs: u64,
+    /// Wall-clock budget, in seconds, for downloading one JWE-encrypted input
+    /// file, which is buffered whole before it can be decrypted. The idle read
+    /// timeout cannot bound a body that keeps producing bytes; past this budget the file fails and is not fetched
+    /// again. Set with `HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT`.
+    pub encrypted_file_fetch_timeout_secs: u64,
     /// Ceiling, in decoded bytes, on a Bulk Export manifest the worker
     /// fetches; the manifest is read whole. Set with
     /// `HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES`.
@@ -1475,6 +1480,7 @@ impl fmt::Debug for BulkSubmitConfig {
             batch_writers,
             max_line_bytes,
             fetch_read_timeout_secs,
+            encrypted_file_fetch_timeout_secs,
             max_manifest_bytes,
             max_encrypted_file_bytes,
             skip_unchanged,
@@ -1519,6 +1525,10 @@ impl fmt::Debug for BulkSubmitConfig {
             .field("batch_writers", batch_writers)
             .field("max_line_bytes", max_line_bytes)
             .field("fetch_read_timeout_secs", fetch_read_timeout_secs)
+            .field(
+                "encrypted_file_fetch_timeout_secs",
+                encrypted_file_fetch_timeout_secs,
+            )
             .field("max_manifest_bytes", max_manifest_bytes)
             .field("max_encrypted_file_bytes", max_encrypted_file_bytes)
             .field("skip_unchanged", skip_unchanged)
@@ -1571,6 +1581,7 @@ impl Default for BulkSubmitConfig {
             batch_writers: 4,
             max_line_bytes: helios_persistence::core::bulk_submit::DEFAULT_MAX_LINE_BYTES,
             fetch_read_timeout_secs: 60,
+            encrypted_file_fetch_timeout_secs: 600,
             max_manifest_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_MANIFEST_BYTES,
             max_encrypted_file_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_ENCRYPTED_FILE_BYTES,
             skip_unchanged: false,
@@ -1739,6 +1750,10 @@ impl BulkSubmitConfig {
                 d.fetch_read_timeout_secs,
             ),
             max_manifest_bytes: env_u64("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES", d.max_manifest_bytes),
+            encrypted_file_fetch_timeout_secs: env_u64(
+                "HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT",
+                d.encrypted_file_fetch_timeout_secs,
+            ),
             max_encrypted_file_bytes: env_u64(
                 "HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES",
                 d.max_encrypted_file_bytes,
@@ -1848,6 +1863,9 @@ impl BulkSubmitConfig {
         }
         if self.fetch_read_timeout_secs == 0 {
             errors.push("HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT must be > 0".to_string());
+        }
+        if self.encrypted_file_fetch_timeout_secs == 0 {
+            errors.push("HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT must be > 0".to_string());
         }
         if self.max_manifest_bytes == 0 {
             errors.push("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES must be > 0".to_string());
