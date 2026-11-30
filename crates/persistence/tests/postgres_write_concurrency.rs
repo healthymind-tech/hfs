@@ -153,9 +153,15 @@ async fn create_patient(backend: &PostgresBackend, tenant: &TenantContext, id: &
 /// changed it. The writer below has already cached the tenant's registry
 /// (its first create), then a second instance stores a custom
 /// SearchParameter; the first instance's next create must index it.
+///
+/// With `HFS_PG_SP_FINGERPRINT_TTL_MS=0` (a probe on every write) the next
+/// create sees it at once; the default window is pinned by
+/// `cached_write_registry_follows_other_instance_within_the_ttl` below.
 #[tokio::test]
 async fn cached_write_registry_follows_other_instance_search_parameter() {
-    let writer = backend(4).await;
+    let writer = backend(4)
+        .await
+        .with_overlay_fingerprint_ttl(std::time::Duration::ZERO);
     let other = backend(4).await;
     let tenant = tenant("spepoch");
     let code = format!("g{}", uuid::Uuid::new_v4().simple());
@@ -185,6 +191,47 @@ async fn cached_write_registry_follows_other_instance_search_parameter() {
         .delete(&tenant, "SearchParameter", &code)
         .await
         .unwrap();
+    create_patient(&writer, &tenant, "deleted").await;
+    assert_eq!(index_rows(&writer, &tenant, "deleted", &code).await, 0);
+}
+
+/// Under the default fingerprint TTL (one second) another instance's
+/// SearchParameter reaches this instance's ordinary writes once the window
+/// has passed: a create right after it may still index without it, a create
+/// after the window must index it. Its own SearchParameter writes are seen at
+/// once (the local cache reload), which the other tests cover.
+#[tokio::test]
+async fn cached_write_registry_follows_other_instance_within_the_ttl() {
+    let ttl = std::time::Duration::from_millis(1000);
+    let writer = backend(4).await.with_overlay_fingerprint_ttl(ttl);
+    let other = backend(4).await;
+    let tenant = tenant("spttl");
+    let code = format!("g{}", uuid::Uuid::new_v4().simple());
+
+    create_patient(&writer, &tenant, "before").await;
+    other
+        .create(
+            &tenant,
+            "SearchParameter",
+            custom_search_parameter(&code),
+            FhirVersion::default(),
+        )
+        .await
+        .unwrap();
+
+    tokio::time::sleep(ttl + std::time::Duration::from_millis(200)).await;
+    create_patient(&writer, &tenant, "after-window").await;
+    assert_eq!(
+        index_rows(&writer, &tenant, "after-window", &code).await,
+        1,
+        "past the TTL the other instance's SearchParameter must be indexed"
+    );
+
+    other
+        .delete(&tenant, "SearchParameter", &code)
+        .await
+        .unwrap();
+    tokio::time::sleep(ttl + std::time::Duration::from_millis(200)).await;
     create_patient(&writer, &tenant, "deleted").await;
     assert_eq!(index_rows(&writer, &tenant, "deleted", &code).await, 0);
 }
