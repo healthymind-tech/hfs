@@ -173,6 +173,7 @@ pub mod account_action {
     pub const SESSION_REVOKED: &str = "session-revoked";
     pub const BACKCHANNEL_LOGOUT: &str = "backchannel-logout";
     pub const MAIL_FAILED: &str = "mail-failed";
+    pub const ADMIN_CHANGE: &str = "admin-change";
 }
 
 impl IdpEvent {

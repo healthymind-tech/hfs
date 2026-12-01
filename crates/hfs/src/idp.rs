@@ -25,6 +25,7 @@
 //! | `HFS_IDP_INTERNAL_URL` | `http://127.0.0.1:{port}` | loopback base the patient picker calls the FHIR API on |
 //! | `HFS_IDP_RATE_*` | see `helios_idp_pages::limits` | per-minute limits |
 //! | `HFS_IDP_SMTP_HOST`, `_PORT`, `_ENCRYPTION`, `_USERNAME`, `_PASSWORD`, `_FROM`, `_FROM_NAME` | unset | server-wide SMTP of the account e-mail (password reset, e-mail verification) for realms without their own (`helios_idp::mail::ServerSmtp`) |
+//! | `HFS_IDP_BACKCHANNEL_CA_FILE` | unset | PEM bundle of extra CAs trusted for back-channel logout targets (private PKI) |
 //! | `HFS_OUTBOUND_ALLOW` | unset | private hosts/CIDRs back-channel logout may reach (SSRF guard) |
 //! | `HFS_IDP_DEV_SEED` | unset | development / test stacks only: a JSON file of realms, clients and users created at start-up when the realm does not exist yet |
 //!
@@ -269,8 +270,18 @@ pub async fn attach(
     let outbound = Arc::new(helios_endpoints::OutboundPolicy::from_env());
     // OIDC back-channel logout delivery (outbox; every instance may run it,
     // deliveries are idempotent for RPs).
-    let _dispatcher = helios_idp_pages::backchannel::LogoutDispatcher::new(rt.clone(), outbound.clone())
-        .spawn(Duration::from_secs(5));
+    let mut dispatcher =
+        helios_idp_pages::backchannel::LogoutDispatcher::new(rt.clone(), outbound.clone());
+    if let Ok(path) = std::env::var(helios_idp_pages::backchannel::CA_FILE_ENV)
+        && !path.trim().is_empty()
+    {
+        let pem = std::fs::read(path.trim())?;
+        dispatcher = dispatcher
+            .with_ca_pem(&pem)
+            .map_err(|e| anyhow::anyhow!("{}: {e}", helios_idp_pages::backchannel::CA_FILE_ENV))?;
+        info!("idp: back-channel logout trusts the extra CA certificates of {}", path.trim());
+    }
+    let _dispatcher = dispatcher.spawn(Duration::from_secs(5));
     let server = helios_idp_server::IdpServer::new(
         rt.clone(),
         helios_idp_server::IdpServerOptions {

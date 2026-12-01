@@ -96,6 +96,23 @@ impl IdpAdmin {
         Self { rt }
     }
 
+    /// Records an administrative change (console or `/admin/idp`) as an
+    /// audit event (`admin-change`), whoever made it.
+    fn changed(&self, realm_id: &str, op: &str, target: &str) {
+        let realm = self
+            .rt
+            .realms()
+            .into_iter()
+            .find(|r| r.id == realm_id)
+            .map(|r| r.spec.name.as_str().to_string())
+            .unwrap_or_else(|| realm_id.to_string());
+        self.rt.emit(
+            IdpEvent::account(&realm, crate::events::account_action::ADMIN_CHANGE, None, "0")
+                .with_actor("admin")
+                .with_detail(format!("{op}: {target}")),
+        );
+    }
+
     pub fn runtime(&self) -> &Arc<IdpRuntime> {
         &self.rt
     }
@@ -137,6 +154,7 @@ impl IdpAdmin {
             self.add_key(&rec, alg, KeyStatus::Active).await?;
         }
         self.rt.reload().await?;
+        self.changed(&rec.id, "realm-created", rec.spec.name.as_str());
         Ok(rec)
     }
 
@@ -189,12 +207,14 @@ impl IdpAdmin {
             }
         }
         self.rt.reload().await?;
+        self.changed(&rec.id, "realm-updated", rec.spec.name.as_str());
         Ok(rec)
     }
 
     pub async fn delete_realm(&self, realm_id: &str) -> Result<bool, IdpError> {
         let r = self.store().delete_realm(realm_id).await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "realm-deleted", realm_id);
         Ok(r)
     }
 
@@ -532,6 +552,7 @@ impl IdpAdmin {
             )
             .await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "client-created", &record.spec.client_id);
         Ok(CreatedClient {
             record,
             client_secret: secret,
@@ -580,6 +601,7 @@ impl IdpAdmin {
             )
             .await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "client-updated", rec.spec.client_id.as_str());
         Ok(rec)
     }
 
@@ -616,6 +638,7 @@ impl IdpAdmin {
             )
             .await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "client-secret-reset", &record.spec.client_id);
         Ok(CreatedClient {
             record,
             client_secret: Some(s),
@@ -642,6 +665,7 @@ impl IdpAdmin {
                 .await?;
         }
         self.rt.reload().await?;
+        self.changed(realm_id, "client-deleted", client_id);
         Ok(r)
     }
 
@@ -744,6 +768,7 @@ impl IdpAdmin {
                 )
                 .await?;
         }
+        self.changed(realm_id, "user-created", user.id.as_str());
         Ok(user)
     }
 
@@ -761,6 +786,7 @@ impl IdpAdmin {
         if user.disabled {
             self.end_user_sessions(realm_id, &user.id).await?;
         }
+        self.changed(realm_id, "user-updated", user.id.as_str());
         Ok(user)
     }
 
@@ -856,7 +882,9 @@ impl IdpAdmin {
         Self::check_password(&realm.spec, &user, password)?;
         self.store()
             .set_password_hash(realm_id, user_id, &password::hash(password), must_change)
-            .await
+            .await?;
+        self.changed(realm_id, "password-set", user_id);
+        Ok(())
     }
 
     pub async fn delete_user(&self, realm_id: &str, user_id: &str) -> Result<bool, IdpError> {
@@ -879,6 +907,7 @@ impl IdpAdmin {
         }
         let r = self.store().delete_user(realm_id, user_id).await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "user-deleted", user_id);
         Ok(r)
     }
 
@@ -916,7 +945,9 @@ impl IdpAdmin {
     /// logouts). Returns the number of sessions ended.
     pub async fn logout_user(&self, realm_id: &str, user_id: &str) -> Result<usize, IdpError> {
         self.realm(realm_id).await?;
-        self.end_user_sessions(realm_id, user_id).await
+        let n = self.end_user_sessions(realm_id, user_id).await?;
+        self.changed(realm_id, "user-signed-out", user_id);
+        Ok(n)
     }
 
     /// The user's second factors and other non-password credentials, with
@@ -995,7 +1026,9 @@ impl IdpAdmin {
         }
         self.store()
             .set_password_hash(realm_id, user_id, hash, must_change)
-            .await
+            .await?;
+        self.changed(realm_id, "password-hash-imported", user_id);
+        Ok(())
     }
 
     // ------------------------------------------------------------ sessions / grants

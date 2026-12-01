@@ -1104,8 +1104,13 @@ async fn keycloak_hash_signs_in_and_is_rehashed() {
         .unwrap();
     assert!(h.starts_with("$argon2id$v=19$m=19456"), "rehashed: {h}");
     assert!(helios_idp::password::verify("keycloak-pass-1", &h));
-    assert!(e.events.take().iter().any(|x| matches!(x,
+    let ev = e.events.take();
+    assert!(ev.iter().any(|x| matches!(x,
         IdpEvent::Account { action, .. } if action == "password-rehashed")));
+    // Administrative changes are audit events too (console and API).
+    assert!(ev.iter().any(|x| matches!(x,
+        IdpEvent::Account { action, detail: Some(d), .. }
+            if action == "admin-change" && d == "password-hash-imported: u-bob")));
 }
 
 #[tokio::test]
