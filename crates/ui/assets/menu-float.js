@@ -92,7 +92,8 @@
       dx: nat.left - trig.left,
       gap: Math.max(0, below ? nat.top - trig.bottom : trig.top - nat.bottom),
       below: below,
-      width: nat.width
+      width: nat.width,
+      style: panel.getAttribute("style")
     };
     floating.push(entry);
     panel.setAttribute("data-floating", below ? "below" : "above");
@@ -126,8 +127,9 @@
       panel.removeAttribute("popover");
     }
     panel.removeAttribute("data-floating");
-    ["position", "inset", "top", "left", "right", "bottom", "margin", "min-width", "width",
-      "max-width", "max-height", "overflow-y"].forEach(function (p) { panel.style.removeProperty(p); });
+    // Back to exactly the inline style the panel had before it was lifted.
+    if (entry.style === null) panel.removeAttribute("style");
+    else panel.setAttribute("style", entry.style);
     if (!floating.length) listen(false);
   }
 
