@@ -17578,6 +17578,11 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   margin: 0;
 }
 
+.vscan-start,
+.vscan-settings {
+  min-width: 0;
+}
+
 .vscan-start__form {
   display: flex;
   flex-direction: column;
@@ -17737,9 +17742,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
 .vscan-tables {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
 }
 
 .vscan-tables .num,
@@ -17753,7 +17757,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 .vscan-path {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .vscan-sample {
@@ -17878,8 +17882,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 }
 
 @media (max-width: 900px) {
-  .vscan-top,
-  .vscan-tables {
+  .vscan-top {
     grid-template-columns: minmax(0, 1fr);
   }
 }

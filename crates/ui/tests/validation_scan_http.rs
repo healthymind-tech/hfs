@@ -303,6 +303,15 @@ async fn validation_scan_page_end_to_end() {
         select(&frag, ".vscan-list__empty"),
         vec!["No failing resources."]
     );
+    // The live status poll of a scan that has stopped reloads the page once.
+    let poll = Request::builder()
+        .uri(format!("/ui/validation-scan/status?scan={id}"))
+        .header("hx-request", "true")
+        .body(Body::empty())
+        .unwrap();
+    let (s, h, _) = send(&app, poll).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(h["hx-refresh"], "true");
     // History.
     assert_eq!(select(&html, "#vscan-history tbody tr").len(), 1);
 

@@ -769,19 +769,30 @@ async fn page(
 async fn status_fragment(
     locale: RequestLocale,
     rt: RequestTenant,
+    headers: axum::http::HeaderMap,
     Query(q): Query<ViewQuery>,
 ) -> Response {
     let (Some(svc), Some(id)) = (service(), q.scan.clone()) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     match svc.get_for(&endpoint_name(&rt), &id).await {
-        Ok(s) => render(StatusFragment::new(
-            I18n::new(locale),
-            &rt,
-            &s,
-            &q.filter(),
-            can_run(&rt),
-        )),
+        Ok(s) => {
+            let mut r = render(StatusFragment::new(
+                I18n::new(locale),
+                &rt,
+                &s,
+                &q.filter(),
+                can_run(&rt),
+            ));
+            // Only a live scan's page polls. The first poll that finds it
+            // stopped (finished, paused) reloads the page once, so the
+            // start form, the history and the failure list catch up too.
+            if !s.state.is_live() && headers.contains_key("hx-request") {
+                r.headers_mut()
+                    .insert("hx-refresh", HeaderValue::from_static("true"));
+            }
+            r
+        }
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }
