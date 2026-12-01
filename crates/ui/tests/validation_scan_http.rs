@@ -105,7 +105,7 @@ impl ScanEngine for Engine {
     async fn validate(&self, _e: Arc<Endpoint>, rt: &str, r: Value) -> Vec<ScanIssue> {
         let i = r["i"].as_u64().unwrap();
         let mut v = Vec::new();
-        if rt == "Patient" && i % 3 == 0 {
+        if rt == "Patient" && i.is_multiple_of(3) {
             v.push(ScanIssue::new(
                 "error",
                 "structure",
@@ -119,7 +119,7 @@ impl ScanEngine for Engine {
                 "Not a date",
             ));
         }
-        if rt == "Patient" && i % 10 == 0 {
+        if rt == "Patient" && i.is_multiple_of(10) {
             v.push(ScanIssue::new(
                 "warning",
                 "invalid",

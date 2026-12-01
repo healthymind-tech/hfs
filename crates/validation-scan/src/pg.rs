@@ -308,6 +308,7 @@ impl ScanStore for PgScanStore {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn checkpoint(
         &self,
         id: &str,

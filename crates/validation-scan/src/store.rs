@@ -97,6 +97,7 @@ pub trait ScanStore: Send + Sync {
     /// Records one page atomically: the cursor, the counters and the page's
     /// failing resources (at most `max_failures` rows in all; the counters
     /// say how many were left out). Fenced.
+    #[allow(clippy::too_many_arguments)]
     async fn checkpoint(
         &self,
         id: &str,
@@ -289,6 +290,7 @@ impl ScanStore for MemoryScanStore {
         Ok(s.clone())
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn checkpoint(
         &self,
         id: &str,
@@ -377,7 +379,7 @@ impl ScanStore for MemoryScanStore {
             .filter(|s| s.endpoint_id == endpoint_id)
             .map(|s| (s.created_at, s.id.clone(), s.state.is_terminal()))
             .collect();
-        mine.sort_by(|a, b| b.0.cmp(&a.0));
+        mine.sort_by_key(|m| std::cmp::Reverse(m.0));
         let mut n = 0;
         for (_, id, terminal) in mine.into_iter().skip(keep) {
             if terminal {
