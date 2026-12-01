@@ -59,7 +59,8 @@ use tokio::task::JoinSet;
 
 use super::bulk_submit::{
     BulkEntryOutcome, BulkEntryResult, BulkProcessingOptions, BulkSubmitProvider,
-    CANCELLED_ABORT_REASON, NdjsonEntry, StreamProcessingResult, SubmissionId,
+    CANCELLED_ABORT_REASON, IngestValidatorHandle, NdjsonEntry, StreamProcessingResult,
+    SubmissionId,
 };
 use crate::error::{BackendError, BulkSubmitError, StorageError, StorageResult};
 use crate::tenant::TenantContext;
@@ -372,12 +373,34 @@ enum StreamEvent {
     Failed(StorageError),
 }
 
-/// Reads, parses and batches the stream, one task per file.
+/// Runs the write-path validation over a full batch, when the options carry
+/// one: entries it refuses keep their place in the batch with
+/// [`NdjsonEntry::rejection`] set, so the engine records their receipts in
+/// the same transaction and the file watermark stays contiguous.
+async fn validate_batch(
+    validator: Option<&IngestValidatorHandle>,
+    tenant: &TenantContext,
+    batch: &mut [NdjsonEntry],
+) {
+    if let Some(validator) = validator
+        && !batch.is_empty()
+    {
+        validator.0.validate_batch(tenant, batch).await;
+    }
+}
+
+/// Reads, parses, validates and batches the stream, one task per file.
+///
+/// Validation runs here, on the reader task, so a batch is validated while
+/// the previous one is being written; the validator itself spreads one batch
+/// over its own bounded thread pool.
 async fn read_batches(
     mut reader: Box<dyn AsyncBufRead + Send + Unpin>,
     resource_type: String,
     batch_size: usize,
     resume_after_line: u64,
+    validator: Option<IngestValidatorHandle>,
+    tenant: TenantContext,
     tx: mpsc::Sender<StreamEvent>,
 ) {
     let mut line_number = 0u64;
@@ -425,10 +448,15 @@ async fn read_batches(
             }),
             Ok(entry) => {
                 batch.push(entry);
-                (batch.len() >= batch_size).then(|| StreamEvent::Batch {
-                    entries: std::mem::replace(&mut batch, Vec::with_capacity(batch_size)),
-                    line_number,
-                })
+                if batch.len() >= batch_size {
+                    validate_batch(validator.as_ref(), &tenant, &mut batch).await;
+                    Some(StreamEvent::Batch {
+                        entries: std::mem::replace(&mut batch, Vec::with_capacity(batch_size)),
+                        line_number,
+                    })
+                } else {
+                    None
+                }
             }
             Err(e) => Some(StreamEvent::Rejected {
                 line_number,
@@ -442,6 +470,7 @@ async fn read_batches(
             return;
         }
     }
+    validate_batch(validator.as_ref(), &tenant, &mut batch).await;
     if !batch.is_empty()
         && tx
             .send(StreamEvent::Batch {
@@ -719,6 +748,8 @@ where
         resource_type.to_string(),
         batch_size,
         options.resume_after_line,
+        options.validator.clone(),
+        tenant.clone(),
         tx,
     )));
 

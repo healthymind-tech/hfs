@@ -2365,6 +2365,28 @@ mod postgres_integration {
         .await;
     }
 
+    mod validation_contract {
+        use helios_persistence as persistence;
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/bulk_submit/validation_contract.rs"
+        ));
+    }
+
+    /// See `validation_contract`: imports are validated per entry.
+    #[tokio::test]
+    async fn postgres_bulk_submit_rejects_invalid_resources_per_entry() {
+        let _guard = BULK_SUBMIT_TEST_LOCK.lock().await;
+        validation_contract::import_rejects_invalid_resources_per_entry(
+            &create_backend().await,
+            &create_tenant(&format!(
+                "submit-validation-{}",
+                uuid::Uuid::new_v4().simple()
+            )),
+        )
+        .await;
+    }
+
     mod empty_elements_contract {
         use helios_persistence as persistence;
         include!(concat!(

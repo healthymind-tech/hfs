@@ -152,6 +152,7 @@ pub mod build_info;
 pub mod bulk_export_auth;
 pub mod bulk_submit_fetcher;
 pub mod bulk_submit_oauth;
+pub mod bulk_submit_validation;
 pub mod cluster_sync;
 pub mod config;
 mod dashboard;
@@ -390,6 +391,10 @@ pub struct BulkSubmitBundle {
     pub output: Arc<dyn helios_persistence::core::ExportOutputStore>,
     /// Download authorizer (reuses the export file-auth trait).
     pub file_auth: Arc<dyn bulk_export_auth::ExportFileAuth>,
+    /// Where the app installs the write-path validation the submit workers
+    /// run on every imported resource (see [`bulk_submit_validation`]). The
+    /// server hands the same slot to its workers; `None` installs nothing.
+    pub validator: Option<Arc<bulk_submit_validation::IngestValidatorSlot>>,
 }
 
 /// Creates the Axum application with custom configuration and optional authentication.
@@ -886,7 +891,20 @@ where
 
     // Wire the bulk-submit subsystem if provided.
     let state = match bulk_submit {
-        Some(b) => state.with_bulk_submit(b.jobs, b.fetcher, b.output, b.file_auth),
+        Some(b) => {
+            // Imports are validated as a REST write to the tenant's endpoint
+            // would be: this app's validation service and endpoint registry.
+            if let Some(slot) = &b.validator {
+                slot.install(Arc::new(
+                    bulk_submit_validation::EndpointIngestValidator::new(
+                        state.validation_shared(),
+                        state.endpoints().cloned(),
+                        state.config().default_fhir_version,
+                    ),
+                ));
+            }
+            state.with_bulk_submit(b.jobs, b.fetcher, b.output, b.file_auth)
+        }
         None => state,
     };
 

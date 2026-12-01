@@ -954,6 +954,11 @@ impl BulkSubmitProvider for PostgresBackend {
 
         let file_url = options.file_url.as_deref().unwrap_or("");
 
+        // Entries the write-path validation refused before the batch was
+        // written: no resource write, a `validation-error` receipt staged in
+        // this batch's transaction below and charged with the batch.
+        let (entries, rejected) = crate::core::split_rejected(entries);
+
         // One transaction per batch (#872, mirroring the SQLite batch ingest
         // from #815): entry rows, history, search-index writes, rollback
         // records, and per-line receipts commit together — one WAL flush per
@@ -1117,10 +1122,15 @@ impl BulkSubmitProvider for PostgresBackend {
         };
 
         let ProcessedEntryBatch {
-            results,
+            mut results,
             aborted_on_max_errors,
             committed_resources,
         } = processed;
+        for chunk in rejected.chunks(BOOKKEEPING_FLUSH_SIZE) {
+            Self::flush_entry_rows_tx(&txn, submission_id, manifest_id, file_url, chunk, &[])
+                .await?;
+        }
+        results.extend(rejected);
 
         // Charge the batch to the manifest's counters inside the batch
         // transaction, so they commit (or vanish) with the rows they describe.

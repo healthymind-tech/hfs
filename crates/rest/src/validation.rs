@@ -905,7 +905,7 @@ impl ValidationService {
             let first_failed = Arc::clone(&first_failed);
             let work = async move {
                 service
-                    .validate_chunk(&tenant, version, items, cleaned, &first_failed)
+                    .validate_chunk(&tenant, version, items, cleaned, Some(&first_failed))
                     .await
             };
             // The request's endpoint is a task-local; the job is not on the
@@ -952,20 +952,21 @@ impl ValidationService {
     }
 
     /// One chunk of [`Self::prepare_writes`], on a pool thread: its items in
-    /// order, skipping those behind the first failure of the Bundle.
+    /// order, skipping those behind the first failure of the Bundle when
+    /// `first_failed` tracks it (every item is validated without it).
     async fn validate_chunk(
         &self,
         tenant: &str,
         version: FhirVersion,
         items: Vec<(usize, String, Value)>,
         cleaned: bool,
-        first_failed: &std::sync::atomic::AtomicUsize,
+        first_failed: Option<&std::sync::atomic::AtomicUsize>,
     ) -> ValidatedChunk {
         use std::sync::atomic::Ordering;
         let mut log = IssueBatch::default();
         let mut done = Vec::with_capacity(items.len());
         for (position, resource_type, mut resource) in items {
-            let checked = if position > first_failed.load(Ordering::Acquire) {
+            let checked = if first_failed.is_some_and(|f| position > f.load(Ordering::Acquire)) {
                 // An earlier entry already rejected the Bundle.
                 Ok(())
             } else {
@@ -979,7 +980,9 @@ impl ValidationService {
                         &mut log,
                     )
                     .await;
-                if checked.is_err() {
+                if checked.is_err()
+                    && let Some(first_failed) = first_failed
+                {
                     first_failed.fetch_min(position, Ordering::AcqRel);
                 }
                 checked
@@ -987,6 +990,117 @@ impl ValidationService {
             done.push((resource_type, resource, checked));
         }
         ValidatedChunk { items: done, log }
+    }
+
+    /// [`Self::prepare_write`] for every resource of one bulk-import batch
+    /// (`$bulk-submit` ingestion), each judged on its own: the outcome of
+    /// each write, in order, instead of a Bundle's first failure.
+    ///
+    /// Every resource is validated and cleaned exactly as a REST write of it
+    /// to the current endpoint would be — same mode, required profiles,
+    /// terminology, stored profiles and empty-element handling — and the
+    /// issues that do not reject a write are logged once for the batch,
+    /// through the same rate-limited log. The chunks run on the validation
+    /// thread pool, so a batch shares the pool's bound on concurrency with
+    /// the REST writes. A chunk that panicked leaves its resources failed
+    /// (`InternalError`), never accepted.
+    pub async fn prepare_import_writes(
+        self: &Arc<Self>,
+        tenant: &str,
+        version: FhirVersion,
+        mut writes: Vec<PendingWrite<'_>>,
+    ) -> Vec<Result<(), RestError>> {
+        let count = writes.len();
+        let mode = self.effective_mode();
+        if mode != ValidationMode::Enforce {
+            for write in &mut writes {
+                drop_empty_elements(write.resource);
+            }
+        }
+        if mode == ValidationMode::Off || count == 0 {
+            return (0..count).map(|_| Ok(())).collect();
+        }
+        let cleaned = mode != ValidationMode::Enforce;
+        let mut log = IssueBatch::default();
+        if !crate::validation_pool::enabled() {
+            let mut results = Vec::with_capacity(count);
+            for write in &mut writes {
+                results.push(
+                    self.validate_pending(
+                        tenant,
+                        version,
+                        &write.resource_type,
+                        write.resource,
+                        cleaned,
+                        &mut log,
+                    )
+                    .await,
+                );
+            }
+            self.issue_log.record(log);
+            return results;
+        }
+
+        let endpoint = crate::endpoint::current();
+        let chunk_size = crate::validation_pool::chunk_size(count);
+        let mut jobs = Vec::with_capacity(count.div_ceil(chunk_size));
+        for (chunk_index, chunk) in writes.chunks_mut(chunk_size).enumerate() {
+            let items: Vec<(usize, String, Value)> = chunk
+                .iter_mut()
+                .enumerate()
+                .map(|(offset, write)| {
+                    (
+                        chunk_index * chunk_size + offset,
+                        std::mem::take(&mut write.resource_type),
+                        std::mem::take(write.resource),
+                    )
+                })
+                .collect();
+            let service = Arc::clone(self);
+            let tenant = tenant.to_string();
+            let work = async move {
+                service
+                    .validate_chunk(&tenant, version, items, cleaned, None)
+                    .await
+            };
+            let endpoint = endpoint.clone();
+            jobs.push(crate::validation_pool::run(async move {
+                match endpoint {
+                    Some(endpoint) => crate::endpoint::scope(endpoint, work).await,
+                    None => work.await,
+                }
+            }));
+        }
+        let outcomes = futures::future::join_all(jobs).await;
+
+        let mut results = Vec::with_capacity(count);
+        for (chunk_index, outcome) in outcomes.into_iter().enumerate() {
+            let start = chunk_index * chunk_size;
+            let len = chunk_size.min(count - start);
+            match outcome {
+                Some(chunk) => {
+                    log.merge(chunk.log);
+                    for ((resource_type, resource, checked), slot) in
+                        chunk.items.into_iter().zip(&mut writes[start..start + len])
+                    {
+                        slot.resource_type = resource_type;
+                        *slot.resource = resource;
+                        results.push(checked);
+                    }
+                }
+                None => {
+                    // The job panicked (logged by the pool): its resources
+                    // are gone with it, and must not be written.
+                    for _ in 0..len {
+                        results.push(Err(RestError::InternalError {
+                            message: "write-path validation failed unexpectedly".to_string(),
+                        }));
+                    }
+                }
+            }
+        }
+        self.issue_log.record(log);
+        results
     }
 
     /// One resource of [`Self::prepare_writes`]: [`Self::prepare_write`]'s
