@@ -24,8 +24,8 @@
    script does the same for any other floated <details>. Without JavaScript
    nothing changes: the panels open in place as before.
 
-   Opt out with `data-float="off"` on the <details>. A panel the CSS already
-   positions `fixed` (a phone bottom sheet, `.addbox--modal`) is left alone. */
+   Opt out with `data-float="off"` on the <details>. A modal add-box
+   (`.addbox--modal`, a centred dialog) is left alone. */
 (function () {
   "use strict";
 
@@ -75,7 +75,12 @@
     var panel = panelOf(box);
     var summary = summaryOf(box);
     if (!panel || !summary) return;
-    if (window.getComputedStyle(panel).position !== "absolute") return;
+    var position = window.getComputedStyle(panel).position;
+    // `absolute` is the drop-down every menu uses; `fixed` is what some
+    // phone rules switch a wide panel to (`.content .menu__panel--right`),
+    // still hanging from its static position and still able to run off the
+    // bottom. A modal add-box is a dialog, not a drop-down.
+    if (position !== "absolute" && !(position === "fixed" && !box.matches(".addbox--modal"))) return;
     var trig = summary.getBoundingClientRect();
     var nat = layoutRect(panel);
     if (!nat.width && !nat.height) return;

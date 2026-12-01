@@ -1248,6 +1248,10 @@ html.theme-fade *::after {
     display: grid;
     place-items: center;
     position: absolute;
+    /* Above the brand link, which comes later in the drawer and is itself
+       positioned: without this the brand's box covered the button, so a tap
+       on × navigated home instead of closing the drawer. */
+    z-index: 2;
     /* Centred on the brand row (topbar height). */
     top: calc((var(--topbar-h) - 44px) / 2);
     right: 12px;
