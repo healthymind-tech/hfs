@@ -160,10 +160,10 @@ pub use bulk_submit::{
     BatchCommitObserver, BatchCommitted, BatchObserverHandle, BulkEntryOutcome, BulkEntryResult,
     BulkProcessingOptions, BulkSubmitProvider, BulkSubmitRollbackProvider, ChangeType,
     EntryCountSummary, EntryResultContinuation, EntryResultCursor, EntryResultPage,
-    IMPORT_MODE_PARAMETER_URL, ImportMode, ManifestPhase, ManifestStatus, NdjsonEntry,
-    PagedEntryResult, ReceiptListingCursor, StreamProcessingResult, StreamingBulkSubmitProvider,
-    SubmissionChange, SubmissionId, SubmissionManifest, SubmissionStatus, SubmissionSummary,
-    UnindexedEntry, merge_resource,
+    IMPORT_MODE_PARAMETER_URL, ImportMode, IngestValidator, IngestValidatorHandle, ManifestPhase,
+    ManifestStatus, NdjsonEntry, PagedEntryResult, ReceiptListingCursor, StreamProcessingResult,
+    StreamingBulkSubmitProvider, SubmissionChange, SubmissionId, SubmissionManifest,
+    SubmissionStatus, SubmissionSummary, UnindexedEntry, merge_resource, split_rejected,
 };
 pub use bulk_submit_input::{
     FileTokenProvider, RemoteFile, RemoteManifest, SubmitInputFetcher, submission_output_job_id,

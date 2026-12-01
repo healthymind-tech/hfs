@@ -1327,6 +1327,15 @@ impl BulkSubmitProvider for SqliteBackend {
                 continue;
             }
 
+            // Refused by the write-path validation before the batch was
+            // written: a receipt, nothing stored.
+            if let Some(rejected) = entry.rejected_result() {
+                error_count += 1;
+                write_entry_rows(&txn, submission_id, manifest_id, file_url, &rejected, None)?;
+                results.push(rejected);
+                continue;
+            }
+
             let _entry_span = crate::perf::span(crate::perf::Phase::Entry);
             let known_absent = match entry.resource_id.as_deref() {
                 Some(id) => {
