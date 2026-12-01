@@ -80,6 +80,11 @@ Security properties (tests in `crates/idp-pages/tests/flows.rs`):
   `lockoutSecs` (900); per address at 4 × the threshold. Unknown user names
   lock like real ones (no enumeration); the password check runs a dummy
   argon2id verification for them; at most 4 verifications run at once.
+* Backoff (P1, off by default): `security.lockoutBackoff: true` doubles the
+  lock time on each further lockout of the same account within a day, up to
+  `lockoutMaxSecs` (86400). The address threshold factor is
+  `lockoutIpFactor` (4). Failed second-factor codes count like failed
+  passwords.
 * Token buckets (per instance) per realm × address / client; `429` +
   `Retry-After`.
 * nginx adds a coarse `limit_req` on `/idp/` (see `docker/production/nginx.conf`).
@@ -103,6 +108,7 @@ AuditEvent:
 | logout | DCM 110114 / DCM 110123 | — |
 | consent withdrawn / denied, revocation, refresh reuse, code replay, client authentication failure, key change | DCM 110113 | — |
 | a user's resource access changed (console editor or `/admin/idp/…/links`) | DCM 110113 / `idp-event#user-access-change`, action `U`, details `action added removed changed total` | — |
+| account and admin events (P1): `mfa-verified`, `mfa-failed`, `mfa-enrolled`, `mfa-removed`, `recovery-code-used`, `password-changed`, `password-rehashed`, `password-reset-requested`, `password-reset`, `email-verification-sent`, `email-verified`, `profile-updated`, `user-registered`, `session-revoked`, `backchannel-logout`, `mail-failed`, `admin-change` (every realm/client/user write of the console or `/admin/idp`, detail `op: target`) | DCM 110113 / `idp-event#<action>`, outcome 0 / 4 / 8 | — |
 
 No event carries a token, code, verifier, password or client secret.
 
@@ -166,6 +172,91 @@ Everything below is opt-in per realm or per client; an untouched realm behaves a
 * **Routing**: unknown `/idp/**` paths answer `404 {"error":"not_found"}`; discovery never
   advertises registration, PAR, device or DPoP (their realm flags are refused).
 * **Keycloak import**: `hfs-eval/eval/idp/kc2hfs.py` (dry run by default).
+
+## 5d. Accounts, MFA, roles, logout (Keycloak replacement for people, P1)
+
+Everything below is **off** in an existing realm until an administrator turns
+it on (realm settings or `PUT /admin/idp/realms/{realm}`); a realm saved by
+P0 behaves exactly as before, except that a password sign-in now carries
+`acr: "1"` and discovery lists `acr`, `acr_values_supported` and back-/front-
+channel logout support. Schema: fork migration `hm-0023-idp-accounts`
+(additive: `hfs_idp_action_tokens`, `hfs_idp_logout_outbox`, `ip` and
+`user_agent` on `hfs_idp_sessions`).
+
+**Second factors.** `security.mfa` (`off`, `optional` default, `required`)
+plus a method: `security.otp.enabled` (TOTP, RFC 6238; SHA-1 / 6 digits / 30 s
+by default, skew ±1 step) and/or `security.webauthn.enabled` (security keys
+and passkeys, ES256/RS256, attestation `none`; `rpId` defaults to the host of
+`HFS_IDP_PUBLIC_BASE`). With a method on:
+* users enrol in the account console (QR code + manual key; 10 single-use
+  recovery codes are shown once);
+* a user with a factor is asked for it at every sign-in;
+* `required` (realm) or `requireMfa` (client) makes users without a factor
+  enrol during sign-in;
+* `acr_values=2` asks for a second factor; an existing password session is
+  stepped up (no password again). `prompt=none` with a required second factor
+  answers `interaction_required`.
+* Tokens: `acr` `"1"` (password) or `"2"` (second factor) and `amr`
+  (`["pwd"]`, `["pwd","otp","mfa"]`, `["pwd","hwk","mfa"]`) in the id_token
+  and the access token, kept on refresh.
+* TOTP seeds are sealed with `HFS_SECRET_KEYS`; each code works once.
+* Admin: `GET …/users/{id}/credentials`, `POST …/users/{id}/$reset-mfa`.
+
+**Account console** `/idp/{realm}/account`: profile (editable with
+`account.editProfile`), password change (other sessions end), second factors,
+devices and sessions with sign-out, connected apps. It replaces the landing
+page of `/account/apps` (which still works).
+
+**E-mail.** `account.resetPassword` ("Forgot password?"), `account.verifyEmail`
+(an unverified address blocks sign-in until the link is confirmed),
+`account.registration` (`/idp/{realm}/signup`, with `registrationKind`,
+`defaultRoles`, `defaultGroups`). Links are single-use, expire
+(`resetLinkTtlSecs` 1800, `verifyLinkTtlSecs` 86400), one per user and kind a
+minute, stored as SHA-256 digests; following a link changes nothing until the
+button on the page is pressed (mail scanners). "Forgot password" answers the
+same for unknown accounts. A reset signs the user out everywhere. SMTP:
+`account.smtp` per realm (password write-only, sealed; the API answers
+`{"set": true}`), else `HFS_IDP_SMTP_HOST`, `_PORT`, `_ENCRYPTION`
+(`starttls`|`tls`|`none`), `_USERNAME`, `_PASSWORD`, `_FROM`, `_FROM_NAME`.
+Without SMTP the links are not offered.
+
+**Roles and groups.** Realm `roles` (composites: realm role names or
+`client:role`), client `roles`, `groups` (tree through `parent`, members hold
+the roles of the group and its ancestors); users carry `realmRoles`,
+`clientRoles`, `groups`, `attributes`. Claims come only from
+`claimMappers` (none by default): `realm-roles`, `client-roles` (claim may use
+`${client_id}`), `groups` (`fullPath`), `user-attribute`, `hardcoded`,
+`user-property`; each with `accessToken`/`idToken`/`userinfo` toggles and an
+optional `clients` filter; protocol and SMART claims cannot be mapped. The
+Keycloak shapes are `realm_access.roles`, `resource_access.${client_id}.roles`
+and `groups` (`helios_idp::authz::keycloak_mappers`, console "Add
+Keycloak-compatible mappers").
+
+**Logout.** Clients may register `backchannelLogoutUri` (+
+`backchannelLogoutSessionRequired`) and `frontchannelLogoutUri`. Ending a
+session (sign-out, account console, admin `DELETE …/sessions/{id}` or
+`POST …/users/{id}/$logout`, password reset) queues a signed `logout+jwt`
+(`iss`, `aud`, `sub`, `sid`, `events`, 2 minute lifetime) for every client that
+got tokens in it; the dispatcher (every instance, every 5 s and on wake-up)
+POSTs it and retries after 10 s, 1 min, 5 min, 30 min and 2 h before giving up
+(`GET …/logouts`). Targets pass the outbound guard (`HFS_OUTBOUND_ALLOW` for
+private hosts; `HFS_IDP_BACKCHANNEL_CA_FILE` for a private CA). Front-channel
+URLs are loaded in hidden iframes of the signed-out page.
+
+**Keycloak password hashes.** `POST …/users/{id}/$import-password-hash` with a
+Keycloak credential (`pbkdf2-sha256`, `pbkdf2-sha512`, `pbkdf2`, or `argon2`)
+or a PHC `hash`; the user keeps the password and is rehashed to argon2id at
+the next sign-in (event `password-rehashed`). `kc2hfs.py` does this from a
+realm export that includes credentials.
+
+**Sign-in with e-mail**: `account.loginWithEmail`.
+
+**Metrics** (`/metrics`): `hfs_idp_logins_total{realm,result}`,
+`hfs_idp_lockouts_total`, `hfs_idp_tokens_total{realm,grant}`,
+`hfs_idp_token_failures_total{realm,reason}`, `hfs_idp_mfa_total{realm,result}`,
+`hfs_idp_account_events_total{realm,action,outcome}`, `hfs_idp_logouts_total`,
+`hfs_idp_backchannel_logouts_total{outcome}`,
+`hfs_idp_request_duration_seconds{endpoint}`.
 
 ## 5c. Moving an endpoint from Keycloak to a realm
 

@@ -1128,6 +1128,7 @@ mod tests {
             disabled: false,
             given_name: None,
             family_name: None,
+            authz: Default::default(),
         }
     }
 

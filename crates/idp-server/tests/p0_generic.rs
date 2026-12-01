@@ -53,6 +53,10 @@ fn secret_client(id: &str, scopes: &str) -> ClientSpec {
         require_dpop: false,
         require_par: false,
         backchannel_logout_uri: None,
+        backchannel_logout_session_required: false,
+        frontchannel_logout_uri: None,
+        require_mfa: false,
+        roles: vec![],
         access_token_ttl_secs: None,
         disabled: false,
         pkce: PkcePolicy::Required,
@@ -660,6 +664,7 @@ async fn standard_claims_in_id_token_and_userinfo() {
                 disabled: false,
                 given_name: Some("Carol".into()),
                 family_name: Some("Chen".into()),
+                authz: Default::default(),
             },
             None,
             false,
@@ -754,7 +759,10 @@ async fn standard_claims_in_id_token_and_userinfo() {
     ] {
         assert!(cs.contains(&json!(k)), "{k}");
     }
-    assert!(!cs.contains(&json!("acr")));
+    // acr is emitted since P1 (password "1", second factor "2").
+    assert!(cs.contains(&json!("acr")));
+    assert_eq!(m["acr_values_supported"], json!(["1", "2"]));
+    assert_eq!(m["backchannel_logout_supported"], true);
 }
 
 #[tokio::test]

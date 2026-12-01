@@ -129,9 +129,24 @@ pub struct ClientSpec {
     /// Require PAR (RFC 9126 §6 `require_pushed_authorization_requests`), phase 2.
     #[serde(default)]
     pub require_par: bool,
-    /// OIDC back-channel logout URI, phase 2.
+    /// OIDC Back-Channel Logout 1.0: the RP's logout endpoint. When a
+    /// session the client got tokens in ends, the IdP POSTs a signed
+    /// `logout_token` there (outbox with retries).
     #[serde(default)]
     pub backchannel_logout_uri: Option<String>,
+    /// `backchannel_logout_session_required`: the logout token carries `sid`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backchannel_logout_session_required: bool,
+    /// OIDC Front-Channel Logout 1.0: loaded in an iframe of the IdP's
+    /// sign-out page (with `iss` and `sid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frontchannel_logout_uri: Option<String>,
+    /// Users of this client must sign in with a second factor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_mfa: bool,
+    /// Client roles (Keycloak `resource_access.{client}.roles`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<crate::realm::RoleDef>,
     /// Access token lifetime override (seconds; capped by the realm).
     #[serde(default)]
     pub access_token_ttl_secs: Option<u32>,
@@ -254,6 +269,31 @@ impl ClientSpec {
                 "SMART Backend Services clients SHALL use private_key_jwt",
             ));
         }
+        for (field, uri) in [
+            ("backchannelLogoutUri", &self.backchannel_logout_uri),
+            ("frontchannelLogoutUri", &self.frontchannel_logout_uri),
+        ] {
+            if let Some(u) = uri {
+                validate_logout_uri(field, u)?;
+            }
+        }
+        for (i, r) in self.roles.iter().enumerate() {
+            crate::realm::check_role_name(&format!("roles[{i}].name"), &r.name)?;
+            if self.roles[..i].iter().any(|o| o.name == r.name) {
+                return Err(IdpError::invalid(
+                    &format!("roles[{i}].name"),
+                    format!("role {:?} is defined twice", r.name),
+                ));
+            }
+            for c in &r.composites {
+                if c == &r.name || c == &format!("{}:{}", self.client_id, r.name) {
+                    return Err(IdpError::invalid(
+                        &format!("roles[{i}].composites"),
+                        "a role cannot contain itself",
+                    ));
+                }
+            }
+        }
         if let ClientAuth::PrivateKeyJwt { jwks_uri, jwks, .. } = &self.auth {
             match (jwks_uri, jwks) {
                 (Some(_), Some(_)) | (None, None) => {
@@ -308,6 +348,26 @@ impl ClientSpec {
         self.resources
             .iter()
             .any(|r| crate::realm::same_audience(r, id))
+    }
+}
+
+/// A logout URI (back- or front-channel): absolute http(s), no fragment;
+/// plain http only for loopback hosts.
+pub fn validate_logout_uri(field: &str, u: &str) -> Result<(), IdpError> {
+    let url = Url::parse(u)
+        .map_err(|_| IdpError::invalid(field, format!("{u:?} is not an absolute URL")))?;
+    if url.fragment().is_some() {
+        return Err(IdpError::invalid(field, "must not contain a fragment"));
+    }
+    match url.scheme() {
+        "https" => Ok(()),
+        // Server-to-server: plain http is the RP's choice (Keycloak allows
+        // it); a browser iframe needs https except on loopback.
+        "http" if field == "backchannelLogoutUri" || is_loopback_host(&url) => Ok(()),
+        _ => Err(IdpError::invalid(
+            field,
+            "must be https (http only for localhost)",
+        )),
     }
 }
 
@@ -463,6 +523,10 @@ mod tests {
             require_dpop: false,
             require_par: false,
             backchannel_logout_uri: None,
+            backchannel_logout_session_required: false,
+            frontchannel_logout_uri: None,
+            require_mfa: false,
+            roles: vec![],
             access_token_ttl_secs: None,
             disabled: false,
             pkce: PkcePolicy::Required,

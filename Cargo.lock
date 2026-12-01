@@ -3684,10 +3684,12 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
  "chrono",
+ "ciborium",
  "deadpool-postgres",
  "helios-endpoints",
  "helios-persistence",
  "jsonwebtoken",
+ "qrcode",
  "rand 0.8.8",
  "ring",
  "serde",
@@ -3746,8 +3748,12 @@ dependencies = [
  "helios-idp-server",
  "helios-ui-chrome",
  "hmac 0.12.1",
+ "lettre",
+ "metrics",
+ "metrics-exporter-prometheus",
  "rand 0.8.8",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -6672,6 +6678,12 @@ dependencies = [
  "pyo3",
  "serde",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quanta"

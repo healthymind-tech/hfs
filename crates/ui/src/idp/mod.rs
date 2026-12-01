@@ -3,7 +3,7 @@
 //! * `/ui/idp` — every realm, drafts with "Resume";
 //! * `/ui/idp/new` + `/ui/idp/new/{realm}/{step}` — the 7-step wizard
 //!   ([`wizard`]), drafts saved server-side after every step;
-//! * `/ui/idp/{realm}` — overview; `/clients`, `/apis`, `/users`, `/keys`,
+//! * `/ui/idp/{realm}` — overview; `/clients`, `/apis`, `/users`, `/roles`, `/keys`,
 //!   `/sessions`, `/settings`, `/test` — management ([`manage`]).
 //!
 //! Server-rendered over [`helios_idp_admin::service::IdpConsole`] (no
@@ -18,6 +18,7 @@
 
 pub(crate) mod access;
 pub(crate) mod manage;
+pub(crate) mod p1;
 pub(crate) mod scopes;
 pub(crate) mod security;
 pub(crate) mod verify;
@@ -60,6 +61,31 @@ pub(crate) fn routes() -> Router<WebState> {
         .route(
             "/ui/idp/{realm}/clients/{client}/{action}",
             post(manage::client_action),
+        )
+        .route(
+            "/ui/idp/{realm}/clients/{client}/logout-roles",
+            post(p1::client_save),
+        )
+        .route(
+            "/ui/idp/{realm}/roles",
+            get(p1::roles_page).post(p1::roles_save),
+        )
+        .route("/ui/idp/{realm}/roles/{action}", post(p1::roles_action))
+        .route(
+            "/ui/idp/{realm}/users/{user}/roles",
+            post(p1::user_roles_save),
+        )
+        .route(
+            "/ui/idp/{realm}/users/{user}/reset-mfa",
+            post(p1::user_reset_mfa),
+        )
+        .route(
+            "/ui/idp/{realm}/users/{user}/logout-all",
+            post(p1::user_logout_all),
+        )
+        .route(
+            "/ui/idp/{realm}/settings/mfa-account",
+            post(p1::settings_save),
         )
         .route(
             "/ui/idp/{realm}/apis",

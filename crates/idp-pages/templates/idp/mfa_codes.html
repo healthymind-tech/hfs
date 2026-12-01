@@ -1,0 +1,14 @@
+{% extends "idp/layout.html" %}
+{% block title %}{{ shell.i18n.t("idp-mfa-codes-title") }}{% endblock %}
+{% block card %}
+          <header class="auth-head">
+            <h1 class="auth-title" id="auth-title">{{ shell.i18n.t("idp-mfa-codes-title") }}</h1>
+            <p class="auth-lede">{{ lede }}</p>
+          </header>
+          <ul class="idp-codes" id="idp-recovery-codes">
+            {%- for c in codes %}
+            <li><code>{{ c }}</code></li>
+            {%- endfor %}
+          </ul>
+          <a class="btn btn--primary auth-btn" href="{{ next }}" id="idp-codes-continue">{{ shell.i18n.t("idp-mfa-codes-done") }}</a>
+{% endblock %}

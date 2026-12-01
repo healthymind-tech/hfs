@@ -99,6 +99,9 @@ pub struct RealmRuntime {
     pub endpoints: Vec<(String, String)>,
     /// Why no signer is available (no key ring, missing key…).
     pub key_problem: Option<String>,
+    /// Client roles of the realm's clients (for role resolution in tokens;
+    /// reloaded with the clients).
+    pub client_roles: crate::authz::ClientRoleDefs,
 }
 
 impl std::fmt::Debug for RealmRuntime {
@@ -202,6 +205,21 @@ impl RealmRuntime {
     /// Verifies a JWT this realm signed: signature against a published key,
     /// `typ` (when given), `iss`. Expiry is left to the caller (introspection
     /// reports expired tokens as inactive, logout accepts expired hints).
+    /// Claims the realm's mappers produce for `user` in `target` (empty
+    /// without mappers).
+    pub fn mapped_claims(
+        &self,
+        target: crate::authz::Target,
+        client_id: &str,
+        user: &crate::user::RealmUser,
+    ) -> serde_json::Map<String, Value> {
+        if self.spec.claim_mappers.is_empty() {
+            return serde_json::Map::new();
+        }
+        let roles = crate::authz::effective_roles(&self.spec, &self.client_roles, user);
+        crate::authz::mapped_claims(&self.spec.claim_mappers, target, client_id, user, &roles)
+    }
+
     pub fn verify_own(&self, token: &str, typ: Option<&str>) -> Result<Verified, JwsError> {
         let v = jws::verify(token, &self.public_keys(), &SigningAlg::ALL)?;
         if let Some(t) = typ {
@@ -357,6 +375,17 @@ impl IdpRuntime {
                         .map(|b| (e.clone(), norm(&b).to_string()))
                 })
                 .collect();
+            let client_roles = if rec.spec.claim_mappers.is_empty() {
+                Default::default()
+            } else {
+                self.store
+                    .list_clients(&rec.id)
+                    .await?
+                    .into_iter()
+                    .filter(|c| !c.spec.roles.is_empty())
+                    .map(|c| (c.spec.client_id, c.spec.roles))
+                    .collect()
+            };
             let issuer = rec.spec.issuer(&self.public_base);
             let rt = RealmRuntime {
                 id: rec.id.clone(),
@@ -368,6 +397,7 @@ impl IdpRuntime {
                 revoked_grants: std::sync::RwLock::new(revoked_grants),
                 endpoints,
                 key_problem,
+                client_roles,
             };
             by_name.insert(rec.spec.name.as_str().to_string(), Arc::new(rt));
         }

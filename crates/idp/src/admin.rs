@@ -96,6 +96,28 @@ impl IdpAdmin {
         Self { rt }
     }
 
+    /// Records an administrative change (console or `/admin/idp`) as an
+    /// audit event (`admin-change`), whoever made it.
+    fn changed(&self, realm_id: &str, op: &str, target: &str) {
+        let realm = self
+            .rt
+            .realms()
+            .into_iter()
+            .find(|r| r.id == realm_id)
+            .map(|r| r.spec.name.as_str().to_string())
+            .unwrap_or_else(|| realm_id.to_string());
+        self.rt.emit(
+            IdpEvent::account(
+                &realm,
+                crate::events::account_action::ADMIN_CHANGE,
+                None,
+                "0",
+            )
+            .with_actor("admin")
+            .with_detail(format!("{op}: {target}")),
+        );
+    }
+
     pub fn runtime(&self) -> &Arc<IdpRuntime> {
         &self.rt
     }
@@ -137,6 +159,7 @@ impl IdpAdmin {
             self.add_key(&rec, alg, KeyStatus::Active).await?;
         }
         self.rt.reload().await?;
+        self.changed(&rec.id, "realm-created", rec.spec.name.as_str());
         Ok(rec)
     }
 
@@ -189,12 +212,14 @@ impl IdpAdmin {
             }
         }
         self.rt.reload().await?;
+        self.changed(&rec.id, "realm-updated", rec.spec.name.as_str());
         Ok(rec)
     }
 
     pub async fn delete_realm(&self, realm_id: &str) -> Result<bool, IdpError> {
         let r = self.store().delete_realm(realm_id).await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "realm-deleted", realm_id);
         Ok(r)
     }
 
@@ -532,6 +557,7 @@ impl IdpAdmin {
             )
             .await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "client-created", &record.spec.client_id);
         Ok(CreatedClient {
             record,
             client_secret: secret,
@@ -580,6 +606,7 @@ impl IdpAdmin {
             )
             .await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "client-updated", rec.spec.client_id.as_str());
         Ok(rec)
     }
 
@@ -616,6 +643,7 @@ impl IdpAdmin {
             )
             .await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "client-secret-reset", &record.spec.client_id);
         Ok(CreatedClient {
             record,
             client_secret: Some(s),
@@ -642,6 +670,7 @@ impl IdpAdmin {
                 .await?;
         }
         self.rt.reload().await?;
+        self.changed(realm_id, "client-deleted", client_id);
         Ok(r)
     }
 
@@ -744,6 +773,7 @@ impl IdpAdmin {
                 )
                 .await?;
         }
+        self.changed(realm_id, "user-created", user.id.as_str());
         Ok(user)
     }
 
@@ -761,6 +791,7 @@ impl IdpAdmin {
         if user.disabled {
             self.end_user_sessions(realm_id, &user.id).await?;
         }
+        self.changed(realm_id, "user-updated", user.id.as_str());
         Ok(user)
     }
 
@@ -856,7 +887,9 @@ impl IdpAdmin {
         Self::check_password(&realm.spec, &user, password)?;
         self.store()
             .set_password_hash(realm_id, user_id, &password::hash(password), must_change)
-            .await
+            .await?;
+        self.changed(realm_id, "password-set", user_id);
+        Ok(())
     }
 
     pub async fn delete_user(&self, realm_id: &str, user_id: &str) -> Result<bool, IdpError> {
@@ -879,18 +912,132 @@ impl IdpAdmin {
         }
         let r = self.store().delete_user(realm_id, user_id).await?;
         self.rt.reload().await?;
+        self.changed(realm_id, "user-deleted", user_id);
         Ok(r)
     }
 
-    async fn end_user_sessions(&self, realm_id: &str, user_id: &str) -> Result<(), IdpError> {
+    async fn end_user_sessions(&self, realm_id: &str, user_id: &str) -> Result<usize, IdpError> {
         let now = Utc::now();
+        let mut n = 0;
         for s in self.store().list_sessions(realm_id, Some(user_id)).await? {
             if s.revoked_at.is_none() {
-                self.store()
-                    .revoke_session(realm_id, &s.id_hash, now)
-                    .await?;
+                self.end_session(realm_id, &s, now).await?;
+                n += 1;
             }
         }
+        Ok(n)
+    }
+
+    /// Revokes one SSO session and queues its back-channel logouts.
+    async fn end_session(
+        &self,
+        realm_id: &str,
+        s: &SsoSession,
+        now: DateTime<Utc>,
+    ) -> Result<bool, IdpError> {
+        let done = self
+            .store()
+            .revoke_session(realm_id, &s.id_hash, now)
+            .await?;
+        if done && let Some(rt) = self.runtime_of(realm_id) {
+            crate::logout::session_end_effects(&rt, self.store().as_ref(), s).await;
+        }
+        Ok(done)
+    }
+
+    fn runtime_of(&self, realm_id: &str) -> Option<Arc<crate::runtime::RealmRuntime>> {
+        self.rt.realms().into_iter().find(|r| r.id == realm_id)
+    }
+
+    /// Signs a user out everywhere (every SSO session, with back-channel
+    /// logouts). Returns the number of sessions ended.
+    pub async fn logout_user(&self, realm_id: &str, user_id: &str) -> Result<usize, IdpError> {
+        self.realm(realm_id).await?;
+        let n = self.end_user_sessions(realm_id, user_id).await?;
+        self.changed(realm_id, "user-signed-out", user_id);
+        Ok(n)
+    }
+
+    /// The user's second factors and other non-password credentials, with
+    /// their secrets removed.
+    pub async fn list_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<crate::store::Credential>, IdpError> {
+        Ok(self
+            .store()
+            .list_credentials(realm_id, user_id)
+            .await?
+            .into_iter()
+            .map(|mut c| {
+                c.secret = String::new();
+                c
+            })
+            .collect())
+    }
+
+    /// Removes the user's second factors (all, or one `kind`): the user
+    /// enrols again at the next sign-in when the realm or a client requires
+    /// MFA. Returns the number of credentials removed.
+    pub async fn reset_mfa(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: Option<&str>,
+    ) -> Result<u64, IdpError> {
+        self.realm(realm_id).await?;
+        if self.store().get_user(realm_id, user_id).await?.is_none() {
+            return Err(IdpError::NotFound(format!("user {user_id}")));
+        }
+        let n = self
+            .store()
+            .delete_credentials(realm_id, user_id, kind, None)
+            .await?;
+        if n > 0
+            && let Some(rt) = self.runtime_of(realm_id)
+        {
+            self.rt.emit(
+                crate::events::IdpEvent::account(
+                    rt.spec.name.as_str(),
+                    crate::events::account_action::MFA_REMOVED,
+                    Some(user_id),
+                    "0",
+                )
+                .with_actor("admin")
+                .with_detail(format!("{n} credential(s)")),
+            );
+        }
+        Ok(n)
+    }
+
+    /// Stores an imported password hash (Keycloak migration): argon2id PHC
+    /// or [`password::pbkdf2_phc`]. The user signs in with the old password;
+    /// the hash is replaced by our own at that sign-in.
+    pub async fn import_password_hash(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        hash: &str,
+        must_change: bool,
+    ) -> Result<(), IdpError> {
+        self.realm(realm_id).await?;
+        if self.store().get_user(realm_id, user_id).await?.is_none() {
+            return Err(IdpError::NotFound(format!("user {user_id}")));
+        }
+        let ok = (hash.starts_with("$argon2id$")
+            && argon2::password_hash::PasswordHash::new(hash).is_ok())
+            || (hash.starts_with("$pbkdf2-") && hash.split('$').count() == 5);
+        if !ok || hash.len() > 1024 {
+            return Err(IdpError::invalid(
+                "hash",
+                "an argon2id PHC string or $pbkdf2-sha256|sha512|sha1$i=N$salt$hash",
+            ));
+        }
+        self.store()
+            .set_password_hash(realm_id, user_id, hash, must_change)
+            .await?;
+        self.changed(realm_id, "password-hash-imported", user_id);
         Ok(())
     }
 
@@ -905,9 +1052,15 @@ impl IdpAdmin {
     }
 
     pub async fn revoke_session(&self, realm_id: &str, id_hash: &str) -> Result<bool, IdpError> {
-        self.store()
-            .revoke_session(realm_id, id_hash, Utc::now())
-            .await
+        match self.store().get_session(realm_id, id_hash).await? {
+            Some(s) if s.revoked_at.is_none() => self.end_session(realm_id, &s, Utc::now()).await,
+            Some(_) => Ok(false),
+            None => {
+                self.store()
+                    .revoke_session(realm_id, id_hash, Utc::now())
+                    .await
+            }
+        }
     }
 
     pub async fn list_grants(

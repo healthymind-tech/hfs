@@ -777,6 +777,10 @@ impl IdpConsole {
                 require_dpop: false,
                 require_par: false,
                 backchannel_logout_uri: None,
+                backchannel_logout_session_required: false,
+                frontchannel_logout_uri: None,
+                require_mfa: false,
+                roles: vec![],
                 access_token_ttl_secs: None,
                 disabled: false,
                 pkce: Default::default(),
@@ -813,6 +817,10 @@ impl IdpConsole {
                 require_dpop: false,
                 require_par: false,
                 backchannel_logout_uri: None,
+                backchannel_logout_session_required: false,
+                frontchannel_logout_uri: None,
+                require_mfa: false,
+                roles: vec![],
                 access_token_ttl_secs: None,
                 disabled: false,
                 pkce: Default::default(),
@@ -869,6 +877,7 @@ impl IdpConsole {
                 disabled: false,
                 given_name: None,
                 family_name: None,
+                authz: Default::default(),
             };
             match self
                 .admin
