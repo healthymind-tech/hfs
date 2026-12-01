@@ -786,6 +786,30 @@ async fn unknown_custom_scopes_are_dropped_from_a_sign_in() {
     assert_eq!(r.redirect_params()["error_description"], "aud is required");
 }
 
+#[tokio::test]
+async fn refused_request_object_error_uses_its_response_mode() {
+    use base64::Engine;
+    let h = Harness::new().await;
+    let enc = |v: Value| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(v.to_string());
+    let jwt = format!(
+        "{}.{}.",
+        enc(json!({"alg": "none"})),
+        enc(json!({"response_mode": "form_post", "client_id": "app"}))
+    );
+    let mut p = params("app", Some("openid"), &[], true);
+    p.push(("request".into(), jwt));
+    let r = h.authorize(&p).await;
+    assert_eq!(r.status, StatusCode::OK, "form_post page: {}", r.text());
+    let body = r.text();
+    assert!(body.contains("request_not_supported"), "{body}");
+    assert!(body.contains("method=\"post\""), "{body}");
+    // Without a response_mode anywhere: the query string, as before.
+    let mut p = params("app", Some("openid"), &[], true);
+    p.push(("request".into(), "e30.e30.".into()));
+    let r = h.authorize(&p).await;
+    assert_eq!(r.redirect_params()["error"], "request_not_supported");
+}
+
 // ------------------------------------------------------- P0.6 routing
 
 #[tokio::test]

@@ -83,6 +83,21 @@ pub(crate) fn respond(resp: &AuthorizationResponse) -> Response {
     }
 }
 
+/// `response_mode` from the (unverified) payload of a request object;
+/// only `query` / `form_post` are returned.
+fn request_object_response_mode(jwt: &str) -> Option<String> {
+    use base64::Engine as _;
+    let payload = jwt.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload.trim_end_matches('='))
+        .ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    match v.get("response_mode")?.as_str()? {
+        m @ ("query" | "form_post") => Some(m.to_string()),
+        _ => None,
+    }
+}
+
 /// Where the token will be used.
 enum Target {
     /// `aud` / `resource` named a FHIR endpoint or a registered resource.
@@ -235,7 +250,14 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
 
     // ---- Phase 2: errors are redirected to the verified redirect URI.
     let state = p.get("state").map(str::to_string);
-    let (mode, mode_err) = match p.get("response_mode") {
+    // A refused request object may carry the response_mode the client
+    // expects its error in (OIDC Core §6.1): read it, unverified, only to
+    // pick how the `request_not_supported` error is delivered.
+    let response_mode = p
+        .get("response_mode")
+        .map(str::to_string)
+        .or_else(|| p.get("request").and_then(request_object_response_mode));
+    let (mode, mode_err) = match response_mode.as_deref() {
         None | Some("query") => (ResponseMode::Query, None),
         Some("form_post") => (ResponseMode::FormPost, None),
         Some(other) => (
