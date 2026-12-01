@@ -49,18 +49,19 @@ pub(crate) struct RealmHead {
     pub tab: &'static str,
 }
 
-pub(crate) const TABS: [(&str, &str, &str); 8] = [
+pub(crate) const TABS: [(&str, &str, &str); 9] = [
     ("overview", "idpc-tab-overview", ""),
     ("clients", "idpc-tab-clients", "/clients"),
     ("apis", "idpc-tab-apis", "/apis"),
     ("users", "idpc-tab-users", "/users"),
+    ("roles", "idpc-tab-roles", "/roles"),
     ("keys", "idpc-tab-keys", "/keys"),
     ("sessions", "idpc-tab-sessions", "/sessions"),
     ("settings", "idpc-tab-settings", "/settings"),
     ("test", "idpc-tab-test", "/test"),
 ];
 
-fn head(c: &IdpConsole, rec: &RealmRecord, tab: &'static str) -> RealmHead {
+pub(crate) fn head(c: &IdpConsole, rec: &RealmRecord, tab: &'static str) -> RealmHead {
     RealmHead {
         name: rec.spec.name.as_str().to_string(),
         display_name: rec.spec.display_name.clone(),
@@ -497,6 +498,8 @@ pub(crate) struct ClientPage {
     pub confidential: bool,
     /// The realm's registered resources, with this client's choices.
     pub resources: Vec<ResourceChoice>,
+    /// Roles, logout URIs, required second factor (P1).
+    pub p1: super::p1::ClientExtras,
 }
 
 /// A registered resource as a client form choice.
@@ -683,11 +686,30 @@ async fn render_client(
         flash,
         confidential: s.auth.is_confidential(),
         resources,
+        p1: super::p1::client_extras(s, posted),
     });
     if failed {
         *r.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     r
+}
+
+/// The client page with errors of the P1 section (`posted` keeps its values).
+pub(crate) async fn render_client_with(
+    st: &WebState,
+    locale: RequestLocale,
+    rv: &RequestVersion,
+    rt: &RequestTenant,
+    c: &IdpConsole,
+    rec: &RealmRecord,
+    client: &str,
+    errors: Errors,
+    posted: &[u8],
+) -> Response {
+    render_client(
+        st, locale, rv, rt, c, rec, client, errors, None, posted, None, None,
+    )
+    .await
 }
 
 pub(crate) async fn client_page(
@@ -1082,6 +1104,8 @@ pub(crate) struct UserPage {
     pub flash: Option<String>,
     pub password_min: u32,
     pub access: super::access::AccessCard,
+    /// Roles, groups, attributes, second factors (P1).
+    pub p1: super::p1::UserExtras,
 }
 
 impl UserPage {
@@ -1199,6 +1223,7 @@ async fn render_user(
             .unwrap_or_default(),
     );
     let (sessions, grants) = sessions_of(c, rec, Some(user_id)).await;
+    let p1 = super::p1::user_extras(c, rec, &u).await;
     let reader = super::access::Reader::new(st, headers, rt, principal);
     let access = super::access::card(&reader, locale, rt, c, rec, user_id, q).await;
     let failed = !errors.is_empty();
@@ -1215,11 +1240,42 @@ async fn render_user(
         flash,
         password_min: rec.spec.security.password_min_length,
         access,
+        p1,
     });
     if failed {
         *r.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     r
+}
+
+/// The user page with errors (P1 section).
+pub(crate) async fn render_user_with(
+    st: &WebState,
+    locale: RequestLocale,
+    rv: &RequestVersion,
+    rt: &RequestTenant,
+    c: &IdpConsole,
+    rec: &RealmRecord,
+    user_id: &str,
+    errors: Errors,
+    headers: &HeaderMap,
+    principal: Option<&ConsolePrincipal>,
+) -> Response {
+    render_user(
+        st,
+        locale,
+        rv,
+        rt,
+        c,
+        rec,
+        user_id,
+        errors,
+        None,
+        headers,
+        Default::default(),
+        principal,
+    )
+    .await
 }
 
 pub(crate) async fn user_page(
@@ -1513,6 +1569,8 @@ pub(crate) struct SessionsPage {
     pub sessions: Vec<SessionRow>,
     pub grants: Vec<GrantRow>,
     pub flash: Option<String>,
+    /// Back-channel logout outbox (P1).
+    pub logouts: Vec<super::p1::LogoutRow>,
 }
 
 impl SessionsPage {
@@ -1531,7 +1589,9 @@ pub(crate) async fn sessions_page(
 ) -> Response {
     let (c, rec) = ctx!(c, realm);
     let (sessions, grants) = sessions_of(&c, &rec, None).await;
+    let logouts = super::p1::logout_rows(&c, &rec).await;
     render(SessionsPage {
+        logouts,
         status: current_status(&st, rv.0, &rt),
         i18n: I18n::new(locale),
         active_page: "idp-realms",
@@ -1619,6 +1679,8 @@ pub(crate) struct SettingsPage {
     pub endpoints: Vec<BoundRow>,
     pub errors: Errors,
     pub flash: Option<String>,
+    /// MFA, lockout backoff, account & e-mail (P1).
+    pub p1: super::p1::RealmExtras,
 }
 
 impl SettingsPage {
@@ -1677,11 +1739,25 @@ async fn settings_render(
         endpoints: eps,
         errors,
         flash,
+        p1: super::p1::realm_extras(c, s),
     });
     if failed {
         *r.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     r
+}
+
+/// The settings page with errors (P1 section).
+pub(crate) async fn settings_render_with(
+    st: &WebState,
+    locale: RequestLocale,
+    rv: &RequestVersion,
+    rt: &RequestTenant,
+    c: &IdpConsole,
+    rec: &RealmRecord,
+    errors: Errors,
+) -> Response {
+    settings_render(st, locale, rv, rt, c, rec, errors, None).await
 }
 
 pub(crate) async fn settings_page(

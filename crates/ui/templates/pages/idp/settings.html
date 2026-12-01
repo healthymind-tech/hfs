@@ -25,6 +25,7 @@
   {% endcall %}
   <div class="form-actions"><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
 </form>
+{% include "partials/idp/settings-p1.html" %}
 <section class="card table-card" id="endpoints">
   <header class="card-head"><h2>{{ i18n.t("idpc-step-endpoints") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-settings-endpoints-desc") }}</p></header>
   {% if endpoints.is_empty() %}<div class="card__body"><p>{{ i18n.t("idpc-no-endpoints") }}</p></div>{% else %}
