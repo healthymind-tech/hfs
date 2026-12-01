@@ -94,11 +94,7 @@ impl Lockout {
             .min(p.lockout_max_secs.max(p.lockout_secs) as i64);
         // Re-lock the account for the longer time (it is over the threshold
         // already, so one more counted failure locks again).
-        match self
-            .store
-            .record_failure(&a.account, secs, 1, secs)
-            .await
-        {
+        match self.store.record_failure(&a.account, secs, 1, secs).await {
             Ok(t) => t,
             Err(e) => {
                 tracing::warn!(error = %e, "idp lockout store: cannot extend a lock");

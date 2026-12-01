@@ -47,10 +47,7 @@ pub fn acr_satisfies(acr: Option<&str>, wanted: &str) -> bool {
 /// (voluntary claim, OIDC Core §3.1.2.1). `None` when nothing above a
 /// password is asked.
 pub fn requested_level(acr_values: &[String]) -> Option<&'static str> {
-    acr_values
-        .iter()
-        .any(|v| v == ACR_MFA)
-        .then_some(ACR_MFA)
+    acr_values.iter().any(|v| v == ACR_MFA).then_some(ACR_MFA)
 }
 
 /// `amr` after a password and a second factor of `method` (`otp`, `hwk`).
@@ -84,8 +81,13 @@ pub fn base32_decode(s: &str) -> Option<Vec<u8>> {
     let mut out = vec![];
     let mut buf: u32 = 0;
     let mut bits = 0;
-    for c in s.chars().filter(|c| !c.is_whitespace() && *c != '=' && *c != '-') {
-        let v = B32.iter().position(|&x| x as char == c.to_ascii_uppercase())? as u32;
+    for c in s
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '=' && *c != '-')
+    {
+        let v = B32
+            .iter()
+            .position(|&x| x as char == c.to_ascii_uppercase())? as u32;
         buf = (buf << 5) | v;
         bits += 5;
         if bits >= 8 {
@@ -309,7 +311,11 @@ mod tests {
     fn recovery_codes_and_acr() {
         let codes = new_recovery_codes();
         assert_eq!(codes.len(), 10);
-        assert!(codes.iter().all(|c| c.len() == 19 && looks_like_recovery(c)));
+        assert!(
+            codes
+                .iter()
+                .all(|c| c.len() == 19 && looks_like_recovery(c))
+        );
         assert_eq!(
             recovery_digest(&codes[0]),
             recovery_digest(&codes[0].to_lowercase().replace('-', " "))

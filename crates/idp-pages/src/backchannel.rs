@@ -104,9 +104,14 @@ impl LogoutDispatcher {
                     let _ = store.finish_logout(&d.id, true, None, None, now).await;
                     crate::metrics::backchannel("delivered");
                     self.rt.emit(
-                        IdpEvent::account(&realm_name, account_action::BACKCHANNEL_LOGOUT, None, "0")
-                            .with_client(Some(d.client_id.clone()))
-                            .with_detail(format!("delivered, attempt {attempts}")),
+                        IdpEvent::account(
+                            &realm_name,
+                            account_action::BACKCHANNEL_LOGOUT,
+                            None,
+                            "0",
+                        )
+                        .with_client(Some(d.client_id.clone()))
+                        .with_detail(format!("delivered, attempt {attempts}")),
                     );
                 }
                 Err(e) => {

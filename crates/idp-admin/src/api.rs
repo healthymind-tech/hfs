@@ -96,7 +96,10 @@ pub const ROUTES: &[(&str, &str)] = &[
         "POST",
         "/admin/idp/realms/{realm}/users/{user}/$set-password",
     ),
-    ("POST", "/admin/idp/realms/{realm}/users/{user}/$import-password-hash"),
+    (
+        "POST",
+        "/admin/idp/realms/{realm}/users/{user}/$import-password-hash",
+    ),
     ("GET", "/admin/idp/realms/{realm}/users/{user}/credentials"),
     ("POST", "/admin/idp/realms/{realm}/users/{user}/$reset-mfa"),
     ("POST", "/admin/idp/realms/{realm}/users/{user}/$logout"),
@@ -391,9 +394,13 @@ pub fn realm_from_body(
         .and_then(|a| a.get_mut("smtp"))
         .and_then(|m| m.as_object_mut())
         .and_then(|m| m.remove("password"));
-    let mut spec: RealmSpec = serde_json::from_value(v)
-        .map_err(|e| service::OpError::invalid("spec", e.to_string()))?;
-    let stored = current.account.smtp.as_ref().and_then(|m| m.password.clone());
+    let mut spec: RealmSpec =
+        serde_json::from_value(v).map_err(|e| service::OpError::invalid("spec", e.to_string()))?;
+    let stored = current
+        .account
+        .smtp
+        .as_ref()
+        .and_then(|m| m.password.clone());
     let input = match pw {
         None | Some(Value::Null) => helios_endpoints::secret::SecretInput::Keep,
         Some(Value::Object(o)) if o.get("set") == Some(&Value::Bool(true)) => {
@@ -408,7 +415,11 @@ pub fn realm_from_body(
     };
     if let Some(m) = spec.account.smtp.as_mut() {
         m.password = input
-            .apply(stored, ring, &helios_idp::realm::smtp_password_aad(realm_id))
+            .apply(
+                stored,
+                ring,
+                &helios_idp::realm::smtp_password_aad(realm_id),
+            )
             .map_err(|e| service::OpError::invalid("account.smtp.password", e.to_string()))?;
     }
     Ok(spec)
@@ -420,15 +431,16 @@ async fn get_realm(Path(realm): Path<String>) -> ApiResult {
     Ok(([etag(rec.revision)], Json(realm_json(&c, &rec))).into_response())
 }
 
-async fn put_realm(
-    Path(realm): Path<String>,
-    h: HeaderMap,
-    Json(body): Json<Value>,
-) -> ApiResult {
+async fn put_realm(Path(realm): Path<String>, h: HeaderMap, Json(body): Json<Value>) -> ApiResult {
     let c = console()?;
     let current = op(c.realm(&realm).await)?;
     let ring = c.admin.runtime().key_ring().cloned();
-    let spec = op(realm_from_body(body, &current.spec, ring.as_deref(), &current.id))?;
+    let spec = op(realm_from_body(
+        body,
+        &current.spec,
+        ring.as_deref(),
+        &current.id,
+    ))?;
     let rec = op(c
         .update(&realm, if_match(&h), move |s| {
             *s = spec;
@@ -711,7 +723,10 @@ impl ImportHash {
         if let Some(h) = &self.hash {
             return Ok(h.clone());
         }
-        let alg = self.algorithm.as_deref().ok_or("algorithm or hash is required")?;
+        let alg = self
+            .algorithm
+            .as_deref()
+            .ok_or("algorithm or hash is required")?;
         let salt = self.salt.as_deref().ok_or("salt is required")?;
         let value = self.value.as_deref().ok_or("value is required")?;
         let iterations = self.iterations.ok_or("iterations is required")?;
@@ -795,12 +810,7 @@ async fn logout_user(Path((realm, user)): Path<(String, String)>) -> ApiResult {
 async fn list_logouts(Path(realm): Path<String>) -> ApiResult {
     let c = console()?;
     let rec = op(c.realm(&realm).await)?;
-    let v = idp(c
-        .admin
-        .runtime()
-        .store()
-        .list_logouts(&rec.id, 200)
-        .await)?;
+    let v = idp(c.admin.runtime().store().list_logouts(&rec.id, 200).await)?;
     // Claims hold no secrets (iss, aud, sub, sid, events).
     ok(json!({"logouts": v}))
 }

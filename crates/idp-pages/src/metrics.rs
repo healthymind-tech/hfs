@@ -47,7 +47,10 @@ impl MetricsEventSink {
 pub fn counters_of(e: &IdpEvent) -> Vec<(&'static str, Vec<(&'static str, String)>)> {
     match e {
         IdpEvent::LoginSucceeded { realm, .. } => {
-            vec![(LOGINS, vec![("realm", realm.clone()), ("result", "success".into())])]
+            vec![(
+                LOGINS,
+                vec![("realm", realm.clone()), ("result", "success".into())],
+            )]
         }
         IdpEvent::LoginFailed { realm, reason, .. } => vec![(
             LOGINS,
@@ -55,7 +58,12 @@ pub fn counters_of(e: &IdpEvent) -> Vec<(&'static str, Vec<(&'static str, String
                 ("realm", realm.clone()),
                 (
                     "result",
-                    if reason.starts_with("locked") { "locked" } else { "failure" }.into(),
+                    if reason.starts_with("locked") {
+                        "locked"
+                    } else {
+                        "failure"
+                    }
+                    .into(),
                 ),
             ],
         )],
@@ -150,7 +158,10 @@ fn endpoint_of(path: &str) -> &'static str {
 }
 
 /// Middleware: request duration of `/idp/**` by endpoint.
-pub async fn layer(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+pub async fn layer(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
     let endpoint = endpoint_of(req.uri().path());
     let start = Instant::now();
     let r = next.run(req).await;
@@ -201,9 +212,18 @@ mod tests {
             backchannel("delivered");
         });
         let text = handle.render();
-        assert!(text.contains(r#"hfs_idp_logins_total{realm="demo",result="success"} 1"#), "{text}");
-        assert!(text.contains(r#"hfs_idp_mfa_total{realm="demo",result="failed"} 1"#), "{text}");
-        assert!(text.contains(r#"hfs_idp_backchannel_logouts_total{outcome="delivered"} 1"#), "{text}");
+        assert!(
+            text.contains(r#"hfs_idp_logins_total{realm="demo",result="success"} 1"#),
+            "{text}"
+        );
+        assert!(
+            text.contains(r#"hfs_idp_mfa_total{realm="demo",result="failed"} 1"#),
+            "{text}"
+        );
+        assert!(
+            text.contains(r#"hfs_idp_backchannel_logouts_total{outcome="delivered"} 1"#),
+            "{text}"
+        );
         assert_eq!(inner.take().len(), 2, "events reach the inner sink");
     }
 }

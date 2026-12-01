@@ -454,9 +454,10 @@ async fn run_fork_migrations(client: &mut deadpool_postgres::Client) -> StorageR
             FORK_CONSOLE_AUTH => fork_console_auth(client).await?,
             FORK_ENDPOINT_SYNC => fork_endpoint_sync(client).await?,
             FORK_IDP_CORE => fork_idp_core(client).await?,
-            FORK_IDP_ACCOUNTS => client.batch_execute(FORK_IDP_ACCOUNTS_SQL).await.map_err(|e| {
-                pg_error(format!("Failed to apply {FORK_IDP_ACCOUNTS}: {e}"))
-            })?,
+            FORK_IDP_ACCOUNTS => client
+                .batch_execute(FORK_IDP_ACCOUNTS_SQL)
+                .await
+                .map_err(|e| pg_error(format!("Failed to apply {FORK_IDP_ACCOUNTS}: {e}")))?,
             FORK_SEARCH_INDEX_LIVENESS => fork_search_index_liveness(client).await?,
             FORK_AUDIT_EVENT_TABLE => super::audit_table::fork_audit_event_table(client).await?,
             other => return Err(pg_error(format!("Unknown fork migration: {other}"))),
@@ -7725,10 +7726,7 @@ mod schema_version_tests {
         // Applied by name, but a reused number would confuse operators and
         // the reserved blocks (hm-0020…0029 IdP, 0030 audit, 0040 perf).
         let mut seen = std::collections::BTreeMap::new();
-        for name in FORK_MIGRATIONS
-            .iter()
-            .chain(UNIFIED_FORK_MIGRATIONS.iter())
-        {
+        for name in FORK_MIGRATIONS.iter().chain(UNIFIED_FORK_MIGRATIONS.iter()) {
             let num = name
                 .strip_prefix("hm-")
                 .and_then(|r| r.split('-').next())
@@ -7740,7 +7738,11 @@ mod schema_version_tests {
         }
         // The IdP block: 0021/0022 are reserved names (never shipped a body).
         assert!(FORK_MIGRATIONS.contains(&"hm-0023-idp-accounts"));
-        assert!(!FORK_MIGRATIONS.iter().any(|n| n.starts_with("hm-0021") || n.starts_with("hm-0022")));
+        assert!(
+            !FORK_MIGRATIONS
+                .iter()
+                .any(|n| n.starts_with("hm-0021") || n.starts_with("hm-0022"))
+        );
     }
 
     #[test]

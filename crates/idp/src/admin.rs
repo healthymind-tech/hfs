@@ -107,9 +107,14 @@ impl IdpAdmin {
             .map(|r| r.spec.name.as_str().to_string())
             .unwrap_or_else(|| realm_id.to_string());
         self.rt.emit(
-            IdpEvent::account(&realm, crate::events::account_action::ADMIN_CHANGE, None, "0")
-                .with_actor("admin")
-                .with_detail(format!("{op}: {target}")),
+            IdpEvent::account(
+                &realm,
+                crate::events::account_action::ADMIN_CHANGE,
+                None,
+                "0",
+            )
+            .with_actor("admin")
+            .with_detail(format!("{op}: {target}")),
         );
     }
 
@@ -930,7 +935,10 @@ impl IdpAdmin {
         s: &SsoSession,
         now: DateTime<Utc>,
     ) -> Result<bool, IdpError> {
-        let done = self.store().revoke_session(realm_id, &s.id_hash, now).await?;
+        let done = self
+            .store()
+            .revoke_session(realm_id, &s.id_hash, now)
+            .await?;
         if done && let Some(rt) = self.runtime_of(realm_id) {
             crate::logout::session_end_effects(&rt, self.store().as_ref(), s).await;
         }
@@ -986,7 +994,9 @@ impl IdpAdmin {
             .store()
             .delete_credentials(realm_id, user_id, kind, None)
             .await?;
-        if n > 0 && let Some(rt) = self.runtime_of(realm_id) {
+        if n > 0
+            && let Some(rt) = self.runtime_of(realm_id)
+        {
             self.rt.emit(
                 crate::events::IdpEvent::account(
                     rt.spec.name.as_str(),

@@ -26,8 +26,8 @@ use serde::Deserialize;
 
 use crate::i18n::I18n;
 use crate::pages::{
-    AppRow, Banner, CSRF_COOKIE, Page, Pages, Peer, Shell, binding_of, check_credentials, client_ip,
-    cookie_name, current_session, error_page, logout_ix, realm_or_404, redirect,
+    AppRow, Banner, CSRF_COOKIE, Page, Pages, Peer, Shell, binding_of, check_credentials,
+    client_ip, cookie_name, current_session, error_page, logout_ix, realm_or_404, redirect,
     render_account_login, session_cookie_name, set_cookie,
 };
 
@@ -193,7 +193,12 @@ pub(crate) async fn me(
     })
 }
 
-pub(crate) fn check(pages: &Pages, me: &Me, headers: &HeaderMap, token: &str) -> Result<(), Response> {
+pub(crate) fn check(
+    pages: &Pages,
+    me: &Me,
+    headers: &HeaderMap,
+    token: &str,
+) -> Result<(), Response> {
     let (_, new) = binding_of(pages, headers);
     if !new
         && crate::csrf::same_origin(headers, &pages.config.public_origin)
@@ -283,7 +288,10 @@ async fn render(pages: &Pages, me: &Me, headers: &HeaderMap, q: &AccountQuery) -
     let store = pages.store();
     let r = &me.realm;
     let notice = if let Some(d) = q.done.as_deref().filter(|d| DONE.contains(d)) {
-        Some(Banner::ok(i.t(&format!("idp-acc-done-{d}")), "idp-acc-notice"))
+        Some(Banner::ok(
+            i.t(&format!("idp-acc-done-{d}")),
+            "idp-acc-notice",
+        ))
     } else {
         q.error
             .as_deref()
@@ -321,7 +329,10 @@ async fn render(pages: &Pages, me: &Me, headers: &HeaderMap, q: &AccountQuery) -
             },
         })
         .collect();
-    let recovery_left = creds.iter().filter(|c| c.kind == mfa::KIND_RECOVERY).count();
+    let recovery_left = creds
+        .iter()
+        .filter(|c| c.kind == mfa::KIND_RECOVERY)
+        .count();
     let mut sessions: Vec<SessionRow> = store
         .list_sessions(&r.id, Some(&me.user.id))
         .await
@@ -406,7 +417,8 @@ async fn render(pages: &Pages, me: &Me, headers: &HeaderMap, q: &AccountQuery) -
         groups: roles.group_paths.into_iter().collect(),
         shell,
     };
-    let mut page = Page::new(t.render().unwrap_or_default(), nonce, Some(r)).cookies(me.cookies.clone());
+    let mut page =
+        Page::new(t.render().unwrap_or_default(), nonce, Some(r)).cookies(me.cookies.clone());
     if q.error.is_some() {
         page = page.status(StatusCode::BAD_REQUEST);
     }
@@ -415,11 +427,7 @@ async fn render(pages: &Pages, me: &Me, headers: &HeaderMap, q: &AccountQuery) -
 
 fn back(me: &Me, key: &str, ok: bool) -> Response {
     redirect(
-        &format!(
-            "{}?{}={key}",
-            me.home(),
-            if ok { "done" } else { "error" }
-        ),
+        &format!("{}?{}={key}", me.home(), if ok { "done" } else { "error" }),
         me.cookies.clone(),
     )
 }
@@ -478,7 +486,12 @@ async fn profile_submit(
         }
         u.email_verified = false;
     }
-    if pages.store().put_user(&me.realm.id, u.clone()).await.is_err() {
+    if pages
+        .store()
+        .put_user(&me.realm.id, u.clone())
+        .await
+        .is_err()
+    {
         return error_page(
             &headers,
             Some(&me.realm),
@@ -497,7 +510,11 @@ async fn profile_submit(
         )
         .with_ip(Some(ip.clone()))
         .with_actor("user")
-        .with_detail(if changed_email { "e-mail changed" } else { "names" }),
+        .with_detail(if changed_email {
+            "e-mail changed"
+        } else {
+            "names"
+        }),
     );
     if changed_email && u.email.is_some() && me.realm.spec.account.verify_email {
         crate::email_flows::send_verification_for(&pages, &me.realm, &u, me.i18n, &ip).await;
@@ -518,7 +535,13 @@ pub(crate) struct PasswordForm {
 }
 
 /// Re-checks the current password (with lockout); `Err` = the redirect.
-async fn reauth(pages: &Pages, me: &Me, headers: &HeaderMap, ip: &str, pw: &str) -> Result<(), Response> {
+async fn reauth(
+    pages: &Pages,
+    me: &Me,
+    headers: &HeaderMap,
+    ip: &str,
+    pw: &str,
+) -> Result<(), Response> {
     match check_credentials(pages, &me.realm, ip, &me.user.username, pw, None, me.i18n).await {
         Ok((u, _)) if u.id == me.user.id => Ok(()),
         Ok(_) => Err(back(me, "bad-password", false)),
@@ -724,7 +747,13 @@ async fn totp_page(
     render_totp(&pages, &me, &headers, None, StatusCode::OK).await
 }
 
-async fn render_totp(pages: &Pages, me: &Me, headers: &HeaderMap, error: Option<Banner>, status: StatusCode) -> Response {
+async fn render_totp(
+    pages: &Pages,
+    me: &Me,
+    headers: &HeaderMap,
+    error: Option<Banner>,
+    status: StatusCode,
+) -> Response {
     let s = &me.realm.spec.security;
     if !(s.mfa_available() && s.otp.enabled) {
         return error_page(

@@ -20,11 +20,11 @@ use helios_idp::realm::ResourceServer;
 use helios_idp::runtime::{Audience, RealmRuntime};
 use helios_idp::scope::{self, Scope, ScopeContext};
 use helios_idp::store::{CodeTake, GrantRecord};
-use helios_idp::user::RealmUser;
 use helios_idp::token::{
     AccessTokenClaims, AccessTokenInput, HandleKind, IdTokenClaims, RefreshDecision, RefreshFamily,
     StandardClaims, at_hash, evaluate_refresh, handle_hash, mint_handle,
 };
+use helios_idp::user::RealmUser;
 use helios_idp::util::random_b64;
 use helios_idp::{OAuthError, OAuthErrorCode, pkce};
 use serde_json::{Value, json};

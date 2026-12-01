@@ -208,10 +208,7 @@ pub fn authorization_server_metadata(r: &RealmSpec, urls: &RealmUrls) -> Value {
         o.insert("frontchannel_logout_session_supported".into(), json!(true));
         o.insert("backchannel_logout_supported".into(), json!(true));
         o.insert("backchannel_logout_session_supported".into(), json!(true));
-        o.insert(
-            "acr_values_supported".into(),
-            json!(crate::mfa::ACR_VALUES),
-        );
+        o.insert("acr_values_supported".into(), json!(crate::mfa::ACR_VALUES));
     }
     if f.introspection {
         o.insert("introspection_endpoint".into(), json!(urls.introspection));

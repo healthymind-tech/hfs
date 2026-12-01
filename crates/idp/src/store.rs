@@ -345,11 +345,10 @@ pub trait IdpStore: Send + Sync + 'static {
         email: &str,
     ) -> Result<Option<RealmUser>, IdpError> {
         let want = email.trim().to_lowercase();
-        let mut hits = self
-            .list_users(realm_id)
-            .await?
-            .into_iter()
-            .filter(|u| u.email.as_deref().map(|e| e.trim().to_lowercase()) == Some(want.clone()));
+        let mut hits =
+            self.list_users(realm_id).await?.into_iter().filter(|u| {
+                u.email.as_deref().map(|e| e.trim().to_lowercase()) == Some(want.clone())
+            });
         let first = hits.next();
         Ok(if hits.next().is_some() { None } else { first })
     }

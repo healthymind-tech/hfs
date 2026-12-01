@@ -144,7 +144,10 @@ async fn userinfo(
         if wants_profile {
             StandardClaims::of(&u, &scopes).write_into(&mut out);
         }
-        let client_id = claims.get("client_id").and_then(Value::as_str).unwrap_or("");
+        let client_id = claims
+            .get("client_id")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let mapped = realm.mapped_claims(helios_idp::authz::Target::Userinfo, client_id, &u);
         helios_idp::authz::merge_into(&mut out, mapped);
     }

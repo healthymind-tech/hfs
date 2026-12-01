@@ -43,8 +43,8 @@ use crate::i18n::I18n;
 use crate::lockout::Attempt;
 use crate::pages::{
     ACCOUNT_IX, Banner, Page, Pages, Peer, Shell, Step, binding_of, client_ip, continue_signed_in,
-    cookie_name, current_session, deny, error_page, load_step, read_cookie, realm_or_404,
-    redirect, save_progress, set_cookie, signed_in_progress, start_session_with,
+    cookie_name, current_session, deny, error_page, load_step, read_cookie, realm_or_404, redirect,
+    save_progress, set_cookie, signed_in_progress, start_session_with,
 };
 
 const MFA_COOKIE: &str = "hmidp-mfa";
@@ -110,9 +110,11 @@ fn mfa_cookie(
     ix: &str,
 ) -> String {
     let exp = Utc::now().timestamp() + MFA_TTL_SECS;
-    let mac = pages
-        .csrf
-        .token(binding, "mfa-pending", &mac_input(realm_id, user_id, exp, mode, ix));
+    let mac = pages.csrf.token(
+        binding,
+        "mfa-pending",
+        &mac_input(realm_id, user_id, exp, mode, ix),
+    );
     let uid = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(user_id.as_bytes());
     set_cookie(
         &pages.config,
@@ -134,7 +136,12 @@ fn clear_mfa_cookie(pages: &Pages) -> String {
 }
 
 /// The pending second factor of this browser: (user id, mode).
-fn read_pending(pages: &Pages, headers: &HeaderMap, realm_id: &str, ix: &str) -> Option<(String, Mode)> {
+fn read_pending(
+    pages: &Pages,
+    headers: &HeaderMap,
+    realm_id: &str,
+    ix: &str,
+) -> Option<(String, Mode)> {
     let (binding, new) = binding_of(pages, headers);
     if new {
         return None;
@@ -185,13 +192,22 @@ pub(crate) async fn active_factors(
         .filter(|c| {
             (c.kind == mfa::KIND_TOTP && s.otp.enabled
                 || c.kind == mfa::KIND_WEBAUTHN && s.webauthn.enabled)
-                && !c.meta.get("pending").and_then(|v| v.as_bool()).unwrap_or(false)
+                && !c
+                    .meta
+                    .get("pending")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false)
         })
         .collect()
 }
 
 /// Whether MFA is (a) required by policy, (b) requested by the app.
-async fn mfa_wanted(pages: &Pages, realm: &RealmRuntime, then_client: Option<&str>, acr_values: &[String]) -> (bool, bool) {
+async fn mfa_wanted(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    then_client: Option<&str>,
+    acr_values: &[String],
+) -> (bool, bool) {
     let client_requires = match then_client {
         Some(cid) => pages
             .store()
@@ -237,11 +253,7 @@ pub(crate) async fn after_password(
             let cookie = mfa_cookie(pages, &binding, &realm.id, &user.id, Mode::Fresh, then.ix());
             let page = if has { "mfa" } else { "mfa/setup" };
             return redirect(
-                &format!(
-                    "/idp/{}/{page}?ix={}",
-                    realm.spec.name.as_str(),
-                    then.ix()
-                ),
+                &format!("/idp/{}/{page}?ix={}", realm.spec.name.as_str(), then.ix()),
                 vec![cookie],
             );
         }
@@ -291,7 +303,9 @@ pub(crate) async fn step_up(
         &step.pending.acr_values,
     )
     .await;
-    let has = !active_factors(pages, realm, &session.user_id).await.is_empty();
+    let has = !active_factors(pages, realm, &session.user_id)
+        .await
+        .is_empty();
     // A factor the user enrolled is asked at every sign-in; a session
     // started without it (before enrolment) is stepped up too.
     if !(required || requested || has) {
@@ -458,9 +472,17 @@ async fn load(
     })
 }
 
-fn check_csrf(pages: &Pages, ctx: &Ctx, headers: &HeaderMap, purpose: &str, token: &str) -> Result<(), Response> {
+fn check_csrf(
+    pages: &Pages,
+    ctx: &Ctx,
+    headers: &HeaderMap,
+    purpose: &str,
+    token: &str,
+) -> Result<(), Response> {
     if crate::csrf::same_origin(headers, &pages.config.public_origin)
-        && pages.csrf.verify(&ctx.binding, purpose, ctx.then.ix(), token)
+        && pages
+            .csrf
+            .verify(&ctx.binding, purpose, ctx.then.ix(), token)
     {
         Ok(())
     } else {
@@ -485,7 +507,12 @@ async fn render_challenge(
     error: Option<Banner>,
     status: StatusCode,
 ) -> Response {
-    let shell = Shell::new(ctx.i18n, headers, &ctx.realm.spec.display_name, &lang_suffix(ctx));
+    let shell = Shell::new(
+        ctx.i18n,
+        headers,
+        &ctx.realm.spec.display_name,
+        &lang_suffix(ctx),
+    );
     let nonce = shell.nonce.clone();
     let s = &ctx.realm.spec.security;
     let has_totp = s.otp.enabled
@@ -511,7 +538,9 @@ async fn render_challenge(
                 ctx.then.ix(),
             );
             cookies.push(cookie);
-            Some(crate::webauthn_pages::request_json(pages, &ctx.realm, &ch, &ids))
+            Some(crate::webauthn_pages::request_json(
+                pages, &ctx.realm, &ch, &ids,
+            ))
         }
     } else {
         None
@@ -558,7 +587,12 @@ fn open_seed(pages: &Pages, realm_id: &str, c: &Credential) -> Option<Vec<u8>> {
 
 /// Checks a TOTP or recovery code against the user's factors; `Some(method
 /// detail)` when accepted (a TOTP step or recovery code is used up).
-async fn verify_code(pages: &Pages, realm: &RealmRuntime, user: &RealmUser, code: &str) -> Option<&'static str> {
+async fn verify_code(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    user: &RealmUser,
+    code: &str,
+) -> Option<&'static str> {
     let code = code.trim();
     if code.is_empty() || code.len() > 64 {
         return None;
@@ -566,7 +600,12 @@ async fn verify_code(pages: &Pages, realm: &RealmRuntime, user: &RealmUser, code
     let store = pages.store();
     if mfa::looks_like_recovery(code) {
         return store
-            .consume_credential(&realm.id, &user.id, mfa::KIND_RECOVERY, &mfa::recovery_digest(code))
+            .consume_credential(
+                &realm.id,
+                &user.id,
+                mfa::KIND_RECOVERY,
+                &mfa::recovery_digest(code),
+            )
             .await
             .ok()
             .filter(|ok| *ok)
@@ -729,24 +768,39 @@ pub(crate) async fn challenge_submit(
         Some(method) => {
             pages.lockout.succeeded(&attempt).await;
             pages.runtime.emit(
-                IdpEvent::account(&realm_name, account_action::MFA_VERIFIED, Some(&ctx.user.id), "0")
-                    .with_ip(Some(ip.clone()))
-                    .with_client(ctx.then.client_id().map(String::from))
-                    .with_detail(method),
+                IdpEvent::account(
+                    &realm_name,
+                    account_action::MFA_VERIFIED,
+                    Some(&ctx.user.id),
+                    "0",
+                )
+                .with_ip(Some(ip.clone()))
+                .with_client(ctx.then.client_id().map(String::from))
+                .with_detail(method),
             );
             if method == "recovery-code" {
                 pages.runtime.emit(
-                    IdpEvent::account(&realm_name, account_action::RECOVERY_CODE_USED, Some(&ctx.user.id), "0")
-                        .with_ip(Some(ip.clone())),
+                    IdpEvent::account(
+                        &realm_name,
+                        account_action::RECOVERY_CODE_USED,
+                        Some(&ctx.user.id),
+                        "0",
+                    )
+                    .with_ip(Some(ip.clone())),
                 );
             }
             complete(&pages, ctx, &headers, &ip, method, None).await
         }
         None => {
             pages.runtime.emit(
-                IdpEvent::account(&realm_name, account_action::MFA_FAILED, Some(&ctx.user.id), "4")
-                    .with_ip(Some(ip.clone()))
-                    .with_client(ctx.then.client_id().map(String::from)),
+                IdpEvent::account(
+                    &realm_name,
+                    account_action::MFA_FAILED,
+                    Some(&ctx.user.id),
+                    "4",
+                )
+                .with_ip(Some(ip.clone()))
+                .with_client(ctx.then.client_id().map(String::from)),
             );
             let b = match pages
                 .lockout
@@ -785,7 +839,8 @@ pub(crate) async fn begin_totp(
         .await
         .map_err(|_| "store")?
     {
-        if c.kind == mfa::KIND_TOTP && c.meta.get("pending").and_then(|v| v.as_bool()) == Some(true) {
+        if c.kind == mfa::KIND_TOTP && c.meta.get("pending").and_then(|v| v.as_bool()) == Some(true)
+        {
             let _ = store
                 .delete_credentials(&realm.id, user_id, None, Some(&c.id))
                 .await;
@@ -827,7 +882,10 @@ pub(crate) async fn finish_totp(
         .ok()?
         .into_iter()
         .rev()
-        .find(|c| c.kind == mfa::KIND_TOTP && c.meta.get("pending").and_then(|v| v.as_bool()) == Some(true))?;
+        .find(|c| {
+            c.kind == mfa::KIND_TOTP
+                && c.meta.get("pending").and_then(|v| v.as_bool()) == Some(true)
+        })?;
     let seed = open_seed(pages, &realm.id, &pending)?;
     let now = Utc::now();
     let step = mfa::verify_totp(&seed, code, now.timestamp(), &realm.spec.security.otp, None)?;
@@ -844,7 +902,11 @@ pub(crate) async fn finish_totp(
 }
 
 /// Replaces the user's recovery codes; returns the new plaintext codes.
-pub(crate) async fn new_recovery_codes(pages: &Pages, realm: &RealmRuntime, user_id: &str) -> Vec<String> {
+pub(crate) async fn new_recovery_codes(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    user_id: &str,
+) -> Vec<String> {
     let store = pages.store();
     let _ = store
         .delete_credentials(&realm.id, user_id, Some(mfa::KIND_RECOVERY), None)
@@ -871,7 +933,11 @@ pub(crate) async fn new_recovery_codes(pages: &Pages, realm: &RealmRuntime, user
 }
 
 /// Enrolment page data: QR SVG, grouped secret, otpauth URI.
-pub(crate) fn totp_display(realm: &RealmRuntime, user: &RealmUser, seed: &[u8]) -> (String, String, String) {
+pub(crate) fn totp_display(
+    realm: &RealmRuntime,
+    user: &RealmUser,
+    seed: &[u8],
+) -> (String, String, String) {
     let issuer = realm.spec.display_name.clone();
     let account = user.email.clone().unwrap_or_else(|| user.username.clone());
     let uri = mfa::otpauth_uri(&issuer, &account, seed, &realm.spec.security.otp);
@@ -919,7 +985,12 @@ async fn render_setup(
         }
     };
     let (qr, secret, uri) = totp_display(&ctx.realm, &ctx.user, &seed);
-    let shell = Shell::new(ctx.i18n, headers, &ctx.realm.spec.display_name, &lang_suffix(ctx));
+    let shell = Shell::new(
+        ctx.i18n,
+        headers,
+        &ctx.realm.spec.display_name,
+        &lang_suffix(ctx),
+    );
     let nonce = shell.nonce.clone();
     let t = MfaSetupTemplate {
         lede: ctx.i18n.t("idp-mfa-setup-lede"),
@@ -1017,7 +1088,12 @@ async fn render_webauthn_setup(
         "register",
         ctx.then.ix(),
     );
-    let shell = Shell::new(ctx.i18n, headers, &ctx.realm.spec.display_name, &lang_suffix(ctx));
+    let shell = Shell::new(
+        ctx.i18n,
+        headers,
+        &ctx.realm.spec.display_name,
+        &lang_suffix(ctx),
+    );
     let nonce = shell.nonce.clone();
     let t = crate::webauthn_pages::RegisterTemplate {
         lede: ctx.i18n.t("idp-wa-setup-lede"),
@@ -1062,30 +1138,54 @@ pub(crate) async fn webauthn_submit(
         );
         return render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED).await;
     }
-    let ok = match crate::webauthn_pages::take_challenge(&pages, &headers, &ctx.realm.id, "mfa", ctx.then.ix()) {
-        Some(ch) => crate::webauthn_pages::verify_assertion(&pages, &ctx.realm, &ctx.user, &ch, &form).await,
+    let ok = match crate::webauthn_pages::take_challenge(
+        &pages,
+        &headers,
+        &ctx.realm.id,
+        "mfa",
+        ctx.then.ix(),
+    ) {
+        Some(ch) => {
+            crate::webauthn_pages::verify_assertion(&pages, &ctx.realm, &ctx.user, &ch, &form).await
+        }
         None => false,
     };
     if ok {
         pages.lockout.succeeded(&attempt).await;
         pages.runtime.emit(
-            IdpEvent::account(&realm_name, account_action::MFA_VERIFIED, Some(&ctx.user.id), "0")
-                .with_ip(Some(ip.clone()))
-                .with_client(ctx.then.client_id().map(String::from))
-                .with_detail("webauthn"),
+            IdpEvent::account(
+                &realm_name,
+                account_action::MFA_VERIFIED,
+                Some(&ctx.user.id),
+                "0",
+            )
+            .with_ip(Some(ip.clone()))
+            .with_client(ctx.then.client_id().map(String::from))
+            .with_detail("webauthn"),
         );
         let mut r = complete(&pages, ctx, &headers, &ip, "webauthn", None).await;
-        if let Ok(v) = axum::http::HeaderValue::from_str(&crate::webauthn_pages::clear_challenge(&pages)) {
+        if let Ok(v) =
+            axum::http::HeaderValue::from_str(&crate::webauthn_pages::clear_challenge(&pages))
+        {
             r.headers_mut().append(axum::http::header::SET_COOKIE, v);
         }
         return r;
     }
     pages.runtime.emit(
-        IdpEvent::account(&realm_name, account_action::MFA_FAILED, Some(&ctx.user.id), "4")
-            .with_ip(Some(ip.clone()))
-            .with_detail("webauthn"),
+        IdpEvent::account(
+            &realm_name,
+            account_action::MFA_FAILED,
+            Some(&ctx.user.id),
+            "4",
+        )
+        .with_ip(Some(ip.clone()))
+        .with_detail("webauthn"),
     );
-    let b = match pages.lockout.failed(&attempt, &ctx.realm.spec.security).await {
+    let b = match pages
+        .lockout
+        .failed(&attempt, &ctx.realm.spec.security)
+        .await
+    {
         Some(until) => {
             let minutes = ((until - Utc::now().timestamp()).max(60) + 59) / 60;
             Banner::danger(
@@ -1114,8 +1214,16 @@ pub(crate) async fn webauthn_setup_submit(
         return r;
     }
     let ip = client_ip(&pages.config, &headers, peer.0);
-    let res = match crate::webauthn_pages::take_challenge(&pages, &headers, &ctx.realm.id, "register", ctx.then.ix()) {
-        Some(ch) => crate::webauthn_pages::register(&pages, &ctx.realm, &ctx.user, &ch, &form).await,
+    let res = match crate::webauthn_pages::take_challenge(
+        &pages,
+        &headers,
+        &ctx.realm.id,
+        "register",
+        ctx.then.ix(),
+    ) {
+        Some(ch) => {
+            crate::webauthn_pages::register(&pages, &ctx.realm, &ctx.user, &ch, &form).await
+        }
         None => Err("no challenge".into()),
     };
     match res {
@@ -1147,10 +1255,7 @@ pub(crate) fn routes() -> Router<Pages> {
             "/idp/{realm}/mfa",
             get(challenge_page).post(challenge_submit),
         )
-        .route(
-            "/idp/{realm}/mfa/setup",
-            get(setup_page).post(setup_submit),
-        )
+        .route("/idp/{realm}/mfa/setup", get(setup_page).post(setup_submit))
         .route("/idp/{realm}/mfa/continue", get(continue_page))
 }
 

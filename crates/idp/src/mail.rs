@@ -98,7 +98,11 @@ impl ServerSmtp {
     /// Reads the variables through `get` (testable). `Ok(None)` when no
     /// host is set; `Err` on an inconsistent configuration.
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Option<Self>, String> {
-        let v = |k: &str| get(k).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        let v = |k: &str| {
+            get(k)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
         let Some(host) = v("HFS_IDP_SMTP_HOST") else {
             return Ok(None);
         };
@@ -106,7 +110,11 @@ impl ServerSmtp {
             None | Some("starttls") => SmtpEncryption::Starttls,
             Some("tls") => SmtpEncryption::Tls,
             Some("none") => SmtpEncryption::None,
-            Some(o) => return Err(format!("HFS_IDP_SMTP_ENCRYPTION={o:?}: starttls, tls or none")),
+            Some(o) => {
+                return Err(format!(
+                    "HFS_IDP_SMTP_ENCRYPTION={o:?}: starttls, tls or none"
+                ));
+            }
         };
         let port = match v("HFS_IDP_SMTP_PORT") {
             Some(p) => p
@@ -231,7 +239,15 @@ mod tests {
     #[test]
     fn addresses_and_messages() {
         assert!(looks_like_address("a@b.org"));
-        for bad in ["", "a", "a@b", "a@.b", "a b@c.org", "<a@b.org>", "a@b.org,c@d.org"] {
+        for bad in [
+            "",
+            "a",
+            "a@b",
+            "a@.b",
+            "a b@c.org",
+            "<a@b.org>",
+            "a@b.org,c@d.org",
+        ] {
             assert!(!looks_like_address(bad), "{bad}");
         }
         let e = action_email(

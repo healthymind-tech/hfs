@@ -327,7 +327,8 @@ pub mod soft {
     impl SoftKey {
         pub fn new() -> Self {
             let rng = SystemRandom::new();
-            let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).unwrap();
+            let pkcs8 =
+                EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).unwrap();
             let pair =
                 EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
                     .unwrap();
@@ -437,10 +438,14 @@ mod tests {
         assert_eq!(reg.credential_id, b64u().encode(&k.credential_id));
         assert!(matches!(reg.key, StoredKey::EC2 { .. }));
         // Stored as JSON and back.
-        let stored: StoredKey = serde_json::from_str(&serde_json::to_string(&reg.key).unwrap()).unwrap();
+        let stored: StoredKey =
+            serde_json::from_str(&serde_json::to_string(&reg.key).unwrap()).unwrap();
         let ch2 = new_challenge();
         let (_, cd, ad, sig) = k.assert("idp.example.org", "https://idp.example.org", &ch2);
-        assert_eq!(verify_assertion(&rp(), &ch2, &stored, 0, &cd, &ad, &sig).unwrap(), 1);
+        assert_eq!(
+            verify_assertion(&rp(), &ch2, &stored, 0, &cd, &ad, &sig).unwrap(),
+            1
+        );
         // Replayed assertion: counter does not grow.
         assert!(verify_assertion(&rp(), &ch2, &stored, 1, &cd, &ad, &sig).is_err());
         // Wrong challenge, origin, RP.
@@ -453,7 +458,10 @@ mod tests {
         let mut other = rp();
         other.id = "example.org";
         assert!(verify_assertion(&other, &ch3, &stored, 1, &cd, &ad, &sig).is_err());
-        assert_eq!(verify_assertion(&rp(), &ch3, &stored, 1, &cd, &ad, &sig).unwrap(), 2);
+        assert_eq!(
+            verify_assertion(&rp(), &ch3, &stored, 1, &cd, &ad, &sig).unwrap(),
+            2
+        );
         // Another key's signature fails.
         let mut k2 = SoftKey::new();
         let ch4 = new_challenge();

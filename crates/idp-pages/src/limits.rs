@@ -193,7 +193,10 @@ fn classify(method: &Method, path: &str) -> Option<(String, Class)> {
         (&Method::POST, t)
             if t.starts_with("mfa")
                 || t.starts_with("account/")
-                || matches!(t, "password" | "forgot" | "reset" | "verify-email" | "signup") =>
+                || matches!(
+                    t,
+                    "password" | "forgot" | "reset" | "verify-email" | "signup"
+                ) =>
         {
             Class::Interactive
         }

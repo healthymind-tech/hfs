@@ -60,7 +60,12 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
         store
             .put_credential(
                 realm_id,
-                cred(&format!("c-rc{i}"), "pc-u1", "recovery-code", &format!("d{i}")),
+                cred(
+                    &format!("c-rc{i}"),
+                    "pc-u1",
+                    "recovery-code",
+                    &format!("d{i}"),
+                ),
             )
             .await
             .unwrap();
@@ -79,17 +84,63 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
     let list = store.list_credentials(realm_id, "pc-u1").await.unwrap();
     assert_eq!(list.len(), 4);
     assert!(list.iter().all(|c| c.kind != "password"));
-    assert!(store.list_credentials(realm_id, "pc-u2").await.unwrap().is_empty());
+    assert!(
+        store
+            .list_credentials(realm_id, "pc-u2")
+            .await
+            .unwrap()
+            .is_empty()
+    );
     // TOTP step CAS.
-    assert!(store.advance_credential_step(realm_id, "c-totp", 100, now).await.unwrap());
-    assert!(!store.advance_credential_step(realm_id, "c-totp", 100, now).await.unwrap());
-    assert!(!store.advance_credential_step(realm_id, "c-totp", 99, now).await.unwrap());
-    assert!(store.advance_credential_step(realm_id, "c-totp", 101, now).await.unwrap());
-    assert!(!store.advance_credential_step("other", "c-totp", 500, now).await.unwrap());
+    assert!(
+        store
+            .advance_credential_step(realm_id, "c-totp", 100, now)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .advance_credential_step(realm_id, "c-totp", 100, now)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .advance_credential_step(realm_id, "c-totp", 99, now)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .advance_credential_step(realm_id, "c-totp", 101, now)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .advance_credential_step("other", "c-totp", 500, now)
+            .await
+            .unwrap()
+    );
     // Recovery code consumed once.
-    assert!(store.consume_credential(realm_id, "pc-u1", "recovery-code", "d1").await.unwrap());
-    assert!(!store.consume_credential(realm_id, "pc-u1", "recovery-code", "d1").await.unwrap());
-    assert!(!store.consume_credential(realm_id, "pc-u2", "recovery-code", "d0").await.unwrap());
+    assert!(
+        store
+            .consume_credential(realm_id, "pc-u1", "recovery-code", "d1")
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .consume_credential(realm_id, "pc-u1", "recovery-code", "d1")
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .consume_credential(realm_id, "pc-u2", "recovery-code", "d0")
+            .await
+            .unwrap()
+    );
     store
         .update_credential_meta(realm_id, "c-totp", json!({"lastStep": 101, "n": 1}), now)
         .await
@@ -116,10 +167,19 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
         2
     );
     assert_eq!(
-        store.delete_credentials(realm_id, "pc-u1", None, None).await.unwrap(),
+        store
+            .delete_credentials(realm_id, "pc-u1", None, None)
+            .await
+            .unwrap(),
         1
     );
-    assert!(store.get_password_hash(realm_id, "pc-u1").await.unwrap().is_some());
+    assert!(
+        store
+            .get_password_hash(realm_id, "pc-u1")
+            .await
+            .unwrap()
+            .is_some()
+    );
 
     // Action tokens: rate limit, latest wins, single use, expiry, kind.
     let tok = |h: &str, uid: &str, kind: &str, at: chrono::DateTime<Utc>| ActionToken {
@@ -131,17 +191,81 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
         created_at: at,
         expires_at: at + Duration::minutes(30),
     };
-    assert!(store.issue_action_token(tok("t1", "pc-u1", "reset-password", now - Duration::minutes(5)), 60).await.unwrap());
-    assert!(!store.issue_action_token(tok("t2", "pc-u1", "reset-password", now - Duration::minutes(5) + Duration::seconds(30)), 60).await.unwrap(), "rate limited");
-    assert!(store.issue_action_token(tok("t3", "pc-u1", "reset-password", now), 60).await.unwrap());
-    assert!(store.issue_action_token(tok("t4", "pc-u1", "verify-email", now), 60).await.unwrap());
-    assert!(store.take_action_token(realm_id, "t1", "reset-password", now).await.unwrap().is_none(), "superseded");
-    assert!(store.take_action_token(realm_id, "t3", "verify-email", now).await.unwrap().is_none(), "wrong kind");
-    let got = store.take_action_token(realm_id, "t3", "reset-password", now).await.unwrap().unwrap();
+    assert!(
+        store
+            .issue_action_token(
+                tok("t1", "pc-u1", "reset-password", now - Duration::minutes(5)),
+                60
+            )
+            .await
+            .unwrap()
+    );
+    assert!(
+        !store
+            .issue_action_token(
+                tok(
+                    "t2",
+                    "pc-u1",
+                    "reset-password",
+                    now - Duration::minutes(5) + Duration::seconds(30)
+                ),
+                60
+            )
+            .await
+            .unwrap(),
+        "rate limited"
+    );
+    assert!(
+        store
+            .issue_action_token(tok("t3", "pc-u1", "reset-password", now), 60)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .issue_action_token(tok("t4", "pc-u1", "verify-email", now), 60)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .take_action_token(realm_id, "t1", "reset-password", now)
+            .await
+            .unwrap()
+            .is_none(),
+        "superseded"
+    );
+    assert!(
+        store
+            .take_action_token(realm_id, "t3", "verify-email", now)
+            .await
+            .unwrap()
+            .is_none(),
+        "wrong kind"
+    );
+    let got = store
+        .take_action_token(realm_id, "t3", "reset-password", now)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(got.user_id, "pc-u1");
     assert_eq!(got.payload["email"], "a@b.org");
-    assert!(store.take_action_token(realm_id, "t3", "reset-password", now).await.unwrap().is_none(), "single use");
-    assert!(store.take_action_token(realm_id, "t4", "verify-email", now + Duration::hours(1)).await.unwrap().is_none(), "expired");
+    assert!(
+        store
+            .take_action_token(realm_id, "t3", "reset-password", now)
+            .await
+            .unwrap()
+            .is_none(),
+        "single use"
+    );
+    assert!(
+        store
+            .take_action_token(realm_id, "t4", "verify-email", now + Duration::hours(1))
+            .await
+            .unwrap()
+            .is_none(),
+        "expired"
+    );
 
     // Logout outbox.
     let d = |id: &str, at: chrono::DateTime<Utc>| LogoutDelivery {
@@ -157,21 +281,51 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
         delivered_at: None,
         status: "pending".into(),
     };
-    store.enqueue_logout(d("l1", now - Duration::seconds(10))).await.unwrap();
-    store.enqueue_logout(d("l2", now + Duration::seconds(60))).await.unwrap();
-    let due = store.due_logouts(now, 10).await.unwrap();
-    assert_eq!(due.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["l1"]);
     store
-        .finish_logout("l1", false, Some(now + Duration::seconds(5)), Some("503".into()), now)
+        .enqueue_logout(d("l1", now - Duration::seconds(10)))
+        .await
+        .unwrap();
+    store
+        .enqueue_logout(d("l2", now + Duration::seconds(60)))
+        .await
+        .unwrap();
+    let due = store.due_logouts(now, 10).await.unwrap();
+    assert_eq!(
+        due.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(),
+        ["l1"]
+    );
+    store
+        .finish_logout(
+            "l1",
+            false,
+            Some(now + Duration::seconds(5)),
+            Some("503".into()),
+            now,
+        )
         .await
         .unwrap();
     assert!(store.due_logouts(now, 10).await.unwrap().is_empty());
-    let due = store.due_logouts(now + Duration::seconds(120), 10).await.unwrap();
+    let due = store
+        .due_logouts(now + Duration::seconds(120), 10)
+        .await
+        .unwrap();
     assert_eq!(due.len(), 2);
     assert_eq!(due.iter().find(|x| x.id == "l1").unwrap().attempts, 1);
-    store.finish_logout("l1", true, None, None, now).await.unwrap();
-    store.finish_logout("l2", false, None, Some("gave up".into()), now).await.unwrap();
-    assert!(store.due_logouts(now + Duration::days(1), 10).await.unwrap().is_empty());
+    store
+        .finish_logout("l1", true, None, None, now)
+        .await
+        .unwrap();
+    store
+        .finish_logout("l2", false, None, Some("gave up".into()), now)
+        .await
+        .unwrap();
+    assert!(
+        store
+            .due_logouts(now + Duration::days(1), 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let all = store.list_logouts(realm_id, 10).await.unwrap();
     let st = |id: &str| all.iter().find(|x| x.id == id).unwrap().status.clone();
     assert_eq!(st("l1"), "delivered");
@@ -198,10 +352,18 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
     up.amr = vec!["pwd".into(), "otp".into(), "mfa".into()];
     up.acr = Some("2".into());
     store.put_session(up.clone()).await.unwrap();
-    let back = store.get_session(realm_id, "pc-sess").await.unwrap().unwrap();
+    let back = store
+        .get_session(realm_id, "pc-sess")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(back.ip.as_deref(), Some("198.51.100.4"));
     assert_eq!(back.user_agent.as_deref(), Some("Mozilla/5.0"));
-    assert_eq!(back.acr.as_deref(), Some("2"), "step-up updates the session");
+    assert_eq!(
+        back.acr.as_deref(),
+        Some("2"),
+        "step-up updates the session"
+    );
     for (gid, sess) in [("pc-g1", Some("pc-sess")), ("pc-g2", None)] {
         store
             .put_grant(GrantRecord {
@@ -233,20 +395,48 @@ pub async fn p1_contract(store: &dyn IdpStore, realm_id: &str) {
         )
         .await
         .unwrap();
-    assert_eq!(g.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["pc-g1"]);
+    assert_eq!(
+        g.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(),
+        ["pc-g1"]
+    );
 
     // Deleting a user removes its credentials and tokens.
     store
         .put_credential(realm_id, cred("c-z", "pc-u2", "totp", "s"))
         .await
         .unwrap();
-    assert!(store.issue_action_token(tok("t9", "pc-u2", "reset-password", now), 60).await.unwrap());
+    assert!(
+        store
+            .issue_action_token(tok("t9", "pc-u2", "reset-password", now), 60)
+            .await
+            .unwrap()
+    );
     assert!(store.delete_user(realm_id, "pc-u2").await.unwrap());
-    assert!(store.take_action_token(realm_id, "t9", "reset-password", now).await.unwrap().is_none());
+    assert!(
+        store
+            .take_action_token(realm_id, "t9", "reset-password", now)
+            .await
+            .unwrap()
+            .is_none()
+    );
     // Purge removes expired tokens.
-    assert!(store.issue_action_token(tok("t10", "pc-u1", "verify-email", now - Duration::hours(2)), 60).await.unwrap());
+    assert!(
+        store
+            .issue_action_token(
+                tok("t10", "pc-u1", "verify-email", now - Duration::hours(2)),
+                60
+            )
+            .await
+            .unwrap()
+    );
     store.purge_expired(now).await.unwrap();
-    assert!(store.take_action_token(realm_id, "t10", "verify-email", now - Duration::hours(2)).await.unwrap().is_none());
+    assert!(
+        store
+            .take_action_token(realm_id, "t10", "verify-email", now - Duration::hours(2))
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[cfg(test)]

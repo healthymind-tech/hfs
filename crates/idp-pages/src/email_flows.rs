@@ -181,7 +181,13 @@ async fn ctx(
     })
 }
 
-fn check(pages: &Pages, c: &Ctx, headers: &HeaderMap, purpose: &str, token: &str) -> Result<(), Response> {
+fn check(
+    pages: &Pages,
+    c: &Ctx,
+    headers: &HeaderMap,
+    purpose: &str,
+    token: &str,
+) -> Result<(), Response> {
     let (_, new) = binding_of(pages, headers);
     if !new
         && crate::csrf::same_origin(headers, &pages.config.public_origin)
@@ -259,7 +265,11 @@ async fn issue_and_send(
     let Some(mail) = pages.mail.clone() else {
         return false;
     };
-    let Some(to) = user.email.clone().filter(|e| helios_idp::mail::looks_like_address(e)) else {
+    let Some(to) = user
+        .email
+        .clone()
+        .filter(|e| helios_idp::mail::looks_like_address(e))
+    else {
         return false;
     };
     let Some(target) = crate::smtp::target_for(&pages.runtime, realm, mail.server.as_ref()) else {
@@ -290,7 +300,11 @@ async fn issue_and_send(
             return false;
         }
     }
-    let page = if kind == KIND_RESET { "reset" } else { "verify-email" };
+    let page = if kind == KIND_RESET {
+        "reset"
+    } else {
+        "verify-email"
+    };
     let mut link = url::Url::parse(&format!("{}/{page}", realm.issuer())).expect("issuer is a URL");
     link.query_pairs_mut().append_pair("token", &token);
     if ix != ACCOUNT_IX {
@@ -337,9 +351,9 @@ async fn issue_and_send(
     let ip = ip.to_string();
     tokio::spawn(async move {
         match mail.mailer.send(&target, email).await {
-            Ok(()) => rt.emit(
-                IdpEvent::account(&realm_n, action, Some(&uid), "0").with_ip(Some(ip)),
-            ),
+            Ok(()) => {
+                rt.emit(IdpEvent::account(&realm_n, action, Some(&uid), "0").with_ip(Some(ip)))
+            }
             Err(e) => {
                 tracing::warn!(realm = %realm_n, error = %e, "idp: account e-mail not sent");
                 rt.emit(
@@ -506,7 +520,14 @@ pub(crate) struct ResetForm {
     confirm: String,
 }
 
-fn render_reset(pages: &Pages, c: &Ctx, headers: &HeaderMap, token: &str, error: Option<Banner>, status: StatusCode) -> Response {
+fn render_reset(
+    pages: &Pages,
+    c: &Ctx,
+    headers: &HeaderMap,
+    token: &str,
+    error: Option<Banner>,
+    status: StatusCode,
+) -> Response {
     let min = c.realm.spec.security.password_min_length.max(8);
     let shell = c.shell(headers);
     let nonce = shell.nonce.clone();
@@ -527,7 +548,9 @@ fn render_reset(pages: &Pages, c: &Ctx, headers: &HeaderMap, token: &str, error:
 }
 
 fn valid_token_shape(t: &str) -> bool {
-    t.len() == 43 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    t.len() == 43
+        && t.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 async fn reset_page(
@@ -581,7 +604,16 @@ async fn reset_submit(
     if !valid_token_shape(&f.token) {
         return link_invalid(&c, &headers);
     }
-    let again = |b: Banner| render_reset(&pages, &c, &headers, &f.token, Some(b), StatusCode::BAD_REQUEST);
+    let again = |b: Banner| {
+        render_reset(
+            &pages,
+            &c,
+            &headers,
+            &f.token,
+            Some(b),
+            StatusCode::BAD_REQUEST,
+        )
+    };
     if f.new_password != f.confirm {
         return again(Banner::danger(c.i18n.t("idp-pw-mismatch"), "idp-error"));
     }
@@ -650,7 +682,12 @@ async fn reset_submit(
     let ip = client_ip(&pages.config, &headers, peer.0);
     pages
         .lockout
-        .succeeded(&Attempt::new(&c.realm.id, Some(&user.id), &user.username, &ip))
+        .succeeded(&Attempt::new(
+            &c.realm.id,
+            Some(&user.id),
+            &user.username,
+            &ip,
+        ))
         .await;
     pages.runtime.emit(
         IdpEvent::account(
@@ -729,7 +766,12 @@ async fn verify_submit(
     }
     let store = pages.store();
     let Some(tok) = store
-        .take_action_token(&c.realm.id, &sha256_b64(f.token.as_bytes()), KIND_VERIFY, Utc::now())
+        .take_action_token(
+            &c.realm.id,
+            &sha256_b64(f.token.as_bytes()),
+            KIND_VERIFY,
+            Utc::now(),
+        )
         .await
         .ok()
         .flatten()
@@ -808,14 +850,23 @@ pub(crate) struct RegisterForm {
     confirm: String,
 }
 
-fn render_register(pages: &Pages, c: &Ctx, headers: &HeaderMap, f: &RegisterForm, error: Option<Banner>, status: StatusCode) -> Response {
+fn render_register(
+    pages: &Pages,
+    c: &Ctx,
+    headers: &HeaderMap,
+    f: &RegisterForm,
+    error: Option<Banner>,
+    status: StatusCode,
+) -> Response {
     let min = c.realm.spec.security.password_min_length.max(8);
     let shell = c.shell(headers);
     let nonce = shell.nonce.clone();
     let t = RegisterTemplate {
-        lede: c
-            .i18n
-            .t_arg("idp-register-lede", "realm", c.realm.spec.display_name.clone()),
+        lede: c.i18n.t_arg(
+            "idp-register-lede",
+            "realm",
+            c.realm.spec.display_name.clone(),
+        ),
         action: format!("/idp/{}/signup", c.realm.spec.name.as_str()),
         ix: c.ix.clone(),
         csrf: c.token(pages, "register"),
@@ -851,7 +902,14 @@ async fn register_page(
     if !c.realm.spec.account.registration {
         return not_enabled(&c, &headers);
     }
-    render_register(&pages, &c, &headers, &RegisterForm::default(), None, StatusCode::OK)
+    render_register(
+        &pages,
+        &c,
+        &headers,
+        &RegisterForm::default(),
+        None,
+        StatusCode::OK,
+    )
 }
 
 async fn register_submit(
@@ -887,7 +945,9 @@ async fn register_submit(
     if username.is_empty()
         || username.len() > 128
         || username.contains('@') && username != email
-        || username.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+        || username
+            .chars()
+            .any(|ch| ch.is_control() || ch.is_whitespace())
     {
         return bad("idp-register-bad-username");
     }
@@ -897,7 +957,13 @@ async fn register_submit(
     if f.password != f.confirm {
         return bad("idp-pw-mismatch");
     }
-    if helios_idp::password::check_policy(c.realm.spec.security.password_min_length, username, &f.password).is_err() {
+    if helios_idp::password::check_policy(
+        c.realm.spec.security.password_min_length,
+        username,
+        &f.password,
+    )
+    .is_err()
+    {
         return render_register(
             &pages,
             &c,
@@ -990,7 +1056,8 @@ async fn register_submit(
             Err(_) => Then::Account(c.realm.clone()),
         }
     };
-    let mut r = crate::mfa_pages::after_password(&pages, &c.realm, &headers, &ip, c.i18n, then, user).await;
+    let mut r =
+        crate::mfa_pages::after_password(&pages, &c.realm, &headers, &ip, c.i18n, then, user).await;
     for ck in &c.cookies {
         if let Ok(v) = axum::http::HeaderValue::from_str(ck) {
             r.headers_mut().append(axum::http::header::SET_COOKIE, v);

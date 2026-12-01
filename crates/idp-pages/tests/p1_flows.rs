@@ -97,17 +97,18 @@ async fn env_with(edit: impl FnOnce(&mut RealmSpec)) -> Env {
     }))
     .unwrap();
     admin.create_client(&realm.id, strict).await.unwrap();
-    let user = |id: &str, name: &str, email: Option<&str>, verified: bool, extra: Value| -> RealmUser {
-        let mut v = json!({
-            "id": id, "username": name, "kind": "staff", "displayName": name,
-            "email": email, "emailVerified": verified, "links": [],
-            "externalSubject": null, "disabled": false
-        });
-        for (k, x) in extra.as_object().unwrap() {
-            v[k] = x.clone();
-        }
-        serde_json::from_value(v).unwrap()
-    };
+    let user =
+        |id: &str, name: &str, email: Option<&str>, verified: bool, extra: Value| -> RealmUser {
+            let mut v = json!({
+                "id": id, "username": name, "kind": "staff", "displayName": name,
+                "email": email, "emailVerified": verified, "links": [],
+                "externalSubject": null, "disabled": false
+            });
+            for (k, x) in extra.as_object().unwrap() {
+                v[k] = x.clone();
+            }
+            serde_json::from_value(v).unwrap()
+        };
     for (u, pw) in [
         (
             user(
@@ -264,7 +265,10 @@ fn authorize_url(client: &str, scope: &str, extra: &[(&str, &str)]) -> String {
 
 async fn start(e: &Env, b: &mut Browser, client: &str, extra: &[(&str, &str)]) -> String {
     let r = b
-        .get(&e.server, &authorize_url(client, "openid profile email offline_access", extra))
+        .get(
+            &e.server,
+            &authorize_url(client, "openid profile email offline_access", extra),
+        )
         .await;
     assert_eq!(r.status_code(), StatusCode::SEE_OTHER, "{}", r.text());
     local(&location(&r))
@@ -321,7 +325,11 @@ fn claims(jwt: &str) -> Value {
 
 fn code_of(r: &TestResponse) -> String {
     let cb = location(r);
-    assert!(cb.starts_with(CB), "expected the app callback, got {cb:?}: {}", r.text());
+    assert!(
+        cb.starts_with(CB),
+        "expected the app callback, got {cb:?}: {}",
+        r.text()
+    );
     query_of(&cb)["code"].clone()
 }
 
@@ -452,7 +460,10 @@ async fn totp_enrolment_challenge_replay_recovery_and_lockout() {
     let lp = start(&e, &mut b2, "rp", &[]).await;
     let r = login(&e, &mut b2, &lp, "alice", "alice-password-1").await;
     let mfa_path = location(&r);
-    assert!(mfa_path.starts_with("/idp/clinic/mfa?ix=hmix_"), "{mfa_path}");
+    assert!(
+        mfa_path.starts_with("/idp/clinic/mfa?ix=hmix_"),
+        "{mfa_path}"
+    );
     // The code used at enrolment is spent (replay inside the window).
     let r = mfa_submit(&e, &mut b2, &mfa_path, &totp(&seed, 0)).await;
     assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED);
@@ -492,20 +503,36 @@ async fn totp_enrolment_challenge_replay_recovery_and_lockout() {
     let r = login(&e, &mut b4, &lp, "alice", "alice-password-1").await;
     let mfa_path = location(&r);
     let r = mfa_submit(&e, &mut b4, &mfa_path, &codes[0]).await;
-    assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED, "recovery code reused");
+    assert_eq!(
+        r.status_code(),
+        StatusCode::UNAUTHORIZED,
+        "recovery code reused"
+    );
     // Wrong codes count toward the lockout (threshold 3: one failure above).
     mfa_submit(&e, &mut b4, &mfa_path, "000000").await;
     let r = mfa_submit(&e, &mut b4, &mfa_path, "111111").await;
-    assert!(r.text().contains("Too many failed attempts"), "{}", r.text());
+    assert!(
+        r.text().contains("Too many failed attempts"),
+        "{}",
+        r.text()
+    );
     let r = mfa_submit(&e, &mut b4, &mfa_path, &totp(&seed, 1)).await;
-    assert!(r.text().contains("Too many failed attempts"), "locked even with a valid code");
+    assert!(
+        r.text().contains("Too many failed attempts"),
+        "locked even with a valid code"
+    );
 
     let ev = e.events.take();
     let has = |a: &str| {
         ev.iter()
             .any(|x| matches!(x, IdpEvent::Account { action, .. } if action == a))
     };
-    for a in ["mfa-enrolled", "mfa-verified", "mfa-failed", "recovery-code-used"] {
+    for a in [
+        "mfa-enrolled",
+        "mfa-verified",
+        "mfa-failed",
+        "recovery-code-used",
+    ] {
         assert!(has(a), "{a} event");
     }
     assert!(ev.iter().any(|x| matches!(x, IdpEvent::LockedOut { .. })));
@@ -513,7 +540,13 @@ async fn totp_enrolment_challenge_replay_recovery_and_lockout() {
     // The admin resets the factors: the next sign-in is password-only again.
     let admin = IdpAdmin::new(e.rt.clone());
     assert!(admin.reset_mfa(&e.realm_id, "u-alice", None).await.unwrap() >= 9);
-    assert!(admin.list_credentials(&e.realm_id, "u-alice").await.unwrap().is_empty());
+    assert!(
+        admin
+            .list_credentials(&e.realm_id, "u-alice")
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -601,7 +634,11 @@ async fn acr_values_and_client_policy_step_up_an_existing_session() {
     let lp = start(&e, &mut b, "rp", &[("acr_values", "2")]).await;
     let r = b.get(&e.server, &lp).await;
     let mfa_path = location(&r);
-    assert!(mfa_path.starts_with("/idp/clinic/mfa?ix="), "{mfa_path}: {}", r.text());
+    assert!(
+        mfa_path.starts_with("/idp/clinic/mfa?ix="),
+        "{mfa_path}: {}",
+        r.text()
+    );
     let r = mfa_submit(&e, &mut b, &mfa_path, &totp(&seed, 1)).await;
     let t = token(&e, "rp", &code_of(&r)).await;
     assert_eq!(claims(t["id_token"].as_str().unwrap())["acr"], "2");
@@ -644,7 +681,10 @@ async fn roles_groups_and_attributes_in_tokens_and_userinfo() {
     let r = login(&e, &mut b, &lp, "alice", "alice-password-1").await;
     let t = token(&e, "rp", &code_of(&r)).await;
     let at = claims(t["access_token"].as_str().unwrap());
-    assert_eq!(at["realm_access"]["roles"], json!(["admin", "auditor", "nurse"]));
+    assert_eq!(
+        at["realm_access"]["roles"],
+        json!(["admin", "auditor", "nurse"])
+    );
     assert_eq!(
         at["resource_access"]["rp"]["roles"],
         json!(["editor", "viewer"])
@@ -652,7 +692,10 @@ async fn roles_groups_and_attributes_in_tokens_and_userinfo() {
     assert_eq!(at["groups"], json!(["staff", "ward-a"]));
     assert_eq!(at["department"], "icu");
     let id = claims(t["id_token"].as_str().unwrap());
-    assert_eq!(id["realm_access"]["roles"], json!(["admin", "auditor", "nurse"]));
+    assert_eq!(
+        id["realm_access"]["roles"],
+        json!(["admin", "auditor", "nurse"])
+    );
     assert!(id.get("department").is_none(), "idToken: false");
     let ui = e
         .server
@@ -699,7 +742,10 @@ async fn reset_post(
 }
 
 fn link_in(mail: &helios_idp::mail::Email, page: &str) -> String {
-    let i = mail.text.find(&format!("/idp/clinic/{page}?")).expect("link in the mail");
+    let i = mail
+        .text
+        .find(&format!("/idp/clinic/{page}?"))
+        .expect("link in the mail");
     let end = mail.text[i..].find('\n').unwrap();
     mail.text[i..i + end].to_string()
 }
@@ -733,8 +779,18 @@ async fn password_reset_by_mail_is_single_use_and_does_not_enumerate() {
         )
         .await
         .text();
-    let msg = |h: &str| h[h.find("id=\"idp-message\"").unwrap()..].split("</p>").next().unwrap().to_string();
-    assert_eq!(msg(&unknown), msg(&known), "same answer for unknown accounts");
+    let msg = |h: &str| {
+        h[h.find("id=\"idp-message\"").unwrap()..]
+            .split("</p>")
+            .next()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(
+        msg(&unknown),
+        msg(&known),
+        "same answer for unknown accounts"
+    );
     // A second request within a minute sends nothing.
     b.post(
         &e.server,
@@ -758,10 +814,26 @@ async fn password_reset_by_mail_is_single_use_and_does_not_enumerate() {
     // A password that breaks the rules keeps the link usable.
     let r = reset_post(&e, &mut other, &token_v, &ix2, &csrf2, "short").await;
     assert_eq!(r.status_code(), StatusCode::BAD_REQUEST);
-    let r = reset_post(&e, &mut other, &token_v, &ix2, &csrf2, "alice-new-password-9").await;
+    let r = reset_post(
+        &e,
+        &mut other,
+        &token_v,
+        &ix2,
+        &csrf2,
+        "alice-new-password-9",
+    )
+    .await;
     assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
     assert!(r.text().contains("Your password was changed"));
-    let again = reset_post(&e, &mut other, &token_v, &ix2, &csrf2, "alice-other-password-9").await;
+    let again = reset_post(
+        &e,
+        &mut other,
+        &token_v,
+        &ix2,
+        &csrf2,
+        "alice-other-password-9",
+    )
+    .await;
     assert_eq!(again.status_code(), StatusCode::BAD_REQUEST, "single use");
     assert!(again.text().contains("expired or was already used"));
     // Old password refused, new one works.
@@ -783,7 +855,10 @@ async fn unverified_email_blocks_sign_in_until_the_link_is_confirmed() {
     let r = login(&e, &mut b, &lp, "bob", "bob-password-123").await;
     assert_eq!(r.status_code(), StatusCode::OK);
     assert!(r.text().contains("b***@clinic.test"), "{}", r.text());
-    assert!(!b.jar.keys().any(|k| k.starts_with("hmidp-clinic")), "no session");
+    assert!(
+        !b.jar.keys().any(|k| k.starts_with("hmidp-clinic")),
+        "no session"
+    );
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     let mails = e.mailer.take();
     assert_eq!(mails.len(), 1);
@@ -802,7 +877,12 @@ async fn unverified_email_blocks_sign_in_until_the_link_is_confirmed() {
         )
         .await;
     assert!(r.text().contains("is verified"), "{}", r.text());
-    let u = e.rt.store().get_user(&e.realm_id, "u-bob").await.unwrap().unwrap();
+    let u =
+        e.rt.store()
+            .get_user(&e.realm_id, "u-bob")
+            .await
+            .unwrap()
+            .unwrap();
     assert!(u.email_verified);
     let mut b2 = Browser::default();
     let lp = start(&e, &mut b2, "rp", &[]).await;
@@ -867,13 +947,12 @@ async fn self_registration_creates_a_user_with_default_roles() {
     let id = claims(t["id_token"].as_str().unwrap());
     assert_eq!(id["given_name"], "Carol");
     assert_eq!(id["email_verified"], false);
-    let u = e
-        .rt
-        .store()
-        .find_user_by_username(&e.realm_id, "carol")
-        .await
-        .unwrap()
-        .unwrap();
+    let u =
+        e.rt.store()
+            .find_user_by_username(&e.realm_id, "carol")
+            .await
+            .unwrap()
+            .unwrap();
     assert_eq!(u.authz.realm_roles, ["member"]);
 }
 
@@ -896,11 +975,21 @@ async fn logout_queues_back_channel_and_renders_front_channel() {
         .await;
     assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
     let html = r.text();
-    assert!(html.contains("https://rp.example/fcl?iss=http%3A%2F%2Flocalhost%2Fidp%2Fclinic&#38;sid="), "{html}");
+    assert!(
+        html.contains("https://rp.example/fcl?iss=http%3A%2F%2Flocalhost%2Fidp%2Fclinic&#38;sid="),
+        "{html}"
+    );
     assert!(html.contains("https://rp.example/bye?state=s9"));
-    let csp = r.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap().to_string();
+    let csp = r.headers()[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap()
+        .to_string();
     assert!(csp.contains("frame-src https://rp.example"), "{csp}");
-    let q = e.rt.store().due_logouts(chrono::Utc::now(), 10).await.unwrap();
+    let q =
+        e.rt.store()
+            .due_logouts(chrono::Utc::now(), 10)
+            .await
+            .unwrap();
     assert_eq!(q.len(), 1);
     assert_eq!(q[0].client_id, "rp");
     assert_eq!(q[0].uri, "https://rp.example/bcl");
@@ -931,7 +1020,12 @@ async fn back_channel_dispatcher_delivers_a_signed_logout_token() {
     tokio::spawn(async move { axum::serve(listener, rp).await.unwrap() });
     // Point the client at it.
     let admin = IdpAdmin::new(e.rt.clone());
-    let mut c = e.rt.store().get_client_record(&e.realm_id, "rp").await.unwrap().unwrap();
+    let mut c =
+        e.rt.store()
+            .get_client_record(&e.realm_id, "rp")
+            .await
+            .unwrap()
+            .unwrap();
     c.spec.backchannel_logout_uri = Some(format!("http://127.0.0.1:{port}/bcl"));
     admin
         .update_client(&e.realm_id, c.spec.clone(), c.revision)
@@ -952,7 +1046,9 @@ async fn back_channel_dispatcher_delivers_a_signed_logout_token() {
     assert_eq!(bodies.len(), 1);
     let tok = bodies[0].strip_prefix("logout_token=").expect("form body");
     let realm = e.rt.realm("clinic").unwrap();
-    let v = realm.verify_own(tok, Some("logout+jwt")).expect("signed by the realm");
+    let v = realm
+        .verify_own(tok, Some("logout+jwt"))
+        .expect("signed by the realm");
     assert_eq!(v.claims["aud"], "rp");
     assert_eq!(v.claims["sub"], "u-alice");
     assert!(v.claims.get("nonce").is_none());
@@ -973,7 +1069,10 @@ async fn back_channel_dispatcher_delivers_a_signed_logout_token() {
     );
     assert_eq!(strict.run_once().await, 0);
     let all = e.rt.store().list_logouts(&e.realm_id, 10).await.unwrap();
-    let pending = all.iter().find(|x| x.status == "pending").expect("retried later");
+    let pending = all
+        .iter()
+        .find(|x| x.status == "pending")
+        .expect("retried later");
     assert_eq!(pending.attempts, 1);
     assert!(pending.last_error.is_some());
 }
@@ -1002,7 +1101,12 @@ async fn account_console_password_sessions_and_profile() {
         )
         .await;
     assert_eq!(location(&r), "/idp/clinic/account?done=profile");
-    let u = e.rt.store().get_user(&e.realm_id, "u-alice").await.unwrap().unwrap();
+    let u =
+        e.rt.store()
+            .get_user(&e.realm_id, "u-alice")
+            .await
+            .unwrap()
+            .unwrap();
     assert_eq!(u.given_name.as_deref(), Some("Alice"));
     assert!(!u.email_verified);
     // Password change with a wrong current password: refused.
@@ -1034,7 +1138,10 @@ async fn account_console_password_sessions_and_profile() {
     assert_eq!(location(&r), "/idp/clinic/account?done=password");
     // The other session was signed out; this one stays.
     let o = other.get(&e.server, "/idp/clinic/account").await.text();
-    assert!(o.contains("/idp/clinic/account/login"), "other browser signed out");
+    assert!(
+        o.contains("/idp/clinic/account/login"),
+        "other browser signed out"
+    );
     let html = a.get(&e.server, "/idp/clinic/account").await.text();
     assert_eq!(html.matches("idp-acc-session\"").count(), 1);
     // CSRF is required.
@@ -1095,13 +1202,12 @@ async fn keycloak_hash_signs_in_and_is_rehashed() {
     let lp = start(&e, &mut b, "rp", &[]).await;
     let r = login(&e, &mut b, &lp, "bob", "keycloak-pass-1").await;
     code_of(&r);
-    let (h, _) = e
-        .rt
-        .store()
-        .get_password_hash(&e.realm_id, "u-bob")
-        .await
-        .unwrap()
-        .unwrap();
+    let (h, _) =
+        e.rt.store()
+            .get_password_hash(&e.realm_id, "u-bob")
+            .await
+            .unwrap()
+            .unwrap();
     assert!(h.starts_with("$argon2id$v=19$m=19456"), "rehashed: {h}");
     assert!(helios_idp::password::verify("keycloak-pass-1", &h));
     let ev = e.events.take();
@@ -1129,7 +1235,10 @@ async fn login_with_email_when_enabled() {
 }
 
 fn webauthn_options(html: &str) -> Value {
-    let i = html.find("data-webauthn-options=\"").expect("webauthn options") + 23;
+    let i = html
+        .find("data-webauthn-options=\"")
+        .expect("webauthn options")
+        + 23;
     let raw = &html[i..i + html[i..].find('"').unwrap()];
     let json = raw
         .replace("&#34;", "\"")
@@ -1190,7 +1299,12 @@ async fn webauthn_security_key_enrolment_and_sign_in() {
             ],
         )
         .await;
-    assert_eq!(location(&r), "/idp/clinic/account?done=webauthn", "{}", r.text());
+    assert_eq!(
+        location(&r),
+        "/idp/clinic/account?done=webauthn",
+        "{}",
+        r.text()
+    );
     let acc = b.get(&e.server, "/idp/clinic/account").await.text();
     assert!(acc.contains("YubiKey 5"), "{acc}");
 
@@ -1222,7 +1336,10 @@ async fn webauthn_security_key_enrolment_and_sign_in() {
     let r = b2.post(&e.server, "/idp/clinic/mfa/webauthn", &refs).await;
     assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED);
     let html2 = r.text();
-    let ch2 = webauthn_options(&html2)["challenge"].as_str().unwrap().to_string();
+    let ch2 = webauthn_options(&html2)["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let (id, cd, ad, sig) = key.assert("localhost", ORIGIN, &ch2);
     let f = form(&id, &cd, &ad, &sig);
     let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
@@ -1273,7 +1390,12 @@ async fn required_mfa_with_only_webauthn_registers_a_key_during_sign_in() {
     assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
     let html = r.text();
     assert_eq!(recovery_codes(&html).len(), 10);
-    let r = b.get(&e.server, &field_href(&html, "idp-codes-continue")).await;
+    let r = b
+        .get(&e.server, &field_href(&html, "idp-codes-continue"))
+        .await;
     let t = token(&e, "rp", &code_of(&r)).await;
-    assert_eq!(claims(t["id_token"].as_str().unwrap())["amr"], json!(["pwd", "hwk", "mfa"]));
+    assert_eq!(
+        claims(t["id_token"].as_str().unwrap())["amr"],
+        json!(["pwd", "hwk", "mfa"])
+    );
 }

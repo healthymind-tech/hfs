@@ -41,22 +41,19 @@ impl Mailer for SmtpMailer {
         }
         .parse()
         .map_err(|_| "invalid sender address".to_string())?;
-        let to: Mailbox = e.to.parse().map_err(|_| "invalid recipient address".to_string())?;
+        let to: Mailbox =
+            e.to.parse()
+                .map_err(|_| "invalid recipient address".to_string())?;
         let msg = Message::builder()
             .from(from)
             .to(to)
             .subject(e.subject)
             .multipart(MultiPart::alternative_plain_html(e.text, e.html))
             .map_err(|e| format!("building the message: {e}"))?;
-        builder
-            .build()
-            .send(msg)
-            .await
-            .map(|_| ())
-            .map_err(|e| {
-                // lettre's error text names the server reply, not the password.
-                format!("SMTP: {e}")
-            })
+        builder.build().send(msg).await.map(|_| ()).map_err(|e| {
+            // lettre's error text names the server reply, not the password.
+            format!("SMTP: {e}")
+        })
     }
 }
 
@@ -89,7 +86,10 @@ pub fn target_for(
                 username: s.username.clone(),
                 password,
                 from: s.from.clone(),
-                from_name: s.from_name.clone().or_else(|| Some(realm.spec.display_name.clone())),
+                from_name: s
+                    .from_name
+                    .clone()
+                    .or_else(|| Some(realm.spec.display_name.clone())),
             })
         }
         None => server.map(|s| {

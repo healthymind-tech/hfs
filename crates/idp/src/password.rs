@@ -132,13 +132,18 @@ pub fn argon2_phc(
     use base64::Engine;
     let nopad = base64::engine::general_purpose::STANDARD_NO_PAD;
     if !matches!(variant, "id" | "argon2id") {
-        return Err(format!("argon2 type {variant:?} is not accepted (argon2id only)"));
+        return Err(format!(
+            "argon2 type {variant:?} is not accepted (argon2id only)"
+        ));
     }
     let v = match version {
         "1.3" | "19" => 19,
         o => return Err(format!("argon2 version {o:?} is not supported")),
     };
-    if !(8..=1_048_576).contains(&memory_kib) || !(1..=100).contains(&iterations) || !(1..=16).contains(&parallelism) {
+    if !(8..=1_048_576).contains(&memory_kib)
+        || !(1..=100).contains(&iterations)
+        || !(1..=16).contains(&parallelism)
+    {
         return Err("argon2 parameters out of range".into());
     }
     let salt = b64std()
@@ -260,15 +265,30 @@ mod tests {
         for alg in ["pbkdf2-sha512", "pbkdf2"] {
             let a = pbkdf2_alg(alg).unwrap();
             let mut out = [0u8; 64];
-            ring::pbkdf2::derive(a, std::num::NonZeroU32::new(27_500).unwrap(), b"NaCl-salt", b"s3cret pw", &mut out);
-            let phc = pbkdf2_phc(alg, 27_500, &b64std().encode(b"NaCl-salt"), &b64std().encode(out)).unwrap();
+            ring::pbkdf2::derive(
+                a,
+                std::num::NonZeroU32::new(27_500).unwrap(),
+                b"NaCl-salt",
+                b"s3cret pw",
+                &mut out,
+            );
+            let phc = pbkdf2_phc(
+                alg,
+                27_500,
+                &b64std().encode(b"NaCl-salt"),
+                &b64std().encode(out),
+            )
+            .unwrap();
             assert!(verify("s3cret pw", &phc), "{alg}");
             assert!(!verify("s3cret pW", &phc), "{alg}");
         }
         assert!(pbkdf2_phc("md5", 1, &salt, &h).is_err());
         assert!(pbkdf2_phc("pbkdf2-sha256", 0, &salt, &h).is_err());
         assert!(pbkdf2_phc("pbkdf2-sha256", 1, "!!", &h).is_err());
-        assert!(!verify("password", "$pbkdf2-sha256$i=99999999$c2FsdA==$AAAA"));
+        assert!(!verify(
+            "password",
+            "$pbkdf2-sha256$i=99999999$c2FsdA==$AAAA"
+        ));
     }
 
     #[test]
@@ -280,24 +300,52 @@ mod tests {
         let a = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
         let salt = b"0123456789abcdef";
         let mut out = [0u8; 32];
-        a.hash_password_into(b"kc password", salt, &mut out).unwrap();
-        let phc = argon2_phc("id", "1.3", 7168, 5, 1, &b64std().encode(salt), &b64std().encode(out)).unwrap();
+        a.hash_password_into(b"kc password", salt, &mut out)
+            .unwrap();
+        let phc = argon2_phc(
+            "id",
+            "1.3",
+            7168,
+            5,
+            1,
+            &b64std().encode(salt),
+            &b64std().encode(out),
+        )
+        .unwrap();
         assert!(verify("kc password", &phc));
         assert!(!verify("kc passwort", &phc));
         assert!(needs_rehash(&phc));
         assert!(argon2_phc("i", "1.3", 7168, 5, 1, "c2FsdHNhbHQ=", "AAAA").is_err());
-        let _ = a.hash_password(b"x", &SaltString::generate(&mut argon2::password_hash::rand_core::OsRng));
+        let _ = a.hash_password(
+            b"x",
+            &SaltString::generate(&mut argon2::password_hash::rand_core::OsRng),
+        );
     }
 
     #[test]
     fn real_keycloak_26_3_3_hashes() {
         // Exported by a throw-away Keycloak 26.3.3 (hfs-eval/eval/idp/kc-hash/run.sh,
         // `kc.sh export --users realm_file`); the test password is Kc-alice-Pass-1.
-        let phc = argon2_phc("id", "1.3", 7168, 5, 1, "lJUqShZV/d90adQU/RBFoQ==", "96elZPeX3xq4u5SZmJkYhlbga2mlK+vkuB7bToeHHA4=").unwrap();
+        let phc = argon2_phc(
+            "id",
+            "1.3",
+            7168,
+            5,
+            1,
+            "lJUqShZV/d90adQU/RBFoQ==",
+            "96elZPeX3xq4u5SZmJkYhlbga2mlK+vkuB7bToeHHA4=",
+        )
+        .unwrap();
         assert!(verify("Kc-alice-Pass-1", &phc), "{phc}");
         assert!(!verify("Kc-alice-Pass-2", &phc));
         assert!(needs_rehash(&phc));
-        let phc = pbkdf2_phc("pbkdf2-sha256", 27500, "zKfAoOWLmBbcjVI99v1/SQ==", "9g3Al7CNMIE0ExNkFYRl6XSel8mVAqEiZp6J3iIvxR4=").unwrap();
+        let phc = pbkdf2_phc(
+            "pbkdf2-sha256",
+            27500,
+            "zKfAoOWLmBbcjVI99v1/SQ==",
+            "9g3Al7CNMIE0ExNkFYRl6XSel8mVAqEiZp6J3iIvxR4=",
+        )
+        .unwrap();
         assert!(verify("Kc-alice-Pass-1", &phc), "{phc}");
         assert!(!verify("Kc-alice-Pass-2", &phc));
         assert!(needs_rehash(&phc));

@@ -198,7 +198,12 @@ pub struct Shell {
 const ASSETS: &str = "/ui/assets";
 
 impl Shell {
-    pub(crate) fn new(i18n: I18n, headers: &HeaderMap, realm_display: &str, lang_suffix: &str) -> Self {
+    pub(crate) fn new(
+        i18n: I18n,
+        headers: &HeaderMap,
+        realm_display: &str,
+        lang_suffix: &str,
+    ) -> Self {
         let nonce = security::nonce();
         let get = |n: header::HeaderName| headers.get(n).and_then(|v| v.to_str().ok());
         let theme_attrs = helios_ui_chrome::theme_attributes(
@@ -281,7 +286,11 @@ struct LoginTemplate {
 }
 
 /// "Forgot password?" and "Create an account" links of a sign-in page.
-fn account_links(pages: &Pages, realm: &RealmRuntime, ix: &str) -> (Option<String>, Option<String>) {
+fn account_links(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    ix: &str,
+) -> (Option<String>, Option<String>) {
     let a = &realm.spec.account;
     let mail = pages.mail.is_some();
     let name = realm.spec.name.as_str();
@@ -906,7 +915,11 @@ async fn login_page(
     render_login(&pages, &step, &headers, &hint, None, StatusCode::OK)
 }
 
-pub(crate) async fn save_progress(pages: &Pages, step: &Step, progress: Progress) -> Result<Step, Response> {
+pub(crate) async fn save_progress(
+    pages: &Pages,
+    step: &Step,
+    progress: Progress,
+) -> Result<Step, Response> {
     let mut pending = step.pending.clone();
     pending.progress = serde_json::to_value(&progress).unwrap_or_default();
     match pages.store().update_interaction(pending.clone()).await {

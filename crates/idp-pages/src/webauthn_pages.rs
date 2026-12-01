@@ -15,11 +15,11 @@
 //! posts the result in the page's form.
 
 use askama::Template;
+use axum::Router;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::Router;
 use chrono::Utc;
 use helios_idp::events::{IdpEvent, account_action};
 use helios_idp::mfa;
@@ -133,14 +133,23 @@ pub(crate) async fn keys_of(
         .filter_map(|c| {
             let id = c.meta.get("credentialId")?.as_str()?.to_string();
             let key: StoredKey = serde_json::from_str(&c.secret).ok()?;
-            let n = c.meta.get("signCount").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+            let n = c
+                .meta
+                .get("signCount")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as u32;
             Some((c, id, key, n))
         })
         .collect()
 }
 
 /// Request options (JSON text) for the user's keys, or `None` without keys.
-pub(crate) fn request_json(pages: &Pages, realm: &RealmRuntime, challenge: &str, ids: &[String]) -> String {
+pub(crate) fn request_json(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    challenge: &str,
+    ids: &[String],
+) -> String {
     let mut host = String::new();
     let rp = rp_of(pages, realm, &mut host);
     webauthn::request_options(&rp, challenge, ids).to_string()
@@ -431,7 +440,10 @@ pub(crate) fn routes() -> Router<Pages> {
 async fn script() -> Response {
     (
         [
-            (axum::http::header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (
+                axum::http::header::CONTENT_TYPE,
+                "text/javascript; charset=utf-8",
+            ),
             (axum::http::header::CACHE_CONTROL, "public, max-age=3600"),
             (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ],

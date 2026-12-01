@@ -234,7 +234,9 @@ pub async fn session_end_effects(
             };
             match store.enqueue_logout(d).await {
                 Ok(()) => out.queued.push(cid.clone()),
-                Err(e) => tracing::warn!(error = %e, client = %cid, "idp: cannot queue a back-channel logout"),
+                Err(e) => {
+                    tracing::warn!(error = %e, client = %cid, "idp: cannot queue a back-channel logout")
+                }
             }
         }
         if let Some(uri) = &c.frontchannel_logout_uri
@@ -272,4 +274,3 @@ mod p1_tests {
         );
     }
 }
-

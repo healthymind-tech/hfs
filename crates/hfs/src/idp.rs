@@ -279,7 +279,10 @@ pub async fn attach(
         dispatcher = dispatcher
             .with_ca_pem(&pem)
             .map_err(|e| anyhow::anyhow!("{}: {e}", helios_idp_pages::backchannel::CA_FILE_ENV))?;
-        info!("idp: back-channel logout trusts the extra CA certificates of {}", path.trim());
+        info!(
+            "idp: back-channel logout trusts the extra CA certificates of {}",
+            path.trim()
+        );
     }
     let _dispatcher = dispatcher.spawn(Duration::from_secs(5));
     let server = helios_idp_server::IdpServer::new(

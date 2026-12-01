@@ -568,7 +568,11 @@ mod tests {
         let mut c = ClientRoleDefs::new();
         c.insert(
             "grafana".into(),
-            vec![role("Admin", &["Editor"]), role("Editor", &[]), role("Viewer", &[])],
+            vec![
+                role("Admin", &["Editor"]),
+                role("Editor", &[]),
+                role("Viewer", &[]),
+            ],
         );
         c
     }
@@ -605,7 +609,10 @@ mod tests {
             ["admin", "editor", "nurse", "viewer"]
         );
         assert_eq!(
-            e.client["grafana"].iter().map(String::as_str).collect::<Vec<_>>(),
+            e.client["grafana"]
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
             ["Admin", "Editor", "Viewer"]
         );
         assert_eq!(
@@ -622,7 +629,11 @@ mod tests {
             realm_roles: vec!["viewer".into()],
             client_roles: [("grafana".to_string(), vec!["Editor".to_string()])].into(),
             groups: vec!["staff".into()],
-            attributes: [("dept".to_string(), vec!["icu".to_string(), "er".to_string()])].into(),
+            attributes: [(
+                "dept".to_string(),
+                vec!["icu".to_string(), "er".to_string()],
+            )]
+            .into(),
         });
         let e = effective_roles(&r, &clients(), &u);
         let mut mappers = keycloak_mappers();

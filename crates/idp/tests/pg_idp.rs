@@ -138,7 +138,10 @@ async fn postgres_integration_idp_accounts_migration_on_existing_db() {
     let realms = count("SELECT count(*) FROM hfs_idp_realms").await;
     let users = count("SELECT count(*) FROM hfs_idp_users").await;
     let sessions = count("SELECT count(*) FROM hfs_idp_sessions").await;
-    backend.init_schema().await.expect("migrations on the existing database");
+    backend
+        .init_schema()
+        .await
+        .expect("migrations on the existing database");
     backend.init_schema().await.expect("second run is a no-op");
     let after: Vec<String> = c
         .query("SELECT name FROM hm_schema_migrations ORDER BY name", &[])
@@ -154,7 +157,10 @@ async fn postgres_integration_idp_accounts_migration_on_existing_db() {
     }
     assert_eq!(count("SELECT count(*) FROM hfs_idp_realms").await, realms);
     assert_eq!(count("SELECT count(*) FROM hfs_idp_users").await, users);
-    assert_eq!(count("SELECT count(*) FROM hfs_idp_sessions").await, sessions);
+    assert_eq!(
+        count("SELECT count(*) FROM hfs_idp_sessions").await,
+        sessions
+    );
     assert_eq!(count("SELECT count(*) FROM hfs_idp_action_tokens").await, 0);
     assert_eq!(count("SELECT count(*) FROM hfs_idp_logout_outbox").await, 0);
     // Existing sessions read back with the new (NULL) columns.
