@@ -24,6 +24,8 @@
 //! | `HFS_IDP_TRUST_FORWARDED` | `true` | caller IP from `X-Forwarded-For` (nginx in front) |
 //! | `HFS_IDP_INTERNAL_URL` | `http://127.0.0.1:{port}` | loopback base the patient picker calls the FHIR API on |
 //! | `HFS_IDP_RATE_*` | see `helios_idp_pages::limits` | per-minute limits |
+//! | `HFS_IDP_SMTP_HOST`, `_PORT`, `_ENCRYPTION`, `_USERNAME`, `_PASSWORD`, `_FROM`, `_FROM_NAME` | unset | server-wide SMTP of the account e-mail (password reset, e-mail verification) for realms without their own (`helios_idp::mail::ServerSmtp`) |
+//! | `HFS_OUTBOUND_ALLOW` | unset | private hosts/CIDRs back-channel logout may reach (SSRF guard) |
 //! | `HFS_IDP_DEV_SEED` | unset | development / test stacks only: a JSON file of realms, clients and users created at start-up when the realm does not exist yet |
 //!
 //! Storage: PostgreSQL (the primary's pool, tables of migration
@@ -247,18 +249,28 @@ pub async fn attach(
             }
         });
     }
-    if let Some((sink, observer)) = audit {
-        rt.set_event_sink(Arc::new(helios_idp_pages::audit::BalpEventSink::new(
+    // Events: Prometheus counters, then the audit store (BALP AuditEvents)
+    // or the log.
+    let inner: Arc<dyn helios_idp::events::IdpEventSink> = match audit {
+        Some((sink, observer)) => Arc::new(helios_idp_pages::audit::BalpEventSink::new(
             sink,
             observer,
             base.as_str(),
-        )));
-    }
+        )),
+        None => Arc::new(helios_idp::events::TracingEventSink),
+    };
+    rt.set_event_sink(Arc::new(helios_idp_pages::metrics::MetricsEventSink::new(
+        inner,
+    )));
     helios_auth::install_internal_realms(Arc::new(RuntimeRealmSource::new(rt.clone())));
     // Console pages, wizard, diagnostic and /admin/idp (crate::idp_console).
     crate::idp_console::install(&rt, &server_base);
 
     let outbound = Arc::new(helios_endpoints::OutboundPolicy::from_env());
+    // OIDC back-channel logout delivery (outbox; every instance may run it,
+    // deliveries are idempotent for RPs).
+    let _dispatcher = helios_idp_pages::backchannel::LogoutDispatcher::new(rt.clone(), outbound.clone())
+        .spawn(Duration::from_secs(5));
     let server = helios_idp_server::IdpServer::new(
         rt.clone(),
         helios_idp_server::IdpServerOptions {
@@ -321,6 +333,19 @@ pub async fn attach(
             trust_forwarded,
         },
     );
+    // Account e-mail (password reset, e-mail verification): realm SMTP or
+    // the server-wide HFS_IDP_SMTP_* settings.
+    let server_smtp = match helios_idp::mail::ServerSmtp::from_env() {
+        Ok(s) => s,
+        Err(e) => {
+            warn!(error = %e, "HFS_IDP_SMTP_* is inconsistent; server-wide account e-mail is off");
+            None
+        }
+    };
+    if let Some(s) = &server_smtp {
+        info!(smtp = ?s, "idp: server-wide SMTP for account e-mail");
+    }
+    let pages = pages.with_mail(Arc::new(helios_idp_pages::smtp::SmtpMailer), server_smtp);
     let limiter = helios_idp_pages::limits::RateLimiter::new(
         helios_idp_pages::limits::LimitConfig::from_env(),
         trust_forwarded,
@@ -333,7 +358,8 @@ pub async fn attach(
         .layer(axum::middleware::from_fn_with_state(
             limiter,
             helios_idp_pages::limits::layer,
-        ));
+        ))
+        .layer(axum::middleware::from_fn(helios_idp_pages::metrics::layer));
     info!(public_base = %base, realms = rt.realms().len(), "built-in authorization server on (/idp)");
     Ok(app.merge(idp))
 }

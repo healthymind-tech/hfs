@@ -606,6 +606,20 @@ impl IdpStore for PgStore {
             .pop())
     }
 
+    async fn find_user_by_email(
+        &self,
+        realm_id: &str,
+        email: &str,
+    ) -> Result<Option<RealmUser>, IdpError> {
+        let mut v = self
+            .users_where(
+                "u.realm_id = $1 AND lower(u.profile->>'email') = lower($2)",
+                &[&realm_id, &email.trim()],
+            )
+            .await?;
+        Ok(if v.len() == 1 { v.pop() } else { None })
+    }
+
     async fn find_user_by_external_subject(
         &self,
         realm_id: &str,

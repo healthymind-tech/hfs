@@ -167,6 +167,85 @@ pub fn frontchannel_url(uri: &str, issuer: &str, sid: &str) -> Option<String> {
     Some(u.to_string())
 }
 
+/// What ending an SSO session triggers at the relying parties: one
+/// back-channel logout per client with a `backchannel_logout_uri` that got
+/// tokens in the session (queued in the outbox), and the front-channel
+/// iframe URLs for the sign-out page.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct SessionEndEffects {
+    /// Back-channel deliveries queued (client ids).
+    pub queued: Vec<String>,
+    /// Front-channel logout iframe URLs.
+    pub frontchannel: Vec<String>,
+}
+
+/// Queues the back-channel logouts of `session` and returns the
+/// front-channel URLs (the session itself is revoked by the caller).
+/// Failures are logged, never fatal: a logout must not be blocked by an RP.
+pub async fn session_end_effects(
+    realm: &RealmRuntime,
+    store: &dyn IdpStore,
+    session: &crate::store::SsoSession,
+) -> SessionEndEffects {
+    use chrono::Utc;
+    let mut out = SessionEndEffects::default();
+    let grants = match store
+        .list_grants(
+            &realm.id,
+            &crate::store::GrantFilter {
+                sso_session_id: Some(session.id_hash.clone()),
+                include_revoked: true,
+                limit: Some(500),
+                ..Default::default()
+            },
+        )
+        .await
+    {
+        Ok(g) => g,
+        Err(e) => {
+            tracing::warn!(error = %e, "idp: cannot list the session's grants for logout");
+            return out;
+        }
+    };
+    let mut clients: Vec<String> = grants.into_iter().map(|g| g.client_id).collect();
+    clients.sort();
+    clients.dedup();
+    let now = Utc::now();
+    for cid in clients {
+        let Ok(Some(c)) = store.get_client(&realm.id, &cid).await else {
+            continue;
+        };
+        if c.disabled {
+            continue;
+        }
+        if let Some(uri) = &c.backchannel_logout_uri {
+            let d = crate::store::LogoutDelivery {
+                id: format!("bcl_{}", crate::util::random_b64(12)),
+                realm_id: realm.id.clone(),
+                client_id: cid.clone(),
+                uri: uri.clone(),
+                claims: logout_claims(realm.issuer(), &cid, &session.user_id, Some(&session.sid)),
+                attempts: 0,
+                created_at: now,
+                next_attempt_at: now,
+                last_error: None,
+                delivered_at: None,
+                status: "pending".into(),
+            };
+            match store.enqueue_logout(d).await {
+                Ok(()) => out.queued.push(cid.clone()),
+                Err(e) => tracing::warn!(error = %e, client = %cid, "idp: cannot queue a back-channel logout"),
+            }
+        }
+        if let Some(uri) = &c.frontchannel_logout_uri
+            && let Some(u) = frontchannel_url(uri, realm.issuer(), &session.sid)
+        {
+            out.frontchannel.push(u);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod p1_tests {
     use super::*;

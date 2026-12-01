@@ -10,14 +10,20 @@
 //! ([`security`]), lockout, rate limits ([`limits`]) and BALP AuditEvents
 //! ([`audit`]).
 
+pub mod account;
 pub mod audit;
+pub mod backchannel;
 pub mod csrf;
 pub mod directory;
+pub mod email_flows;
 pub mod i18n;
 pub mod limits;
 pub mod lockout;
+pub mod metrics;
+pub mod mfa_pages;
 pub mod pages;
 pub mod scopes;
 pub mod security;
+pub mod smtp;
 
-pub use pages::{Pages, PagesConfig, router};
+pub use pages::{MailSetup, Pages, PagesConfig, router};

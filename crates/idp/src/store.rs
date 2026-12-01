@@ -337,6 +337,22 @@ pub trait IdpStore: Send + Sync + 'static {
         realm_id: &str,
         external_subject: &str,
     ) -> Result<Option<RealmUser>, IdpError>;
+    /// Case-insensitive e-mail lookup (sign-in with e-mail, password reset).
+    /// `None` when no user or more than one user has the address.
+    async fn find_user_by_email(
+        &self,
+        realm_id: &str,
+        email: &str,
+    ) -> Result<Option<RealmUser>, IdpError> {
+        let want = email.trim().to_lowercase();
+        let mut hits = self
+            .list_users(realm_id)
+            .await?
+            .into_iter()
+            .filter(|u| u.email.as_deref().map(|e| e.trim().to_lowercase()) == Some(want.clone()));
+        let first = hits.next();
+        Ok(if hits.next().is_some() { None } else { first })
+    }
     /// Insert or replace (links replaced as a whole).
     async fn put_user(&self, realm_id: &str, user: RealmUser) -> Result<(), IdpError>;
     async fn delete_user(&self, realm_id: &str, user_id: &str) -> Result<bool, IdpError>;

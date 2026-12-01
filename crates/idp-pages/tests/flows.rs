@@ -1202,7 +1202,7 @@ async fn must_change_password_from_the_account_page() {
     )
     .await;
     assert_eq!(r.status_code(), StatusCode::SEE_OTHER, "{}", r.text());
-    assert_eq!(location(&r), "/idp/clinic/account/apps");
+    assert_eq!(location(&r), "/idp/clinic/account");
     assert!(session_cookie(&b).is_some());
 }
 

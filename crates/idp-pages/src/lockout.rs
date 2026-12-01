@@ -56,7 +56,55 @@ impl Lockout {
     }
 
     fn address_max(p: &SecurityPolicy) -> u32 {
-        p.lockout_threshold.max(1).saturating_mul(4)
+        p.lockout_threshold
+            .max(1)
+            .saturating_mul(p.lockout_ip_factor.max(1))
+    }
+
+    /// Backoff (`security.lockoutBackoff`): the `n`-th lockout of an account
+    /// within a day lasts `lockoutSecs × 2^(n-1)`, at most `lockoutMaxSecs`.
+    /// Strike `k` is a key `{account}:strike{k}` "locked" for a day; the
+    /// first free strike level gives the multiplier. Returns the extended
+    /// end, when the lock was extended.
+    async fn escalate(&self, a: &Attempt, p: &SecurityPolicy) -> Option<i64> {
+        const LEVELS: u32 = 12;
+        let day = 86_400i64;
+        let mut level = LEVELS;
+        for k in 1..=LEVELS {
+            let key = format!("{}:strike{k}", a.account);
+            match self.store.locked_until(&key).await {
+                Ok(Some(_)) => continue,
+                Ok(None) => {
+                    let _ = self.store.record_failure(&key, day, 1, day).await;
+                    level = k;
+                    break;
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "idp lockout store: cannot read a strike");
+                    return None;
+                }
+            }
+        }
+        if level <= 1 {
+            return None;
+        }
+        let base = p.lockout_secs.max(1) as i64;
+        let secs = base
+            .saturating_mul(1i64 << (level - 1).min(30))
+            .min(p.lockout_max_secs.max(p.lockout_secs) as i64);
+        // Re-lock the account for the longer time (it is over the threshold
+        // already, so one more counted failure locks again).
+        match self
+            .store
+            .record_failure(&a.account, secs, 1, secs)
+            .await
+        {
+            Ok(t) => t,
+            Err(e) => {
+                tracing::warn!(error = %e, "idp lockout store: cannot extend a lock");
+                None
+            }
+        }
     }
 
     /// The end of the lockout (Unix seconds) when either key is locked now.
@@ -88,12 +136,19 @@ impl Lockout {
             .store
             .record_failure(&a.address, secs, Self::address_max(p), secs)
             .await;
+        let account_locked = matches!(account, Ok(Some(_)));
         for r in [account, address] {
             match r {
                 Ok(Some(t)) => locked = Some(locked.map_or(t, |u: i64| u.max(t))),
                 Ok(None) => {}
                 Err(e) => tracing::error!(error = %e, "idp lockout store: cannot count a failure"),
             }
+        }
+        if account_locked
+            && p.lockout_backoff
+            && let Some(t) = self.escalate(a, p).await
+        {
+            locked = Some(locked.map_or(t, |u: i64| u.max(t)));
         }
         locked
     }
@@ -135,6 +190,43 @@ mod tests {
         // Realms are separate.
         let elsewhere = Attempt::new("r2", Some("u1"), "alice", "10.0.0.9");
         assert!(l.locked_until(&elsewhere).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn backoff_doubles_each_lockout_up_to_the_cap() {
+        let store = Arc::new(MemoryStore::default());
+        let l = Lockout::new(store.clone());
+        let p = SecurityPolicy {
+            lockout_threshold: 2,
+            lockout_secs: 60,
+            lockout_backoff: true,
+            lockout_max_secs: 200,
+            ..Default::default()
+        };
+        let a = Attempt::new("r", Some("u"), "alice", "10.0.0.1");
+        let now = chrono::Utc::now().timestamp();
+        let mut ends = vec![];
+        for _ in 0..3 {
+            l.failed(&a, &p).await;
+            let until = l.failed(&a, &p).await.expect("locks");
+            ends.push(until - now);
+            // Expire the account lock (simulated) but keep the strikes.
+            store.clear_failures(&a.account).await.unwrap();
+        }
+        assert!((55..=65).contains(&ends[0]), "{ends:?}");
+        assert!((115..=125).contains(&ends[1]), "{ends:?}");
+        assert!((195..=205).contains(&ends[2]), "capped: {ends:?}");
+        // Without backoff the lock stays the base time.
+        let plain = Lockout::new(Arc::new(MemoryStore::default()));
+        let q = SecurityPolicy {
+            lockout_backoff: false,
+            ..p.clone()
+        };
+        for _ in 0..3 {
+            plain.failed(&a, &q).await;
+        }
+        let u = plain.failed(&a, &q).await.unwrap_or(now + 60);
+        assert!(u - now <= 65);
     }
 
     #[tokio::test]

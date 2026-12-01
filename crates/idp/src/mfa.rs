@@ -153,12 +153,16 @@ pub fn verify_totp(
             continue;
         }
         let want = hotp(secret, step as u64, s.digits, s.algorithm);
-        if ring::constant_time::verify_slices_are_equal(want.as_bytes(), code.as_bytes()).is_ok()
-        {
+        if ct_eq(want.as_bytes(), code.as_bytes()) {
             found = Some(step);
         }
     }
     found
+}
+
+/// Constant-time equality of equal-length byte strings.
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 fn uri_escape(s: &str) -> String {

@@ -21,7 +21,7 @@
   <script src="/ui/assets/theme.js" defer></script>
   <script src="/ui/assets/auth.js" defer></script>
 </head>
-<body class="auth-page idp-page">
+<body class="auth-page idp-page{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#auth-main">{{ shell.i18n.t("idp-skip") }}</a>
   <div class="auth">
     <main class="auth-main" id="auth-main" tabindex="-1">
