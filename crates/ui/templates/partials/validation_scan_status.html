@@ -1,0 +1,92 @@
+{% import "partials/components.html" as ui %}
+{#- One scan's live status (src/validation_scan.rs StatusFragment). While
+    the scan is queued or running it re-fetches itself every 2 s; a
+    finished scan carries no trigger, so polling stops. -#}
+<div id="vscan-status" class="vscan-status" data-scan="{{ id }}"
+     {% if let Some(url) = poll %}hx-get="{{ url }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <section class="card" aria-labelledby="vscan-run-title">
+    <div class="card-head vscan-run__head">
+      <h2 id="vscan-run-title">{% call ui::pill_raw(tone, icon, state) %}{% endcall %} <span class="vscan-run__when">{{ started }}{% if !finished.is_empty() %} → {{ finished }}{% endif %}</span></h2>
+      {% if can_run %}
+      <div class="vscan-run__actions">
+        {% if can_pause %}<form method="post" action="/ui/validation-scan/{{ id }}/pause">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit" id="vscan-pause">{% call ui::icon("stop-circle") %}{% endcall %}{{ i18n.t("vscan-pause") }}</button></form>{% endif %}
+        {% if can_resume %}<form method="post" action="/ui/validation-scan/{{ id }}/resume">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--primary" type="submit" id="vscan-resume">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("vscan-resume") }}</button></form>{% endif %}
+        {% if can_cancel %}<form method="post" action="/ui/validation-scan/{{ id }}/cancel" data-confirm="{{ i18n.t("vscan-cancel-confirm") }}">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--danger" type="submit" id="vscan-cancel">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("vscan-cancel") }}</button></form>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% if live || percent.is_some() %}{% call ui::job_progress(percent, progress_label) %}{% endcall %}{% endif %}
+    {% if pausing %}<p class="mfield__hint" id="vscan-pausing">{{ i18n.t("vscan-pausing") }}</p>{% endif %}
+    {% if cancelling %}<p class="mfield__hint" id="vscan-cancelling">{{ i18n.t("vscan-cancelling") }}</p>{% endif %}
+    <p class="notice notice--{{ verdict_tone }} vscan-verdict" id="vscan-verdict" role="status">{% call ui::icon(verdict_icon) %}{% endcall %}<span>{{ verdict }}</span></p>
+    {% if !error.is_empty() %}<p class="notice notice--danger" role="alert" id="vscan-run-error">{% call ui::icon("alert") %}{% endcall %}<span>{{ error }}</span></p>{% endif %}
+    <details class="vscan-run__settings">
+      <summary>{{ i18n.t("vscan-run-settings") }}</summary>
+      <dl class="vscan-kv">
+        {% for r in settings %}
+        <div class="vscan-kv__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="vscan-kv__mono"{% endif %}>{{ r.value }}</dd></div>
+        {% endfor %}
+        <div class="vscan-kv__row"><dt>{{ i18n.t("vscan-limits-label") }}</dt><dd>{{ limits }}</dd></div>
+        {% if !created_by.is_empty() %}<div class="vscan-kv__row"><dt>{{ i18n.t("vscan-started-by") }}</dt><dd>{{ created_by }}</dd></div>{% endif %}
+      </dl>
+    </details>
+  </section>
+
+  <div class="vscan-tables">
+  <section class="card table-card" aria-labelledby="vscan-types-title">
+    <div class="card-head"><h2 id="vscan-types-title">{{ i18n.t("vscan-by-type") }}</h2></div>
+    <div class="table-wrap" tabindex="0">
+      <table class="data-table data-table--stack" id="vscan-by-type">
+        <thead><tr>
+          <th scope="col">{{ i18n.t("vscan-col-type") }}</th>
+          <th scope="col" class="num">{{ i18n.t("vscan-col-scanned") }}</th>
+          <th scope="col" class="num">{{ i18n.t("vscan-col-invalid") }}</th>
+          <th scope="col" class="num">{{ i18n.t("vscan-col-warnings") }}</th>
+        </tr></thead>
+        <tbody>
+          {% for t in types %}
+          <tr data-type="{{ t.resource_type }}">
+            <td data-label="{{ i18n.t("vscan-col-type") }}">{% if t.invalid_n > 0 %}<a href="{{ t.href }}">{{ t.resource_type }}</a>{% else %}{{ t.resource_type }}{% endif %}</td>
+            <td data-label="{{ i18n.t("vscan-col-scanned") }}" class="num">{{ t.scanned }} / {{ t.planned }}</td>
+            <td data-label="{{ i18n.t("vscan-col-invalid") }}" class="num" data-invalid="{{ t.invalid_n }}">{{ t.invalid }}</td>
+            <td data-label="{{ i18n.t("vscan-col-warnings") }}" class="num">{{ t.warnings }}</td>
+          </tr>
+          {% else %}
+          <tr class="data-table__empty"><td colspan="4">{{ i18n.t("vscan-progress-planning") }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card table-card" aria-labelledby="vscan-issues-title">
+    <div class="card-head"><h2 id="vscan-issues-title">{{ i18n.t("vscan-by-issue") }}</h2></div>
+    <div class="table-wrap" tabindex="0">
+      <table class="data-table data-table--stack" id="vscan-by-issue">
+        <thead><tr>
+          <th scope="col">{{ i18n.t("vscan-col-severity") }}</th>
+          <th scope="col">{{ i18n.t("vscan-col-code") }}</th>
+          <th scope="col">{{ i18n.t("vscan-col-path") }}</th>
+          <th scope="col" class="num">{{ i18n.t("vscan-col-resources") }}</th>
+          <th scope="col">{{ i18n.t("vscan-col-example") }}</th>
+        </tr></thead>
+        <tbody>
+          {% for i in issues %}
+          <tr>
+            <td data-label="{{ i18n.t("vscan-col-severity") }}"><span class="tag tag--{{ i.tone }}">{{ i.severity }}</span></td>
+            <td data-label="{{ i18n.t("vscan-col-code") }}">{% if let Some(h) = i.href %}<a href="{{ h }}">{{ i.code }}</a>{% else %}{{ i.code }}{% endif %}</td>
+            <td data-label="{{ i18n.t("vscan-col-path") }}"><code class="vscan-path">{{ i.path }}</code></td>
+            <td data-label="{{ i18n.t("vscan-col-resources") }}" class="num" title="{{ i18n.t_arg("vscan-occurrences", "count", i.count.clone()) }}">{{ i.resources }}</td>
+            <td data-label="{{ i18n.t("vscan-col-example") }}" class="vscan-sample">{{ i.sample }}</td>
+          </tr>
+          {% else %}
+          <tr class="data-table__empty"><td colspan="5">{{ i18n.t("vscan-no-issues") }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if !issues_more.is_empty() %}<p class="mfield__hint vscan-note">{{ issues_more }}</p>{% endif %}
+  </section>
+  </div>
+  {% if !dropped_note.is_empty() %}<p class="notice notice--warn" id="vscan-dropped">{% call ui::icon("info") %}{% endcall %}<span>{{ dropped_note }}</span></p>{% endif %}
+</div>

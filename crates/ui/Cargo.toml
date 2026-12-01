@@ -97,7 +97,7 @@ tower = { version = "0.5", features = ["util"] }
 # the POST response is not held open for it. Runtime only — the task runs on
 # whichever runtime the host process (the `hfs` binary) is already driving
 # `axum::serve` on.
-tokio = { version = "1", features = ["rt", "io-util", "sync"] }
+tokio = { version = "1", features = ["rt", "io-util", "sync", "time"] }
 
 # Chart bucket timestamps: formatting x-axis labels, and shaping the placeholder
 # series rendered when no dashboard provider is registered.
@@ -187,6 +187,8 @@ helios-persistence = { path = "../persistence", version = "0.2.9", default-featu
 # Sync console pages (FHIR server manager P6): server-rendered over the
 # sync service.
 helios-sync = { path = "../sync", version = "0.2.9", default-features = false }
+# Validation scan page (`src/validation_scan.rs`) over the process-global scan service.
+helios-validation-scan = { path = "../validation-scan", version = "0.2.9", default-features = false }
 
 # Built-in authorization server console (docs/design/authorization-server.md
 # I6): realm list, creation wizard, management pages and the diagnostic,

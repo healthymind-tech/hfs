@@ -82,7 +82,9 @@ pub struct Pages {
     pub lockout: Lockout,
     pub csrf: CsrfKey,
     pub config: PagesConfig,
-    hashing: Arc<Semaphore>,
+    pub(crate) hashing: Arc<Semaphore>,
+    /// E-mail of the account flows (none: the flows are unavailable).
+    pub(crate) mail: Option<MailSetup>,
 }
 
 impl Pages {
@@ -103,17 +105,38 @@ impl Pages {
             config,
             // Bounds concurrent argon2 work (design §8.6: DoS).
             hashing: Arc::new(Semaphore::new(4)),
+            mail: None,
         }
     }
 
-    fn store(&self) -> &Arc<dyn IdpStore> {
+    /// Enables the e-mail flows (password reset, e-mail verification,
+    /// registration confirmation): `mailer` sends, `server` is the
+    /// server-wide SMTP for realms without their own.
+    pub fn with_mail(
+        mut self,
+        mailer: Arc<dyn helios_idp::mail::Mailer>,
+        server: Option<helios_idp::mail::ServerSmtp>,
+    ) -> Self {
+        self.mail = Some(MailSetup { mailer, server });
+        self
+    }
+
+    pub(crate) fn store(&self) -> &Arc<dyn IdpStore> {
         self.runtime.store()
     }
+}
+
+/// The mailer and server-wide SMTP settings.
+#[derive(Clone)]
+pub struct MailSetup {
+    pub mailer: Arc<dyn helios_idp::mail::Mailer>,
+    pub server: Option<helios_idp::mail::ServerSmtp>,
 }
 
 /// The router: `/idp/{realm}/{login,select-patient,consent,logout,
 /// account/apps}` and `/idp/assets/idp.css`.
 pub fn router(pages: Pages) -> Router {
+    let pages = pages;
     Router::new()
         .route("/idp/assets/idp.css", get(stylesheet))
         .route("/idp/{realm}/login", get(login_page).post(login_submit))
@@ -138,6 +161,10 @@ pub fn router(pages: Pages) -> Router {
             "/idp/{realm}/password",
             axum::routing::post(password_submit),
         )
+        .merge(crate::mfa_pages::routes())
+        .merge(crate::account::routes())
+        .merge(crate::email_flows::routes())
+        .merge(crate::webauthn_pages::routes())
         .with_state(pages)
 }
 
@@ -171,7 +198,12 @@ pub struct Shell {
 const ASSETS: &str = "/ui/assets";
 
 impl Shell {
-    fn new(i18n: I18n, headers: &HeaderMap, realm_display: &str, lang_suffix: &str) -> Self {
+    pub(crate) fn new(
+        i18n: I18n,
+        headers: &HeaderMap,
+        realm_display: &str,
+        lang_suffix: &str,
+    ) -> Self {
         let nonce = security::nonce();
         let get = |n: header::HeaderName| headers.get(n).and_then(|v| v.to_str().ok());
         let theme_attrs = helios_ui_chrome::theme_attributes(
@@ -215,14 +247,14 @@ pub struct Banner {
 }
 
 impl Banner {
-    fn danger(text: String, id: &'static str) -> Self {
+    pub(crate) fn danger(text: String, id: &'static str) -> Self {
         Self {
             kind: "danger",
             text,
             id,
         }
     }
-    fn ok(text: String, id: &'static str) -> Self {
+    pub(crate) fn ok(text: String, id: &'static str) -> Self {
         Self {
             kind: "ok",
             text,
@@ -249,6 +281,24 @@ struct LoginTemplate {
     username: String,
     error: Option<Banner>,
     reveal: String,
+    forgot_href: Option<String>,
+    register_href: Option<String>,
+}
+
+/// "Forgot password?" and "Create an account" links of a sign-in page.
+fn account_links(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    ix: &str,
+) -> (Option<String>, Option<String>) {
+    let a = &realm.spec.account;
+    let mail = pages.mail.is_some();
+    let name = realm.spec.name.as_str();
+    (
+        (a.reset_password && mail).then(|| format!("/idp/{name}/forgot?ix={ix}")),
+        a.registration
+            .then(|| format!("/idp/{name}/signup?ix={ix}")),
+    )
 }
 
 #[derive(Template)]
@@ -347,9 +397,9 @@ struct AppsTemplate {
 
 // ---------------------------------------------------------------- cookies
 
-const CSRF_COOKIE: &str = "hmidp-csrf";
+pub(crate) const CSRF_COOKIE: &str = "hmidp-csrf";
 
-fn cookie_name(cfg: &PagesConfig, base: &str) -> String {
+pub(crate) fn cookie_name(cfg: &PagesConfig, base: &str) -> String {
     if cfg.secure_cookies {
         format!("__Host-{base}")
     } else {
@@ -357,11 +407,11 @@ fn cookie_name(cfg: &PagesConfig, base: &str) -> String {
     }
 }
 
-fn session_cookie_name(cfg: &PagesConfig, realm: &str) -> String {
+pub(crate) fn session_cookie_name(cfg: &PagesConfig, realm: &str) -> String {
     cookie_name(cfg, &format!("hmidp-{realm}"))
 }
 
-fn read_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+pub(crate) fn read_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -373,7 +423,7 @@ fn read_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
         })
 }
 
-fn set_cookie(
+pub(crate) fn set_cookie(
     cfg: &PagesConfig,
     name: &str,
     value: &str,
@@ -391,7 +441,7 @@ fn set_cookie(
 }
 
 /// A response under construction: body + cookies + headers.
-struct Page {
+pub(crate) struct Page {
     status: StatusCode,
     html: String,
     cookies: Vec<String>,
@@ -420,7 +470,7 @@ fn form_target_of(uri: &str) -> Option<String> {
 }
 
 impl Page {
-    fn new(html: String, nonce: String, realm: Option<&RealmRuntime>) -> Self {
+    pub(crate) fn new(html: String, nonce: String, realm: Option<&RealmRuntime>) -> Self {
         Self {
             status: StatusCode::OK,
             html,
@@ -432,15 +482,15 @@ impl Page {
             form_target: None,
         }
     }
-    fn form_target(mut self, uri: Option<&str>) -> Self {
+    pub(crate) fn form_target(mut self, uri: Option<&str>) -> Self {
         self.form_target = uri.and_then(form_target_of);
         self
     }
-    fn status(mut self, s: StatusCode) -> Self {
+    pub(crate) fn status(mut self, s: StatusCode) -> Self {
         self.status = s;
         self
     }
-    fn cookies(mut self, c: Vec<String>) -> Self {
+    pub(crate) fn cookies(mut self, c: Vec<String>) -> Self {
         self.cookies.extend(c);
         self
     }
@@ -469,7 +519,7 @@ impl IntoResponse for Page {
     }
 }
 
-fn redirect(location: &str, cookies: Vec<String>) -> Response {
+pub(crate) fn redirect(location: &str, cookies: Vec<String>) -> Response {
     let mut r = StatusCode::SEE_OTHER.into_response();
     if let Ok(v) = HeaderValue::from_str(location) {
         r.headers_mut().insert(header::LOCATION, v);
@@ -487,7 +537,7 @@ fn redirect(location: &str, cookies: Vec<String>) -> Response {
 
 /// The caller: the address the rate limiter resolved ([`crate::limits::CallerIp`],
 /// trusted proxy aware) or the socket peer.
-pub struct Peer(Option<String>);
+pub struct Peer(pub(crate) Option<String>);
 
 impl<S: Send + Sync> FromRequestParts<S> for Peer {
     type Rejection = std::convert::Infallible;
@@ -508,7 +558,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Peer {
     }
 }
 
-fn client_ip(cfg: &PagesConfig, headers: &HeaderMap, peer: Option<String>) -> String {
+pub(crate) fn client_ip(cfg: &PagesConfig, headers: &HeaderMap, peer: Option<String>) -> String {
     if let Some(p) = &peer {
         return p.clone();
     }
@@ -525,17 +575,17 @@ fn client_ip(cfg: &PagesConfig, headers: &HeaderMap, peer: Option<String>) -> St
 /// user binding is checked against the browser's session cookie.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
-struct Progress {
-    user_id: Option<String>,
-    session_hash: Option<String>,
-    sid: Option<String>,
-    auth_time: Option<i64>,
-    amr: Vec<String>,
-    patient: Option<String>,
+pub(crate) struct Progress {
+    pub(crate) user_id: Option<String>,
+    pub(crate) session_hash: Option<String>,
+    pub(crate) sid: Option<String>,
+    pub(crate) auth_time: Option<i64>,
+    pub(crate) amr: Vec<String>,
+    pub(crate) patient: Option<String>,
 }
 
 impl Progress {
-    fn of(p: &PendingAuthorization) -> Self {
+    pub(crate) fn of(p: &PendingAuthorization) -> Self {
         serde_json::from_value(p.progress.clone()).unwrap_or_default()
     }
 }
@@ -543,29 +593,29 @@ impl Progress {
 #[derive(Debug, Deserialize, Default)]
 pub struct IxQuery {
     #[serde(default)]
-    ix: String,
+    pub(crate) ix: String,
     #[serde(default)]
-    lang: Option<String>,
+    pub(crate) lang: Option<String>,
     #[serde(default)]
-    q: Option<String>,
+    pub(crate) q: Option<String>,
 }
 
 /// The loaded state of one step.
-struct Step {
-    realm: Arc<RealmRuntime>,
-    pending: PendingAuthorization,
-    ix: String,
-    i18n: I18n,
-    lang_cookie: Option<String>,
-    binding: String,
-    new_binding: bool,
+pub(crate) struct Step {
+    pub(crate) realm: Arc<RealmRuntime>,
+    pub(crate) pending: PendingAuthorization,
+    pub(crate) ix: String,
+    pub(crate) i18n: I18n,
+    pub(crate) lang_cookie: Option<String>,
+    pub(crate) binding: String,
+    pub(crate) new_binding: bool,
 }
 
 impl Step {
-    fn csrf(&self, pages: &Pages, purpose: &str) -> String {
+    pub(crate) fn csrf(&self, pages: &Pages, purpose: &str) -> String {
         pages.csrf.token(&self.binding, purpose, &self.ix)
     }
-    fn cookies(&self, pages: &Pages) -> Vec<String> {
+    pub(crate) fn cookies(&self, pages: &Pages) -> Vec<String> {
         let mut c = vec![];
         if self.new_binding {
             c.push(set_cookie(
@@ -581,7 +631,7 @@ impl Step {
         }
         c
     }
-    fn shell(&self, headers: &HeaderMap) -> Shell {
+    pub(crate) fn shell(&self, headers: &HeaderMap) -> Shell {
         Shell::new(
             self.i18n,
             headers,
@@ -589,7 +639,7 @@ impl Step {
             &format!("&ix={}", self.ix),
         )
     }
-    fn path(&self, page: &str) -> String {
+    pub(crate) fn path(&self, page: &str) -> String {
         format!(
             "/idp/{}/{page}?ix={}",
             self.realm.spec.name.as_str(),
@@ -598,12 +648,12 @@ impl Step {
     }
 }
 
-fn realm_or_404(pages: &Pages, name: &str) -> Option<Arc<RealmRuntime>> {
+pub(crate) fn realm_or_404(pages: &Pages, name: &str) -> Option<Arc<RealmRuntime>> {
     pages.runtime.realm(name).filter(|r| r.spec.enabled)
 }
 
 /// An error page (never a redirect).
-fn error_page(
+pub(crate) fn error_page(
     headers: &HeaderMap,
     realm: Option<&RealmRuntime>,
     i18n: I18n,
@@ -626,7 +676,7 @@ fn error_page(
         .into_response()
 }
 
-async fn load_step(
+pub(crate) async fn load_step(
     pages: &Pages,
     realm_name: &str,
     ix: &str,
@@ -692,7 +742,7 @@ async fn load_step(
 }
 
 /// CSRF + Origin check of a POST. `Err` = an error page.
-fn check_post(
+pub(crate) fn check_post(
     pages: &Pages,
     step: &Step,
     headers: &HeaderMap,
@@ -717,7 +767,7 @@ fn check_post(
 }
 
 /// The live SSO session of this browser in `realm`.
-async fn current_session(
+pub(crate) async fn current_session(
     pages: &Pages,
     realm: &RealmRuntime,
     headers: &HeaderMap,
@@ -783,7 +833,7 @@ fn login_lede(step: &Step) -> String {
     )
 }
 
-fn render_login(
+pub(crate) fn render_login(
     pages: &Pages,
     step: &Step,
     headers: &HeaderMap,
@@ -794,7 +844,10 @@ fn render_login(
     let shell = step.shell(headers);
     let nonce = shell.nonce.clone();
     let reveal = helios_ui_chrome::password_toggle(&step.i18n).unwrap_or_default();
+    let (forgot_href, register_href) = account_links(pages, &step.realm, &step.ix);
     let t = LoginTemplate {
+        forgot_href,
+        register_href,
         lede: login_lede(step),
         action: format!("/idp/{}/login", step.realm.spec.name.as_str()),
         ix: step.ix.clone(),
@@ -828,6 +881,11 @@ async fn login_page(
             Utc::now() - session.auth_time <= Duration::seconds(max.min(i64::MAX as u64) as i64)
         });
         if fresh_enough {
+            // A stronger sign-in is needed (acr_values, client or realm
+            // policy): a second factor on top of the session (step-up).
+            if let Some(r) = crate::mfa_pages::step_up(&pages, &step, &headers, &session).await {
+                return r;
+            }
             // SSO: reuse the session (OIDC Core §3.1.2.3).
             let progress = Progress {
                 user_id: Some(session.user_id.clone()),
@@ -857,7 +915,11 @@ async fn login_page(
     render_login(&pages, &step, &headers, &hint, None, StatusCode::OK)
 }
 
-async fn save_progress(pages: &Pages, step: &Step, progress: Progress) -> Result<Step, Response> {
+pub(crate) async fn save_progress(
+    pages: &Pages,
+    step: &Step,
+    progress: Progress,
+) -> Result<Step, Response> {
     let mut pending = step.pending.clone();
     pending.progress = serde_json::to_value(&progress).unwrap_or_default();
     match pages.store().update_interaction(pending.clone()).await {
@@ -882,7 +944,7 @@ async fn save_progress(pages: &Pages, step: &Step, progress: Progress) -> Result
 
 /// Verifies a password with bounded parallelism; `None` user ⇒ dummy
 /// verification (same cost, so timing does not reveal unknown names).
-async fn verify_password(pages: &Pages, phc: Option<String>, password: String) -> bool {
+pub(crate) async fn verify_password(pages: &Pages, phc: Option<String>, password: String) -> bool {
     let Ok(_permit) = pages.hashing.clone().acquire_owned().await else {
         return false;
     };
@@ -902,7 +964,7 @@ async fn verify_password(pages: &Pages, phc: Option<String>, password: String) -
 /// stored password must be changed before a session may start (the
 /// `mustChangePassword` required action).
 #[allow(clippy::too_many_arguments)]
-async fn check_credentials(
+pub(crate) async fn check_credentials(
     pages: &Pages,
     realm: &RealmRuntime,
     ip: &str,
@@ -917,11 +979,20 @@ async fn check_credentials(
     let user = if username.is_empty() || username.len() > 256 {
         None
     } else {
-        store
+        match store
             .find_user_by_username(&realm.id, username)
             .await
             .ok()
             .flatten()
+        {
+            Some(u) => Some(u),
+            None if realm.spec.account.login_with_email && username.contains('@') => store
+                .find_user_by_email(&realm.id, username)
+                .await
+                .ok()
+                .flatten(),
+            None => None,
+        }
     };
     let attempt = Attempt::new(
         &realm.id,
@@ -960,6 +1031,9 @@ async fn check_credentials(
         _ => (None, false),
     };
     let has_hash = phc.is_some();
+    let rehash = phc
+        .as_deref()
+        .is_some_and(helios_idp::password::needs_rehash);
     let ok = verify_password(pages, phc, password.chars().take(256).collect()).await
         && password.len() <= helios_idp::password::MAX_LENGTH;
     let Some(user) = user.filter(|u| ok && has_hash && !u.disabled) else {
@@ -980,13 +1054,34 @@ async fn check_credentials(
         return Err(Banner::danger(i18n.t("idp-bad-credentials"), "idp-error"));
     };
     pages.lockout.succeeded(&attempt).await;
+    if rehash {
+        // An imported (Keycloak) or older hash: replace it with ours now
+        // that the plaintext is known to be right.
+        let pw = password.to_string();
+        if let Ok(_permit) = pages.hashing.clone().acquire_owned().await
+            && let Ok(h) =
+                tokio::task::spawn_blocking(move || helios_idp::password::hash(&pw)).await
+            && store
+                .set_password_hash(&realm.id, &user.id, &h, must_change)
+                .await
+                .is_ok()
+        {
+            pages.runtime.emit(IdpEvent::account(
+                &realm_name,
+                helios_idp::events::account_action::PASSWORD_REHASHED,
+                Some(&user.id),
+                "0",
+            ));
+        }
+    }
     Ok((user, must_change))
 }
 
-/// Starts a new SSO session for an authenticated user (fixation: always a
-/// fresh handle; the browser's previous one is revoked) and returns
-/// (session, cookie).
-async fn start_session(
+/// Starts a new SSO session for an authenticated user with the `amr` /
+/// `acr` of the sign-in (session fixation: always a fresh handle; the
+/// browser's previous session is revoked). Returns (session, cookie).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn start_session_with(
     pages: &Pages,
     realm: &RealmRuntime,
     headers: &HeaderMap,
@@ -994,6 +1089,8 @@ async fn start_session(
     user: &RealmUser,
     client_id: Option<&str>,
     i18n: I18n,
+    amr: Vec<String>,
+    acr: &str,
 ) -> Result<(SsoSession, String), Banner> {
     let store = pages.store();
     let realm_name = realm.spec.name.as_str().to_string();
@@ -1011,12 +1108,17 @@ async fn start_session(
         user_id: user.id.clone(),
         sid: mint_handle(HandleKind::SsoSession).hash,
         auth_time: now,
-        amr: vec!["pwd".into()],
-        acr: None,
+        amr,
+        acr: Some(acr.to_string()),
         created_at: now,
         last_seen_at: now,
         expires_at: now + Duration::seconds(realm.spec.lifetimes.sso_session_max as i64),
         revoked_at: None,
+        ip: Some(ip.chars().take(64).collect()),
+        user_agent: headers
+            .get(header::USER_AGENT)
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.chars().take(256).collect()),
     };
     if let Err(e) = store.put_session(session.clone()).await {
         tracing::error!(error = %e, "idp: cannot store the SSO session");
@@ -1041,7 +1143,7 @@ async fn start_session(
 }
 
 /// Progress of an interaction after a fresh sign-in.
-fn signed_in_progress(user: &RealmUser, session: &SsoSession) -> Progress {
+pub(crate) fn signed_in_progress(user: &RealmUser, session: &SsoSession) -> Progress {
     Progress {
         user_id: Some(user.id.clone()),
         session_hash: Some(session.id_hash.clone()),
@@ -1104,29 +1206,46 @@ async fn login_submit(
         }
         Err(b) => return fail(b),
     };
-    match start_session(
+    let (realm, i18n) = (step.realm.clone(), step.i18n);
+    crate::mfa_pages::after_password(
         &pages,
-        &step.realm,
+        &realm,
         &headers,
         &ip,
-        &user,
-        Some(&step.pending.client_id),
-        step.i18n,
+        i18n,
+        crate::mfa_pages::Then::Interaction(step),
+        user,
     )
     .await
-    {
-        Ok((session, cookie)) => {
-            match save_progress(&pages, &step, signed_in_progress(&user, &session)).await {
+}
+
+/// Ends a sign-in with a session: the interaction continues (picker,
+/// consent, code), or the account console opens.
+pub(crate) async fn continue_signed_in(
+    pages: &Pages,
+    headers: &HeaderMap,
+    then: crate::mfa_pages::Then,
+    user: RealmUser,
+    session: SsoSession,
+    mut cookies: Vec<String>,
+) -> Response {
+    match then {
+        crate::mfa_pages::Then::Interaction(step) => {
+            match save_progress(pages, &step, signed_in_progress(&user, &session)).await {
                 // The session cookie is set on this response; the next steps
                 // see it on the following requests. Advance with an explicit
                 // session so this request needs no cookie.
-                Ok(step) => {
-                    advance_as(&pages, step, &headers, vec![cookie], Some((user, session))).await
-                }
+                Ok(step) => advance_as(pages, step, headers, cookies, Some((user, session))).await,
                 Err(r) => r,
             }
         }
-        Err(b) => fail(b),
+        crate::mfa_pages::Then::Account(realm) => {
+            cookies.retain(|c| !c.is_empty());
+            redirect(
+                &format!("/idp/{}/account", realm.spec.name.as_str()),
+                cookies,
+            )
+        }
     }
 }
 
@@ -1361,33 +1480,22 @@ async fn password_submit(
         );
     }
     tracing::info!(realm = %realm.spec.name.as_str(), user = %user.id, "idp: required password change done");
-    let (session, cookie) = match start_session(
-        &pages,
-        &realm,
-        &headers,
-        &ip,
-        &user,
-        client_id.as_deref(),
-        i18n,
-    )
-    .await
-    {
-        Ok(x) => x,
-        Err(b) => return again(b, StatusCode::SERVICE_UNAVAILABLE),
+    pages.runtime.emit(
+        IdpEvent::account(
+            realm.spec.name.as_str(),
+            helios_idp::events::account_action::PASSWORD_CHANGED,
+            Some(&user.id),
+            "0",
+        )
+        .with_ip(Some(ip.clone()))
+        .with_detail("required action"),
+    );
+    let _ = client_id;
+    let then = match step {
+        None => crate::mfa_pages::Then::Account(realm.clone()),
+        Some(step) => crate::mfa_pages::Then::Interaction(step),
     };
-    match step {
-        None => redirect(
-            &format!("/idp/{}/account/apps", realm.spec.name.as_str()),
-            vec![cookie],
-        ),
-        Some(step) => match save_progress(&pages, &step, signed_in_progress(&user, &session)).await
-        {
-            Ok(step) => {
-                advance_as(&pages, step, &headers, vec![cookie], Some((user, session))).await
-            }
-            Err(r) => r,
-        },
-    }
+    crate::mfa_pages::after_password(&pages, &realm, &headers, &ip, i18n, then, user).await
 }
 
 // ---------------------------------------------------------------- advance
@@ -1397,7 +1505,7 @@ async fn advance(pages: &Pages, step: Step, headers: &HeaderMap, cookies: Vec<St
 }
 
 /// Moves the interaction to its next step: picker, consent, or completion.
-async fn advance_as(
+pub(crate) async fn advance_as(
     pages: &Pages,
     step: Step,
     headers: &HeaderMap,
@@ -1599,7 +1707,7 @@ fn respond(
     }
 }
 
-async fn deny(
+pub(crate) async fn deny(
     pages: &Pages,
     step: &Step,
     headers: &HeaderMap,
@@ -2034,11 +2142,11 @@ impl LogoutQuery {
 }
 
 /// CSRF "interaction" of the logout form: bound to the browser's session.
-fn logout_ix(session: Option<&SsoSession>) -> String {
+pub(crate) fn logout_ix(session: Option<&SsoSession>) -> String {
     format!("logout:{}", session.map(|s| s.sid.as_str()).unwrap_or("-"))
 }
 
-fn binding_of(pages: &Pages, headers: &HeaderMap) -> (String, bool) {
+pub(crate) fn binding_of(pages: &Pages, headers: &HeaderMap) -> (String, bool) {
     match read_cookie(headers, &cookie_name(&pages.config, CSRF_COOKIE))
         .filter(|v| v.len() >= 32 && v.len() <= 64)
     {
@@ -2047,18 +2155,28 @@ fn binding_of(pages: &Pages, headers: &HeaderMap) -> (String, bool) {
     }
 }
 
+/// Ends the browser's session: revokes it, queues the back-channel
+/// logouts of the apps that got tokens in it and returns the expired cookie
+/// plus the front-channel iframe URLs.
 async fn end_session(
     pages: &Pages,
     realm: &RealmRuntime,
     session: Option<&SsoSession>,
     client_id: Option<String>,
     ip: String,
-) -> String {
+) -> (String, Vec<String>) {
+    let mut frontchannel = vec![];
     if let Some(s) = session {
         let _ = pages
             .store()
             .revoke_session(&realm.id, &s.id_hash, Utc::now())
             .await;
+        let effects =
+            helios_idp::logout::session_end_effects(realm, pages.store().as_ref(), s).await;
+        frontchannel = effects.frontchannel;
+        if !effects.queued.is_empty() {
+            crate::backchannel::notify();
+        }
         pages.runtime.emit(IdpEvent::Logout {
             realm: realm.spec.name.as_str().to_string(),
             user_id: Some(s.user_id.clone()),
@@ -2067,13 +2185,70 @@ async fn end_session(
         });
     }
     // Expire the cookie.
-    set_cookie(
+    let cookie = set_cookie(
         &pages.config,
         &session_cookie_name(&pages.config, realm.spec.name.as_str()),
         "",
         "Lax",
         Some(0),
-    )
+    );
+    (cookie, frontchannel)
+}
+
+#[derive(Template)]
+#[template(path = "idp/logout_done.html")]
+struct LogoutDoneTemplate {
+    shell: Shell,
+    title: String,
+    text: String,
+    frames: Vec<String>,
+    next: Option<String>,
+}
+
+/// After sign-out: the "signed out" page, or the redirect to the app. With
+/// front-channel logout URLs, an intermediate page loads them in hidden
+/// iframes first and then continues (Front-Channel Logout 1.0 §3).
+fn after_logout(
+    headers: &HeaderMap,
+    realm: &RealmRuntime,
+    i18n: I18n,
+    cookies: Vec<String>,
+    frames: Vec<String>,
+    redirect_to: Option<String>,
+) -> Response {
+    if frames.is_empty() {
+        return match redirect_to {
+            Some(to) => redirect(&to, cookies),
+            None => logged_out_page(headers, realm, i18n, cookies),
+        };
+    }
+    let shell = Shell::new(i18n, headers, &realm.spec.display_name, "");
+    let nonce = shell.nonce.clone();
+    let origins: Vec<String> = frames
+        .iter()
+        .filter_map(|f| url::Url::parse(f).ok())
+        .map(|u| u.origin().ascii_serialization())
+        .collect();
+    let t = LogoutDoneTemplate {
+        title: i18n.t("idp-logout-done-title"),
+        text: i18n.t_arg("idp-logout-done", "realm", realm.spec.display_name.clone()),
+        frames,
+        next: redirect_to,
+        shell,
+    };
+    let mut r = Page::new(t.render().unwrap_or_default(), nonce, Some(realm))
+        .cookies(cookies)
+        .into_response();
+    if let Some(csp) = r
+        .headers()
+        .get(header::CONTENT_SECURITY_POLICY)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| format!("{v}; frame-src {}", origins.join(" ")))
+        && let Ok(v) = HeaderValue::from_str(&csp)
+    {
+        r.headers_mut().insert(header::CONTENT_SECURITY_POLICY, v);
+    }
+    r
 }
 
 fn logged_out_page(
@@ -2144,12 +2319,10 @@ async fn logout_page(
             && plan.sid.is_some()
             && session.as_ref().map(|s| &s.sid) == plan.sid.as_ref());
     if auto {
-        cookies
-            .push(end_session(&pages, &realm, session.as_ref(), plan.client_id.clone(), ip).await);
-        return match plan.redirect {
-            Some(to) => redirect(&to, cookies),
-            None => logged_out_page(&headers, &realm, i18n, cookies),
-        };
+        let (cookie, frames) =
+            end_session(&pages, &realm, session.as_ref(), plan.client_id.clone(), ip).await;
+        cookies.push(cookie);
+        return after_logout(&headers, &realm, i18n, cookies, frames, plan.redirect);
     }
     let session = session.expect("checked above");
     let (binding, new_binding) = binding_of(&pages, &headers);
@@ -2259,11 +2432,9 @@ async fn logout_submit(
         }
     };
     let ip = client_ip(&pages.config, &headers, peer.0);
-    let cookie = end_session(&pages, &realm, session.as_ref(), plan.client_id.clone(), ip).await;
-    match plan.redirect {
-        Some(to) => redirect(&to, vec![cookie]),
-        None => logged_out_page(&headers, &realm, i18n, vec![cookie]),
-    }
+    let (cookie, frames) =
+        end_session(&pages, &realm, session.as_ref(), plan.client_id.clone(), ip).await;
+    after_logout(&headers, &realm, i18n, vec![cookie], frames, plan.redirect)
 }
 
 // ----------------------------------------------------- account / apps page
@@ -2276,10 +2447,10 @@ pub struct AppsQuery {
     revoked: Option<String>,
 }
 
-const ACCOUNT_IX: &str = "account";
+pub(crate) const ACCOUNT_IX: &str = "account";
 
 #[allow(clippy::too_many_arguments)]
-async fn render_account_login(
+pub(crate) async fn render_account_login(
     pages: &Pages,
     realm: &RealmRuntime,
     headers: &HeaderMap,
@@ -2303,7 +2474,10 @@ async fn render_account_login(
     cookies.extend(lang_cookie);
     let shell = Shell::new(i18n, headers, &realm.spec.display_name, "");
     let nonce = shell.nonce.clone();
+    let (forgot_href, register_href) = account_links(pages, realm, ACCOUNT_IX);
     let t = LoginTemplate {
+        forgot_href,
+        register_href,
         lede: i18n.t_arg(
             "idp-login-lede-account",
             "realm",
@@ -2487,13 +2661,16 @@ async fn account_login(
         }
         Err(b) => return fail(b).await,
     };
-    match start_session(&pages, &realm, &headers, &ip, &user, None, i18n).await {
-        Ok((_, cookie)) => redirect(
-            &format!("/idp/{}/account/apps", realm.spec.name.as_str()),
-            vec![cookie],
-        ),
-        Err(b) => fail(b).await,
-    }
+    crate::mfa_pages::after_password(
+        &pages,
+        &realm,
+        &headers,
+        &ip,
+        i18n,
+        crate::mfa_pages::Then::Account(realm.clone()),
+        user,
+    )
+    .await
 }
 
 #[derive(Debug, Deserialize)]
@@ -2553,6 +2730,7 @@ async fn apps_revoke(
         .list_grants(
             &realm.id,
             &GrantFilter {
+                sso_session_id: None,
                 subject: Some(user.clone()),
                 client_id: Some(form.client_id.clone()),
                 include_revoked: false,

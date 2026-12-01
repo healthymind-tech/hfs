@@ -115,7 +115,7 @@ pub use schema::{
     TerminologyState, UNIFIED_FORK_MIGRATIONS, is_valid_store_schema_name,
 };
 /// SQL of fork migration `hm-0020-idp-core` (checked against helios-idp).
-pub use schema::{FORK_IDP_CORE, FORK_IDP_CORE_SQL};
+pub use schema::{FORK_IDP_ACCOUNTS, FORK_IDP_ACCOUNTS_SQL, FORK_IDP_CORE, FORK_IDP_CORE_SQL};
 
 pub use tenant_copy::{TenantCopyOptions, TenantCopyReport};
 pub use transaction::PostgresTransaction;

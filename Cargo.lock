@@ -3565,6 +3565,7 @@ dependencies = [
  "helios-sync",
  "helios-terminology",
  "helios-ui",
+ "helios-validation-scan",
  "http-body-util",
  "libc",
  "metrics",
@@ -3683,10 +3684,12 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
  "chrono",
+ "ciborium",
  "deadpool-postgres",
  "helios-endpoints",
  "helios-persistence",
  "jsonwebtoken",
+ "qrcode",
  "rand 0.8.8",
  "ring",
  "serde",
@@ -3745,8 +3748,12 @@ dependencies = [
  "helios-idp-server",
  "helios-ui-chrome",
  "hmac 0.12.1",
+ "lettre",
+ "metrics",
+ "metrics-exporter-prometheus",
  "rand 0.8.8",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3903,6 +3910,7 @@ dependencies = [
  "helios-subscriptions",
  "helios-sync",
  "helios-terminology",
+ "helios-validation-scan",
  "hmac 0.12.1",
  "http 1.5.0",
  "http-body 1.1.0",
@@ -4115,6 +4123,7 @@ dependencies = [
  "helios-sync",
  "helios-terminology",
  "helios-ui-chrome",
+ "helios-validation-scan",
  "http-body-util",
  "json-patch",
  "jsonwebtoken",
@@ -4147,6 +4156,27 @@ dependencies = [
  "tokio",
  "unic-langid",
  "url",
+]
+
+[[package]]
+name = "helios-validation-scan"
+version = "0.2.9"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "deadpool-postgres",
+ "futures",
+ "helios-endpoints",
+ "helios-persistence",
+ "serde",
+ "serde_json",
+ "testcontainers",
+ "testcontainers-modules",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -6648,6 +6678,12 @@ dependencies = [
  "pyo3",
  "serde",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quanta"

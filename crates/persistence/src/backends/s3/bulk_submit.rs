@@ -1024,6 +1024,10 @@ impl S3Backend {
         entry: &NdjsonEntry,
         options: &BulkProcessingOptions,
     ) -> StorageResult<EntryOutcome> {
+        // Refused by the write-path validation: a receipt, nothing stored.
+        if let Some(rejected) = entry.rejected_result() {
+            return Ok((rejected, None, None));
+        }
         if let Some(resource_type) = entry.resource.get("resourceType").and_then(|v| v.as_str()) {
             if resource_type != entry.resource_type {
                 return Ok((

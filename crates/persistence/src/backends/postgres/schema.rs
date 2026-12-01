@@ -77,7 +77,15 @@ pub const FORK_MIGRATIONS: &[&str] = &[
     FORK_IDP_CORE,
     FORK_SEARCH_INDEX_LIVENESS,
     FORK_AUDIT_EVENT_TABLE,
+    FORK_VALIDATION_SCANS,
+    FORK_IDP_ACCOUNTS,
 ];
+
+/// FHIR server manager: validation scans of an endpoint's stored resources
+/// and the failing resources they found (`helios-validation-scan`'s
+/// `PgScanStore`). Additive: two new tables, nothing else touched. The
+/// validation line owns `hm-0050`…`hm-0059`.
+pub const FORK_VALIDATION_SCANS: &str = "hm-0050-validation-scans";
 
 /// `search_index` rows follow their resource out of the database (row
 /// triggers on `resources`), and `hfs_search_index_liveness` records which
@@ -106,6 +114,12 @@ pub const FORK_ENDPOINT_SYNC: &str = "hm-0010-endpoint-sync";
 /// `helios_idp::schema::IDP_CORE_SQL` (helios-idp's `pg_idp` test asserts
 /// the two are identical; persistence cannot depend on helios-idp).
 pub const FORK_IDP_CORE: &str = "hm-0020-idp-core";
+
+/// Built-in authorization server P1: e-mail action tokens, back-channel
+/// logout outbox, session address/browser columns. Additive. The SQL is
+/// [`FORK_IDP_ACCOUNTS_SQL`], a copy of `helios_idp::schema::IDP_ACCOUNTS_SQL`
+/// (checked by helios-idp's `pg_idp` test).
+pub const FORK_IDP_ACCOUNTS: &str = "hm-0023-idp-accounts";
 
 /// Dedicated append-only audit store: `audit_event` and `audit_event_ref`,
 /// partitioned by month, with their immutability trigger and partition
@@ -447,8 +461,13 @@ async fn run_fork_migrations(client: &mut deadpool_postgres::Client) -> StorageR
             FORK_CONSOLE_AUTH => fork_console_auth(client).await?,
             FORK_ENDPOINT_SYNC => fork_endpoint_sync(client).await?,
             FORK_IDP_CORE => fork_idp_core(client).await?,
+            FORK_IDP_ACCOUNTS => client
+                .batch_execute(FORK_IDP_ACCOUNTS_SQL)
+                .await
+                .map_err(|e| pg_error(format!("Failed to apply {FORK_IDP_ACCOUNTS}: {e}")))?,
             FORK_SEARCH_INDEX_LIVENESS => fork_search_index_liveness(client).await?,
             FORK_AUDIT_EVENT_TABLE => super::audit_table::fork_audit_event_table(client).await?,
+            FORK_VALIDATION_SCANS => fork_validation_scans(client).await?,
             other => return Err(pg_error(format!("Unknown fork migration: {other}"))),
         }
         client
@@ -5688,6 +5707,44 @@ CREATE TRIGGER trg_hfs_idp_grants_epoch
     FOR EACH STATEMENT EXECUTE FUNCTION hfs_bump_config_epoch('idp');
 "#;
 
+/// SQL of fork migration [`FORK_IDP_ACCOUNTS`]. Every statement is additive
+/// and idempotent.
+pub const FORK_IDP_ACCOUNTS_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS hfs_idp_action_tokens (
+    token_hash TEXT PRIMARY KEY,          -- sha256 of the link token
+    realm_id   TEXT NOT NULL REFERENCES hfs_idp_realms (id) ON DELETE CASCADE,
+    user_id    TEXT NOT NULL REFERENCES hfs_idp_users (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,             -- reset-password | verify-email
+    payload    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_action_tokens_user ON hfs_idp_action_tokens (user_id, kind);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_action_tokens_expiry ON hfs_idp_action_tokens (expires_at);
+
+CREATE TABLE IF NOT EXISTS hfs_idp_logout_outbox (
+    id              TEXT PRIMARY KEY,
+    realm_id        TEXT NOT NULL REFERENCES hfs_idp_realms (id) ON DELETE CASCADE,
+    client_id       TEXT NOT NULL,
+    uri             TEXT NOT NULL,
+    claims          JSONB NOT NULL,       -- logout token claims, signed at delivery
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    delivered_at    TIMESTAMPTZ,
+    last_error      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_logout_outbox_due
+    ON hfs_idp_logout_outbox (next_attempt_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_logout_outbox_realm ON hfs_idp_logout_outbox (realm_id, created_at);
+
+ALTER TABLE hfs_idp_sessions ADD COLUMN IF NOT EXISTS ip TEXT;
+ALTER TABLE hfs_idp_sessions ADD COLUMN IF NOT EXISTS user_agent TEXT;
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_grants_session
+    ON hfs_idp_grants (realm_id, sso_session_id) WHERE sso_session_id IS NOT NULL;
+"#;
+
 /// Fork migration `hm-0020-idp-core` (built-in authorization server).
 /// Requires `hm-0008-endpoints` (`hfs_config_epochs`, `hfs_bump_config_epoch`).
 async fn fork_idp_core(client: &deadpool_postgres::Client) -> StorageResult<()> {
@@ -5783,6 +5840,58 @@ async fn fork_endpoint_sync(client: &deadpool_postgres::Client) -> StorageResult
         )
         .await
         .map_err(|e| pg_error(format!("Fork migration {FORK_ENDPOINT_SYNC} failed: {e}")))
+}
+
+/// Fork migration `hm-0050-validation-scans`: `hfs_validation_scans` (one
+/// row per scan: state, request, limits, cursor and counters as JSONB, the
+/// `cluster_jobs` lease that may write it; at most one active scan per
+/// endpoint) and `hfs_validation_scan_failures` (the failing resources a
+/// scan kept, capped by the scan). Idempotent.
+async fn fork_validation_scans(client: &deadpool_postgres::Client) -> StorageResult<()> {
+    client
+        .batch_execute(
+            "CREATE TABLE IF NOT EXISTS hfs_validation_scans (
+                 id             TEXT PRIMARY KEY,
+                 endpoint_id    TEXT NOT NULL,
+                 endpoint_name  TEXT NOT NULL,
+                 tenant_id      TEXT NOT NULL,
+                 state          TEXT NOT NULL
+                                CHECK (state IN ('queued','running','paused','completed','failed','cancelled')),
+                 requested      TEXT CHECK (requested IN ('pause','cancel')),
+                 spec           JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 limits         JSONB NOT NULL,
+                 settings       JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 cursor         JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 counters       JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 error          TEXT,
+                 cluster_job_id TEXT,
+                 fencing_token  BIGINT NOT NULL DEFAULT 0,
+                 created_by     TEXT,
+                 created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                 started_at     TIMESTAMPTZ,
+                 updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                 finished_at    TIMESTAMPTZ
+             );
+             CREATE INDEX IF NOT EXISTS idx_hfs_validation_scans_endpoint
+                 ON hfs_validation_scans (endpoint_id, created_at DESC);
+             CREATE UNIQUE INDEX IF NOT EXISTS uq_hfs_validation_scans_active
+                 ON hfs_validation_scans (endpoint_id)
+                 WHERE state IN ('queued','running','paused');
+
+             CREATE TABLE IF NOT EXISTS hfs_validation_scan_failures (
+                 scan_id       TEXT NOT NULL REFERENCES hfs_validation_scans (id) ON DELETE CASCADE,
+                 resource_type TEXT NOT NULL,
+                 resource_id   TEXT NOT NULL,
+                 version_id    TEXT,
+                 error_count   INTEGER NOT NULL DEFAULT 0,
+                 warning_count INTEGER NOT NULL DEFAULT 0,
+                 codes         TEXT[] NOT NULL DEFAULT '{}',
+                 issues        JSONB NOT NULL DEFAULT '[]'::jsonb,
+                 PRIMARY KEY (scan_id, resource_type, resource_id)
+             );",
+        )
+        .await
+        .map_err(|e| pg_error(format!("Fork migration {FORK_VALIDATION_SCANS} failed: {e}")))
 }
 
 /// v46 -> v47: `idx_resources_reindex_id`, the id-range `$reindex` walk's
@@ -7671,6 +7780,30 @@ fn pg_error(message: String) -> crate::error::StorageError {
 mod schema_version_tests {
     use super::*;
     use crate::error::StorageError;
+
+    #[test]
+    fn fork_migration_numbers_are_unique() {
+        // Applied by name, but a reused number would confuse operators and
+        // the reserved blocks (hm-0020…0029 IdP, 0030 audit, 0040 perf).
+        let mut seen = std::collections::BTreeMap::new();
+        for name in FORK_MIGRATIONS.iter().chain(UNIFIED_FORK_MIGRATIONS.iter()) {
+            let num = name
+                .strip_prefix("hm-")
+                .and_then(|r| r.split('-').next())
+                .unwrap_or_else(|| panic!("{name}: not hm-NNNN-…"));
+            assert_eq!(num.len(), 4, "{name}");
+            if let Some(other) = seen.insert(num.to_string(), *name) {
+                assert_eq!(other, *name, "number {num} used twice");
+            }
+        }
+        // The IdP block: 0021/0022 are reserved names (never shipped a body).
+        assert!(FORK_MIGRATIONS.contains(&"hm-0023-idp-accounts"));
+        assert!(
+            !FORK_MIGRATIONS
+                .iter()
+                .any(|n| n.starts_with("hm-0021") || n.starts_with("hm-0022"))
+        );
+    }
 
     #[test]
     fn first_explicit_schema_of_a_search_path() {

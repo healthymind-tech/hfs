@@ -88,6 +88,7 @@ pub mod tenant_inventory;
 mod tenants;
 /// The Terminology section (`/ui/terminology`): the embedded terminology console.
 pub mod terminology_console;
+mod validation_scan;
 mod vd_complete;
 
 pub use admin_login::ADMIN_COOKIE;
@@ -2475,6 +2476,7 @@ pub fn mount_with_conformance_source_and_runtime(
         .route("/ui/tenants/{id}", axum::routing::delete(tenants::delete))
         .merge(sync_pages::routes())
         .merge(activity::routes())
+        .merge(validation_scan::routes())
         .merge(idp::routes())
         // Persists the sidebar's FHIR-version choice (#343) and redirects back.
         .route("/ui/version", axum::routing::post(set_version))

@@ -536,6 +536,46 @@ pub fn to_audit_json(event: &IdpEvent, observer: &str, public_base: &str) -> Val
             }]);
             ev
         }
+        IdpEvent::Account {
+            realm,
+            action,
+            user_id,
+            client_id,
+            actor,
+            outcome,
+            detail: d,
+            ip,
+        } => {
+            let o = origin(realm, ip);
+            let mut ev = security_alert(observer, action, outcome, &o);
+            if let Some(d) = d {
+                ev["outcomeDesc"] = json!(d);
+            }
+            if let Some(u) = user_id {
+                push_agent(&mut ev, user_agent(&o, u, actor.is_none(), true));
+            }
+            if let Some(a) = actor.as_deref().filter(|a| *a != "user") {
+                push_agent(
+                    &mut ev,
+                    json!({
+                        "type": {"coding": [coding(DCM, "110153", "Source Role ID")]},
+                        "who": {"identifier": {"value": a}, "display": a},
+                        "requestor": true,
+                    }),
+                );
+            }
+            if let Some(c) = client_id {
+                push_agent(&mut ev, client_agent(&o, c));
+            }
+            if let Some(u) = user_id {
+                ev["entity"] = json!([{
+                    "type": coding(ENTITY_TYPE, "2", "System Object"),
+                    "what": ident(&format!("{}/users", o.issuer), u),
+                    "detail": [detail("action", action)],
+                }]);
+            }
+            ev
+        }
     }
 }
 
@@ -911,6 +951,13 @@ mod tests {
                 endpoint: "lab".into(),
                 ip: ip(),
             },
+            IdpEvent::account("clinic", "mfa-verified", Some("u"), "0")
+                .with_ip(ip())
+                .with_detail("otp"),
+            IdpEvent::account("clinic", "mfa-removed", Some("u"), "0").with_actor("local:admin"),
+            IdpEvent::account("clinic", "backchannel-logout", None, "4")
+                .with_client(Some("app".into()))
+                .with_detail("HTTP 503, attempt 2"),
         ] {
             let v = to_audit_json(&e, "Device/hfs", BASE);
             assert_eq!(v["resourceType"], "AuditEvent");

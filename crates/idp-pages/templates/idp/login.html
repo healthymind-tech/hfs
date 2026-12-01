@@ -26,4 +26,10 @@
             </div>
             <button class="btn btn--primary auth-btn" type="submit" id="idp-login-submit" data-busy-label="{{ shell.i18n.t("idp-signing-in") }}">{{ shell.i18n.t("idp-submit") }}</button>
           </form>
+          {%- if forgot_href.is_some() || register_href.is_some() %}
+          <p class="idp-links">
+            {%- if let Some(h) = forgot_href %}<a href="{{ h }}" id="idp-forgot-link">{{ shell.i18n.t("idp-forgot-link") }}</a>{% endif %}
+            {%- if let Some(h) = register_href %}<a href="{{ h }}" id="idp-register-link">{{ shell.i18n.t("idp-register-link") }}</a>{% endif %}
+          </p>
+          {%- endif %}
 {% endblock %}

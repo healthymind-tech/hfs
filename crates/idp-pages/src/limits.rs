@@ -188,6 +188,18 @@ fn classify(method: &Method, path: &str) -> Option<(String, Class)> {
             &Method::POST,
             "login" | "consent" | "select-patient" | "logout" | "account/login" | "account/apps",
         ) => Class::Interactive,
+        // P1 forms: second factor, e-mail flows, registration, account
+        // console changes — all POSTs under these share the same bucket.
+        (&Method::POST, t)
+            if t.starts_with("mfa")
+                || t.starts_with("account/")
+                || matches!(
+                    t,
+                    "password" | "forgot" | "reset" | "verify-email" | "signup"
+                ) =>
+        {
+            Class::Interactive
+        }
         _ => Class::Other,
     };
     Some((realm.to_string(), class))

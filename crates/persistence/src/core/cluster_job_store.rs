@@ -60,6 +60,9 @@ pub enum JobKind {
     Reindex,
     /// One run of an endpoint sync job (FHIR server manager P6).
     EndpointSync,
+    /// A validation scan of an endpoint's stored resources
+    /// (`helios-validation-scan`).
+    ValidationScan,
 }
 
 impl JobKind {
@@ -69,6 +72,7 @@ impl JobKind {
             Self::SofExport => "sof-export",
             Self::Reindex => "reindex",
             Self::EndpointSync => "endpoint-sync",
+            Self::ValidationScan => "validation-scan",
         }
     }
 
@@ -78,6 +82,7 @@ impl JobKind {
             "sof-export" => Some(Self::SofExport),
             "reindex" => Some(Self::Reindex),
             "endpoint-sync" => Some(Self::EndpointSync),
+            "validation-scan" => Some(Self::ValidationScan),
             _ => None,
         }
     }

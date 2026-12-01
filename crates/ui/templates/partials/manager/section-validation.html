@@ -19,6 +19,10 @@
         <span class="radio-card__desc">{{ i18n.t("mgr-validation-mode-enforce-desc") }}</span>
       </label>
     </div>
+    {#- Shown while Enforce is selected (app.css): what the newest
+        validation scan of this endpoint found, loaded by htmx. -#}
+    <div class="notice notice--info vscan-enforce-hint" id="vscan-enforce-hint" role="status"
+         hx-get="/ui/validation-scan/hint" hx-trigger="load" hx-swap="outerHTML">{% call ui::icon("activity") %}{% endcall %}<span>{{ i18n.t("vscan-hint-run") }} <a href="{{ data_href }}/validation-scan">{{ i18n.t("vscan-hint-open") }}</a></span></div>
     <div class="mfield">
       <label class="mfield__label" for="f-val_terminology">{{ i18n.t("mgr-field-terminology-check") }}</label>
       <select class="mfield__input" id="f-val_terminology" name="val_terminology">

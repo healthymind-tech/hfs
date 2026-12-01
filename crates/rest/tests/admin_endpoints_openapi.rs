@@ -81,6 +81,7 @@ fn concrete(path: &str) -> String {
     path.replace("{name}", "default")
         .replace("{package}", "acme.base")
         .replace("{version}", "1.0.0")
+        .replace("{id}", "00000000-0000-0000-0000-000000000000")
 }
 
 async fn app() -> axum::Router {

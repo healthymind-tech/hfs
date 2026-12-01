@@ -130,6 +130,12 @@ pub struct SsoSession {
     pub last_seen_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
     pub revoked_at: Option<DateTime<Utc>>,
+    /// Client address at sign-in (account console "active sessions").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ip: Option<String>,
+    /// Browser `User-Agent` at sign-in (truncated to 256 characters).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_agent: Option<String>,
 }
 
 impl SsoSession {
@@ -189,8 +195,69 @@ impl GrantRecord {
 pub struct GrantFilter {
     pub subject: Option<String>,
     pub client_id: Option<String>,
+    /// Grants issued in this SSO session (cookie digest).
+    pub sso_session_id: Option<String>,
     pub include_revoked: bool,
     pub limit: Option<usize>,
+}
+
+/// A non-password credential of a user (`hfs_idp_credentials`): TOTP
+/// (`secret` = sealed seed), recovery code (`secret` = digest) or WebAuthn
+/// (`secret` = public key; `meta.credentialId`, `meta.signCount`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Credential {
+    pub id: String,
+    pub user_id: String,
+    pub kind: String,
+    pub secret: String,
+    #[serde(default)]
+    pub meta: serde_json::Value,
+    pub created_at: DateTime<Utc>,
+    pub last_used_at: Option<DateTime<Utc>>,
+}
+
+/// A single-use, expiring token sent by e-mail (password reset, e-mail
+/// verification) — stored by digest only (`hfs_idp_action_tokens`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionToken {
+    pub token_hash: String,
+    pub realm_id: String,
+    pub user_id: String,
+    /// `reset-password`, `verify-email`.
+    pub kind: String,
+    /// What the token is for (e.g. the address being verified).
+    #[serde(default)]
+    pub payload: serde_json::Value,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// One queued OIDC back-channel logout (`hfs_idp_logout_outbox`). The
+/// logout token is signed at delivery time from `claims`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogoutDelivery {
+    pub id: String,
+    pub realm_id: String,
+    pub client_id: String,
+    pub uri: String,
+    pub claims: serde_json::Value,
+    pub attempts: u32,
+    pub created_at: DateTime<Utc>,
+    pub next_attempt_at: DateTime<Utc>,
+    #[serde(default)]
+    pub last_error: Option<String>,
+    #[serde(default)]
+    pub delivered_at: Option<DateTime<Utc>>,
+    /// `pending`, `delivered` or `failed` (retries exhausted).
+    #[serde(default = "pending")]
+    pub status: String,
+}
+
+fn pending() -> String {
+    "pending".into()
 }
 
 /// Persistent store of one HFS deployment's realms.
@@ -270,6 +337,21 @@ pub trait IdpStore: Send + Sync + 'static {
         realm_id: &str,
         external_subject: &str,
     ) -> Result<Option<RealmUser>, IdpError>;
+    /// Case-insensitive e-mail lookup (sign-in with e-mail, password reset).
+    /// `None` when no user or more than one user has the address.
+    async fn find_user_by_email(
+        &self,
+        realm_id: &str,
+        email: &str,
+    ) -> Result<Option<RealmUser>, IdpError> {
+        let want = email.trim().to_lowercase();
+        let mut hits =
+            self.list_users(realm_id).await?.into_iter().filter(|u| {
+                u.email.as_deref().map(|e| e.trim().to_lowercase()) == Some(want.clone())
+            });
+        let first = hits.next();
+        Ok(if hits.next().is_some() { None } else { first })
+    }
     /// Insert or replace (links replaced as a whole).
     async fn put_user(&self, realm_id: &str, user: RealmUser) -> Result<(), IdpError>;
     async fn delete_user(&self, realm_id: &str, user_id: &str) -> Result<bool, IdpError>;
@@ -467,6 +549,96 @@ pub trait IdpStore: Send + Sync + 'static {
         reason: &str,
         now: DateTime<Utc>,
     ) -> Result<(), IdpError>;
+
+    // ---- Second factors and other credentials (P1)
+    /// Every non-password credential of the user, oldest first.
+    async fn list_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<Credential>, IdpError>;
+    /// Inserts a credential (the user must belong to the realm).
+    async fn put_credential(&self, realm_id: &str, c: Credential) -> Result<(), IdpError>;
+    /// Deletes the user's credentials of `kind` (all non-password kinds when
+    /// `None`), or just the one with `id`. Returns the number removed.
+    async fn delete_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: Option<&str>,
+        id: Option<&str>,
+    ) -> Result<u64, IdpError>;
+    /// Compare-and-set of a TOTP credential's last accepted time step:
+    /// succeeds only if `step` is later than the stored one (replay guard).
+    async fn advance_credential_step(
+        &self,
+        realm_id: &str,
+        credential_id: &str,
+        step: i64,
+        now: DateTime<Utc>,
+    ) -> Result<bool, IdpError>;
+    /// Atomically deletes the user's credential of `kind` whose secret is
+    /// `secret` (a recovery code digest): `true` once, then `false`.
+    async fn consume_credential(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: &str,
+        secret: &str,
+    ) -> Result<bool, IdpError>;
+    /// Replaces a credential's `meta` (WebAuthn signature counter) and
+    /// stamps `last_used_at`.
+    async fn update_credential_meta(
+        &self,
+        realm_id: &str,
+        credential_id: &str,
+        meta: serde_json::Value,
+        now: DateTime<Utc>,
+    ) -> Result<(), IdpError>;
+
+    // ---- E-mail action tokens (P1)
+    /// Stores a new token unless one of the same user and kind was issued
+    /// less than `min_interval_secs` ago (then `false`: rate limited).
+    /// Older tokens of the same user and kind are deleted (only the latest
+    /// link works).
+    async fn issue_action_token(
+        &self,
+        t: ActionToken,
+        min_interval_secs: i64,
+    ) -> Result<bool, IdpError>;
+    /// Atomically removes and returns an unexpired token of `kind`.
+    async fn take_action_token(
+        &self,
+        realm_id: &str,
+        token_hash: &str,
+        kind: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<ActionToken>, IdpError>;
+
+    // ---- Back-channel logout outbox (P1)
+    async fn enqueue_logout(&self, d: LogoutDelivery) -> Result<(), IdpError>;
+    /// Undelivered entries due at `now` (oldest first), at most `limit`.
+    async fn due_logouts(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> Result<Vec<LogoutDelivery>, IdpError>;
+    /// Records an attempt: delivered (`next_attempt_at = None`), or failed
+    /// with the next attempt time (`None` + not delivered = give up).
+    async fn finish_logout(
+        &self,
+        id: &str,
+        delivered: bool,
+        next_attempt_at: Option<DateTime<Utc>>,
+        error: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Result<(), IdpError>;
+    /// Recent entries of a realm (admin view), newest first.
+    async fn list_logouts(
+        &self,
+        realm_id: &str,
+        limit: usize,
+    ) -> Result<Vec<LogoutDelivery>, IdpError>;
 
     // ---- Maintenance
     /// Deletes expired codes, tombstones, launches, interactions, `jti`s and

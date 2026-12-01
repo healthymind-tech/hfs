@@ -5776,6 +5776,24 @@ async fn test_bulk_submit_release_after_abort_is_a_no_op() {
     .await;
 }
 
+mod validation_contract {
+    use helios_persistence as persistence;
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/bulk_submit/validation_contract.rs"
+    ));
+}
+
+/// See `validation_contract`: imports are validated per entry.
+#[tokio::test]
+async fn test_bulk_submit_rejects_invalid_resources_per_entry() {
+    validation_contract::import_rejects_invalid_resources_per_entry(
+        &create_backend(),
+        &create_tenant("submit-validation"),
+    )
+    .await;
+}
+
 mod empty_elements_contract {
     use helios_persistence as persistence;
     include!(concat!(

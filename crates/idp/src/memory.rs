@@ -35,6 +35,9 @@ struct Inner {
     interactions: HashMap<(String, String), PendingAuthorization>,
     families: HashMap<String, (String, RefreshFamily)>, // family_id -> (realm, family)
     refresh_tokens: HashMap<String, (String, u32)>,     // token_hash -> (family, gen)
+    credentials: Vec<(String, Credential)>,             // (realm, credential)
+    action_tokens: HashMap<String, ActionToken>,        // token_hash -> token
+    logouts: Vec<LogoutDelivery>,
 }
 
 /// In-memory store.
@@ -380,6 +383,10 @@ impl IdpStore for MemoryStore {
             .retain(|(r, _), s| !(r == realm_id && s.user_id == user_id));
         i.consents
             .retain(|(r, u, _, _), _| !(r == realm_id && u == user_id));
+        i.credentials
+            .retain(|(r, c)| !(r == realm_id && c.user_id == user_id));
+        i.action_tokens
+            .retain(|_, t| !(t.realm_id == realm_id && t.user_id == user_id));
         Ok(i.users.remove(&k2(realm_id, user_id)).is_some())
     }
 
@@ -646,6 +653,10 @@ impl IdpStore for MemoryStore {
                 g.realm_id == realm_id
                     && filter.subject.as_ref().is_none_or(|s| *s == g.subject)
                     && filter.client_id.as_ref().is_none_or(|c| *c == g.client_id)
+                    && filter
+                        .sso_session_id
+                        .as_ref()
+                        .is_none_or(|x| g.sso_session_id.as_ref() == Some(x))
                     && (filter.include_revoked || g.revoked_at.is_none())
             })
             .cloned()
@@ -867,6 +878,224 @@ impl IdpStore for MemoryStore {
         Ok(())
     }
 
+    async fn list_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<Credential>, IdpError> {
+        let mut v: Vec<Credential> = self
+            .lock()
+            .credentials
+            .iter()
+            .filter(|(r, c)| r == realm_id && c.user_id == user_id)
+            .map(|(_, c)| c.clone())
+            .collect();
+        v.sort_by_key(|c| c.created_at);
+        Ok(v)
+    }
+
+    async fn put_credential(&self, realm_id: &str, c: Credential) -> Result<(), IdpError> {
+        let mut i = self.lock();
+        if !i.users.contains_key(&k2(realm_id, &c.user_id)) {
+            return Err(IdpError::NotFound(format!("user {}", c.user_id)));
+        }
+        if i.credentials.iter().any(|(_, x)| x.id == c.id) {
+            return Err(IdpError::Conflict(format!("credential {}", c.id)));
+        }
+        i.credentials.push((realm_id.to_string(), c));
+        Ok(())
+    }
+
+    async fn delete_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: Option<&str>,
+        id: Option<&str>,
+    ) -> Result<u64, IdpError> {
+        let mut i = self.lock();
+        let before = i.credentials.len();
+        i.credentials.retain(|(r, c)| {
+            !(r == realm_id
+                && c.user_id == user_id
+                && kind.is_none_or(|k| c.kind == k)
+                && id.is_none_or(|x| c.id == x))
+        });
+        Ok((before - i.credentials.len()) as u64)
+    }
+
+    async fn advance_credential_step(
+        &self,
+        realm_id: &str,
+        credential_id: &str,
+        step: i64,
+        now: DateTime<Utc>,
+    ) -> Result<bool, IdpError> {
+        let mut i = self.lock();
+        let Some((_, c)) = i
+            .credentials
+            .iter_mut()
+            .find(|(r, c)| r == realm_id && c.id == credential_id)
+        else {
+            return Ok(false);
+        };
+        let last = c.meta.get("lastStep").and_then(|v| v.as_i64());
+        if last.is_some_and(|l| l >= step) {
+            return Ok(false);
+        }
+        if !c.meta.is_object() {
+            c.meta = serde_json::json!({});
+        }
+        c.meta["lastStep"] = serde_json::json!(step);
+        c.last_used_at = Some(now);
+        Ok(true)
+    }
+
+    async fn consume_credential(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: &str,
+        secret: &str,
+    ) -> Result<bool, IdpError> {
+        let mut i = self.lock();
+        let before = i.credentials.len();
+        let mut removed = false;
+        i.credentials.retain(|(r, c)| {
+            let hit = !removed
+                && r == realm_id
+                && c.user_id == user_id
+                && c.kind == kind
+                && c.secret == secret;
+            if hit {
+                removed = true;
+            }
+            !hit
+        });
+        Ok(i.credentials.len() < before)
+    }
+
+    async fn update_credential_meta(
+        &self,
+        realm_id: &str,
+        credential_id: &str,
+        meta: serde_json::Value,
+        now: DateTime<Utc>,
+    ) -> Result<(), IdpError> {
+        let mut i = self.lock();
+        if let Some((_, c)) = i
+            .credentials
+            .iter_mut()
+            .find(|(r, c)| r == realm_id && c.id == credential_id)
+        {
+            c.meta = meta;
+            c.last_used_at = Some(now);
+        }
+        Ok(())
+    }
+
+    async fn issue_action_token(
+        &self,
+        t: ActionToken,
+        min_interval_secs: i64,
+    ) -> Result<bool, IdpError> {
+        let mut i = self.lock();
+        let recent = i.action_tokens.values().any(|x| {
+            x.realm_id == t.realm_id
+                && x.user_id == t.user_id
+                && x.kind == t.kind
+                && x.expires_at > t.created_at
+                && x.created_at > t.created_at - Duration::seconds(min_interval_secs)
+        });
+        if recent {
+            return Ok(false);
+        }
+        i.action_tokens.retain(|_, x| {
+            !(x.realm_id == t.realm_id && x.user_id == t.user_id && x.kind == t.kind)
+        });
+        i.action_tokens.insert(t.token_hash.clone(), t);
+        Ok(true)
+    }
+
+    async fn take_action_token(
+        &self,
+        realm_id: &str,
+        token_hash: &str,
+        kind: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<ActionToken>, IdpError> {
+        let mut i = self.lock();
+        match i.action_tokens.get(token_hash) {
+            Some(t) if t.realm_id == realm_id && t.kind == kind => {}
+            _ => return Ok(None),
+        }
+        let t = i.action_tokens.remove(token_hash).expect("present");
+        Ok((t.expires_at > now).then_some(t))
+    }
+
+    async fn enqueue_logout(&self, d: LogoutDelivery) -> Result<(), IdpError> {
+        self.lock().logouts.push(d);
+        Ok(())
+    }
+
+    async fn due_logouts(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> Result<Vec<LogoutDelivery>, IdpError> {
+        let mut v: Vec<LogoutDelivery> = self
+            .lock()
+            .logouts
+            .iter()
+            .filter(|d| d.status == "pending" && d.next_attempt_at <= now)
+            .cloned()
+            .collect();
+        v.sort_by_key(|d| d.next_attempt_at);
+        v.truncate(limit);
+        Ok(v)
+    }
+
+    async fn finish_logout(
+        &self,
+        id: &str,
+        delivered: bool,
+        next_attempt_at: Option<DateTime<Utc>>,
+        error: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Result<(), IdpError> {
+        let mut i = self.lock();
+        if let Some(d) = i.logouts.iter_mut().find(|d| d.id == id) {
+            d.attempts += 1;
+            d.last_error = error;
+            if delivered {
+                d.status = "delivered".into();
+                d.delivered_at = Some(now);
+            } else if let Some(n) = next_attempt_at {
+                d.next_attempt_at = n;
+            } else {
+                d.status = "failed".into();
+            }
+        }
+        Ok(())
+    }
+
+    async fn list_logouts(
+        &self,
+        realm_id: &str,
+        limit: usize,
+    ) -> Result<Vec<LogoutDelivery>, IdpError> {
+        let mut v: Vec<LogoutDelivery> = self
+            .lock()
+            .logouts
+            .iter()
+            .filter(|d| d.realm_id == realm_id)
+            .cloned()
+            .collect();
+        v.sort_by_key(|d| std::cmp::Reverse(d.created_at));
+        v.truncate(limit);
+        Ok(v)
+    }
+
     async fn purge_expired(&self, now: DateTime<Utc>) -> Result<u64, IdpError> {
         let mut i = self.lock();
         let before = i.codes.len()
@@ -881,12 +1110,18 @@ impl IdpStore for MemoryStore {
         i.interactions.retain(|_, p| p.expires_at > now);
         i.jti.retain(|_, e| *e > now);
         i.sessions.retain(|_, s| s.expires_at > now);
+        let tokens = i.action_tokens.len();
+        i.action_tokens.retain(|_, t| t.expires_at > now);
+        let removed_tokens = tokens - i.action_tokens.len();
+        let week = now - Duration::days(7);
+        i.logouts
+            .retain(|d| d.status == "pending" || d.created_at > week);
         let after = i.codes.len()
             + i.tombstones.len()
             + i.launches.len()
             + i.interactions.len()
             + i.jti.len()
             + i.sessions.len();
-        Ok((before - after) as u64)
+        Ok((before - after + removed_tokens) as u64)
     }
 }

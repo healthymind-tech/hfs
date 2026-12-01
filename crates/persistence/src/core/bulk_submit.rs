@@ -745,6 +745,14 @@ pub struct NdjsonEntry {
     pub resource_id: Option<String>,
     /// The resource content.
     pub resource: Value,
+    /// Set when the server's write-path validation refused the entry before
+    /// any engine saw it (an [`IngestValidator`] under `enforce`): the
+    /// OperationOutcome a REST write of the resource would have been
+    /// answered with. An engine stores nothing for such an entry and records
+    /// a `validation-error` receipt carrying this outcome instead
+    /// ([`Self::rejected_result`]).
+    #[serde(skip)]
+    pub rejection: Option<Value>,
 }
 
 impl NdjsonEntry {
@@ -760,7 +768,20 @@ impl NdjsonEntry {
             resource_type,
             resource_id,
             resource,
+            rejection: None,
         }
+    }
+
+    /// The receipt of an entry the write-path validation refused
+    /// ([`Self::rejection`]), `None` for an entry to be written.
+    pub fn rejected_result(&self) -> Option<BulkEntryResult> {
+        self.rejection.as_ref().map(|outcome| {
+            BulkEntryResult::validation_error(
+                self.line_number,
+                &self.resource_type,
+                outcome.clone(),
+            )
+        })
     }
 
     /// Parses an NDJSON line into an entry.
@@ -991,6 +1012,60 @@ impl std::fmt::Debug for BatchObserverHandle {
     }
 }
 
+/// The server's write-path validation, applied to bulk-submit ingestion.
+///
+/// The persistence layer cannot depend on the validator (it lives in
+/// `helios-rest`, which depends on persistence), so the server injects it:
+/// the REST layer implements this over its `ValidationService`, scoped to the
+/// endpoint the tenant is served at, and hands it to the submit worker, which
+/// attaches it to the options every `output` file ingests with
+/// ([`BulkProcessingOptions::with_validator`]). The stream driver
+/// ([`crate::core::bulk_submit_stream`]) calls it once per parsed batch, on
+/// its reader task, so a batch validates while the previous one writes.
+#[async_trait]
+pub trait IngestValidator: Send + Sync {
+    /// Validates each entry of one batch of one input file the way a REST
+    /// write of it would be validated, in the endpoint's mode:
+    ///
+    /// - `enforce`: an entry with error-severity issues gets
+    ///   [`NdjsonEntry::rejection`] set and is not stored; the rest are
+    ///   cleaned as a REST write cleans them.
+    /// - `log`: every entry is kept (cleaned) and its issues are logged.
+    /// - `off`: nothing happens.
+    ///
+    /// Infallible on purpose: a failure to validate must reject the entries
+    /// it concerns (fail closed), never let them through.
+    async fn validate_batch(&self, tenant: &TenantContext, entries: &mut [NdjsonEntry]);
+}
+
+/// Shared handle to an [`IngestValidator`], so [`BulkProcessingOptions`]
+/// stays `Clone` and `Debug`.
+#[derive(Clone)]
+pub struct IngestValidatorHandle(pub std::sync::Arc<dyn IngestValidator>);
+
+impl std::fmt::Debug for IngestValidatorHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("IngestValidatorHandle(..)")
+    }
+}
+
+/// Splits a batch into the entries to write and the receipts of those the
+/// write-path validation refused ([`NdjsonEntry::rejection`]).
+pub fn split_rejected(entries: Vec<NdjsonEntry>) -> (Vec<NdjsonEntry>, Vec<BulkEntryResult>) {
+    if entries.iter().all(|entry| entry.rejection.is_none()) {
+        return (entries, Vec::new());
+    }
+    let mut kept = Vec::with_capacity(entries.len());
+    let mut rejected = Vec::new();
+    for entry in entries {
+        match entry.rejected_result() {
+            Some(result) => rejected.push(result),
+            None => kept.push(entry),
+        }
+    }
+    (kept, rejected)
+}
+
 /// Options for bulk processing.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BulkProcessingOptions {
@@ -1044,6 +1119,12 @@ pub struct BulkProcessingOptions {
     /// in the order they were attached.
     #[serde(skip)]
     pub batch_observers: Vec<BatchObserverHandle>,
+    /// The server's write-path validation, run by the stream driver on every
+    /// parsed batch before it is written (see [`IngestValidator`]). `None`
+    /// writes what parses, as a library caller without a validator always
+    /// did.
+    #[serde(skip)]
+    pub validator: Option<IngestValidatorHandle>,
     /// Leave an existing resource untouched when the submitted content is
     /// identical to what is stored, ignoring `meta.versionId` and
     /// `meta.lastUpdated` (#1127). Replaying a manifest then writes no new
@@ -1104,6 +1185,7 @@ impl BulkProcessingOptions {
             byte_progress: None,
             cancel: None,
             batch_observers: Vec::new(),
+            validator: None,
             skip_unchanged: false,
             resume_after_line: 0,
             batch_writers: default_batch_writers(),
@@ -1145,6 +1227,13 @@ impl BulkProcessingOptions {
     /// Attaches the token that lets the caller stop this ingest (#968).
     pub fn with_cancel(mut self, cancel: CancelToken) -> Self {
         self.cancel = Some(cancel);
+        self
+    }
+
+    /// Validates every parsed entry with `validator` before its batch is
+    /// written (see [`IngestValidator`]).
+    pub fn with_validator(mut self, validator: std::sync::Arc<dyn IngestValidator>) -> Self {
+        self.validator = Some(IngestValidatorHandle(validator));
         self
     }
 

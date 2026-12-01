@@ -1888,7 +1888,7 @@ activity-running = { $count ->
     [one] 1 job running
    *[other] { $count } jobs running
 }
-activity-detail = Terminology imports running: { $imports } · Sync runs: { $syncs }
+activity-detail = Terminology imports running: { $imports } · Sync runs: { $syncs } · Validation scans: { $scans }
 
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Collapse list
@@ -1907,3 +1907,104 @@ sb-collapse = Collapse sidebar
 sb-expand = Expand sidebar
 sb-collapsed = Sidebar collapsed
 sb-expanded = Sidebar expanded
+
+## Validation scan (crates/ui/src/validation_scan.rs)
+nav-validation-scan = Validation scan
+vscan-title = Validation scan
+vscan-lede = Validate every resource this endpoint already stores, exactly as enforce mode would, before you switch enforce on.
+vscan-validate-one = Validate one resource
+vscan-endpoint-settings = Validation settings
+vscan-unavailable-title = Validation scans are not available
+vscan-unavailable = Validation scans need the FHIR server manager (HFS_MANAGER=on).
+vscan-start-title = Start a scan
+vscan-types = Resource types
+vscan-types-hint = Leave every box empty to scan all types.
+vscan-types-total = { $total } current resources in all.
+vscan-advanced = Speed limits
+vscan-defaults = Server defaults:
+vscan-concurrency = Resources validated at once
+vscan-rate = Resources per second
+vscan-rate-hint = 0 means no limit. Keep it low on a busy endpoint.
+vscan-one-active = This endpoint already has an active scan. Resume or cancel it first.
+vscan-needs-admin = Starting, pausing and cancelling scans needs the admin role on this endpoint.
+vscan-start = Start scan
+vscan-settings-title = Validator settings
+vscan-settings-lede = The scan applies what enforce mode would apply to a write on this endpoint.
+vscan-setting-scan-as = Validated as
+vscan-setting-scan-as-value = Enforce (errors count as invalid)
+vscan-setting-mode = Current mode
+vscan-setting-inherited = { $value } (server setting)
+vscan-setting-terminology = Terminology check
+vscan-setting-terminology-server = Terminology server
+vscan-setting-stored-profiles = Stored profiles
+vscan-setting-required-profiles = Required profiles
+vscan-setting-meta-profiles = meta.profile claims
+vscan-setting-fhir-version = FHIR version
+vscan-yes = Yes
+vscan-no = No
+vscan-none = None
+vscan-unlimited = no limit
+vscan-limits = { $concurrency } at once · { $rate } per second · { $page } per page
+vscan-limits-label = Limits
+vscan-started-by = Started by
+vscan-none-yet-title = No scan yet
+vscan-none-yet = Start a scan to see how many stored resources enforce mode would refuse to update.
+vscan-state-queued = Queued
+vscan-state-running = Running
+vscan-state-paused = Paused
+vscan-state-completed = Completed
+vscan-state-failed = Failed
+vscan-state-cancelled = Cancelled
+vscan-progress = { $scanned } of { $planned } resources
+vscan-progress-planning = Counting resources…
+vscan-verdict-safe = Safe to enable enforce: 0 invalid of { $total }.
+vscan-verdict-unsafe = Not safe to enable enforce yet: { $invalid } invalid of { $total }.
+vscan-verdict-partial = So far: { $invalid } invalid of { $total } scanned.
+vscan-pause = Pause
+vscan-resume = Resume
+vscan-cancel = Cancel scan
+vscan-cancel-confirm = Cancel this scan? The counts so far are kept.
+vscan-pausing = Pausing after the current page…
+vscan-cancelling = Cancelling after the current page…
+vscan-run-settings = Settings of this scan
+vscan-by-type = By resource type
+vscan-by-issue = By issue
+vscan-col-type = Type
+vscan-col-scanned = Scanned
+vscan-col-invalid = Invalid
+vscan-col-warnings = Warnings only
+vscan-col-severity = Severity
+vscan-col-code = Code
+vscan-col-path = Path
+vscan-col-resources = Resources
+vscan-col-example = Example
+vscan-col-started = Started
+vscan-col-state = State
+vscan-col-result = Result
+vscan-occurrences = { $count } occurrences
+vscan-no-issues = No issues.
+vscan-issues-more = { $count } more not shown.
+vscan-failures-dropped = The list keeps { $kept } failing resources; { $dropped } more are counted but not listed.
+vscan-failures = Failing resources
+vscan-failures-total = { $total } failing resources · page { $page } of { $pages }
+vscan-filter-any = Any
+vscan-filter-apply = Filter
+vscan-filter-clear = Clear filter
+vscan-errors = { $n ->
+    [one] { $count } error
+   *[other] { $count } errors
+}
+vscan-warnings = { $n ->
+    [one] { $count } warning
+   *[other] { $count } warnings
+}
+vscan-no-failures = No failing resources.
+vscan-pages = Failing resources pages
+vscan-prev = Previous
+vscan-next = Next
+vscan-history = Scans of this endpoint
+vscan-history-verdict = { $invalid } invalid of { $total }
+vscan-hint-last = Last validation scan ({ $date }): { $invalid } invalid of { $total }.
+vscan-hint-none = No validation scan yet: stored resources that fail validation will be refused on update once enforce is on.
+vscan-hint-run = Check what is already stored before you enable enforce.
+vscan-hint-open = Open validation scan

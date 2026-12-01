@@ -3343,6 +3343,11 @@ async fn start_sqlite(
         },
     )
     .await?;
+    manager::validation_scan::install_validation_scan(
+        manager.as_ref(),
+        backend.cluster_job_store(),
+        None,
+    );
     let app = create_app_with_auth_bulk_settings_and_ops(
         backend,
         config.clone(),
@@ -4051,6 +4056,9 @@ async fn build_bulk_submit(
         );
     }
 
+    // Write-path validation of every imported resource, installed by
+    // `build_app` once the validation service exists.
+    let validator = Arc::new(helios_rest::bulk_submit_validation::IngestValidatorSlot::new());
     spawn_submit_workers(
         jobs.clone(),
         fetcher.clone(),
@@ -4059,6 +4067,7 @@ async fn build_bulk_submit(
         file_scheduling,
         reindex_hook,
         write_observer,
+        validator.clone(),
     );
     // A tenant purge from the web UI deletes this store's files too (#2279).
     #[cfg(feature = "ui")]
@@ -4069,6 +4078,7 @@ async fn build_bulk_submit(
         fetcher,
         output,
         file_auth: Arc::new(BearerScopeAuth),
+        validator: Some(validator),
     }))
 }
 
@@ -4079,6 +4089,7 @@ async fn build_bulk_submit(
     feature = "mongodb",
     feature = "s3"
 ))]
+#[allow(clippy::too_many_arguments)]
 fn spawn_submit_workers(
     jobs: Arc<dyn BulkSubmitJobStore>,
     fetcher: Arc<dyn SubmitInputFetcher>,
@@ -4087,6 +4098,7 @@ fn spawn_submit_workers(
     file_scheduling: SubmitFileScheduling,
     reindex_hook: Option<Arc<dyn helios_persistence::core::DeferredReindexHook>>,
     write_observer: Arc<dyn WriteObserver>,
+    validator: Arc<helios_rest::bulk_submit_validation::IngestValidatorSlot>,
 ) {
     if cfg.disable_local_worker {
         info!("Bulk submit in-process worker pool is disabled");
@@ -4175,6 +4187,7 @@ fn spawn_submit_workers(
         let output = output.clone();
         let reindex_hook = reindex_hook.clone();
         let write_observer = write_observer.clone();
+        let validator = validator.clone();
         let worker_id = WorkerId::new(format!("hfs-submit-worker-{i}"));
         let pools = worker_shutdown::pools();
         let shutdown = pools.token();
@@ -4188,6 +4201,7 @@ fn spawn_submit_workers(
                     .with_batch_size(batch_size)
                     .with_batch_writers(batch_writers)
                     .with_skip_unchanged(skip_unchanged)
+                    .with_validator(validator)
                     .with_shutdown(shutdown.clone());
             if file_scheduling.independent_tasks {
                 worker = worker.with_independent_file_tasks();
@@ -4616,6 +4630,13 @@ async fn start_postgres(
         },
     )
     .await?;
+    manager::validation_scan::install_validation_scan(
+        manager.as_ref(),
+        backend.cluster_job_store(),
+        Some(Arc::new(helios_validation_scan::pg::PgScanStore::new(
+            backend.shared_pool(),
+        ))),
+    );
     let app = create_app_with_auth_bulk_settings_and_ops(
         backend.clone(),
         config.clone(),

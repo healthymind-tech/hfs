@@ -1269,6 +1269,9 @@ pub struct DefaultSubmitWorker<Js: ?Sized, Fetcher: ?Sized, Os: ?Sized> {
     skip_unchanged: bool,
     /// Tripped on graceful shutdown; see [`Self::with_shutdown`].
     shutdown: tokio_util::sync::CancellationToken,
+    /// The server's write-path validation, run on every parsed batch before
+    /// it is written; see [`Self::with_validator`].
+    validator: Option<Arc<dyn crate::core::bulk_submit::IngestValidator>>,
 }
 
 /// Services captured by the opt-in executor for independent file tasks.
@@ -1898,7 +1901,26 @@ where
             batch_writers: None,
             skip_unchanged: false,
             shutdown: tokio_util::sync::CancellationToken::new(),
+            validator: None,
         }
+    }
+
+    /// Validates every imported resource with `validator` the way a REST
+    /// write to the tenant's endpoint is validated, before it is written.
+    ///
+    /// Under `enforce` a resource with error-severity issues is not stored:
+    /// it gets a `validation-error` receipt carrying the OperationOutcome a
+    /// REST write would have been answered with, which reaches the status
+    /// manifest's error artifact with its input file and line like every
+    /// other per-entry error, and the rest of its file is still ingested
+    /// (partial success). Without a validator (library callers, tests) what
+    /// parses is written, as before.
+    pub fn with_validator(
+        mut self,
+        validator: Arc<dyn crate::core::bulk_submit::IngestValidator>,
+    ) -> Self {
+        self.validator = Some(validator);
+        self
     }
 
     /// Stops a running manifest when `shutdown` is cancelled, and hands its
@@ -2136,6 +2158,10 @@ where
         };
         let opts = match self.batch_writers {
             Some(batch_writers) => opts.with_batch_writers(batch_writers),
+            None => opts,
+        };
+        let opts = match &self.validator {
+            Some(validator) => opts.with_validator(Arc::clone(validator)),
             None => opts,
         };
         // Per-batch write reporting (#1078): the engine calls it the moment

@@ -32,6 +32,9 @@ export const ROUTES = [
   "/ui/sql/views",
   "/ui/sql/export",
   "/ui/sql/export/new",
+  // Without the manager this renders its "not available" card; with it,
+  // the start form, settings preview and the newest scan.
+  "/ui/validation-scan",
 ];
 
 // The bulk-import detail page only exists with a submission behind it. Seed

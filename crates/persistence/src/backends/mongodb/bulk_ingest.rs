@@ -617,6 +617,13 @@ impl MongoBackend {
                 continue;
             }
 
+            // Refused by the write-path validation: a receipt, nothing stored.
+            if let Some(rejected) = entry.rejected_result() {
+                planned.results.push(rejected);
+                planned.error_count += 1;
+                continue;
+            }
+
             if let Some(resource_type) = entry.resource.get("resourceType").and_then(|v| v.as_str())
                 && resource_type != entry.resource_type
             {
@@ -1745,6 +1752,11 @@ fn all_failed(entries: &[NdjsonEntry], err: &StorageError) -> Vec<BulkEntryResul
     entries
         .iter()
         .map(|entry| {
+            // An entry the validation refused was never going to be written:
+            // its receipt keeps saying why.
+            if let Some(rejected) = entry.rejected_result() {
+                return rejected;
+            }
             BulkEntryResult::processing_error(
                 entry.line_number,
                 &entry.resource_type,

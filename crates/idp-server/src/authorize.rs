@@ -338,6 +338,7 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
     if p.get("nonce").is_some_and(|n| n.len() > 512)
         || p.get("state").is_some_and(|n| n.len() > 2048)
         || p.get("login_hint").is_some_and(|n| n.len() > 256)
+        || p.get("acr_values").is_some_and(|n| n.len() > 512)
     {
         return fail(OAuthError::invalid_request("parameter too long"));
     }
@@ -527,6 +528,16 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
         audience: aud_url,
         prompt,
         max_age,
+        acr_values: p
+            .get("acr_values")
+            .map(|v| {
+                v.split(' ')
+                    .filter(|t| !t.is_empty())
+                    .take(10)
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default(),
         login_hint: p.get("login_hint").map(str::to_string),
         ui_locales: p
             .get("ui_locales")

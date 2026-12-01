@@ -2365,6 +2365,28 @@ mod postgres_integration {
         .await;
     }
 
+    mod validation_contract {
+        use helios_persistence as persistence;
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/bulk_submit/validation_contract.rs"
+        ));
+    }
+
+    /// See `validation_contract`: imports are validated per entry.
+    #[tokio::test]
+    async fn postgres_bulk_submit_rejects_invalid_resources_per_entry() {
+        let _guard = BULK_SUBMIT_TEST_LOCK.lock().await;
+        validation_contract::import_rejects_invalid_resources_per_entry(
+            &create_backend().await,
+            &create_tenant(&format!(
+                "submit-validation-{}",
+                uuid::Uuid::new_v4().simple()
+            )),
+        )
+        .await;
+    }
+
     mod empty_elements_contract {
         use helios_persistence as persistence;
         include!(concat!(
@@ -5924,6 +5946,10 @@ mod postgres_integration {
     /// child tables that hang off the job). Statements take `$1 = tenant id`.
     /// Tables the resource writes already fill are guarded by `NOT EXISTS`.
     const PURGE_SEED_SQL: &[&str] = &[
+        // hm-0050 validation scans (the failure rows cascade from the scan).
+        "INSERT INTO hfs_validation_scans (id, endpoint_id, endpoint_name, tenant_id, state, limits) \
+         VALUES ('seed-vscan-' || $1::text, 'seed-ep', 'seed', $1, 'completed', '{}'::jsonb) \
+         ON CONFLICT DO NOTHING",
         "INSERT INTO hfs_search_index_liveness (tenant_id, resource_type, orphan_resources) \
          VALUES ($1, 'Patient', 0) ON CONFLICT DO NOTHING",
         // The dedicated audit tables (hm-0030; their monthly partitions are

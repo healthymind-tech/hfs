@@ -17562,3 +17562,328 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 .detail__head > .detail__close:focus-visible {
   color: var(--text-strong);
 }
+
+/* ---- Validation scan (/ui/e/{ep}/data/validation-scan, src/validation_scan.rs) ---- */
+@layer pages {
+.vscan-top {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-bottom: var(--space-4);
+}
+
+.vscan-top > .card,
+.vscan-tables > .card {
+  margin: 0;
+}
+
+.vscan-start,
+.vscan-settings {
+  min-width: 0;
+}
+
+.vscan-start__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.vscan-types {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.vscan-types__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-1) var(--space-3);
+  max-height: 240px;
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--r-sm);
+}
+
+.vscan-type {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+
+.vscan-type__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vscan-type__count {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vscan-advanced > summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.vscan-advanced__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.vscan-advanced__row > .mfield {
+  flex: 1 1 200px;
+}
+
+.vscan-start__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.vscan-start__actions > .mfield__hint {
+  margin: 0;
+  margin-right: auto;
+}
+
+.vscan-settings__lede {
+  margin-top: 0;
+}
+
+.vscan-kv {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.vscan-kv__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 40%) minmax(0, 1fr);
+  gap: var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.vscan-kv__row > dt {
+  color: var(--muted);
+}
+
+.vscan-kv__row > dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.vscan-kv__mono {
+  font-family: var(--font-mono);
+}
+
+.vscan-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.vscan-status > .card {
+  margin: 0;
+}
+
+.vscan-run__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.vscan-run__head > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vscan-run__when {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vscan-run__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.vscan-verdict {
+  margin: var(--space-3) 0;
+  font-size: var(--fs-md, 14px);
+  font-weight: 600;
+}
+
+.vscan-run__settings > summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  margin-bottom: var(--space-2);
+}
+
+.vscan-tables {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.vscan-tables .num,
+.vscan-status td.num,
+.vscan-status th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vscan-path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-wrap: break-word;
+}
+
+.vscan-sample {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.vscan-note {
+  margin: var(--space-2) 0 0;
+}
+
+.vscan-history__current > td {
+  background: var(--accent-soft);
+}
+
+.vscan-failures {
+  margin-bottom: var(--space-4);
+}
+
+.vscan-failures__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.vscan-failures__downloads {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.vscan-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.vscan-filter > .mfield {
+  flex: 0 1 220px;
+  margin: 0;
+}
+
+.vscan-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vscan-item {
+  padding: var(--space-3);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.vscan-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vscan-item__ref {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.vscan-item__meta {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.vscan-item__issues {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+}
+
+.vscan-item__code {
+  font-weight: 600;
+}
+
+.vscan-item__msg {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.vscan-item__more,
+.vscan-list__empty {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.vscan-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Endpoint validation settings: the last scan, shown while Enforce is
+   the selected mode (no script: `:has()` on the mode grid). */
+.vscan-enforce-hint {
+  display: none;
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.inherit-target:has(input[name="val_mode"][value="enforce"]:checked) .vscan-enforce-hint {
+  display: flex;
+}
+
+@media (max-width: 900px) {
+  .vscan-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+}

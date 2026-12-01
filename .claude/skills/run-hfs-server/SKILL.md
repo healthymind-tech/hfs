@@ -350,7 +350,7 @@ StructureDefinitions (per tenant) become validatable profiles on write.
 
 | Variable | Default | Description |
 |---|---|---|
-| `HFS_VALIDATION_MODE` | `off` | Write-path validation: `off`, `log`, or `enforce` (422 on invalid) |
+| `HFS_VALIDATION_MODE` | `off` | Write-path validation: `off`, `log`, or `enforce` (422 on invalid). Also applies to every resource a `$bulk-submit` import ingests (an invalid one is not stored and becomes a `validation-error` line of the import's error output; see `/bulk-data-submit`) |
 | `HFS_VALIDATION_META_PROFILES` | `true` | Validate against `meta.profile` claims |
 | `HFS_VALIDATION_UNKNOWN_PROFILE` | `warn` | Unresolvable profiles: `warn`, `error`, or `ignore` |
 | `HFS_VALIDATION_CONSTRAINTS` | `true` | Evaluate FHIRPath invariants |

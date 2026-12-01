@@ -51,6 +51,7 @@
   {% include "partials/idp/client-generic.html" %}
   <div class="form-actions"><a class="btn" href="/ui/idp/{{ head.name }}/clients">{{ i18n.t("idpc-cancel") }}</a><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
 </form>
+{% include "partials/idp/client-p1.html" %}
 <section class="card danger-zone">
   <h2 class="danger-zone__heading">{{ i18n.t("idpc-danger") }}</h2>
   {% if confidential_secret %}
