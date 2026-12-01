@@ -290,6 +290,24 @@ mod tests {
     }
 
     #[test]
+    fn real_keycloak_26_3_3_hashes() {
+        // Exported by a throw-away Keycloak 26.3.3 (hfs-eval/eval/idp/kc-hash/run.sh,
+        // `kc.sh export --users realm_file`); the test password is Kc-alice-Pass-1.
+        let phc = argon2_phc("id", "1.3", 7168, 5, 1, "lJUqShZV/d90adQU/RBFoQ==", "96elZPeX3xq4u5SZmJkYhlbga2mlK+vkuB7bToeHHA4=").unwrap();
+        assert!(verify("Kc-alice-Pass-1", &phc), "{phc}");
+        assert!(!verify("Kc-alice-Pass-2", &phc));
+        assert!(needs_rehash(&phc));
+        let phc = pbkdf2_phc("pbkdf2-sha256", 27500, "zKfAoOWLmBbcjVI99v1/SQ==", "9g3Al7CNMIE0ExNkFYRl6XSel8mVAqEiZp6J3iIvxR4=").unwrap();
+        assert!(verify("Kc-alice-Pass-1", &phc), "{phc}");
+        assert!(!verify("Kc-alice-Pass-2", &phc));
+        assert!(needs_rehash(&phc));
+        let phc = pbkdf2_phc("pbkdf2-sha512", 210000, "zHdOqmBczSF2U/NA3Au0dA==", "568jVAJdX8aLs0EmrV/+hDLY53k+vZw+J20umLkJq6Lvlpe4hxUg1VPWuTLeC39657Q10RE+9+MkQ0Ja7moE+w==").unwrap();
+        assert!(verify("Kc-alice-Pass-1", &phc), "{phc}");
+        assert!(!verify("Kc-alice-Pass-2", &phc));
+        assert!(needs_rehash(&phc));
+    }
+
+    #[test]
     fn non_argon2id_hashes_refused() {
         // argon2i PHC strings verify with Argon2::default(); we refuse them.
         let h = hash("pw").replacen("$argon2id$", "$argon2i$", 1);
