@@ -11,6 +11,15 @@
 //! | `hfs_validation_log_issues_total{resource_type,severity}` | counter | issues found (`severity`: `error` or `warning`), written to the log or not |
 //! | `hfs_validation_log_lines_suppressed_total` | counter | log lines the rate limit did not write |
 //!
+//! With the findings file on (`HFS_VALIDATION_LOG_FILE`):
+//!
+//! | Series | Type | Meaning |
+//! |--------|------|---------|
+//! | `hfs_validation_findings_total{severity,outcome}` | counter | findings handed to the file (`outcome`: `accepted` or `rejected` by `enforce`) |
+//! | `hfs_validation_findings_written_total` | counter | lines written to the file |
+//! | `hfs_validation_findings_dropped_total` | counter | findings dropped because the writer's queue was full |
+//! | `hfs_validation_findings_write_errors_total` | counter | lines the file could not take (open or write failed) |
+//!
 //! ## Tenant privacy and cardinality
 //!
 //! `/metrics` is public (see [`crate::metrics`]). There is no tenant label.
@@ -43,6 +52,36 @@ pub fn record_log_issues(resource_type: &str, severity: &'static str, issues: u6
 /// suppressed line.
 pub fn record_suppressed_lines(lines: u64) {
     metrics::counter!(LOG_LINES_SUPPRESSED).increment(lines);
+}
+
+/// Counter: findings handed to the findings file, by `severity` and
+/// `outcome` (`accepted` / `rejected`).
+pub const FINDINGS: &str = "hfs_validation_findings_total";
+/// Counter: findings lines written to the file.
+pub const FINDINGS_WRITTEN: &str = "hfs_validation_findings_written_total";
+/// Counter: findings dropped because the writer's queue was full.
+pub const FINDINGS_DROPPED: &str = "hfs_validation_findings_dropped_total";
+/// Counter: findings lines the file could not take.
+pub const FINDINGS_WRITE_ERRORS: &str = "hfs_validation_findings_write_errors_total";
+
+/// Count one finding handed to the findings file.
+pub fn record_finding(severity: &'static str, outcome: &'static str) {
+    metrics::counter!(FINDINGS, "severity" => severity, "outcome" => outcome).increment(1);
+}
+
+/// Count findings lines written to the file.
+pub fn record_findings_written(lines: u64) {
+    metrics::counter!(FINDINGS_WRITTEN).increment(lines);
+}
+
+/// Count findings dropped on a full queue.
+pub fn record_findings_dropped(findings: u64) {
+    metrics::counter!(FINDINGS_DROPPED).increment(findings);
+}
+
+/// Count findings lines the file could not take.
+pub fn record_findings_write_errors(lines: u64) {
+    metrics::counter!(FINDINGS_WRITE_ERRORS).increment(lines);
 }
 
 #[cfg(test)]

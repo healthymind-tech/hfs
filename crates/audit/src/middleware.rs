@@ -196,7 +196,13 @@ pub async fn audit_middleware(
     let (request, form_body) = capture_form_search(request, &method, &path).await;
 
     let ctx = RequestAudit::new();
-    let mut response = ctx.clone().scope(next.run(request)).await;
+    let mut response = ctx
+        .clone()
+        .scope(async {
+            crate::context::set_request_id(&request_id);
+            next.run(request).await
+        })
+        .await;
 
     if !response.headers().contains_key(REQUEST_ID_HEADER)
         && let Ok(v) = HeaderValue::from_str(&request_id)
