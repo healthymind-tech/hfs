@@ -48,6 +48,7 @@
     {% call ui::checkbox(i18n.t("idpc-client-trusted"), "trusted", self.v("trusted") == "on", i18n.t("idpc-client-trusted-hint")) %}{% endcall %}
     {% call ui::checkbox(i18n.t("idpc-client-disabled"), "disabled", self.v("disabled") == "on", i18n.t("idpc-client-disabled-hint")) %}{% endcall %}
   {% endcall %}
+  {% include "partials/idp/client-generic.html" %}
   <div class="form-actions"><a class="btn" href="/ui/idp/{{ head.name }}/clients">{{ i18n.t("idpc-cancel") }}</a><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
 </form>
 <section class="card danger-zone">

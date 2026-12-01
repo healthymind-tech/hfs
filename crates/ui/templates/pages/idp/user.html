@@ -6,9 +6,12 @@
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
 <form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}" novalidate data-idp-track>
+  <input type="hidden" name="names_form" value="1">
   {% call ui::form_section("user", user.username.clone(), i18n.t(user.kind_key)) %}
     <div class="form-grid">
       {% call ui::field_text(i18n.t("idpc-user-display"), "user_display", self.v("user_display"), self.err("user_display")) %}{% endcall %}
+      {% call ui::field_text(i18n.t("idpc-user-given"), "user_given", self.v("user_given"), self.err("user_given"), "", "text", false, "", false, false, "off") %}{% endcall %}
+      {% call ui::field_text(i18n.t("idpc-user-family"), "user_family", self.v("user_family"), self.err("user_family"), "", "text", false, "", false, false, "off") %}{% endcall %}
       {% call ui::field_text(i18n.t("idpc-user-email"), "user_email", self.v("user_email"), self.err("user_email"), "", "email") %}{% endcall %}
       <div class="mfield">
         <label class="mfield__label" for="f-user_kind">{{ i18n.t("idpc-user-kind") }}</label>
@@ -19,6 +22,7 @@
         </select>
       </div>
     </div>
+    {% call ui::checkbox(i18n.t("idpc-user-email-verified"), "user_email_verified", self.v("user_email_verified") == "on", i18n.t("idpc-user-email-verified-hint")) %}{% endcall %}
     {% call ui::checkbox(i18n.t("idpc-user-disabled"), "disabled", user.disabled, i18n.t("idpc-user-disabled-hint")) %}{% endcall %}
   {% endcall %}
   <div class="form-actions"><a class="btn" href="/ui/idp/{{ head.name }}/users">{{ i18n.t("idpc-cancel") }}</a><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>

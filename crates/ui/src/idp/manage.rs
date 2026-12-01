@@ -49,9 +49,10 @@ pub(crate) struct RealmHead {
     pub tab: &'static str,
 }
 
-pub(crate) const TABS: [(&str, &str, &str); 7] = [
+pub(crate) const TABS: [(&str, &str, &str); 8] = [
     ("overview", "idpc-tab-overview", ""),
     ("clients", "idpc-tab-clients", "/clients"),
+    ("apis", "idpc-tab-apis", "/apis"),
     ("users", "idpc-tab-users", "/users"),
     ("keys", "idpc-tab-keys", "/keys"),
     ("sessions", "idpc-tab-sessions", "/sessions"),
@@ -492,6 +493,19 @@ pub(crate) struct ClientPage {
     pub errors: Errors,
     pub new_secret: Option<String>,
     pub flash: Option<String>,
+    /// Confidential (secret or key): may be marked `pkce: if-present`.
+    pub confidential: bool,
+    /// The realm's registered resources, with this client's choices.
+    pub resources: Vec<ResourceChoice>,
+}
+
+/// A registered resource as a client form choice.
+pub(crate) struct ResourceChoice {
+    pub identifier: String,
+    pub name: String,
+    pub scopes: String,
+    pub allowed: bool,
+    pub included: bool,
 }
 
 impl ClientPage {
@@ -522,7 +536,62 @@ fn client_form(spec: &ClientSpec) -> HashMap<String, String> {
     if spec.trusted {
         m.insert("trusted".into(), "on".into());
     }
+    m.insert("defaultScopes".into(), spec.scopes.defaults.join(" "));
+    m.insert(
+        "redirectUriPatterns".into(),
+        spec.redirect_uri_patterns.join("\n"),
+    );
+    m.insert(
+        "postLogoutRedirectUris".into(),
+        spec.post_logout_redirect_uris.join("\n"),
+    );
+    m.insert(
+        "postLogoutRedirectUriPatterns".into(),
+        spec.post_logout_redirect_uri_patterns.join("\n"),
+    );
+    if spec.pkce == helios_idp::client::PkcePolicy::IfPresent {
+        m.insert("pkce_optional".into(), "on".into());
+    }
     m
+}
+
+/// The client form's resource checkboxes: from the posted form after a
+/// failed save, else from the stored client.
+fn resource_choices(
+    rec: &RealmRecord,
+    spec: &ClientSpec,
+    posted: Option<&[u8]>,
+) -> Vec<ResourceChoice> {
+    let (allowed, included) = match posted {
+        Some(b) if Form::parse(b).get("generic_form") == "1" => {
+            (values(b, "resource"), values(b, "included_audience"))
+        }
+        _ => (spec.resources.clone(), spec.included_audiences.clone()),
+    };
+    let has =
+        |list: &[String], id: &str| list.iter().any(|x| helios_idp::realm::same_audience(x, id));
+    rec.spec
+        .resources
+        .iter()
+        .map(|r| ResourceChoice {
+            identifier: r.identifier.clone(),
+            name: r.name.clone(),
+            scopes: r.scopes.join(" "),
+            allowed: has(&allowed, &r.identifier),
+            included: has(&included, &r.identifier),
+        })
+        .collect()
+}
+
+/// Client error fields of the service mapped onto the form's inputs.
+fn client_error_field(f: &str) -> String {
+    match f {
+        "scopes" => "scopes_text".into(),
+        "scopes.defaults" => "defaultScopes".into(),
+        "includedAudiences" => "resources".into(),
+        "pkce" => "pkce_optional".into(),
+        other => other.to_string(),
+    }
 }
 
 async fn render_client(
@@ -589,6 +658,7 @@ async fn render_client(
     )
     .await;
     let chips = super::scopes::effective_chips(&i18n, s, &rec.spec.features);
+    let resources = resource_choices(rec, s, form_override.as_ref().map(|_| posted));
     let mut r = render(ClientPage {
         status: current_status(st, rv.0, rt),
         i18n,
@@ -611,6 +681,8 @@ async fn render_client(
         errors,
         new_secret: secret,
         flash,
+        confidential: s.auth.is_confidential(),
+        resources,
     });
     if failed {
         *r.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -688,6 +760,26 @@ pub(crate) async fn client_save(
     }
     spec.trusted = f.checked("trusted");
     spec.disabled = f.checked("disabled");
+    if f.get("generic_form") == "1" {
+        // Generic OpenID Connect / API settings (gap analysis P0).
+        spec.scopes.defaults = helios_idp::scope::split_scopes(
+            &f.get("defaultScopes").replace(['\n', '\r', ','], " "),
+        );
+        spec.redirect_uri_patterns = f.list("redirectUriPatterns");
+        spec.post_logout_redirect_uris = f.list("postLogoutRedirectUris");
+        spec.post_logout_redirect_uri_patterns = f.list("postLogoutRedirectUriPatterns");
+        spec.pkce = if spec.auth.is_confidential() && f.checked("pkce_optional") {
+            helios_idp::client::PkcePolicy::IfPresent
+        } else {
+            helios_idp::client::PkcePolicy::Required
+        };
+        spec.resources = values(&body, "resource");
+        // An included audience must also be an allowed resource.
+        spec.included_audiences = values(&body, "included_audience")
+            .into_iter()
+            .filter(|a| spec.resources.contains(a))
+            .collect();
+    }
     let mut errs = Errors::default();
     if let ClientAuth::PrivateKeyJwt { jwks_uri, jwks, .. } = &mut spec.auth {
         *jwks_uri = f.opt("jwks_uri");
@@ -706,9 +798,7 @@ pub(crate) async fn client_save(
             Ok(_) => return see_other(&format!("/ui/idp/{realm}/clients/{client}?done=saved")),
             Err(e) => {
                 let mut e = helios_idp_admin::service::OpError::from(e);
-                if e.field.as_deref() == Some("scopes") {
-                    e.field = Some("scopes_text".into());
-                }
+                e.field = e.field.map(|x| client_error_field(&x));
                 errs = Errors::from_op(&e);
             }
         }
@@ -1090,6 +1180,17 @@ async fn render_user(
     );
     form.insert("user_email".into(), u.email.clone().unwrap_or_default());
     form.insert(
+        "user_given".into(),
+        u.given_name.clone().unwrap_or_default(),
+    );
+    form.insert(
+        "user_family".into(),
+        u.family_name.clone().unwrap_or_default(),
+    );
+    if u.email_verified {
+        form.insert("user_email_verified".into(), "on".into());
+    }
+    form.insert(
         "user_kind".into(),
         serde_json::to_value(u.kind)
             .ok()
@@ -1168,6 +1269,11 @@ pub(crate) async fn user_save(
     u.display_name = edited.display_name;
     u.email = edited.email;
     u.kind = edited.kind;
+    if f.get("names_form") == "1" {
+        u.given_name = edited.given_name;
+        u.family_name = edited.family_name;
+        u.email_verified = f.checked("user_email_verified");
+    }
     // Links are edited by the Resource access card (`super::access`).
     u.disabled = f.checked("disabled");
     match c.admin.update_user(&rec.id, u).await {
@@ -1867,5 +1973,266 @@ pub(crate) async fn test_report_json(Path(realm): Path<String>) -> Response {
     match c.last_report(&realm) {
         Some(r) => super::json_download(&format!("idp-{realm}-diagnostic.json"), &r),
         None => (StatusCode::NOT_FOUND, "no diagnostic has run yet").into_response(),
+    }
+}
+
+// ---------------------------------------------------------------- APIs (resources)
+
+/// One registered resource (API) of the realm.
+pub(crate) struct ApiRow {
+    pub index: usize,
+    pub name: String,
+    pub identifier: String,
+    pub scopes: String,
+    pub ttl: String,
+    pub clients: String,
+}
+
+#[derive(Template)]
+#[template(path = "pages/idp/apis.html")]
+pub(crate) struct ApisPage {
+    pub status: crate::Status,
+    pub i18n: I18n,
+    pub active_page: &'static str,
+    pub head: RealmHead,
+    pub revision: i64,
+    pub rows: Vec<ApiRow>,
+    /// Index being edited (`None`: the form adds a resource).
+    pub editing: Option<usize>,
+    pub form: HashMap<String, String>,
+    pub errors: Errors,
+    pub flash: Option<String>,
+}
+
+impl ApisPage {
+    pub fn form_title(&self) -> String {
+        self.i18n.t(if self.editing.is_some() {
+            "idpc-api-edit-title"
+        } else {
+            "idpc-api-add-title"
+        })
+    }
+    pub fn v(&self, k: &str) -> &str {
+        self.form.get(k).map(String::as_str).unwrap_or("")
+    }
+    pub fn err(&self, k: &str) -> String {
+        self.errors.get(k)
+    }
+}
+
+#[derive(Deserialize, Default)]
+pub(crate) struct ApisQuery {
+    done: Option<String>,
+    edit: Option<usize>,
+}
+
+/// `resources[2].identifier` → `identifier` (the form's input names).
+fn api_error_field(f: &str) -> String {
+    match f.split_once("].") {
+        Some((_, "accessTokenTtlSecs")) => "ttl".into(),
+        Some((_, rest)) => rest.to_string(),
+        None if f == "resources" => "identifier".into(),
+        None => f.to_string(),
+    }
+}
+
+async fn apis_render(
+    st: &WebState,
+    locale: RequestLocale,
+    rv: &RequestVersion,
+    rt: &RequestTenant,
+    c: &IdpConsole,
+    rec: &RealmRecord,
+    editing: Option<usize>,
+    form: Option<HashMap<String, String>>,
+    errors: Errors,
+    flash: Option<String>,
+) -> Response {
+    let clients = c.admin.list_clients(&rec.id).await.unwrap_or_default();
+    let rows = rec
+        .spec
+        .resources
+        .iter()
+        .enumerate()
+        .map(|(i, r)| ApiRow {
+            index: i,
+            name: r.name.clone(),
+            identifier: r.identifier.clone(),
+            scopes: r.scopes.join(" "),
+            ttl: r
+                .access_token_ttl_secs
+                .map(|t| t.to_string())
+                .unwrap_or_default(),
+            clients: clients
+                .iter()
+                .filter(|cl| cl.spec.may_use_resource(&r.identifier))
+                .map(|cl| cl.spec.client_id.clone())
+                .collect::<Vec<_>>()
+                .join(", "),
+        })
+        .collect::<Vec<_>>();
+    let editing = editing.filter(|i| *i < rows.len());
+    let form = form.unwrap_or_else(|| {
+        let mut m = HashMap::new();
+        if let Some(r) = editing.and_then(|i| rec.spec.resources.get(i)) {
+            m.insert("name".into(), r.name.clone());
+            m.insert("identifier".into(), r.identifier.clone());
+            m.insert("scopes".into(), r.scopes.join(" "));
+            if let Some(t) = r.access_token_ttl_secs {
+                m.insert("ttl".into(), t.to_string());
+            }
+        }
+        m
+    });
+    let failed = !errors.is_empty();
+    let mut r = render(ApisPage {
+        status: current_status(st, rv.0, rt),
+        i18n: I18n::new(locale),
+        active_page: "idp-realms",
+        head: head(c, rec, "apis"),
+        revision: rec.revision,
+        rows,
+        editing,
+        form,
+        errors,
+        flash,
+    });
+    if failed {
+        *r.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    r
+}
+
+pub(crate) async fn apis_page(
+    State(st): State<WebState>,
+    locale: RequestLocale,
+    rv: RequestVersion,
+    rt: RequestTenant,
+    Path(realm): Path<String>,
+    Query(q): Query<ApisQuery>,
+) -> Response {
+    let (c, rec) = ctx!(c, realm);
+    apis_render(
+        &st,
+        locale,
+        &rv,
+        &rt,
+        &c,
+        &rec,
+        q.edit,
+        None,
+        Errors::default(),
+        flash_key(q.done.as_deref()),
+    )
+    .await
+}
+
+/// Adds (no `index`) or replaces (`index`) a registered resource.
+pub(crate) async fn apis_save(
+    State(st): State<WebState>,
+    locale: RequestLocale,
+    rv: RequestVersion,
+    rt: RequestTenant,
+    Path(realm): Path<String>,
+    body: Bytes,
+) -> Response {
+    let (c, rec) = ctx!(c, realm);
+    let f = Form::parse(&body);
+    let index: Option<usize> = f.get("index").parse().ok();
+    let mut errs = Errors::default();
+    let ttl = match f.get("ttl").trim() {
+        "" => None,
+        v => match v.parse::<u32>() {
+            Ok(n) => Some(n),
+            Err(_) => {
+                errs.fields
+                    .insert("ttl".into(), "enter a whole number".into());
+                None
+            }
+        },
+    };
+    let res = helios_idp::realm::ResourceServer {
+        name: f.get("name").trim().to_string(),
+        identifier: f.get("identifier").trim().to_string(),
+        scopes: helios_idp::scope::split_scopes(&f.get("scopes").replace(['\n', '\r', ','], " ")),
+        access_token_ttl_secs: ttl,
+    };
+    let rev: Option<i64> = f.get("revision").parse().ok();
+    if errs.is_empty() {
+        let r = c
+            .update(&realm, rev, move |s| {
+                match index {
+                    Some(i) if i < s.resources.len() => s.resources[i] = res,
+                    Some(_) => {
+                        return Err(helios_idp_admin::service::OpError::other(
+                            409,
+                            "the API list changed; reload and try again",
+                        ));
+                    }
+                    None => s.resources.push(res),
+                }
+                Ok(())
+            })
+            .await;
+        match r {
+            Ok(_) => return see_other(&format!("/ui/idp/{realm}/apis?done=saved")),
+            Err(mut e) => {
+                e.field = e.field.map(|x| api_error_field(&x));
+                errs = Errors::from_op(&e);
+            }
+        }
+    }
+    let mut form = HashMap::new();
+    for (k, v) in form_urlencoded::parse(&body) {
+        form.insert(k.into_owned(), v.into_owned());
+    }
+    let rec = c.realm(&realm).await.unwrap_or(rec);
+    apis_render(
+        &st,
+        locale,
+        &rv,
+        &rt,
+        &c,
+        &rec,
+        index,
+        Some(form),
+        errs,
+        None,
+    )
+    .await
+}
+
+pub(crate) async fn apis_delete(
+    State(st): State<WebState>,
+    locale: RequestLocale,
+    rv: RequestVersion,
+    rt: RequestTenant,
+    Path((realm, index)): Path<(String, usize)>,
+    body: Bytes,
+) -> Response {
+    let (c, rec) = ctx!(c, realm);
+    let f = Form::parse(&body);
+    let rev: Option<i64> = f.get("revision").parse().ok();
+    let r = c
+        .update(&realm, rev, move |s| {
+            if index >= s.resources.len() {
+                return Err(helios_idp_admin::service::OpError::other(
+                    409,
+                    "the API list changed; reload and try again",
+                ));
+            }
+            s.resources.remove(index);
+            Ok(())
+        })
+        .await;
+    match r {
+        Ok(_) => see_other(&format!("/ui/idp/{realm}/apis?done=api-deleted")),
+        Err(e) => {
+            let errs = Errors {
+                fields: Default::default(),
+                form: Some(e.message),
+            };
+            apis_render(&st, locale, &rv, &rt, &c, &rec, None, None, errs, None).await
+        }
     }
 }
