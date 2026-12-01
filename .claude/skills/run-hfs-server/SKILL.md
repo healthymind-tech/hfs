@@ -367,6 +367,10 @@ StructureDefinitions (per tenant) become validatable profiles on write.
 | `HFS_VALIDATION_LOG_LINES_PER_KEY` | `5` | `log` mode writes this many lines per distinct issue (tenant, resource type, severity, kind, path with indices normalised, message with numbers normalised) per interval; further ones are only counted. Identical issues within one request (a Bundle) are one line with `occurrences` |
 | `HFS_VALIDATION_LOG_INTERVAL_SECS` | `60` | Rate-limit interval of the `log` mode lines; each ends with one `… summary:` line per issue that had lines held back. `0` writes every line (no limit) |
 | `HFS_VALIDATION_LOG_MAX_KEYS` | `2000` | Distinct issues tracked per interval; the rest are counted together. Totals are on `/metrics`: `hfs_validation_log_issues_total{resource_type,severity}`, `hfs_validation_log_lines_suppressed_total` |
+| `HFS_VALIDATION_LOG_FILE` | unset (off) | Also append every finding (no rate limit) to this NDJSON file, one JSON object per line: `ts`, `tenant`, `endpoint`, `interaction`, `resource_type`, `resource_id`, `outcome` (`accepted`, or `rejected` for an `enforce` 422), `severity`, `kind`, `constraint`, `path`, `message`, `profiles`, `rule_source`, `request_id`; never resource content. Written off the request path through a bounded queue; a full queue drops and counts (`hfs_validation_findings_dropped_total`). Put it on a persistent volume, e.g. `/data/validation-findings.ndjson` |
+| `HFS_VALIDATION_LOG_FILE_MAX_MB` | `50` | Size at which the findings file rotates (`name.ndjson` → `name.1.ndjson` → …) |
+| `HFS_VALIDATION_LOG_FILE_MAX_FILES` | `10` | Findings files kept, the current one included |
+| `HFS_VALIDATION_LOG_FILE_QUEUE` | `10000` | Findings queued for the file writer before new ones are dropped |
 | `HFS_VALIDATION_SHADOW_CORE` | `false` | Let a stored StructureDefinition with a core canonical (`http://hl7.org/fhir/StructureDefinition/…`) override the embedded definition. Off, so importing `hl7.fhir.r4.core` cannot replace the base types |
 
 Note: stored profiles (`derivation: constraint`, extensions) are registered

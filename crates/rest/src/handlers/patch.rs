@@ -158,15 +158,16 @@ where
         "patch",
     )?;
 
-    state
-        .validation()
-        .check_write(
+    crate::validation_findings::with_interaction(
+        "patch",
+        state.validation().check_write(
             tenant.tenant_id(),
             existing.fhir_version(),
             &resource_type,
             &patched_content,
-        )
-        .await?;
+        ),
+    )
+    .await?;
     super::sof::reject_unknown_view_definition_resource(&resource_type, &patched_content)?;
 
     // Update the resource
@@ -334,15 +335,16 @@ where
     use helios_persistence::core::ConditionalPatchPreparation;
     match prepared {
         ConditionalPatchPreparation::Ready { current, patched } => {
-            state
-                .validation()
-                .check_write(
+            crate::validation_findings::with_interaction(
+                "conditional-patch",
+                state.validation().check_write(
                     tenant.tenant_id(),
                     current.fhir_version(),
                     &resource_type,
                     &patched,
-                )
-                .await?;
+                ),
+            )
+            .await?;
             super::sof::reject_unknown_view_definition_resource(&resource_type, &patched)?;
             let stored = state
                 .storage()

@@ -45,6 +45,9 @@ pub struct Captured {
     /// endpoint), which the middleware strips too before classifying the
     /// path.
     pub endpoint_prefix: Option<String>,
+    /// The request id (`X-Request-ID`, or the one the middleware made up),
+    /// for other records of the request to cite (validation findings).
+    pub request_id: Option<String>,
 }
 
 /// Extension carrying the name of the FHIR endpoint (FHIR server manager)
@@ -113,6 +116,22 @@ pub fn set_endpoint(name: &str, prefix: &str) {
         c.endpoint = Some(name.to_string());
         c.endpoint_prefix = Some(prefix.to_string()).filter(|p| !p.is_empty());
     });
+}
+
+/// Reports the id of the request (the audit middleware does).
+pub fn set_request_id(request_id: &str) {
+    update(|c| c.request_id = Some(request_id.to_string()));
+}
+
+/// The id of the request being processed, when it is being audited.
+pub fn request_id() -> Option<String> {
+    current().and_then(|ctx| ctx.with(|c| c.request_id.clone()))
+}
+
+/// The FHIR server manager endpoint of the request being processed, when it
+/// is being audited and the dispatcher reported one.
+pub fn endpoint() -> Option<String> {
+    current().and_then(|ctx| ctx.with(|c| c.endpoint.clone()))
 }
 
 /// Reports the authenticated user of the request.
