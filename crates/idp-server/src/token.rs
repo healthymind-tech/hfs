@@ -619,9 +619,12 @@ async fn client_credentials(
             .or_else(|| client.spec.scopes.default_scope())
             .ok_or_else(|| OAuthError::invalid_scope("scope is required"))?,
     );
+    // SMART system/ resource scopes, and HFS named operation scopes
+    // (system/bulk-submit, system/purge, system/reindex).
     let is_system = |t: &String| {
-        matches!(scope::parse_scope(t), Scope::Resource(r) if r.context == ScopeContext::System
-            && (!r.v1 || realm.spec.features.permission_v1))
+        helios_idp::scope_catalog::NAMED_OPERATION_SCOPES.contains(&t.as_str())
+            || matches!(scope::parse_scope(t), Scope::Resource(r) if r.context == ScopeContext::System
+                && (!r.v1 || realm.spec.features.permission_v1))
     };
     let target = match p.get("aud").or(p.get("resource")) {
         Some(a) => match realm.audience_for(a) {

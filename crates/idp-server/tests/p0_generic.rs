@@ -267,6 +267,22 @@ async fn default_scopes_apply_when_scope_is_omitted() {
         claims(r.json()["access_token"].as_str().unwrap())["aud"],
         json!([AUD])
     );
+    // HFS named operation scopes are granted as written.
+    let mut op = secret_client("bulk", "system/bulk-submit system/Patient.rs");
+    op.grant_types = vec![GrantType::ClientCredentials];
+    op.redirect_uris.clear();
+    let bulk = add_client(&h, op).await;
+    let r = h
+        .token(
+            &[
+                ("grant_type", "client_credentials"),
+                ("scope", "system/bulk-submit"),
+            ],
+            Some(("bulk", &bulk)),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.json()["scope"], "system/bulk-submit");
     // An explicit scope still wins over the defaults.
     let r = h
         .token(
