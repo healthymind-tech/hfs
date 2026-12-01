@@ -15113,8 +15113,10 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     min-width: 0;
   }
 
+  /* Block margins only: the inline start belongs to `.meta-line`, whose
+     separator gutter it pulls back. */
   .endpoint-card__badges {
-    margin: 0;
+    margin-block: 0;
   }
 
   .endpoint-card__stats {
