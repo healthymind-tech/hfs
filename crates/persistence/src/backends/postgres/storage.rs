@@ -2347,6 +2347,9 @@ impl ResourceStorage for PostgresBackend {
             // hm-0040: a "verified" marker must not outlive the data it was
             // verified against (a re-created tenant of the same id).
             "hfs_search_index_liveness",
+            // hm-0050: a purged tenant's validation scans (their failure rows
+            // go with them through ON DELETE CASCADE).
+            "hfs_validation_scans",
         ] {
             let exists: bool = tx
                 .query_one(

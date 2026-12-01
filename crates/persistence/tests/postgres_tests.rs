@@ -5924,6 +5924,10 @@ mod postgres_integration {
     /// child tables that hang off the job). Statements take `$1 = tenant id`.
     /// Tables the resource writes already fill are guarded by `NOT EXISTS`.
     const PURGE_SEED_SQL: &[&str] = &[
+        // hm-0050 validation scans (the failure rows cascade from the scan).
+        "INSERT INTO hfs_validation_scans (id, endpoint_id, endpoint_name, tenant_id, state, limits) \
+         VALUES ('seed-vscan-' || $1::text, 'seed-ep', 'seed', $1, 'completed', '{}'::jsonb) \
+         ON CONFLICT DO NOTHING",
         "INSERT INTO hfs_search_index_liveness (tenant_id, resource_type, orphan_resources) \
          VALUES ($1, 'Patient', 0) ON CONFLICT DO NOTHING",
         // The dedicated audit tables (hm-0030; their monthly partitions are
