@@ -255,15 +255,16 @@ where
 
     // A profile added is a profile the resource now claims; check the write
     // as update and patch do.
-    state
-        .validation()
-        .check_write(
+    crate::validation_findings::with_interaction(
+        "meta",
+        state.validation().check_write(
             tenant.tenant_id(),
             existing.fhir_version(),
             resource_type,
             &content,
-        )
-        .await?;
+        ),
+    )
+    .await?;
 
     let stored = match change.operation {
         // Everything already present is still present, so the merge an update

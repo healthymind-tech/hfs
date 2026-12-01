@@ -712,9 +712,11 @@ impl helios_sync::local::LocalWriteHooks for EndpointWriteHooks {
         let rt = resource_type.to_string();
         crate::endpoint::scope(resolved, async move {
             let mode = validation.effective_mode();
-            match validation
-                .prepare_write(&tenant, version, &rt, resource)
-                .await
+            match crate::validation_findings::with_interaction(
+                "sync",
+                validation.prepare_write(&tenant, version, &rt, resource),
+            )
+            .await
             {
                 Err(crate::error::RestError::ValidationFailed { outcome }) => GateVerdict::Reject {
                     reason: outcome_summary(&outcome),

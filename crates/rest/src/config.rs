@@ -51,6 +51,10 @@
 //! | `HFS_VALIDATION_LOG_LINES_PER_KEY` | 5 | `log` mode: lines written per distinct issue (tenant, resource type, severity, kind, normalised path and message) and interval; further ones are only counted |
 //! | `HFS_VALIDATION_LOG_INTERVAL_SECS` | 60 | `log` mode: rate-limit interval; each ends with one summary line per issue that had lines held back. `0` writes every line |
 //! | `HFS_VALIDATION_LOG_MAX_KEYS` | 2000 | `log` mode: distinct issues tracked per interval; the rest are counted together |
+//! | `HFS_VALIDATION_LOG_FILE` | unset | Every finding (also `enforce` rejections) appended to this NDJSON file, see `crate::validation_findings` |
+//! | `HFS_VALIDATION_LOG_FILE_MAX_MB` | 50 | Findings file rotation size |
+//! | `HFS_VALIDATION_LOG_FILE_MAX_FILES` | 10 | Findings files kept, the current one included |
+//! | `HFS_VALIDATION_LOG_FILE_QUEUE` | 10000 | Findings queued for the writer before new ones are dropped |
 //! | `HFS_VALIDATION_STORED_PROFILES` | true | Maintain per-tenant profile registries from stored StructureDefinitions |
 //! | `HFS_VALIDATION_IG_GLOBAL` | true | Hold every resource to the `ImplementationGuide.global` profiles of the stored ImplementationGuides |
 //!

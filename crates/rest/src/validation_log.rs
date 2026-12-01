@@ -29,7 +29,11 @@
 //! | `HFS_VALIDATION_LOG_LINES_PER_KEY` | 5 | Lines written per key and interval before counting only |
 //! | `HFS_VALIDATION_LOG_INTERVAL_SECS` | 60 | Interval length; `0` turns the rate limit off (every line is written) |
 //! | `HFS_VALIDATION_LOG_MAX_KEYS` | 2000 | Distinct keys tracked per interval |
+//!
+//! None of this limits the findings file (`HFS_VALIDATION_LOG_FILE`, see
+//! [`crate::validation_findings`]): it gets every finding, one line each.
 
+use crate::validation_findings::{FindingsSink, PendingFinding};
 use helios_fhir_validator::{Severity, ValidationError};
 use helios_observability::validation_metrics;
 use std::collections::{HashMap, HashSet};
@@ -178,6 +182,9 @@ struct Group {
 pub struct IssueBatch {
     groups: Vec<Group>,
     index: HashMap<IssueKey, usize>,
+    /// Every finding, uncollapsed, for the findings file (filled only when
+    /// it is on).
+    findings: Vec<PendingFinding>,
 }
 
 impl IssueBatch {
@@ -225,8 +232,32 @@ impl IssueBatch {
         }
     }
 
+    /// Add the non-information issues of one resource to the findings file
+    /// batch (not to the log lines). `accepted` is false for the issues of a
+    /// write `enforce` refused.
+    pub fn add_findings(
+        &mut self,
+        accepted: bool,
+        tenant: &str,
+        resource_type: &str,
+        resource: &serde_json::Value,
+        required_profiles: &[String],
+        issues: &[ValidationError],
+    ) {
+        PendingFinding::collect(
+            &mut self.findings,
+            accepted,
+            tenant,
+            resource_type,
+            resource,
+            required_profiles,
+            issues,
+        );
+    }
+
     /// Fold `other` in (the next entries of the same Bundle).
     pub fn merge(&mut self, other: IssueBatch) {
+        self.findings.extend(other.findings);
         for group in other.groups {
             self.push(group);
         }
@@ -291,6 +322,8 @@ struct Inner {
     limits: ValidationLogLimits,
     interval: Mutex<Interval>,
     ticker_started: AtomicBool,
+    /// The findings file, when `HFS_VALIDATION_LOG_FILE` is set.
+    findings: Option<FindingsSink>,
 }
 
 /// What an interval leaves to report when it ends.
@@ -312,8 +345,14 @@ impl Default for ValidationLog {
 }
 
 impl ValidationLog {
-    /// A log with explicit limits.
+    /// A log with explicit limits, writing the findings file of
+    /// `HFS_VALIDATION_LOG_FILE` when it is set.
     pub fn new(limits: ValidationLogLimits) -> Self {
+        Self::with_findings(limits, FindingsSink::global())
+    }
+
+    /// A log with explicit limits and findings file (`None`: no file).
+    pub fn with_findings(limits: ValidationLogLimits, findings: Option<FindingsSink>) -> Self {
         Self {
             inner: Arc::new(Inner {
                 limits,
@@ -324,8 +363,14 @@ impl ValidationLog {
                     resource_types: HashSet::new(),
                 }),
                 ticker_started: AtomicBool::new(false),
+                findings,
             }),
         }
+    }
+
+    /// Whether findings go to a file: the write path collects them only then.
+    pub fn findings_enabled(&self) -> bool {
+        self.inner.findings.is_some()
     }
 
     /// The limits in force.
@@ -335,7 +380,12 @@ impl ValidationLog {
 
     /// Log one request's issues: count them, write the lines the rate limit
     /// allows. Returns `(lines written, lines held back)`.
-    pub fn record(&self, batch: IssueBatch) -> (usize, usize) {
+    pub fn record(&self, mut batch: IssueBatch) -> (usize, usize) {
+        if !batch.findings.is_empty()
+            && let Some(sink) = &self.inner.findings
+        {
+            sink.submit(std::mem::take(&mut batch.findings));
+        }
         if batch.is_empty() {
             return (0, 0);
         }
@@ -848,6 +898,62 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("tenant-a"), "no tenant label:\n{text}");
+    }
+
+    #[tokio::test]
+    async fn every_finding_goes_to_the_file_uncollapsed_with_its_interaction() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("findings.ndjson");
+        let sink = crate::validation_findings::FindingsSink::start(
+            crate::validation_findings::FindingsFileConfig {
+                path: path.clone(),
+                max_bytes: 1024 * 1024,
+                max_files: 2,
+                queue: 100,
+            },
+        )
+        .unwrap();
+        let log = ValidationLog::with_findings(limits(5, 100), Some(sink));
+        assert!(log.findings_enabled());
+        let resource = serde_json::json!({"resourceType": "Claim", "id": "c-9"});
+        let issues = [
+            issue("Claim.item.0.net", "bad", Severity::Error),
+            issue("Claim.item.1.net", "bad", Severity::Error),
+            issue("Claim", "fyi", Severity::Information),
+        ];
+        let mut b = batch("t1", "Claim", &issues);
+        b.add_findings(true, "t1", "Claim", &resource, &[], &issues);
+        // The log lines collapse the two into one; the file keeps both.
+        let recorded =
+            crate::validation_findings::with_interaction("update", async { log.record(b) }).await;
+        assert_eq!(recorded, (1, 0));
+        let until = Instant::now() + Duration::from_secs(10);
+        let lines = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.lines().count() >= 2 || Instant::now() > until {
+                break text;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        let rows: Vec<serde_json::Value> = lines
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(rows.len(), 2, "{lines}");
+        assert_eq!(rows[0]["path"], "Claim.item.0.net");
+        assert_eq!(rows[1]["path"], "Claim.item.1.net");
+        for row in &rows {
+            assert_eq!(row["interaction"], "update");
+            assert_eq!(row["resource_id"], "c-9");
+            assert_eq!(row["severity"], "error");
+            assert_eq!(row["outcome"], "accepted");
+        }
+    }
+
+    #[test]
+    fn without_a_sink_no_findings_are_kept() {
+        let log = ValidationLog::with_findings(limits(5, 100), None);
+        assert!(!log.findings_enabled());
     }
 
     #[tokio::test(start_paused = true)]
