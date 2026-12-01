@@ -81,20 +81,16 @@ sync runs.
 Requires `HFS_MANAGER=on`. Storage: fork migration `hm-0050-validation-scans`
 (additive).
 
-## Finding: `$bulk-submit` does not validate under enforce
+## `$bulk-submit` and validation (fixed)
 
-Checked 2026-12 on hm/main 33c5944ed. **Bulk imports bypass write-path
-validation in every mode, including `enforce`.** The submit worker
-(`DefaultSubmitWorker`, `helios-persistence`) parses each NDJSON line and checks
-its declared resource type, then stores it; it has no access to the REST layer's
-`ValidationService`. A Patient that `PUT /Patient/x` refuses with `422` under
-`enforce` is stored by `$bulk-submit` and counted as a success; a later update of
-it through REST is then refused. The console's Import page uses the same path.
-
-Pinned by `crates/rest/tests/bulk_submit_validation_enforce.rs` (it asserts the
-current behaviour and is expected to be flipped by the fix, tracked separately on
-hm/bulk-submit-validate). Until then: run a validation scan after every bulk
-import into an endpoint that is, or will be, in `enforce`.
+Found 2026-12 on hm/main 33c5944ed: bulk imports bypassed write-path validation
+in every mode, including `enforce`. Fixed on hm/bulk-submit-validate: each
+imported resource is now validated exactly like a direct write to the same
+endpoint (mode, terminology, `storedProfiles`, `requiredProfiles`). Under
+`enforce` an invalid resource is not stored and gets a per-resource line in the
+import's error output; covered by `crates/rest/tests/bulk_submit_validation.rs`.
+Data imported before the fix may still hold invalid resources: run a validation
+scan on endpoints that received bulk imports before switching them to `enforce`.
 
 ## Performance (measured 2026-12-02)
 
