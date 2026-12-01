@@ -42,6 +42,55 @@ use crate::state::AppState;
 pub(super) const SEARCH_MODIFIER_EXTENSION_URL: &str =
     "http://heliossoftware.com/fhir/StructureDefinition/capabilitystatement-search-modifier";
 
+/// Query parameters that only shape the response format, never the result
+/// set: `GET [base]?_format=json` is still a request for the base itself.
+const FORMAT_ONLY_PARAMS: &[&str] = &["_format", "_pretty"];
+
+/// Whether `raw_query` carries anything beyond [`FORMAT_ONLY_PARAMS`] — i.e.
+/// whether `GET [base]?…` is a system-level search rather than a bare base.
+pub(crate) fn base_query_is_search(raw_query: Option<&str>) -> bool {
+    raw_query.is_some_and(|query| {
+        query
+            .split('&')
+            .filter(|pair| !pair.is_empty())
+            .any(|pair| {
+                let name = pair.split('=').next().unwrap_or_default();
+                !FORMAT_ONLY_PARAMS.contains(&name)
+            })
+    })
+}
+
+/// Handler for `GET [base]`.
+///
+/// With search parameters this is whole-system search, which is not
+/// implemented (#1338): the client gets the same `501` OperationOutcome as
+/// `[base]/_search`. Bare — or carrying only `_format`/`_pretty` — the base
+/// answers with the CapabilityStatement, exactly as `GET [base]/metadata`
+/// does, so a FHIR client pointed at the base gets a FHIR resource instead
+/// of an HTML redirect or a `405`.
+pub async fn base_get_handler<S>(
+    state: State<AppState<S>>,
+    tenant: TenantExtractor,
+    version: FhirVersionExtractor,
+    effective_auth: Option<axum::Extension<std::sync::Arc<crate::endpoint::EffectiveAuth>>>,
+    req_headers: HeaderMap,
+    axum::extract::RawQuery(raw_query): axum::extract::RawQuery,
+) -> RestResult<Response>
+where
+    S: ResourceStorage
+        + SearchProvider
+        + BundleProvider
+        + ConditionalStorage
+        + Send
+        + Sync
+        + 'static,
+{
+    if base_query_is_search(raw_query.as_deref()) {
+        return Err(super::search::search_system_not_supported_handler(tenant).await);
+    }
+    capabilities_handler(state, tenant, version, effective_auth, req_headers).await
+}
+
 /// Handler for the capabilities interaction.
 ///
 /// Returns a CapabilityStatement describing the server's capabilities.

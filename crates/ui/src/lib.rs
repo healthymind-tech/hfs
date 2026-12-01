@@ -2844,27 +2844,79 @@ async fn refuse_anonymous_storage_access(
     next.run(request).await
 }
 
-/// Redirects the bare root to the UI home (#896), mirroring HTS. Registered
-/// on the UI router, so it only exists when the UI is mounted (a headless
-/// build keeps its current behavior) and sits outside the FHIR router's auth
-/// layer — an unauthenticated browser lands on `/ui` instead of a 401.
-/// Temporary (307) rather than HTS's 308: `/` is also the FHIR batch
+/// Redirects a browser at the bare root to the UI home (#896), mirroring HTS.
+/// Registered on the UI router, so it only exists when the UI is mounted (a
+/// headless build keeps its current behavior) and sits outside the FHIR
+/// router's auth layer — an unauthenticated browser lands on `/ui` instead of
+/// a 401. Temporary (307) rather than HTS's 308: `/` is also the FHIR batch
 /// endpoint, and a permanent redirect gets cached hard by browsers.
 ///
-/// Only the *bare* root is a browser landing. `GET /?_type=Patient` is a FHIR
-/// request — system-level search — and goes to the FHIR router like every
-/// other FHIR path, so a client gets that router's answer (today a `501`
-/// OperationOutcome, #1338) rather than a redirect to an HTML page.
+/// Only a *browser* at the *bare* root is a UI landing:
+///
+/// * `GET /?params` beyond `_format`/`_pretty` is a FHIR request —
+///   system-level search — and goes to the FHIR router like every other FHIR
+///   path, so a client gets that router's answer (a `501` OperationOutcome,
+///   #1338) rather than a redirect to an HTML page.
+/// * The bare root (optionally `?_format=`/`?_pretty=`) is content-negotiated:
+///   `_format=html` or an `Accept` that prefers HTML (what a browser sends)
+///   gets the redirect; anything else — `application/fhir+json`, JSON, XML,
+///   `*/*`, no `Accept` at all, `_format=json|xml` — is a FHIR client and
+///   reaches the FHIR router, whose `GET [base]` answers with the
+///   CapabilityStatement behind the same auth layer as every FHIR route.
 async fn root_get(fhir_app: Router, request: axum::extract::Request) -> Response {
     use tower::ServiceExt;
 
-    if request.uri().query().is_some_and(|query| !query.is_empty()) {
-        return match fhir_app.oneshot(request).await {
-            Ok(response) => response,
-            Err(never) => match never {},
-        };
+    if root_wants_ui(request.uri().query(), request.headers()) {
+        return axum::response::Redirect::temporary("/ui").into_response();
     }
-    axum::response::Redirect::temporary("/ui").into_response()
+    match fhir_app.oneshot(request).await {
+        Ok(response) => response,
+        Err(never) => match never {},
+    }
+}
+
+/// Whether `GET /` with this query and these headers is a browser landing
+/// (redirect to `/ui`) rather than a FHIR request. See [`root_get`].
+fn root_wants_ui(query: Option<&str>, headers: &axum::http::HeaderMap) -> bool {
+    let mut format: Option<String> = None;
+    for (name, value) in form_urlencoded::parse(query.unwrap_or_default().as_bytes()) {
+        match name.as_ref() {
+            "_format" => format = Some(value.to_ascii_lowercase()),
+            "_pretty" => {}
+            // Any other parameter makes it a (system-level) search.
+            _ => return false,
+        }
+    }
+    if let Some(format) = format {
+        return format == "html" || format == "text/html";
+    }
+    // Weigh the best HTML media range against the best FHIR/JSON/XML one;
+    // `*/*` counts for neither, so a bare `*/*` (curl's default) or a
+    // missing header is a FHIR client.
+    let mut html = 0.0_f32;
+    let mut fhir = 0.0_f32;
+    for value in headers.get_all(axum::http::header::ACCEPT) {
+        let Ok(value) = value.to_str() else { continue };
+        for range in value.split(',') {
+            let mut parts = range.split(';');
+            let media = parts.next().unwrap_or_default().trim().to_ascii_lowercase();
+            let q = parts
+                .filter_map(|p| p.trim().strip_prefix("q="))
+                .find_map(|q| q.trim().parse::<f32>().ok())
+                .unwrap_or(1.0);
+            match media.as_str() {
+                "text/html" | "application/xhtml+xml" => html = html.max(q),
+                m if m.contains("json")
+                    || m.contains("xml")
+                    || m.starts_with("application/fhir") =>
+                {
+                    fhir = fhir.max(q)
+                }
+                _ => {}
+            }
+        }
+    }
+    html > 0.0 && html >= fhir
 }
 
 /// Form body for `POST /ui/version` â€” the sidebar selector's submit.

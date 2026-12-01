@@ -83,7 +83,7 @@ pub use bulk_submit::{
     bulk_submit_poll_handler, bulk_submit_status_kickoff_handler,
 };
 pub use bulk_submit_jwks::bulk_submit_jwks_handler;
-pub use capabilities::capabilities_handler;
+pub use capabilities::{base_get_handler, capabilities_handler};
 pub use compartment::compartment_search_handler;
 pub use create::create_handler;
 pub use delete::{conditional_delete_handler, delete_handler};
