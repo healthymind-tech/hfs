@@ -741,6 +741,35 @@ async fn standard_claims_in_id_token_and_userinfo() {
     assert!(!cs.contains(&json!("acr")));
 }
 
+#[tokio::test]
+async fn unknown_custom_scopes_are_dropped_from_a_sign_in() {
+    let h = Harness::new().await;
+    let secret = add_client(
+        &h,
+        secret_client("oidc", "openid profile email address phone"),
+    )
+    .await;
+    // OIDC address/phone are not offered: granted less, not an error.
+    let code = code_for(
+        &h,
+        &params("oidc", Some("openid address phone email"), &[], true),
+        &["openid", "email"],
+    )
+    .await;
+    let r = exchange(&h, "oidc", &secret, &code, Some(VERIFIER)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.json()["scope"], "openid email");
+    assert_eq!(
+        claims(r.json()["access_token"].as_str().unwrap())["aud"],
+        json!([ISS])
+    );
+    // SMART scopes without aud still need aud.
+    let r = h
+        .authorize(&params("app", Some("openid patient/*.rs"), &[], true))
+        .await;
+    assert_eq!(r.redirect_params()["error_description"], "aud is required");
+}
+
 // ------------------------------------------------------- P0.6 routing
 
 #[tokio::test]

@@ -343,8 +343,16 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
         .as_deref()
         .map(scope::split_scopes)
         .unwrap_or_default();
-    let identity_only =
-        requested.iter().any(|t| t == "openid") && requested.iter().all(|t| is_identity_scope(t));
+    // Identity-only: openid plus identity scopes, or custom scopes that no
+    // registered API defines (e.g. OIDC `address`, `phone`): those are not
+    // offered and are simply dropped (the server may grant less). SMART
+    // scopes always need an `aud`.
+    let identity_only = requested.iter().any(|t| t == "openid")
+        && requested.iter().all(|t| {
+            is_identity_scope(t)
+                || (matches!(scope::parse_scope(t), Scope::Other(_))
+                    && !realm.spec.resources.iter().any(|r| r.covers(t)))
+        });
     let target = match aud {
         Some(a) => match realm.audience_for(a) {
             Some(Audience::Resource(r)) if !client.may_use_resource(&r.identifier) => {
@@ -389,9 +397,11 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
     }
     let offered: Vec<String> = requested
         .iter()
-        .filter(|t| match &resource {
-            None => realm_allows(&realm, t),
-            Some(r) => resource_allows(&realm, r, t, false),
+        .filter(|t| match (&target, &resource) {
+            // A userinfo-only token: identity scopes, nothing for an API.
+            (Target::Issuer, _) => is_identity_scope(t) && realm_allows(&realm, t),
+            (_, None) => realm_allows(&realm, t),
+            (_, Some(r)) => resource_allows(&realm, r, t, false),
         })
         .cloned()
         .collect();
