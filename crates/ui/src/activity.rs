@@ -1,5 +1,5 @@
 //! The topbar activity chip (console redesign §5.2): how many terminology
-//! imports and sync runs are queued or running right now, with a pulsing
+//! imports, sync runs and validation scans are queued or running right now, with a pulsing
 //! dot while anything is. `GET /ui/activity` answers the chip as a fragment;
 //! the topbar loads it once and refreshes it every 30 s.
 
@@ -21,12 +21,13 @@ struct Chip {
     i18n: I18n,
     imports: u32,
     syncs: u32,
+    scans: u32,
     href: &'static str,
 }
 
 impl Chip {
     fn running(&self) -> u32 {
-        self.imports + self.syncs
+        self.imports + self.syncs + self.scans
     }
 }
 
@@ -47,6 +48,7 @@ async fn chip(locale: RequestLocale) -> Response {
         }),
         None => 0,
     };
+    let scans = crate::validation_scan::live_count().await;
     let href = if imports > 0 || (syncs == 0 && crate::terminology_console::installed()) {
         "/ui/terminology/jobs"
     } else {
@@ -56,6 +58,7 @@ async fn chip(locale: RequestLocale) -> Response {
         i18n: I18n::new(locale),
         imports,
         syncs,
+        scans,
         href,
     })
 }

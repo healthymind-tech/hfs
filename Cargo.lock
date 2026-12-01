@@ -4117,6 +4117,7 @@ dependencies = [
  "helios-sync",
  "helios-terminology",
  "helios-ui-chrome",
+ "helios-validation-scan",
  "http-body-util",
  "json-patch",
  "jsonwebtoken",

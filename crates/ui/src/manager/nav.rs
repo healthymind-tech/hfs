@@ -84,6 +84,14 @@ fn builtin() -> Vec<NavItem> {
         ),
         item(
             EndpointData,
+            "validation-scan",
+            "nav-validation-scan",
+            "/ui/e/{ep}/data/validation-scan",
+            "activity",
+            31,
+        ),
+        item(
+            EndpointData,
             "bulk-import",
             "nav-import",
             "/ui/e/{ep}/data/bulk-import",
