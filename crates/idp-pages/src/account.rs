@@ -42,6 +42,7 @@ pub struct SessionRow {
 
 /// One second-factor row.
 pub struct FactorRow {
+    pub kind: String,
     pub label: String,
     pub meta: String,
 }
@@ -66,6 +67,8 @@ struct AccountTemplate {
     pw_rules: String,
     mfa_available: bool,
     otp_enabled: bool,
+    webauthn_enabled: bool,
+    has_totp: bool,
     mfa_required: bool,
     factors: Vec<FactorRow>,
     recovery_left: usize,
@@ -101,17 +104,17 @@ struct CodesTemplate {
 }
 
 /// The signed-in account of this browser.
-struct Me {
-    realm: Arc<RealmRuntime>,
-    session: SsoSession,
-    user: RealmUser,
-    i18n: I18n,
-    binding: String,
-    cookies: Vec<String>,
+pub(crate) struct Me {
+    pub(crate) realm: Arc<RealmRuntime>,
+    pub(crate) session: SsoSession,
+    pub(crate) user: RealmUser,
+    pub(crate) i18n: I18n,
+    pub(crate) binding: String,
+    pub(crate) cookies: Vec<String>,
 }
 
 impl Me {
-    fn csrf(&self, pages: &Pages) -> String {
+    pub(crate) fn csrf(&self, pages: &Pages) -> String {
         pages
             .csrf
             .token(&self.binding, "account", &logout_ix(Some(&self.session)))
@@ -132,7 +135,7 @@ pub(crate) struct AccountQuery {
 }
 
 /// Loads the signed-in account, or answers with the sign-in form.
-async fn me(
+pub(crate) async fn me(
     pages: &Pages,
     realm_name: &str,
     lang: Option<&str>,
@@ -190,7 +193,7 @@ async fn me(
     })
 }
 
-fn check(pages: &Pages, me: &Me, headers: &HeaderMap, token: &str) -> Result<(), Response> {
+pub(crate) fn check(pages: &Pages, me: &Me, headers: &HeaderMap, token: &str) -> Result<(), Response> {
     let (_, new) = binding_of(pages, headers);
     if !new
         && crate::csrf::same_origin(headers, &pages.config.public_origin)
@@ -212,6 +215,7 @@ fn check(pages: &Pages, me: &Me, headers: &HeaderMap, token: &str) -> Result<(),
 
 /// Notice keys a redirect may name (`?done=` / `?error=`).
 const DONE: &[&str] = &[
+    "webauthn",
     "profile",
     "password",
     "mfa-removed",
@@ -298,6 +302,7 @@ async fn render(pages: &Pages, me: &Me, headers: &HeaderMap, q: &AccountQuery) -
                 && c.meta.get("pending").and_then(|v| v.as_bool()) != Some(true)
         })
         .map(|c| FactorRow {
+            kind: c.kind.clone(),
             label: if c.kind == mfa::KIND_TOTP {
                 i.t("idp-acc-totp")
             } else {
@@ -390,6 +395,8 @@ async fn render(pages: &Pages, me: &Me, headers: &HeaderMap, q: &AccountQuery) -
         pw_rules: i.t_arg("idp-pw-rules", "min", min.to_string()),
         mfa_available: r.spec.security.mfa_available(),
         otp_enabled: r.spec.security.otp.enabled && r.spec.security.mfa_available(),
+        webauthn_enabled: r.spec.security.webauthn.enabled && r.spec.security.mfa_available(),
+        has_totp: factors.iter().any(|f| f.kind == mfa::KIND_TOTP),
         mfa_required: r.spec.security.mfa == helios_idp::realm::MfaPolicy::Required,
         factors,
         recovery_left,

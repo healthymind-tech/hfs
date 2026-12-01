@@ -101,9 +101,14 @@ ordinary way (`X-Tenant-ID` or the URL prefix), as with authentication off; an
 IdP token without a tenant claim is still refused (`403`) when it asks for a
 non-default tenant.
 
-**hfs.gugulu.tw (2026-11-16):** `write-protect` against a TEST Keycloak in the
-same compose stack (`https://hfs.gugulu.tw/auth/`, realm `hfs-test`); details,
-clients and rollback in `hfs-eval/eval/results-p3-auth/PROD-ROLLOUT.md`.
+**hfs.gugulu.tw:** from 2026-11-16, `write-protect` against a TEST Keycloak in the
+same compose stack (`https://hfs.gugulu.tw/auth/`, realm `hfs-test`; details in
+`hfs-eval/eval/results-p3-auth/PROD-ROLLOUT.md`). Since **2026-12-01** `/fhir`
+(endpoint `default`) is bound to the built-in authorization server's realm `main`
+(`https://hfs.gugulu.tw/idp/main`), and HTS trusts the same realm. The
+`HFS_AUTH_*` / `HFS_SMART_*` Keycloak variables stay as the fallback for endpoints
+without their own `auth`. The steps and the rollback are in
+[idp.md §5c](idp.md#5c-moving-an-endpoint-from-keycloak-to-a-realm).
 
 ## 3. What is enforced
 

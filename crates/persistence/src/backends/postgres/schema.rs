@@ -112,7 +112,7 @@ pub const FORK_IDP_CORE: &str = "hm-0020-idp-core";
 /// logout outbox, session address/browser columns. Additive. The SQL is
 /// [`FORK_IDP_ACCOUNTS_SQL`], a copy of `helios_idp::schema::IDP_ACCOUNTS_SQL`
 /// (checked by helios-idp's `pg_idp` test).
-pub const FORK_IDP_ACCOUNTS: &str = "hm-0021-idp-accounts";
+pub const FORK_IDP_ACCOUNTS: &str = "hm-0023-idp-accounts";
 
 /// Dedicated append-only audit store: `audit_event` and `audit_event_ref`,
 /// partitioned by month, with their immutability trigger and partition
@@ -7719,6 +7719,29 @@ fn pg_error(message: String) -> crate::error::StorageError {
 mod schema_version_tests {
     use super::*;
     use crate::error::StorageError;
+
+    #[test]
+    fn fork_migration_numbers_are_unique() {
+        // Applied by name, but a reused number would confuse operators and
+        // the reserved blocks (hm-0020…0029 IdP, 0030 audit, 0040 perf).
+        let mut seen = std::collections::BTreeMap::new();
+        for name in FORK_MIGRATIONS
+            .iter()
+            .chain(UNIFIED_FORK_MIGRATIONS.iter())
+        {
+            let num = name
+                .strip_prefix("hm-")
+                .and_then(|r| r.split('-').next())
+                .unwrap_or_else(|| panic!("{name}: not hm-NNNN-…"));
+            assert_eq!(num.len(), 4, "{name}");
+            if let Some(other) = seen.insert(num.to_string(), *name) {
+                assert_eq!(other, *name, "number {num} used twice");
+            }
+        }
+        // The IdP block: 0021/0022 are reserved names (never shipped a body).
+        assert!(FORK_MIGRATIONS.contains(&"hm-0023-idp-accounts"));
+        assert!(!FORK_MIGRATIONS.iter().any(|n| n.starts_with("hm-0021") || n.starts_with("hm-0022")));
+    }
 
     #[test]
     fn first_explicit_schema_of_a_search_path() {

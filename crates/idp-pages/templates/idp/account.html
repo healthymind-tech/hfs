@@ -89,9 +89,14 @@
                 <span class="idp-acc-row__meta" id="idp-acc-recovery-left">{{ shell.i18n.t_arg("idp-acc-recovery-left", "count", recovery_left.to_string()) }}</span>
                 {%- endif %}
               </div>
-              {%- if factors.is_empty() && otp_enabled %}
+              <div class="idp-acc-actions">
+              {%- if otp_enabled && !has_totp %}
               <a class="btn btn--small btn--primary" href="/idp/{{ realm_name }}/account/totp" id="idp-acc-mfa-setup">{{ shell.i18n.t("idp-acc-2fa-setup") }}</a>
               {%- endif %}
+              {%- if webauthn_enabled %}
+              <a class="btn btn--small" href="/idp/{{ realm_name }}/account/webauthn" id="idp-acc-webauthn-add">{{ shell.i18n.t("idp-acc-webauthn-add") }}</a>
+              {%- endif %}
+              </div>
             </div>
             {%- if !factors.is_empty() %}
             <details class="idp-acc-row" id="idp-acc-mfa-manage">

@@ -216,3 +216,18 @@ idp-acc-err-pw-same = The new password must differ from the current one.
 idp-acc-err-email = Enter a valid e-mail address.
 idp-acc-err-email-taken = That e-mail address is used by another account.
 idp-acc-err-locked = Too many failed attempts. Try again later.
+
+# --- P1: WebAuthn
+idp-mfa-lede-key = Use your security key or passkey, or enter one of your recovery codes.
+idp-wa-use = Use a security key or passkey
+idp-wa-or-code = or enter a code
+idp-wa-failed = The security key was not accepted. Try again.
+idp-wa-unsupported = This browser cannot use security keys.
+idp-wa-register-title = Add a security key
+idp-wa-register-lede = Register a security key or passkey (for example a YubiKey, Windows Hello, Touch ID or your phone).
+idp-wa-setup-lede = This sign-in needs a second step. Register a security key or passkey to continue.
+idp-wa-label = Name of the key
+idp-wa-label-hint = e.g. YubiKey, laptop
+idp-wa-register-button = Register the key
+idp-acc-webauthn-add = Add a security key
+idp-acc-done-webauthn = The security key was added.

@@ -215,3 +215,18 @@ idp-acc-err-pw-same = 新密碼必須與目前密碼不同。
 idp-acc-err-email = 請輸入有效的電子郵件地址。
 idp-acc-err-email-taken = 此電子郵件已被其他帳號使用。
 idp-acc-err-locked = 失敗次數過多，請稍後再試。
+
+# --- P1: WebAuthn
+idp-mfa-lede-key = 請使用安全金鑰或通行金鑰，或輸入一組復原碼。
+idp-wa-use = 使用安全金鑰或通行金鑰
+idp-wa-or-code = 或輸入驗證碼
+idp-wa-failed = 安全金鑰未通過驗證，請再試一次。
+idp-wa-unsupported = 此瀏覽器無法使用安全金鑰。
+idp-wa-register-title = 新增安全金鑰
+idp-wa-register-lede = 註冊安全金鑰或通行金鑰（例如 YubiKey、Windows Hello、Touch ID 或您的手機）。
+idp-wa-setup-lede = 此次登入需要第二道驗證。請註冊安全金鑰或通行金鑰以繼續。
+idp-wa-label = 金鑰名稱
+idp-wa-label-hint = 例如 YubiKey、筆電
+idp-wa-register-button = 註冊金鑰
+idp-acc-webauthn-add = 新增安全金鑰
+idp-acc-done-webauthn = 已新增安全金鑰。
