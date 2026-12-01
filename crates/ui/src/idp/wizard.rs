@@ -611,7 +611,7 @@ async fn fill(
                 .links
                 .iter()
                 .find(|l| l.is_fhir_user)
-                .map(|l| format!("{} · {}", l.endpoint, l.reference))
+                .map(|l| format!("{}\u{a0}·\u{a0}{}", l.endpoint, l.reference))
                 .unwrap_or_default(),
             username: u.username,
             kind_key: labels::user_kind(u.kind),
@@ -707,7 +707,7 @@ async fn fill(
         },
         ReviewRow {
             label_key: "idpc-review-users",
-            value: format!("{} · {}", p.i18n.t(src_key), p.users.len()),
+            value: format!("{}\u{a0}·\u{a0}{}", p.i18n.t(src_key), p.users.len()),
             edit_step: 3,
         },
         ReviewRow {

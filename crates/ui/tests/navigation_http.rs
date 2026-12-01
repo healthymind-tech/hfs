@@ -89,10 +89,10 @@ async fn history_deep_link_names_the_instance_and_links_its_editor() {
     let (status, _, html) = page(app(), "/ui/history?type=Patient&id=abc").await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        html.contains("<h1 class=\"page-head__title\">History · Patient/abc</h1>"),
+        html.contains("<h1 class=\"page-head__title\">History\u{a0}·\u{a0}Patient/abc</h1>"),
         "{html}"
     );
-    assert!(title(&html).starts_with("History · Patient/abc — "));
+    assert!(title(&html).starts_with("History\u{a0}·\u{a0}Patient/abc — "));
     assert!(
         html.contains(r#"<a href="/ui/editor?type=Patient&#38;id=abc">abc</a>"#)
             || html.contains(r#"<a href="/ui/editor?type=Patient&amp;id=abc">abc</a>"#),

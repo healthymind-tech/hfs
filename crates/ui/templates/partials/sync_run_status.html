@@ -5,7 +5,7 @@
      {% if live %}hx-get="/ui/sync/runs/{{ run.id }}/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   <section class="card">
     <div class="card-head">
-      <h2>{% call ui::pill_raw(run.tone(), run.icon(), run.state) %}{% endcall %} {{ run.reason }} · {{ run.created }}</h2>
+      <h2>{% call ui::pill_raw(run.tone(), run.icon(), run.state) %}{% endcall %} {{ run.reason }}&nbsp;·&nbsp;{{ run.created }}</h2>
     </div>
     {% if live %}{% call ui::job_progress(percent, progress_label) %}{% endcall %}{% endif %}
     <p>{{ i18n.t("sync-phase") }}: {{ phase }}{% if !current_type.is_empty() %} ({{ current_type }}){% endif %}</p>

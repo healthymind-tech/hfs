@@ -2953,7 +2953,7 @@
     ).replace("{count}", formatCount(total));
     if (included > 0)
       meta +=
-        " · " +
+        "\u00a0·\u00a0" +
         results.card.dataset.msgIncluded.replace("{count}", formatCount(included));
 
     var columns = elementColumns(context.query);

@@ -323,12 +323,12 @@
           return;
         }
         jobs.slice(0, 15).forEach(function (j) {
-          var progress = j.resourcesTotal ? " · " + M("progress-resources", { done: num(j.resourcesDone), total: num(j.resourcesTotal) }) : "";
+          var progress = j.resourcesTotal ? "\u00a0·\u00a0" + M("progress-resources", { done: num(j.resourcesDone), total: num(j.resourcesTotal) }) : "";
           var item = h("li", { class: "pkg-job" }, [
             tag(M("job-" + j.kind), "type"),
             h("code", { text: j.package }),
             jobTag(j.status),
-            h("span", { class: "muted", text: when(j.createdAt) + progress + (j.errors ? " · " + M("errors-heading") + " " + num(j.errors) : "") }),
+            h("span", { class: "muted", text: when(j.createdAt) + progress + (j.errors ? "\u00a0·\u00a0" + M("errors-heading") + " " + num(j.errors) : "") }),
           ]);
           if (j.kind === "install" && (j.status === "running" || j.status === "queued")) {
             item.appendChild(
@@ -407,7 +407,7 @@
         versions.map(function (v) {
           return h("option", { value: v, text: v });
         }));
-      var meta = [entry.authority, entry.country ? entry.country.toUpperCase() : null].filter(Boolean).join(" · ");
+      var meta = [entry.authority, entry.country ? entry.country.toUpperCase() : null].filter(Boolean).join("\u00a0·\u00a0");
       return h("li", { class: "pkg-card" }, [
         h("div", { class: "pkg-card__head" }, [
           h("h4", { class: "pkg-card__title", text: entry.title || entry.name }),
@@ -809,7 +809,7 @@
           head.appendChild(h("label", { class: "pkg-check pkg-node__skip" }, [box, " " + M("skip-dependency")]));
         }
         var li = h("li", { class: "pkg-node" + (again ? " pkg-node--repeat" : "") }, [head]);
-        if (lines.length) li.appendChild(h("p", { class: "muted pkg-node__counts", text: lines.join(" · ") }));
+        if (lines.length) li.appendChild(h("p", { class: "muted pkg-node__counts", text: lines.join("\u00a0·\u00a0") }));
         if (!again && children[key] && children[key].length) {
           var ul = h("ul", { class: "pkg-tree__children" });
           children[key].forEach(function (child) {
@@ -904,7 +904,7 @@
       var warnings = job.warnings || [];
       if (warnings.length && kind === "ok") verdict.className = "pkg-verdict pkg-verdict--warn";
       warnings.slice(0, 50).forEach(function (w) {
-        notes.appendChild(h("p", { class: "pkg-warning", text: M("plan-warning", { detail: w.package + " · " + w.resource + ": " + w.message }) }));
+        notes.appendChild(h("p", { class: "pkg-warning", text: M("plan-warning", { detail: w.package + "\u00a0·\u00a0" + w.resource + ": " + w.message }) }));
       });
       if (result.searchParameters) {
         notes.appendChild(h("p", { text: M("reindex-hint", { count: num(result.searchParameters) }) }));
@@ -1056,7 +1056,7 @@
             idCell,
             h("td", { "data-label": M("col-url") }, [r.url ? h("code", { text: r.url + (r.version ? "|" + r.version : "") }) : ""]),
             h("td", { "data-label": M("col-where"), text: r.target === "hts" ? M("target-hts") : M("target-hfs") }),
-            h("td", { "data-label": M("col-note"), text: note.join(" · ") }),
+            h("td", { "data-label": M("col-note"), text: note.join("\u00a0·\u00a0") }),
           ])
         );
       });
@@ -1083,7 +1083,7 @@
       kv(meta, M("meta-fhir"), (d.fhirVersions || []).join(", "));
       kv(meta, M("meta-installed-at"), when(d.installedAt));
       kv(meta, M("meta-source"), d.source ? h("code", { text: d.source }) : "");
-      kv(meta, M("meta-sha1"), d.sha1 ? h("span", null, [h("code", { text: d.sha1 }), d.shasumVerified ? " · " + M("meta-verified") : ""]) : "");
+      kv(meta, M("meta-sha1"), d.sha1 ? h("span", null, [h("code", { text: d.sha1 }), d.shasumVerified ? "\u00a0·\u00a0" + M("meta-verified") : ""]) : "");
       kv(meta, M("meta-requested-by"), d.requestedBy || "");
 
       var deps = clear(document.getElementById("pkg-deps"));

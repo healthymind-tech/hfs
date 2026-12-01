@@ -144,12 +144,11 @@ fn assert_system_search_refused(response: &TestResponse, what: &str) {
 
 #[tokio::test]
 async fn get_base_with_search_parameters_is_refused_in_every_routing_mode() {
-    const QUERIES: [&str; 5] = [
-        "",
+    const QUERIES: [&str; 4] = [
         "?_type=Patient",
         "?_type=Patient,Observation&_id=1",
         "?_lastUpdated=gt2020",
-        "?_format=json",
+        "?_format=json&_type=Patient",
     ];
     for mode in ROUTING_MODES {
         let (server, _backend) = create_test_server(mode);
@@ -166,6 +165,58 @@ async fn get_base_with_search_parameters_is_refused_in_every_routing_mode() {
                         &format!("{mode:?} GET {root} (header tenant {header_tenant:?})"),
                     );
                 }
+            }
+        }
+    }
+}
+
+/// `GET [base]` itself — bare, or with only `_format`/`_pretty` — is not a
+/// search: it answers with the CapabilityStatement, as `GET [base]/metadata`
+/// does, so a FHIR client pointed at the base gets a FHIR resource.
+#[tokio::test]
+async fn bare_base_answers_with_the_capability_statement_in_every_routing_mode() {
+    const QUERIES: [&str; 5] = [
+        "",
+        "?",
+        "?_format=json",
+        "?_format=application/fhir%2Bjson",
+        "?_pretty=true",
+    ];
+    for mode in ROUTING_MODES {
+        let (server, _backend) = create_test_server(mode);
+        for (base, header_tenant) in bases(mode) {
+            for query in QUERIES {
+                let path = format!("{base}/{query}");
+                let what = format!("{mode:?} GET {path} (header tenant {header_tenant:?})");
+                let mut request = server
+                    .get(&path)
+                    .add_header(HeaderName::from_static("accept"), FHIR_JSON);
+                if let Some(tenant) = header_tenant {
+                    request =
+                        request.add_header(X_TENANT_ID, HeaderValue::from_str(tenant).unwrap());
+                }
+                let response = request.await;
+                assert_eq!(
+                    response.status_code(),
+                    StatusCode::OK,
+                    "{what}: {}",
+                    response.text()
+                );
+                let content_type = response
+                    .headers()
+                    .get(CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string();
+                assert!(
+                    content_type.starts_with("application/fhir+json"),
+                    "{what}: content type {content_type}"
+                );
+                let body: Value = response.json();
+                assert_eq!(
+                    body["resourceType"], "CapabilityStatement",
+                    "{what}: {body}"
+                );
             }
         }
     }
@@ -449,6 +500,11 @@ mod with_auth {
         let server = TestServer::new(app).expect("create test server");
 
         let response = server.get("/?_type=Patient").await;
+        assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);
+        // The bare base (CapabilityStatement) is behind the same layer.
+        let response = server.get("/").await;
+        assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);
+        let response = server.get("/?_format=json").await;
         assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);
         let response = post_form(&server, "/_search", None, "_type=Patient").await;
         assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);

@@ -473,7 +473,7 @@
     var missing = totalMissingCount();
     if (missing > 0) {
       var missingText = missingCountText(missing);
-      if (missingText) text += " · " + missingText;
+      if (missingText) text += "\u00a0·\u00a0" + missingText;
     }
     countHint.textContent = text;
   }

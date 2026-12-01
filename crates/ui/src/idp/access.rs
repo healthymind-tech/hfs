@@ -499,7 +499,7 @@ pub(crate) fn describe(i18n: &I18n, r: &Value) -> (String, String) {
     if !ident.is_empty() {
         parts.push(ident);
     }
-    (name, parts.join(" · "))
+    (name, parts.join("\u{a0}·\u{a0}"))
 }
 
 /// Looks the references up on their endpoints: one `_id` search per
@@ -1562,7 +1562,7 @@ mod tests {
             "code": [{"coding": [{"code": "doctor"}]}], "organization": {"display": "Clinic"}});
         assert_eq!(
             describe(&i18n, &r),
-            ("Dr Wu".to_string(), "doctor · Clinic".to_string())
+            ("Dr Wu".to_string(), "doctor\u{a0}·\u{a0}Clinic".to_string())
         );
         assert!(natural("10") > natural("9"));
         assert!(natural("abc") > natural("99999"));

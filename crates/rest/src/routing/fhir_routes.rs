@@ -40,6 +40,7 @@ use crate::state::AppState;
 /// - `GET /health` - Health check
 /// - `GET /_history` - System history
 /// - `POST /` - Batch/Transaction
+/// - `GET /` (optionally `?_format=`/`_pretty=`) - CapabilityStatement, as `/metadata`
 /// - `GET /?params`, `GET|POST /_search` - System-level search: refused with
 ///   `501` + OperationOutcome; not implemented (#1338)
 ///
@@ -329,7 +330,7 @@ where
         // Content-Type: the spec's POST form of this search is `/_search`.
         .route(
             "/",
-            post(handlers::batch_handler::<S>).get(handlers::search_system_not_supported_handler),
+            post(handlers::batch_handler::<S>).get(handlers::base_get_handler::<S>),
         )
         .route(
             "/_search",

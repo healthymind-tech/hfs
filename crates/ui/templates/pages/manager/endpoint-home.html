@@ -84,7 +84,7 @@
       <li class="activity-list__row">
         <span class="activity-list__dot activity-list__dot--{% if a.outcome_ok %}ok{% else %}danger{% endif %}" aria-hidden="true"></span>
         <span class="activity-list__main"><strong>{{ a.kind }}</strong> {{ a.what }}<span class="visually-hidden">{% if a.outcome_ok %}{{ i18n.t("mgr-outcome-ok") }}{% else %}{{ i18n.t("mgr-outcome-failed") }}{% endif %}</span></span>
-        <span class="activity-list__meta">{{ a.agent }} · <time>{{ a.at }}</time></span>
+        <span class="activity-list__meta">{{ a.agent }}&nbsp;·&nbsp;<time>{{ a.at }}</time></span>
       </li>
       {% endfor %}
     </ul>
@@ -100,8 +100,8 @@
       {% for r in revisions %}
       <li class="activity-list__row">
         <span class="activity-list__dot activity-list__dot--info" aria-hidden="true"></span>
-        <span class="activity-list__main"><strong>{{ i18n.t(r.change_key) }}</strong> r{{ r.revision }}{% if !r.diff.is_empty() %} · {{ i18n.t_arg("mgr-changed-fields", "count", r.diff.len()) }}{% endif %}</span>
-        <span class="activity-list__meta">{{ r.by }} · <time>{{ r.at }}</time></span>
+        <span class="activity-list__main"><strong>{{ i18n.t(r.change_key) }}</strong> r{{ r.revision }}{% if !r.diff.is_empty() %}&nbsp;·&nbsp;{{ i18n.t_arg("mgr-changed-fields", "count", r.diff.len()) }}{% endif %}</span>
+        <span class="activity-list__meta">{{ r.by }}&nbsp;·&nbsp;<time>{{ r.at }}</time></span>
       </li>
       {% endfor %}
     </ul>

@@ -1056,6 +1056,62 @@ async fn layout_carries_the_unsaved_changes_helper() {
     assert!(unsaved < addbox, "unsaved.js must load before addbox.js");
 }
 
+/// hm/fix-clipped-menus: every page loads the shared floating-panel helper
+/// after `addbox.js` (which keeps owning Esc / outside click for `.menu` and
+/// `.addbox`), the helper lifts panels into the top layer, and app.css resets
+/// the UA popover box at zero specificity so a lifted panel keeps its own
+/// component styling.
+#[tokio::test]
+async fn layout_carries_the_floating_menu_helper() {
+    let response = app()
+        .oneshot(
+            Request::get("/ui/assets/menu-float.js")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let js = body_text(response).await;
+    for needle in [
+        "showPopover",
+        "data-floating",
+        "\"toggle\"",
+        "position = \"fixed\"",
+    ] {
+        assert!(js.contains(needle), "menu-float.js lacks {needle}");
+    }
+
+    let response = app()
+        .oneshot(Request::get("/ui/resources").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    let addbox = html
+        .find(r#"/addbox.js" defer"#)
+        .expect("addbox.js in the layout");
+    let float = html
+        .find(r#"/menu-float.js" defer"#)
+        .expect("menu-float.js in the layout");
+    assert!(addbox < float, "menu-float.js must load after addbox.js");
+
+    let response = app()
+        .oneshot(
+            Request::get("/ui/assets/app.css")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let css = body_text(response).await;
+    assert!(css.contains(":where([data-floating][popover])"));
+    // `.meta-line` separators sit in a clipped start gutter, never as a
+    // `* + *::before` that would lead a wrapped line.
+    assert!(!css.contains(".meta-line > * + *::before"));
+    assert!(css.contains("clip-path: inset(-8px -8px -8px var(--sep-w))"));
+}
+
 /// #1667: the shared in-page confirmation loads from the layout ahead of
 /// `unsaved.js` (whose `confirmDiscard` asks through `window.HfsConfirm`),
 /// and `<body>` carries its two translated button labels — the rendered
@@ -1244,22 +1300,114 @@ async fn unknown_ui_paths_render_the_localized_not_found_page_inside_the_shell()
     assert_eq!(body_text(response).await, "fhir handled");
 }
 
-/// #896: the bare root redirects a browser to the UI home.
-#[tokio::test]
-async fn root_redirects_to_ui() {
-    let response = app()
-        .oneshot(Request::get("/").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
+/// What a browser sends on a top-level navigation.
+const BROWSER_ACCEPT: &str =
+    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 
-    assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
-    assert_eq!(
-        response
-            .headers()
-            .get("location")
-            .and_then(|v| v.to_str().ok()),
-        Some("/ui")
-    );
+/// #896: the bare root redirects a browser to the UI home — by `Accept` or
+/// by `_format=html`.
+#[tokio::test]
+async fn root_redirects_a_browser_to_ui() {
+    for (uri, accept) in [
+        ("/", Some(BROWSER_ACCEPT)),
+        ("/", Some("text/html")),
+        ("/?_format=html", None),
+        ("/?_format=text/html", Some("*/*")),
+    ] {
+        let mut request = Request::get(uri);
+        if let Some(accept) = accept {
+            request = request.header("accept", accept);
+        }
+        let response = app()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(
+            response.status(),
+            StatusCode::TEMPORARY_REDIRECT,
+            "{uri} {accept:?}"
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok()),
+            Some("/ui"),
+            "{uri} {accept:?}"
+        );
+    }
+}
+
+/// A FHIR client at the bare root is not bounced to an HTML login page: the
+/// request reaches the FHIR router (whose `GET [base]` answers with the
+/// CapabilityStatement) whenever it does not prefer HTML.
+#[tokio::test]
+async fn root_get_from_a_fhir_client_reaches_the_fhir_app() {
+    let fhir_app = || {
+        Router::new().route(
+            "/",
+            get(
+                |axum::extract::RawQuery(query): axum::extract::RawQuery| async move {
+                    (
+                        [("content-type", "application/fhir+json")],
+                        format!("fhir handled {}", query.unwrap_or_default()),
+                    )
+                },
+            ),
+        )
+    };
+    for (uri, accept) in [
+        ("/", Some("application/fhir+json")),
+        ("/", Some("application/fhir+json; fhirVersion=4.0")),
+        ("/", Some("application/json")),
+        ("/", Some("application/fhir+xml")),
+        ("/", Some("*/*")),
+        ("/", None),
+        ("/", Some("text/html;q=0.5, application/fhir+json")),
+        ("/?_format=json", Some(BROWSER_ACCEPT)),
+        ("/?_format=xml", None),
+        ("/?_format=application/fhir%2Bjson", None),
+    ] {
+        let mut request = Request::get(uri);
+        if let Some(accept) = accept {
+            request = request.header("accept", accept);
+        }
+        let response = mount_over(fhir_app())
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{uri} {accept:?}");
+        assert_eq!(
+            response
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok()),
+            Some("application/fhir+json"),
+            "{uri} {accept:?}"
+        );
+        assert!(
+            body_text(response).await.starts_with("fhir handled"),
+            "{uri} {accept:?}"
+        );
+    }
+}
+
+fn mount_over(fhir_app: Router) -> Router {
+    helios_ui::mount_with_conformance_source(
+        fhir_app,
+        "9.9.9",
+        Some(std::path::PathBuf::from("../../data")),
+        nl(true, true),
+        None,
+        None,
+        "default".to_string(),
+        std::sync::Arc::new(helios_ui::StaticConformanceSource::empty()),
+        helios_fhir::FhirVersion::R4,
+        None,
+        "http://localhost:8080".to_string(),
+        None,
+    )
 }
 
 /// #1338: only the *bare* root is a browser landing. `GET /?params` is a FHIR
@@ -1294,7 +1442,12 @@ async fn root_get_with_a_query_reaches_the_fhir_app() {
     };
 
     let response = mount()
-        .oneshot(Request::get("/?_type=Patient").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::get("/?_type=Patient")
+                .header("accept", BROWSER_ACCEPT)
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -1302,7 +1455,12 @@ async fn root_get_with_a_query_reaches_the_fhir_app() {
 
     for bare in ["/", "/?"] {
         let response = mount()
-            .oneshot(Request::get(bare).body(Body::empty()).unwrap())
+            .oneshot(
+                Request::get(bare)
+                    .header("accept", BROWSER_ACCEPT)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT, "{bare}");
