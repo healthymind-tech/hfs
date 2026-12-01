@@ -144,7 +144,7 @@ fn state_label(s: SyncRunState) -> &'static str {
 fn progress_label(r: &SyncRun) -> String {
     let p = &r.progress;
     format!(
-        "{} read · {} created · {} updated · {} deleted · {} skipped · {} conflicts · {} failed",
+        "{} read\u{a0}·\u{a0}{} created\u{a0}·\u{a0}{} updated\u{a0}·\u{a0}{} deleted\u{a0}·\u{a0}{} skipped\u{a0}·\u{a0}{} conflicts\u{a0}·\u{a0}{} failed",
         p.read, p.created, p.updated, p.deleted, p.skipped, p.conflicts, p.failed
     )
 }
@@ -590,9 +590,12 @@ async fn job_page(
             .unwrap_or_default();
     let last = runs.first();
     let row = job_row(&job, last);
-    let mut lede = format!("{} → {} · {}", row.source, row.target, row.trigger);
+    let mut lede = format!(
+        "{} → {}\u{a0}·\u{a0}{}",
+        row.source, row.target, row.trigger
+    );
     if !row.enabled {
-        lede.push_str(&format!(" · {}", i18n.t("sync-disabled")));
+        lede.push_str(&format!("\u{a0}·\u{a0}{}", i18n.t("sync-disabled")));
     }
     render(SyncJobPage {
         status,

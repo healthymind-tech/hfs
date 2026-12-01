@@ -649,7 +649,7 @@ fn progress_label(i18n: &I18n, job: &ExportJob) -> String {
         String::new()
     } else {
         format!(
-            "{} · ",
+            "{}\u{a0}·\u{a0}",
             i18n.t_arg("bulk-export-writing", "name", job.current_type.clone())
         )
     };

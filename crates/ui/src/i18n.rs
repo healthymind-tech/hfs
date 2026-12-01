@@ -277,6 +277,7 @@ impl I18n {
     pub fn t(&self, key: &str) -> String {
         LOCALES
             .try_lookup(self.locale, key)
+            .map(glue_separators)
             .unwrap_or_else(|| key.to_owned())
     }
 
@@ -294,7 +295,9 @@ impl I18n {
                 )
             })
             .collect();
-        LOCALES.try_lookup_with_args(self.locale, key, &args)
+        LOCALES
+            .try_lookup_with_args(self.locale, key, &args)
+            .map(glue_separators)
     }
 
     /// Look up a message with one named placeable, e.g.
@@ -304,6 +307,7 @@ impl I18n {
             HashMap::from([(Cow::Owned(name.to_owned()), value.into())]);
         LOCALES
             .try_lookup_with_args(self.locale, key, &args)
+            .map(glue_separators)
             .unwrap_or_else(|| key.to_owned())
     }
 
@@ -326,6 +330,7 @@ impl I18n {
         ]);
         LOCALES
             .try_lookup_with_args(self.locale, key, &args)
+            .map(glue_separators)
             .unwrap_or_else(|| key.to_owned())
     }
 
@@ -354,6 +359,7 @@ impl I18n {
         ]);
         LOCALES
             .try_lookup_with_args(self.locale, key, &args)
+            .map(glue_separators)
             .unwrap_or_else(|| key.to_owned())
     }
 
@@ -379,7 +385,21 @@ impl I18n {
             .collect();
         LOCALES
             .try_lookup_with_args(self.locale, key, &args)
+            .map(glue_separators)
             .unwrap_or_else(|| key.to_owned())
+    }
+}
+
+/// Binds every " · " separator in a message to both of its neighbours with
+/// no-break spaces, so a wrapped line never starts or ends with a lone "·":
+/// the line breaks at some other space inside the items instead. Messages
+/// such as `vd-results-meta` ("{ $rows } rows · { $ms } ms") and the tile
+/// subtitles run in narrow cards and table cells.
+pub(crate) fn glue_separators(message: String) -> String {
+    if message.contains(" · ") {
+        message.replace(" · ", "\u{a0}·\u{a0}")
+    } else {
+        message
     }
 }
 
@@ -409,6 +429,23 @@ impl helios_ui_chrome::ChromeLabels for I18n {
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
+
+    /// A "·" separator in a message is bound to both neighbours, so it can
+    /// neither start nor end a wrapped line (hm/fix-clipped-menus).
+    #[test]
+    fn separators_in_messages_never_wrap_alone() {
+        let i18n = I18n::new(RequestLocale::default());
+        let meta = i18n.t_arg2("vd-results-meta", "rows", "3", "ms", "12");
+        assert!(!meta.contains(" · "), "{meta:?}");
+        assert!(meta.contains("\u{a0}·\u{a0}"), "{meta:?}");
+        let plain = i18n.t("ui-combobox-footer-more");
+        assert!(!plain.contains(" · "), "{plain:?}");
+        assert_eq!(
+            glue_separators("a · b · c".into()),
+            "a\u{a0}·\u{a0}b\u{a0}·\u{a0}c"
+        );
+        assert_eq!(glue_separators("no separator".into()), "no separator");
+    }
 
     fn headers(pairs: &[(header::HeaderName, &str)]) -> HeaderMap {
         let mut map = HeaderMap::new();
@@ -663,12 +700,12 @@ mod tests {
         let en = I18n { locale: &EN };
         assert_eq!(
             en.t_arg2("vd-results-meta", "rows", "3", "ms", "12"),
-            "3 rows · 12 ms"
+            "3 rows\u{a0}·\u{a0}12 ms"
         );
         let de = I18n { locale: &DE };
         assert_eq!(
             de.t_arg2("vd-results-meta", "rows", "0", "ms", "5"),
-            "0 Zeilen · 5 ms"
+            "0 Zeilen\u{a0}·\u{a0}5 ms"
         );
     }
 
@@ -770,7 +807,7 @@ mod tests {
                 for key in ["bulk-export-summary-count", "sql-export-summary-count"] {
                     assert_eq!(
                         i18n.t_arg2(key, "count", count, "running", count),
-                        format!("{} · {count} {running}", exports[count])
+                        format!("{}\u{a0}·\u{a0}{count} {running}", exports[count])
                     );
                 }
                 for key in ["bulk-export-files-count", "sql-export-files-count"] {

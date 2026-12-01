@@ -106,7 +106,7 @@
     <p class="mfield__hint">{{ i18n.t("idpc-fhiruser-explain") }}</p>
     <h3 class="idp-h3">{{ i18n.t("idpc-users-in-realm") }}</h3>
     {% if users.is_empty() %}<p class="idp-sub">{{ i18n.t("idpc-users-none") }}</p>{% else %}
-    <ul class="idp-list">{% for u in users %}<li><strong>{{ u.username }}</strong> · {{ i18n.t(u.kind_key) }}{% if !u.fhir_user.is_empty() %} · <code>{{ u.fhir_user }}</code>{% endif %}</li>{% endfor %}</ul>
+    <ul class="idp-list">{% for u in users %}<li><strong>{{ u.username }}</strong>&nbsp;·&nbsp;{{ i18n.t(u.kind_key) }}{% if !u.fhir_user.is_empty() %}&nbsp;·&nbsp;<code>{{ u.fhir_user }}</code>{% endif %}</li>{% endfor %}</ul>
     {% endif %}
     <details class="disclosure"{% if !self.v("user_username").is_empty() || !self.err("user_username").is_empty() || !self.err("user_password").is_empty() || !self.err("user_reference").is_empty() %} open{% endif %}>
       <summary class="disclosure__summary">{% call ui::icon("plus") %}{% endcall %}{{ i18n.t("idpc-user-add") }}</summary>
@@ -127,7 +127,7 @@
   {% if clients.is_empty() %}<p class="idp-sub">{{ i18n.t("idpc-clients-none") }}</p>{% else %}
   <ul class="idp-list">
     {% for cl in clients %}
-    <li id="client-{{ cl.client_id }}"><strong>{{ cl.name }}</strong> <code>{{ cl.client_id }}</code> · {{ i18n.t(cl.kind_key) }}{% if !cl.redirects.is_empty() %} · <code class="idp-wrap">{{ cl.redirects }}</code>{% endif %}
+    <li id="client-{{ cl.client_id }}"><strong>{{ cl.name }}</strong> <code>{{ cl.client_id }}</code>&nbsp;·&nbsp;{{ i18n.t(cl.kind_key) }}{% if !cl.redirects.is_empty() %}&nbsp;·&nbsp;<code class="idp-wrap">{{ cl.redirects }}</code>{% endif %}
       <form method="post" action="/ui/idp/new/{{ realm }}/4" class="idp-inline"><button type="submit" class="btn btn--small btn--danger-outline" name="action" value="delete_client:{{ cl.client_id }}" data-confirm="{{ i18n.t_arg("idpc-client-delete-confirm", "client", cl.client_id.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-delete") }}</button></form>
     </li>
     {% endfor %}
@@ -172,7 +172,7 @@
       <label class="mcheck mcheck--card idp-ep" id="ep-{{ e.name }}">
         <input type="checkbox" class="mcheck__input" name="endpoint" value="{{ e.name }}"{% if e.chosen %} checked{% endif %}>
         <span class="mcheck__label"><strong>{{ e.name }}</strong> <code class="idp-wrap">{{ e.base_url }}</code></span>
-        <span class="mcheck__hint">{{ i18n.t("idpc-ep-today") }} {{ i18n.t(e.state_key) }}{% if !e.state_detail.is_empty() %} (<code class="idp-wrap">{{ e.state_detail }}</code>){% endif %} · {{ i18n.t("idpc-ep-mode") }} {{ e.mode_before }}
+        <span class="mcheck__hint">{{ i18n.t("idpc-ep-today") }} {{ i18n.t(e.state_key) }}{% if !e.state_detail.is_empty() %} (<code class="idp-wrap">{{ e.state_detail }}</code>){% endif %}&nbsp;·&nbsp;{{ i18n.t("idpc-ep-mode") }} {{ e.mode_before }}
         {% if e.changes %}<br><span class="idp-warn">{% call ui::icon("alert") %}{% endcall %}{{ i18n.t("idpc-ep-switch-warning") }}</span>{% endif %}</span>
       </label>
     {% endfor %}

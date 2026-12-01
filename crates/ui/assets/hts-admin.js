@@ -260,7 +260,7 @@
     label.appendChild(document.createTextNode(" "));
     label.appendChild(code);
     label.appendChild(
-      document.createTextNode(" · " + bytes(meta.size) + (det.format ? " · " + det.format : ""))
+      document.createTextNode("\u00a0·\u00a0" + bytes(meta.size) + (det.format ? "\u00a0·\u00a0" + det.format : ""))
     );
     li.appendChild(label);
     list.insertBefore(li, list.firstChild);

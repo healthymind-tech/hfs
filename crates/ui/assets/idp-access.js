@@ -251,7 +251,7 @@
     if (res.added) parts.push(this.msg("added", { count: res.added.toLocaleString() }));
     if (res.removed) parts.push(this.msg("removed", { count: res.removed.toLocaleString() }));
     if (res.changed) parts.push(this.msg("changed", { count: res.changed.toLocaleString() }));
-    var text = parts.length ? parts.join(" · ") : this.msg("nothing");
+    var text = parts.length ? parts.join("\u00a0·\u00a0") : this.msg("nothing");
     var undo = res.undo && ((res.undo.add || []).length || (res.undo.remove || []).length) ? res.undo : null;
     toast(text, undoable !== false && undo ? {
       label: this.msg("undo"),

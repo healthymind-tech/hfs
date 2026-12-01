@@ -538,7 +538,7 @@
         maps.forEach(function (m) {
           mapBox.appendChild(el("div", { class: "tx-map", "data-dir": m.direction },
             el("span", { class: "tx-map__rel" }, (m.direction === "reverse" ? t("tx-explore-mapped-from") : t("tx-explore-maps-to")) +
-              (m.relationship ? " · " + m.relationship : "")),
+              (m.relationship ? "\u00a0·\u00a0" + m.relationship : "")),
             el("span", null, el("span", { class: "tx-map__code" }, m.code), " ", m.display || ""),
             el("span", { class: "tx-map__sys" }, m.system + (m.map ? " — " + (m.mapTitle || m.map) : ""))));
         });
@@ -637,7 +637,7 @@
             type: "button",
             class: "tx-more",
             onclick: function () { more.remove(); fill(container, parentCode, depth, shown); }
-          }, t("tx-explore-load-more") + " · " + t("tx-explore-more-remaining", total - shown)));
+          }, t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", total - shown)));
           container.appendChild(more);
         }
         if (res.note) container.appendChild(el("li", { role: "none" }, el("div", { class: "tx-note" }, res.note)));
@@ -1072,7 +1072,7 @@
       // Parents
       var parents = n.parents || [];
       if (parents.length) {
-        graph.appendChild(el("div", { class: "tx-tier-label" }, t("tx-explore-parents") + " · IS-A (" + fmt(parents.length) + ")"));
+        graph.appendChild(el("div", { class: "tx-tier-label" }, t("tx-explore-parents") + "\u00a0·\u00a0IS-A (" + fmt(parents.length) + ")"));
         var ptier = el("div", { class: "tx-tier" });
         parents.slice(0, 10).forEach(function (p, i) {
           var g = gnode(p, { delay: reduced ? 0 : i * 50 });
@@ -1137,7 +1137,7 @@
             if (!moreBtn) {
               moreBtn = el("button", { type: "button", class: "tx-more", style: { margin: "0" } });
             }
-            moreBtn.textContent = t("tx-explore-load-more") + " · " + t("tx-explore-more-remaining", kids.total - shown);
+            moreBtn.textContent = t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", kids.total - shown);
             moreBtn.onclick = function () {
               moreBtn.disabled = true;
               api({ mode: "children", code: n.code, count: 48, offset: shown }).then(function (r) {
@@ -1620,7 +1620,7 @@
     var clusterToken = 0;
     function loadClusters(chosen) {
       var my = ++clusterToken;
-      clusterCard.firstChild.firstChild.textContent = t("tx-explore-clusters") + " · " + axisLabel(groupBy);
+      clusterCard.firstChild.firstChild.textContent = t("tx-explore-clusters") + "\u00a0·\u00a0" + axisLabel(groupBy);
       var leave = function () {
         if (chosen && !reduced) {
           chosen.classList.add("is-chosen");
@@ -1853,7 +1853,7 @@
         key: parent,
         label: label,
         render: function (back, fromEl) {
-          setTitle(t("tx-explore-ndc-labelers") + " · " + label);
+          setTitle(t("tx-explore-ndc-labelers") + "\u00a0·\u00a0" + label);
           var offset = 0;
           var first = true;
           var max = 1;
@@ -1871,13 +1871,13 @@
                 },
                 el("span", { class: "tx-ccard__kicker" }, t("tx-explore-ndc-labeler")),
                 el("span", { class: "tx-ccard__title" }, b.key),
-                b.sample ? el("span", { class: "tx-ccard__sub" }, t("tx-explore-ndc-sample") + " " + productName(b.sample.display) + " · " + b.sample.code) : null,
+                b.sample ? el("span", { class: "tx-ccard__sub" }, t("tx-explore-ndc-sample") + " " + productName(b.sample.display) + "\u00a0·\u00a0" + b.sample.code) : null,
                 el("span", { class: "tx-ccard__bar" }, el("i", { style: { "--w": Math.max(3, Math.round(b.count / max * 100)) + "%", "--d": (reduced ? 0 : Math.min(i, 16) * 14 + 100) + "ms" } })),
                 el("span", { class: "tx-ccard__n" }, fmt(b.count) + " " + t("tx-explore-ndc-products").toLowerCase())));
               });
               offset += items.length;
-              stage._meta.textContent = fmt(r.total) + " " + t("tx-explore-ndc-labelers").toLowerCase() + " · " + fmt(r.members) + " " + t("tx-explore-ndc-products").toLowerCase();
-              if (offset < (r.total || 0)) moreButton(t("tx-explore-load-more") + " · " + t("tx-explore-more-remaining", r.total - offset), page);
+              stage._meta.textContent = fmt(r.total) + " " + t("tx-explore-ndc-labelers").toLowerCase() + "\u00a0·\u00a0" + fmt(r.members) + " " + t("tx-explore-ndc-products").toLowerCase();
+              if (offset < (r.total || 0)) moreButton(t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", r.total - offset), page);
               else clear(foot);
             }, function () { clear(cards); cards.appendChild(errorBox(page)); });
           };
@@ -1893,7 +1893,7 @@
         key: labeler,
         label: t("tx-explore-ndc-labeler") + " " + labeler,
         render: function (back, fromEl) {
-          setTitle(t("tx-explore-ndc-products") + " · " + labeler);
+          setTitle(t("tx-explore-ndc-products") + "\u00a0·\u00a0" + labeler);
           var offset = 0;
           var first = true;
           var page = function () {
@@ -1916,7 +1916,7 @@
               });
               offset += (r.items || []).length;
               stage._meta.textContent = fmt(r.total) + " " + t("tx-explore-ndc-products").toLowerCase();
-              if (offset < (r.total || 0)) moreButton(t("tx-explore-load-more") + " · " + t("tx-explore-more-remaining", r.total - offset), page);
+              if (offset < (r.total || 0)) moreButton(t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", r.total - offset), page);
               else clear(foot);
             }, function () { clear(cards); cards.appendChild(errorBox(page)); });
           };
@@ -1929,7 +1929,7 @@
         key: product.code,
         label: productName(product.display) || product.code,
         render: function (back, fromEl) {
-          setTitle(t("tx-explore-ndc-packages") + " · " + product.code);
+          setTitle(t("tx-explore-ndc-packages") + "\u00a0·\u00a0" + product.code);
           api({ mode: "children", code: product.code, count: 100 }).then(function (r) {
             clear(cards);
             clear(foot);
@@ -2076,7 +2076,7 @@
             var g = groupsEl.querySelector('[data-dim="' + cssEsc(k) + '"]');
             if (g) g.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
           }
-        }, dimName(k) + " · " + fmt(groups[k].length)));
+        }, dimName(k) + "\u00a0·\u00a0" + fmt(groups[k].length)));
       });
       if (!keys.length) {
         groupsEl.appendChild(el("div", { class: "tx-empty" }, t("tx-explore-no-results")));
@@ -2205,7 +2205,7 @@
           offset += (r.items || []).length;
           if (offset < (r.total || 0)) {
             var b = el("button", { type: "button", class: "tx-more", onclick: function () { b.remove(); page(); } },
-              t("tx-explore-load-more") + " · " + t("tx-explore-more-remaining", r.total - offset));
+              t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", r.total - offset));
             container.appendChild(b);
           }
           if (!r.items || !r.items.length) container.appendChild(el("div", { class: "tx-empty" }, t("tx-explore-no-results")));

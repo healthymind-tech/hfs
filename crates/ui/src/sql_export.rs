@@ -1079,7 +1079,7 @@ fn subjects_summary(
     if kinds.is_empty() {
         count
     } else {
-        format!("{count} ({})", kinds.join(" · "))
+        format!("{count} ({})", kinds.join("\u{a0}·\u{a0}"))
     }
 }
 
@@ -1132,25 +1132,25 @@ fn job_meta(i18n: &I18n, job: &ExportJob) -> String {
                 "count",
                 total_locations(job) as i64,
             );
-            let mut meta = format!("{subjects} · {format} · {files}");
+            let mut meta = format!("{subjects}\u{a0}·\u{a0}{format}\u{a0}·\u{a0}{files}");
             let elapsed = elapsed(job);
             if !elapsed.is_empty() {
                 meta.push_str(&format!(
-                    " · {} {elapsed}",
+                    "\u{a0}·\u{a0}{} {elapsed}",
                     i18n.t("sql-export-finished-in")
                 ));
             }
             meta
         }
-        "failed" => format!("{subjects} · {format} · {}", job.error),
+        "failed" => format!("{subjects}\u{a0}·\u{a0}{format}\u{a0}·\u{a0}{}", job.error),
         "cancelled" => {
             let mut meta = format!(
-                "{subjects} · {format} · {} {}",
+                "{subjects}\u{a0}·\u{a0}{format}\u{a0}·\u{a0}{} {}",
                 i18n.t("sql-export-cancelled-at"),
                 format_hour(&job.finished_at)
             );
             if !job.error.is_empty() {
-                meta.push_str(&format!(" · {}", job.error));
+                meta.push_str(&format!("\u{a0}·\u{a0}{}", job.error));
             }
             meta
         }
@@ -1167,19 +1167,19 @@ fn job_meta(i18n: &I18n, job: &ExportJob) -> String {
             };
             let mut meta = match leading {
                 Some(leading) => format!(
-                    "{leading} · {subjects} · {format} · {} {}",
+                    "{leading}\u{a0}·\u{a0}{subjects}\u{a0}·\u{a0}{format}\u{a0}·\u{a0}{} {}",
                     i18n.t("sql-export-started"),
                     format_hour(&job.started_at)
                 ),
                 None => format!(
-                    "{subjects} · {format} · {} {}",
+                    "{subjects}\u{a0}·\u{a0}{format}\u{a0}·\u{a0}{} {}",
                     i18n.t("sql-export-started"),
                     format_hour(&job.started_at)
                 ),
             };
             if !job.poll_error.is_empty() {
                 meta.push_str(&format!(
-                    " · {}: {}",
+                    "\u{a0}·\u{a0}{}: {}",
                     i18n.t("sql-export-status-unavailable"),
                     job.poll_error
                 ));
@@ -1192,7 +1192,7 @@ fn job_meta(i18n: &I18n, job: &ExportJob) -> String {
 fn job_card(i18n: &I18n, id: &str, job: &ExportJob) -> JobCard {
     JobCard {
         id: id.to_string(),
-        name: card_name(job),
+        name: card_name(job).replace(" · ", "\u{a0}·\u{a0}"),
         status_label: status_label(i18n, &job.status),
         status: job.status.clone(),
         progress_pct: progress_pct(&job.status, &job.progress),
@@ -2683,9 +2683,9 @@ fn detail_lede(i18n: &I18n, job: &ExportJob) -> String {
             );
             let elapsed = elapsed(job);
             if !elapsed.is_empty() {
-                lede.push_str(&format!(" · {elapsed}"));
+                lede.push_str(&format!("\u{a0}·\u{a0}{elapsed}"));
             }
-            lede.push_str(&format!(" · {format}"));
+            lede.push_str(&format!("\u{a0}·\u{a0}{format}"));
             lede
         }
         "failed" => {
@@ -2697,11 +2697,11 @@ fn detail_lede(i18n: &I18n, job: &ExportJob) -> String {
             let elapsed = elapsed(job);
             if !elapsed.is_empty() {
                 lede.push_str(&format!(
-                    " · {} {elapsed}",
+                    "\u{a0}·\u{a0}{} {elapsed}",
                     i18n.t("sql-export-detail-after")
                 ));
             }
-            lede.push_str(&format!(" · {format}"));
+            lede.push_str(&format!("\u{a0}·\u{a0}{format}"));
             lede
         }
         "cancelled" => {
@@ -2710,9 +2710,9 @@ fn detail_lede(i18n: &I18n, job: &ExportJob) -> String {
                 i18n.t("sql-export-detail-cancelled"),
                 format_timestamp_minutes(&job.finished_at)
             );
-            lede.push_str(&format!(" · {format}"));
+            lede.push_str(&format!("\u{a0}·\u{a0}{format}"));
             if !job.error.is_empty() {
-                lede.push_str(&format!(" · {}", job.error));
+                lede.push_str(&format!("\u{a0}·\u{a0}{}", job.error));
             }
             lede
         }
@@ -2730,21 +2730,24 @@ fn detail_lede(i18n: &I18n, job: &ExportJob) -> String {
             match job.subjects_done.zip(job.subjects_total) {
                 Some((done, total)) => {
                     if let Some(writing) = writing_prefix(i18n, &job.current_subject) {
-                        lede.push_str(&format!(" · {writing}"));
+                        lede.push_str(&format!("\u{a0}·\u{a0}{writing}"));
                     }
                     lede.push_str(&format!(
-                        " · {}",
+                        "\u{a0}·\u{a0}{}",
                         subjects_progress_phrase(i18n, done, total)
                     ));
                 }
                 None => {
-                    lede.push_str(&format!(" · {}", progress_or_waiting(i18n, &job.progress)));
+                    lede.push_str(&format!(
+                        "\u{a0}·\u{a0}{}",
+                        progress_or_waiting(i18n, &job.progress)
+                    ));
                 }
             }
-            lede.push_str(&format!(" · {format}"));
+            lede.push_str(&format!("\u{a0}·\u{a0}{format}"));
             if !job.poll_error.is_empty() {
                 lede.push_str(&format!(
-                    " · {}: {}",
+                    "\u{a0}·\u{a0}{}: {}",
                     i18n.t("sql-export-status-unavailable"),
                     job.poll_error
                 ));
@@ -2769,8 +2772,14 @@ fn detail_format_label(i18n: &I18n, job: &ExportJob) -> String {
         return base;
     }
     match job.filters.header {
-        Some(true) => format!("{base} · {}", i18n.t("sql-export-detail-header-included")),
-        Some(false) => format!("{base} · {}", i18n.t("sql-export-detail-header-omitted")),
+        Some(true) => format!(
+            "{base}\u{a0}·\u{a0}{}",
+            i18n.t("sql-export-detail-header-included")
+        ),
+        Some(false) => format!(
+            "{base}\u{a0}·\u{a0}{}",
+            i18n.t("sql-export-detail-header-omitted")
+        ),
         None => base,
     }
 }
@@ -2819,7 +2828,7 @@ struct JobDetail {
 fn build_job_detail(i18n: &I18n, id: &str, job: &ExportJob) -> JobDetail {
     JobDetail {
         id: id.to_string(),
-        name: card_name(job),
+        name: card_name(job).replace(" · ", "\u{a0}·\u{a0}"),
         status: job.status.clone(),
         status_label: status_label(i18n, &job.status),
         lede: detail_lede(i18n, job),
@@ -3214,7 +3223,7 @@ mod tests {
         ];
         assert_eq!(
             subjects_summary(&i18n, &subjects, None),
-            "3 subjects (2 ViewDefinitions · 1 SQL View)"
+            "3 subjects (2 ViewDefinitions\u{a0}·\u{a0}1 SQL View)"
         );
         assert_eq!(subjects_summary(&i18n, &[], None), "0 subjects");
     }
@@ -3233,7 +3242,7 @@ mod tests {
         ];
         assert_eq!(
             subjects_summary(&i18n, &subjects, Some((2, 6))),
-            "2 of 6 subjects (1 ViewDefinition · 1 SQL Query · 1 SQL View)"
+            "2 of 6 subjects (1 ViewDefinition\u{a0}·\u{a0}1 SQL Query\u{a0}·\u{a0}1 SQL View)"
         );
         // Plural form of "1 subject" applies to the singular done/total pair
         // too, matching Fluent's own selector on `$total` (#853).
@@ -3697,20 +3706,20 @@ mod tests {
         job.status = "complete".to_string();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Finished 2026-09-01 09:05 UTC · 5m 08s · Parquet"
+            "Finished 2026-09-01 09:05 UTC\u{a0}·\u{a0}5m 08s\u{a0}·\u{a0}Parquet"
         );
 
         job.status = "failed".to_string();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Failed 2026-09-01 09:05 UTC · after 5m 08s · Parquet"
+            "Failed 2026-09-01 09:05 UTC\u{a0}·\u{a0}after 5m 08s\u{a0}·\u{a0}Parquet"
         );
 
         job.status = "cancelled".to_string();
         job.error = "the server no longer knows this job".to_string();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Cancelled 2026-09-01 09:05 UTC · Parquet · the server no longer knows this job"
+            "Cancelled 2026-09-01 09:05 UTC\u{a0}·\u{a0}Parquet\u{a0}·\u{a0}the server no longer knows this job"
         );
 
         job.status = "in-progress".to_string();
@@ -3718,18 +3727,18 @@ mod tests {
         job.progress = "40%".to_string();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Started 2026-09-01 09:00 UTC · 40% · Parquet"
+            "Started 2026-09-01 09:00 UTC\u{a0}·\u{a0}40%\u{a0}·\u{a0}Parquet"
         );
 
         job.progress.clear();
         job.poll_error = "status poll answered 401".to_string();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Started 2026-09-01 09:00 UTC · Waiting for the first status report… · Parquet · status unavailable: status poll answered 401"
+            "Started 2026-09-01 09:00 UTC\u{a0}·\u{a0}Waiting for the first status report…\u{a0}·\u{a0}Parquet\u{a0}·\u{a0}status unavailable: status poll answered 401"
         );
 
         // #853: with subject counts and a subject currently being written,
-        // the lede swaps in "Writing <name> · <done> of <total> subjects" —
+        // the lede swaps in "Writing <name>\u{a0}·\u{a0}<done> of <total> subjects" —
         // no kind breakdown here, unlike the list card's meta line.
         job.poll_error.clear();
         job.subjects_total = Some(6);
@@ -3737,14 +3746,14 @@ mod tests {
         job.current_subject = "encounters_flat".to_string();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Started 2026-09-01 09:00 UTC · Writing encounters_flat · 2 of 6 subjects · Parquet"
+            "Started 2026-09-01 09:00 UTC\u{a0}·\u{a0}Writing encounters_flat\u{a0}·\u{a0}2 of 6 subjects\u{a0}·\u{a0}Parquet"
         );
 
         // Counts without a subject currently in flight: no "Writing" clause.
         job.current_subject.clear();
         assert_eq!(
             detail_lede(&i18n, &job),
-            "Started 2026-09-01 09:00 UTC · 2 of 6 subjects · Parquet"
+            "Started 2026-09-01 09:00 UTC\u{a0}·\u{a0}2 of 6 subjects\u{a0}·\u{a0}Parquet"
         );
     }
 
@@ -3814,10 +3823,16 @@ mod tests {
             },
             ..Default::default()
         };
-        assert_eq!(detail_format_label(&i18n, &job), "CSV · with header row");
+        assert_eq!(
+            detail_format_label(&i18n, &job),
+            "CSV\u{a0}·\u{a0}with header row"
+        );
 
         job.filters.header = Some(false);
-        assert_eq!(detail_format_label(&i18n, &job), "CSV · no header row");
+        assert_eq!(
+            detail_format_label(&i18n, &job),
+            "CSV\u{a0}·\u{a0}no header row"
+        );
 
         // No header choice recorded (a pre-#836 record, or a csv job that
         // never went through the "Advanced" disclosure at all): the plain

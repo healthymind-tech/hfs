@@ -127,7 +127,7 @@
     subject.classList.remove("subject--target");
     subject.textContent = resourceType + "/" + resourceId +
       (resource.meta && resource.meta.lastUpdated
-        ? " · " + new Date(resource.meta.lastUpdated).toLocaleString() : "");
+        ? "\u00a0·\u00a0" + new Date(resource.meta.lastUpdated).toLocaleString() : "");
     updateActions();
   }
   /* Capture phase: this must run before `editor-pair.js`'s own listener on
@@ -328,7 +328,7 @@
       meta.className = "editor-version__meta";
       meta.textContent =
         (index === 0 ? versionsHost.dataset.msgCurrent : kind) +
-        (when ? " · " + new Date(when).toLocaleString() : "");
+        (when ? "\u00a0·\u00a0" + new Date(when).toLocaleString() : "");
 
       row.appendChild(id);
       row.appendChild(meta);
@@ -336,7 +336,7 @@
       row.addEventListener("click", function () {
         if (saving) return;
         showDocument(JSON.stringify(resource, null, 2));
-        subject.textContent = resourceType + "/" + resourceId + " · v" + version;
+        subject.textContent = resourceType + "/" + resourceId + "\u00a0·\u00a0v" + version;
       });
       versionsHost.appendChild(row);
     });

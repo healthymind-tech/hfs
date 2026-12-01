@@ -821,7 +821,7 @@ async fn a_running_job_shows_progress_and_keeps_polling() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(
-        html.contains("35% · 1 subject (1 ViewDefinition) · CSV · started 2026-01-01 09:00 UTC")
+        html.contains("35%\u{a0}·\u{a0}1 subject (1 ViewDefinition)\u{a0}·\u{a0}CSV\u{a0}·\u{a0}started 2026-01-01 09:00 UTC")
     );
     assert!(html.contains("every 5s"));
 
@@ -859,7 +859,7 @@ async fn a_running_job_with_subject_progress_shows_writing_and_the_fraction() {
     // The meta line never repeats the percentage as text — only the
     // progress bar's `aria-valuenow`/width announce it.
     assert!(html.contains(
-        "Writing encounters_flat · 2 of 6 subjects (1 ViewDefinition) · CSV · started 2026-01-01 09:00 UTC"
+        "Writing encounters_flat\u{a0}·\u{a0}2 of 6 subjects (1 ViewDefinition)\u{a0}·\u{a0}CSV\u{a0}·\u{a0}started 2026-01-01 09:00 UTC"
     ));
     assert!(html.contains(r#"aria-valuenow="35""#));
 
@@ -893,7 +893,7 @@ async fn a_running_job_with_subject_progress_and_no_current_subject_omits_writin
     let html = body_text(response).await;
     assert!(!html.contains("Writing"));
     assert!(
-        html.contains("6 of 6 subjects (1 ViewDefinition) · CSV · started 2026-01-01 09:00 UTC")
+        html.contains("6 of 6 subjects (1 ViewDefinition)\u{a0}·\u{a0}CSV\u{a0}·\u{a0}started 2026-01-01 09:00 UTC")
     );
     // The bar still tracks `X-Progress` on its own, independent of the meta
     // line's own cascade (#853).
@@ -944,7 +944,7 @@ async fn a_running_job_without_subject_progress_falls_back_to_the_percentage() {
         .unwrap();
     let html = body_text(response).await;
     assert!(html.contains(
-        "Waiting for the first status report… · 1 subject (1 ViewDefinition) · CSV · started 2026-01-01 09:00 UTC"
+        "Waiting for the first status report…\u{a0}·\u{a0}1 subject (1 ViewDefinition)\u{a0}·\u{a0}CSV\u{a0}·\u{a0}started 2026-01-01 09:00 UTC"
     ));
     // No `X-Progress` at all yet either: the bar floors to 0, same as today.
     assert!(html.contains(r#"aria-valuenow="0""#));
@@ -1135,7 +1135,7 @@ async fn an_unavailable_poll_keeps_the_job_in_progress_and_still_polls() {
     assert!(html.contains("every 5s"), "still polling while unavailable");
     // #853: an unavailable poll leaves the previous subject-progress fields
     // exactly as they were — same rule as `progress` already followed.
-    assert!(html.contains("Writing encounters_flat · 2 of 6 subjects"));
+    assert!(html.contains("Writing encounters_flat\u{a0}·\u{a0}2 of 6 subjects"));
 
     let stored = backend.get_settings("l2:").await.unwrap().unwrap();
     let job = &stored.document["byTenant"]["default"]["sqlExport"]["jobs"]["job-a"];
@@ -2766,7 +2766,7 @@ async fn detail_page_renders_a_complete_job_with_resolved_outputs() {
 
     // Header: name, lede, chip, Run again (not Retry).
     assert!(html.contains(">Monthly flat files<"));
-    assert!(html.contains("Finished 2026-01-01 09:05 UTC · 5m 08s · Parquet"));
+    assert!(html.contains("Finished 2026-01-01 09:05 UTC\u{a0}·\u{a0}5m 08s\u{a0}·\u{a0}Parquet"));
     assert!(html.contains(">Complete<"));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/rerun""#));
     assert!(!html.contains(r#"action="/ui/sql/export/job-a/retry""#));
@@ -2875,7 +2875,7 @@ async fn detail_page_names_an_unnamed_jobs_downloads_after_its_subjects() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
-    assert!(html.contains(">Patients flat · Ward counts<"));
+    assert!(html.contains(">Patients flat\u{a0}·\u{a0}Ward counts<"));
     assert!(html.contains(
         r#"<a href="/export/job-1/shard-0.ndjson" download="patients-flat-ward-counts.ndjson">"#
     ));
@@ -2905,7 +2905,7 @@ async fn detail_page_renders_job_wide_filters_and_the_header_aware_format_label(
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
-    assert!(html.contains(">CSV · no header row<"));
+    assert!(html.contains(">CSV\u{a0}·\u{a0}no header row<"));
     assert!(html.contains("<code>ward-census-2026-q3</code>"));
     assert!(html.contains(">2026-08-27T09:12:41Z<"));
     assert!(html.contains(r#"<span class="tag tag--type">Patient/p-104</span>"#));
@@ -3059,7 +3059,7 @@ async fn detail_page_shows_the_reaper_reason_on_a_cancelled_job() {
     let html = body_text(response).await;
 
     assert!(
-        html.contains("Cancelled 2026-01-01 09:05 UTC · CSV · the server no longer knows this job")
+        html.contains("Cancelled 2026-01-01 09:05 UTC\u{a0}·\u{a0}CSV\u{a0}·\u{a0}the server no longer knows this job")
     );
     assert!(html.contains(">Cancelled<"));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/rerun""#));
@@ -3150,7 +3150,7 @@ async fn detail_page_shows_subject_progress_and_clears_it_on_completion() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(html.contains(
-        "Started 2026-01-01 09:00 UTC · Writing encounters_flat · 2 of 6 subjects · CSV"
+        "Started 2026-01-01 09:00 UTC\u{a0}·\u{a0}Writing encounters_flat\u{a0}·\u{a0}2 of 6 subjects\u{a0}·\u{a0}CSV"
     ));
     // Duration mirrors the bare fraction only — no "Writing" clause there.
     assert!(html.contains(">2 of 6 subjects<"));
@@ -3215,7 +3215,9 @@ async fn detail_page_shows_subject_progress_with_no_current_subject() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(!html.contains("Writing"));
-    assert!(html.contains("Started 2026-01-01 09:00 UTC · 6 of 6 subjects · CSV"));
+    assert!(
+        html.contains("Started 2026-01-01 09:00 UTC\u{a0}·\u{a0}6 of 6 subjects\u{a0}·\u{a0}CSV")
+    );
     assert!(html.contains(">6 of 6 subjects<"));
     assert!(html.contains(r#"aria-valuenow="99""#));
 }
@@ -3241,7 +3243,7 @@ async fn detail_page_falls_back_to_the_percentage_without_subject_progress() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
-    assert!(html.contains("Started 2026-01-01 09:00 UTC · 40% · CSV"));
+    assert!(html.contains("Started 2026-01-01 09:00 UTC\u{a0}·\u{a0}40%\u{a0}·\u{a0}CSV"));
     assert!(html.contains(">40%<"));
     assert!(html.contains(r#"aria-valuenow="40""#));
 }

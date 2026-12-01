@@ -833,7 +833,7 @@ fn user_row(u: RealmUser) -> UserRowFull {
             .links
             .iter()
             .find(|l| l.is_fhir_user)
-            .map(|l| format!("{} · {}", l.endpoint, l.reference))
+            .map(|l| format!("{}\u{a0}·\u{a0}{}", l.endpoint, l.reference))
             .unwrap_or_default(),
         display: u.display_name.clone().unwrap_or_default(),
         kind_key: labels::user_kind(u.kind),

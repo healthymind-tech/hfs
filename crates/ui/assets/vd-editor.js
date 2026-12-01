@@ -1198,7 +1198,7 @@
        * an English fallback string. */
       var formatKeyDetail = function (item) {
         if (!item.required || !requiredLabel) return item.detail;
-        return item.detail ? item.detail + " · " + requiredLabel : requiredLabel;
+        return item.detail ? item.detail + "\u00a0·\u00a0" + requiredLabel : requiredLabel;
       };
 
       /* Re-resolves the key context fresh at `to` (rather than trusting

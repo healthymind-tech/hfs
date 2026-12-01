@@ -82,7 +82,7 @@
 
   {% if card.status == "complete" %}
   <p class="job-card__meta">
-    {{ i18n.t_arg("bulk-export-files-count", "count", card.file_count) }}{% if !card.elapsed.is_empty() %} · {{ i18n.t("bulk-export-finished-in") }} {{ card.elapsed }}{% endif %}
+    {{ i18n.t_arg("bulk-export-files-count", "count", card.file_count) }}{% if !card.elapsed.is_empty() %}&nbsp;·&nbsp;{{ i18n.t("bulk-export-finished-in") }} {{ card.elapsed }}{% endif %}
   </p>
   {% endif %}
 

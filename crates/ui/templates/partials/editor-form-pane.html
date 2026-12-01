@@ -217,7 +217,7 @@
               <button type="button" class="editor-add__item" data-collection-add
                       data-add-name="{{ option.name }}{% if !option.slice.is_empty() %} {{ option.slice }}{% endif %}"
                       data-add="{{ collection.parent_path }}" data-name="{{ option.name }}"{% if !option.slice.is_empty() %} data-slice="{{ option.slice }}"{% endif %}>
-                <span class="editor-add__name">{{ option.name }}{% if !option.slice.is_empty() %} <span class="editor-add__slicename">· {{ option.slice }}</span>{% endif %}</span>
+                <span class="editor-add__name">{{ option.name }}{% if !option.slice.is_empty() %}&nbsp;<span class="editor-add__slicename">·&nbsp;{{ option.slice }}</span>{% endif %}</span>
                 <span class="editor-add__type">{{ option.type_label }}</span>
                 {% if !option.short.is_empty() %}<span class="editor-add__short">{{ option.short }}</span>{% endif %}
               </button>
@@ -266,7 +266,7 @@
               {% else %}
               <button type="button" class="editor-add__item{% if option.must_support %} editor-add__item--ms{% endif %}" data-add-name="{{ option.name }}{% if !option.slice.is_empty() %} {{ option.slice }}{% endif %}"
                       data-add="{{ row.path }}" data-name="{{ option.name }}"{% if !option.slice.is_empty() %} data-slice="{{ option.slice }}"{% endif %}{% if !option.short.is_empty() %} title="{{ option.short }}"{% endif %}>
-                <span class="editor-add__name">{{ option.name }}{% if !option.slice.is_empty() %} <span class="editor-add__slicename">· {{ option.slice }}</span>{% endif %}{% if option.required %} <em>*</em>{% endif %}{% if option.must_support %} <span class="editor-add__ms">{{ i18n.t("editor-must-support-badge") }}</span>{% endif %}</span>
+                <span class="editor-add__name">{{ option.name }}{% if !option.slice.is_empty() %}&nbsp;<span class="editor-add__slicename">·&nbsp;{{ option.slice }}</span>{% endif %}{% if option.required %} <em>*</em>{% endif %}{% if option.must_support %} <span class="editor-add__ms">{{ i18n.t("editor-must-support-badge") }}</span>{% endif %}</span>
                 <span class="editor-add__type">{{ option.type_label }}</span>
                 {% if !option.short.is_empty() %}
                 <span class="editor-add__short">{{ option.short }}</span>

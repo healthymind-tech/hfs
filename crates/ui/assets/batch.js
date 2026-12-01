@@ -261,7 +261,7 @@
   function fillList(group, problems, clickable) {
     var list = group.querySelector("ul");
     list.textContent = "";
-    group.querySelector(".batch-check__count").textContent = problems.length ? "· " + window.HfsNumber.format(problems.length) : "";
+    group.querySelector(".batch-check__count").textContent = problems.length ? "·\u00a0" + window.HfsNumber.format(problems.length) : "";
     problems.forEach(function (problem) {
       var li = document.createElement("li");
       var where = positionText(problem);
@@ -504,7 +504,7 @@
   function renderPreflight(generation) {
     var n = entries().length;
     requestLine.textContent =
-      "POST [base] · Bundle · " + bundle.type + " · " + window.HfsNumber.format(n) + " " + messages.msgEntries;
+      "POST [base]\u00a0·\u00a0Bundle\u00a0·\u00a0" + bundle.type + "\u00a0·\u00a0" + window.HfsNumber.format(n) + " " + messages.msgEntries;
     semantics.textContent =
       bundle.type === "transaction" ? messages.msgSemanticsTransaction : messages.msgSemanticsBatch;
 
@@ -825,7 +825,7 @@
     if (updated) parts.push(window.HfsNumber.format(updated) + " " + messages.msgUpdated);
     if (other) parts.push(window.HfsNumber.format(other) + " " + messages.msgOther);
     if (failed) parts.push(window.HfsNumber.format(failed) + " " + messages.msgFailed);
-    summary.textContent = parts.join(" · ");
+    summary.textContent = parts.join("\u00a0·\u00a0");
     summary.hidden = !parts.length;
 
     show("response");

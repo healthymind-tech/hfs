@@ -408,9 +408,12 @@ pub(crate) fn effective_chips(i18n: &I18n, spec: &ClientSpec, f: &RealmFeatures)
                 } else {
                     r.resource_type.clone()
                 };
-                let mut label = format!("{what} · {}", perms_label(i18n, &r.perms.letters()));
+                let mut label = format!(
+                    "{what}\u{a0}·\u{a0}{}",
+                    perms_label(i18n, &r.perms.letters())
+                );
                 if let Some(q) = &r.query {
-                    label.push_str(&format!(" · {q}"));
+                    label.push_str(&format!("\u{a0}·\u{a0}{q}"));
                 }
                 let g = match r.context {
                     ScopeContext::Patient => "patient",

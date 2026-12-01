@@ -258,7 +258,7 @@
       });
       if (!subset.length) return;
       var section = el("section", "validate-group validate-group--" + group);
-      var h = el("h3", "validate-group__title", (m["group" + group.charAt(0).toUpperCase() + group.slice(1)] || group) + " · " + subset.length);
+      var h = el("h3", "validate-group__title", (m["group" + group.charAt(0).toUpperCase() + group.slice(1)] || group) + "\u00a0·\u00a0" + subset.length);
       section.appendChild(h);
       section.appendChild(issueTable(subset, bundle, m));
       target.appendChild(section);

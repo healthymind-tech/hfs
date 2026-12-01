@@ -493,9 +493,12 @@ async fn idp_console_end_to_end() {
     );
     assert!(saved.scopes.accept_v1);
     let (_, _, html) = send(&app, get("/ui/idp/staff/clients/chart")).await;
-    assert!(html.contains("All types · Read, Search"), "{html}");
     assert!(
-        html.contains("Observation · Read, Search · category=laboratory"),
+        html.contains("All types\u{a0}·\u{a0}Read, Search"),
+        "{html}"
+    );
+    assert!(
+        html.contains("Observation\u{a0}·\u{a0}Read, Search\u{a0}·\u{a0}category=laboratory"),
         "{html}"
     );
     assert!(

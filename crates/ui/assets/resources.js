@@ -279,7 +279,7 @@
       root.dataset.createTarget !== type
     ) return;
     current = { type: type, id: "" };
-    setSubject(type + " · " + "new");
+    setSubject(type + "\u00a0·\u00a0" + "new");
     openModal();
     if (window.HfsCombobox) window.HfsCombobox.destroy(editorBody);
     editorBody.innerHTML = "";

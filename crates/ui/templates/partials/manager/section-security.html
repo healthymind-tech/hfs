@@ -4,10 +4,10 @@
   <div class="verify-effective" data-inherit-shows="auth_inherit"{% if !v.auth_inherit %} hidden{% endif %}>
     <strong>{{ i18n.t("mgr-effective-title") }}</strong>
     <dl>
-      <dt>{{ i18n.t("mgr-field-auth-mode") }}</dt><dd>{{ i18n.t(env.auth_mode_key) }} <span class="muted">· HFS_AUTH_MODE</span></dd>
-      <dt>{{ i18n.t("mgr-field-issuer") }}</dt><dd>{% if env.auth_issuer.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-unset") }}</span>{% else %}<code>{{ env.auth_issuer }}</code>{% endif %} <span class="muted">· HFS_AUTH_ISSUER</span></dd>
-      <dt>{{ i18n.t("mgr-field-audience") }}</dt><dd>{% if env.auth_audience.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-unset") }}</span>{% else %}<code>{{ env.auth_audience }}</code>{% endif %} <span class="muted">· HFS_AUTH_AUDIENCE</span></dd>
-      <dt>{{ i18n.t("mgr-field-jwks") }}</dt><dd>{% if env.auth_jwks.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-from-discovery") }}</span>{% else %}<code>{{ env.auth_jwks }}</code>{% endif %} <span class="muted">· HFS_AUTH_JWKS_URL</span></dd>
+      <dt>{{ i18n.t("mgr-field-auth-mode") }}</dt><dd>{{ i18n.t(env.auth_mode_key) }}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_MODE</span></dd>
+      <dt>{{ i18n.t("mgr-field-issuer") }}</dt><dd>{% if env.auth_issuer.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-unset") }}</span>{% else %}<code>{{ env.auth_issuer }}</code>{% endif %}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_ISSUER</span></dd>
+      <dt>{{ i18n.t("mgr-field-audience") }}</dt><dd>{% if env.auth_audience.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-unset") }}</span>{% else %}<code>{{ env.auth_audience }}</code>{% endif %}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_AUDIENCE</span></dd>
+      <dt>{{ i18n.t("mgr-field-jwks") }}</dt><dd>{% if env.auth_jwks.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-from-discovery") }}</span>{% else %}<code>{{ env.auth_jwks }}</code>{% endif %}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_JWKS_URL</span></dd>
     </dl>
     <p class="mfield__hint">{{ i18n.t("mgr-effective-customise") }}</p>
   </div>

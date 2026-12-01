@@ -111,7 +111,7 @@
       list.appendChild(li);
     });
     var shown = report.errors.length && !empty;
-    checkErrors.querySelector(".batch-check__count").textContent = shown ? "· " + report.errors.length : "";
+    checkErrors.querySelector(".batch-check__count").textContent = shown ? "·\u00a0" + report.errors.length : "";
     checkErrors.hidden = !shown;
     checkPanel.hidden = !shown;
     runBtn.disabled = !!report.errors.length;
