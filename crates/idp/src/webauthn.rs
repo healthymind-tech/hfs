@@ -164,10 +164,10 @@ fn cbor(bytes: &[u8]) -> Result<ciborium::value::Value, WebAuthnError> {
     ciborium::de::from_reader(bytes).map_err(|_| bad("invalid CBOR"))
 }
 
-fn map_get<'a>(
-    m: &'a [(ciborium::value::Value, ciborium::value::Value)],
+fn map_get(
+    m: &[(ciborium::value::Value, ciborium::value::Value)],
     key: i128,
-) -> Option<&'a ciborium::value::Value> {
+) -> Option<&ciborium::value::Value> {
     m.iter()
         .find(|(k, _)| k.as_integer().map(i128::from) == Some(key))
         .map(|(_, v)| v)
