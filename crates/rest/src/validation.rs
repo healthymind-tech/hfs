@@ -1036,11 +1036,29 @@ impl ValidationService {
                     .collect()
             })
             .unwrap_or_default();
+        // The findings file (`HFS_VALIDATION_LOG_FILE`) names the profiles
+        // the resource was checked against.
+        let required_for_file = if self.issue_log.findings_enabled() {
+            Some(required.clone())
+        } else {
+            None
+        };
         let issues = self
             .validate_resource(version, resource, required, Some(tenant))
             .await;
         if issues.is_empty() {
             return Ok(());
+        }
+        let rejected = mode == ValidationMode::Enforce && has_errors(&issues);
+        if let Some(required) = required_for_file {
+            log.add_findings(
+                !rejected,
+                tenant,
+                resource_type,
+                resource,
+                &required,
+                &issues,
+            );
         }
         match mode {
             ValidationMode::Off => Ok(()),
@@ -1049,7 +1067,7 @@ impl ValidationService {
                 Ok(())
             }
             ValidationMode::Enforce => {
-                if has_errors(&issues) {
+                if rejected {
                     debug!(
                         tenant = %tenant,
                         resource_type = %resource_type,
