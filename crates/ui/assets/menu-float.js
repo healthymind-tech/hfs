@@ -84,19 +84,26 @@
     var trig = summary.getBoundingClientRect();
     var nat = layoutRect(panel);
     if (!nat.width && !nat.height) return;
+    // Where the CSS hangs the panel: under the trigger, over it, or beside
+    // it (a flyout such as the collapsed sidebar's endpoint switcher, whose
+    // panel opens to the right of the rail level with its trigger). A side
+    // panel keeps its own vertical offset; only a drop-down/drop-up flips.
+    var side = nat.top < trig.bottom - 1 && nat.bottom > trig.top + 1;
     var below = nat.top >= trig.top + trig.height / 2;
     var entry = {
       box: box,
       panel: panel,
       summary: summary,
       dx: nat.left - trig.left,
+      dy: nat.top - trig.top,
+      side: side,
       gap: Math.max(0, below ? nat.top - trig.bottom : trig.top - nat.bottom),
       below: below,
       width: nat.width,
       style: panel.getAttribute("style")
     };
     floating.push(entry);
-    panel.setAttribute("data-floating", below ? "below" : "above");
+    panel.setAttribute("data-floating", side ? "side" : below ? "below" : "above");
     var s = panel.style;
     s.position = "fixed";
     s.inset = "auto";
@@ -151,6 +158,19 @@
     var height = Math.max(panel.scrollHeight, panel.offsetHeight);
     // Keep the CSS's own horizontal offset, then clamp inside the viewport.
     var left = Math.max(MARGIN, Math.min(trig.left + entry.dx, vw - MARGIN - width));
+    if (entry.side) {
+      // Level with the trigger as the CSS put it, slid up just enough to
+      // stay on screen, capped to the viewport height when even that fails.
+      if (height > vh - 2 * MARGIN) {
+        height = vh - 2 * MARGIN;
+        s.maxHeight = height + "px";
+        s.overflowY = "auto";
+      }
+      var sideTop = Math.max(MARGIN, Math.min(trig.top + entry.dy, vh - MARGIN - height));
+      s.left = Math.round(left) + "px";
+      s.top = Math.round(sideTop) + "px";
+      return;
+    }
     var roomBelow = vh - trig.bottom - entry.gap - MARGIN;
     var roomAbove = trig.top - entry.gap - MARGIN;
     var below = entry.below;
