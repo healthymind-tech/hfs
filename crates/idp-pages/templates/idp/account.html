@@ -49,7 +49,7 @@
                 <label class="auth-label" for="idp-acc-email-in">{{ shell.i18n.t("idp-email") }}</label>
                 <input class="auth-input" id="idp-acc-email-in" type="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254">
               </div>
-              <button class="btn btn--primary" type="submit" id="idp-acc-profile-save">{{ shell.i18n.t("idp-acc-save") }}</button>
+              <button class="btn btn--primary auth-btn" type="submit" id="idp-acc-profile-save">{{ shell.i18n.t("idp-acc-save") }}</button>
             </form>
             {%- endif %}
           </section>
@@ -73,7 +73,7 @@
                   <label class="auth-label" for="idp-acc-pw-confirm">{{ shell.i18n.t("idp-pw-confirm") }}</label>
                   <input class="auth-input" id="idp-acc-pw-confirm" type="password" name="confirm" autocomplete="new-password" required minlength="{{ min_length }}" maxlength="256">
                 </div>
-                <button class="btn btn--primary" type="submit" id="idp-acc-pw-save">{{ shell.i18n.t("idp-acc-change-password") }}</button>
+                <button class="btn btn--primary auth-btn" type="submit" id="idp-acc-pw-save">{{ shell.i18n.t("idp-acc-change-password") }}</button>
               </form>
             </details>
             {%- if mfa_available %}
