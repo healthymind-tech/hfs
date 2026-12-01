@@ -453,7 +453,9 @@ pub(crate) struct FailureRow {
     pub href: String,
     pub version: String,
     pub errors: String,
+    pub error_n: u32,
     pub warnings: String,
+    pub warning_n: u32,
     pub more: String,
     pub issues: Vec<FailureIssue>,
 }
@@ -510,7 +512,9 @@ async fn failures_view(
                 ),
                 version: f.version_id.clone().unwrap_or_default(),
                 errors: i18n.num(u64::from(f.error_count)),
+                error_n: f.error_count,
                 warnings: i18n.num(u64::from(f.warning_count)),
+                warning_n: f.warning_count,
                 more: if all > kept {
                     i18n.t_arg(
                         "vscan-issues-more",

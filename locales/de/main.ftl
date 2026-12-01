@@ -1873,8 +1873,14 @@ vscan-failures-total = { $total } fehlerhafte Ressourcen · Seite { $page } von 
 vscan-filter-any = Alle
 vscan-filter-apply = Filtern
 vscan-filter-clear = Filter löschen
-vscan-errors = { $count } Fehler
-vscan-warnings = { $count } Warnungen
+vscan-errors = { $n ->
+    [one] { $count } Fehler
+   *[other] { $count } Fehler
+}
+vscan-warnings = { $n ->
+    [one] { $count } Warnung
+   *[other] { $count } Warnungen
+}
 vscan-no-failures = Keine fehlerhaften Ressourcen.
 vscan-pages = Seiten der fehlerhaften Ressourcen
 vscan-prev = Zurück

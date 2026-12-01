@@ -17874,7 +17874,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    the selected mode (no script: `:has()` on the mode grid). */
 .vscan-enforce-hint {
   display: none;
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) 0 var(--space-4);
 }
 
 .inherit-target:has(input[name="val_mode"][value="enforce"]:checked) .vscan-enforce-hint {

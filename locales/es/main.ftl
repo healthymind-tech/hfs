@@ -1869,8 +1869,14 @@ vscan-failures-total = { $total } recursos con errores · página { $page } de {
 vscan-filter-any = Cualquiera
 vscan-filter-apply = Filtrar
 vscan-filter-clear = Quitar filtro
-vscan-errors = { $count } errores
-vscan-warnings = { $count } advertencias
+vscan-errors = { $n ->
+    [one] { $count } error
+   *[other] { $count } errores
+}
+vscan-warnings = { $n ->
+    [one] { $count } advertencia
+   *[other] { $count } advertencias
+}
 vscan-no-failures = Ningún recurso con errores.
 vscan-pages = Páginas de recursos con errores
 vscan-prev = Anterior

@@ -38,8 +38,8 @@
       <div class="vscan-item__head">
         <a class="vscan-item__ref" href="{{ r.href }}">{{ r.reference }}</a>
         {% if !r.version.is_empty() %}<span class="vscan-item__meta">v{{ r.version }}</span>{% endif %}
-        <span class="tag tag--danger">{{ i18n.t_arg("vscan-errors", "count", r.errors.clone()) }}</span>
-        {% if r.warnings != "0" %}<span class="tag tag--warn">{{ i18n.t_arg("vscan-warnings", "count", r.warnings.clone()) }}</span>{% endif %}
+        <span class="tag tag--danger">{{ i18n.t_arg2("vscan-errors", "n", r.error_n, "count", r.errors.clone()) }}</span>
+        {% if r.warning_n > 0 %}<span class="tag tag--warn">{{ i18n.t_arg2("vscan-warnings", "n", r.warning_n, "count", r.warnings.clone()) }}</span>{% endif %}
       </div>
       <ul class="vscan-item__issues">
         {% for i in r.issues %}

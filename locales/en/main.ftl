@@ -1990,8 +1990,14 @@ vscan-failures-total = { $total } failing resources · page { $page } of { $page
 vscan-filter-any = Any
 vscan-filter-apply = Filter
 vscan-filter-clear = Clear filter
-vscan-errors = { $count } errors
-vscan-warnings = { $count } warnings
+vscan-errors = { $n ->
+    [one] { $count } error
+   *[other] { $count } errors
+}
+vscan-warnings = { $n ->
+    [one] { $count } warning
+   *[other] { $count } warnings
+}
 vscan-no-failures = No failing resources.
 vscan-pages = Failing resources pages
 vscan-prev = Previous
