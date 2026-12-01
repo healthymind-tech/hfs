@@ -168,10 +168,78 @@ pub struct IdTokenClaims {
     pub amr: Option<Vec<String>>,
     #[serde(rename = "fhirUser", skip_serializing_if = "Option::is_none")]
     pub fhir_user: Option<String>,
+    /// `profile` scope (OIDC Core §5.4).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub preferred_username: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub given_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family_name: Option<String>,
+    /// `email` scope.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email_verified: Option<bool>,
+}
+
+/// The standard claims a user's id_token and userinfo carry for the
+/// granted scopes (OIDC Core §5.4): `profile` → `name`,
+/// `preferred_username`, `given_name`, `family_name`; `email` → `email`,
+/// `email_verified` (only when the user has an email).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StandardClaims {
+    pub name: Option<String>,
+    pub preferred_username: Option<String>,
+    pub given_name: Option<String>,
+    pub family_name: Option<String>,
+    pub email: Option<String>,
+    pub email_verified: Option<bool>,
+}
+
+impl StandardClaims {
+    pub fn of<S: AsRef<str>>(user: &crate::user::RealmUser, scopes: &[S]) -> Self {
+        let has = |n: &str| scopes.iter().any(|s| s.as_ref() == n);
+        let mut c = StandardClaims::default();
+        let clean = |v: &Option<String>| {
+            v.as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+        };
+        if has("profile") {
+            c.name = Some(user.full_name());
+            c.preferred_username = Some(user.username.clone());
+            c.given_name = clean(&user.given_name);
+            c.family_name = clean(&user.family_name);
+        }
+        if has("email")
+            && let Some(e) = clean(&user.email)
+        {
+            c.email = Some(e);
+            c.email_verified = Some(user.email_verified);
+        }
+        c
+    }
+
+    /// Writes the present claims into a JSON object (userinfo).
+    pub fn write_into(&self, m: &mut serde_json::Map<String, serde_json::Value>) {
+        let mut put = |k: &str, v: Option<serde_json::Value>| {
+            if let Some(v) = v {
+                m.insert(k.to_string(), v);
+            }
+        };
+        put("name", self.name.clone().map(Into::into));
+        put(
+            "preferred_username",
+            self.preferred_username.clone().map(Into::into),
+        );
+        put("given_name", self.given_name.clone().map(Into::into));
+        put("family_name", self.family_name.clone().map(Into::into));
+        put("email", self.email.clone().map(Into::into));
+        put("email_verified", self.email_verified.map(Into::into));
+    }
 }
 
 /// `at_hash` (OIDC Core §3.1.3.6): left half of the hash of the ASCII access

@@ -134,6 +134,10 @@ pub fn router(pages: Pages) -> Router {
             "/idp/{realm}/account/login",
             axum::routing::post(account_login),
         )
+        .route(
+            "/idp/{realm}/password",
+            axum::routing::post(password_submit),
+        )
         .with_state(pages)
 }
 
@@ -245,6 +249,20 @@ struct LoginTemplate {
     username: String,
     error: Option<Banner>,
     reveal: String,
+}
+
+#[derive(Template)]
+#[template(path = "idp/password.html")]
+struct PasswordTemplate {
+    shell: Shell,
+    lede: String,
+    rules: String,
+    action: String,
+    ix: String,
+    csrf: String,
+    username: String,
+    min_length: u32,
+    error: Option<Banner>,
 }
 
 /// One picker row.
@@ -879,20 +897,20 @@ async fn verify_password(pages: &Pages, phc: Option<String>, password: String) -
     .unwrap_or(false)
 }
 
-/// Authenticates a username/password in `realm`; on success creates a new
-/// SSO session (fixation: always a fresh handle; the previous one is
-/// revoked) and returns (user, session, cookie).
+/// Checks a username/password in `realm` (lockout, constant-cost
+/// verification, audit of failures). Returns the user and whether the
+/// stored password must be changed before a session may start (the
+/// `mustChangePassword` required action).
 #[allow(clippy::too_many_arguments)]
-async fn authenticate(
+async fn check_credentials(
     pages: &Pages,
     realm: &RealmRuntime,
-    headers: &HeaderMap,
     ip: &str,
     username: &str,
     password: &str,
     client_id: Option<&str>,
     i18n: I18n,
-) -> Result<(RealmUser, SsoSession, String), Banner> {
+) -> Result<(RealmUser, bool), Banner> {
     let store = pages.store();
     let realm_name = realm.spec.name.as_str().to_string();
     let username = username.trim();
@@ -934,14 +952,12 @@ async fn authenticate(
             "idp-locked",
         ));
     }
-    let phc = match &user {
-        Some(u) if !u.disabled => store
-            .get_password_hash(&realm.id, &u.id)
-            .await
-            .ok()
-            .flatten()
-            .map(|(h, _)| h),
-        _ => None,
+    let (phc, must_change) = match &user {
+        Some(u) if !u.disabled => match store.get_password_hash(&realm.id, &u.id).await {
+            Ok(Some((h, m))) => (Some(h), m),
+            _ => (None, false),
+        },
+        _ => (None, false),
     };
     let has_hash = phc.is_some();
     let ok = verify_password(pages, phc, password.chars().take(256).collect()).await
@@ -964,6 +980,23 @@ async fn authenticate(
         return Err(Banner::danger(i18n.t("idp-bad-credentials"), "idp-error"));
     };
     pages.lockout.succeeded(&attempt).await;
+    Ok((user, must_change))
+}
+
+/// Starts a new SSO session for an authenticated user (fixation: always a
+/// fresh handle; the browser's previous one is revoked) and returns
+/// (session, cookie).
+async fn start_session(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    headers: &HeaderMap,
+    ip: &str,
+    user: &RealmUser,
+    client_id: Option<&str>,
+    i18n: I18n,
+) -> Result<(SsoSession, String), Banner> {
+    let store = pages.store();
+    let realm_name = realm.spec.name.as_str().to_string();
     // Session fixation: revoke whatever session this browser had.
     if let Some(old) = read_cookie(headers, &session_cookie_name(&pages.config, &realm_name))
         .and_then(|v| handle_hash(HandleKind::SsoSession, &v))
@@ -1004,7 +1037,19 @@ async fn authenticate(
         "Lax",
         None,
     );
-    Ok((user, session, cookie))
+    Ok((session, cookie))
+}
+
+/// Progress of an interaction after a fresh sign-in.
+fn signed_in_progress(user: &RealmUser, session: &SsoSession) -> Progress {
+    Progress {
+        user_id: Some(user.id.clone()),
+        session_hash: Some(session.id_hash.clone()),
+        sid: Some(session.sid.clone()),
+        auth_time: Some(session.auth_time.timestamp()),
+        amr: session.amr.clone(),
+        patient: None,
+    }
 }
 
 async fn login_submit(
@@ -1022,10 +1067,19 @@ async fn login_submit(
         return r;
     }
     let ip = client_ip(&pages.config, &headers, peer.0);
-    match authenticate(
+    let fail = |banner| {
+        render_login(
+            &pages,
+            &step,
+            &headers,
+            form.username.trim(),
+            Some(banner),
+            StatusCode::UNAUTHORIZED,
+        )
+    };
+    let user = match check_credentials(
         &pages,
         &step.realm,
-        &headers,
         &ip,
         &form.username,
         &form.password,
@@ -1034,33 +1088,305 @@ async fn login_submit(
     )
     .await
     {
-        Ok((user, session, cookie)) => {
-            let progress = Progress {
-                user_id: Some(user.id.clone()),
-                session_hash: Some(session.id_hash.clone()),
-                sid: Some(session.sid.clone()),
-                auth_time: Some(session.auth_time.timestamp()),
-                amr: session.amr.clone(),
-                patient: None,
-            };
-            match save_progress(&pages, &step, progress).await {
+        Ok((user, false)) => user,
+        Ok((user, true)) => {
+            // Required action: no session until the password is changed.
+            return render_password_change(
+                &pages,
+                &step.realm,
+                &headers,
+                step.i18n,
+                PwTarget::Interaction(&step),
+                &user.username,
+                None,
+                StatusCode::OK,
+            );
+        }
+        Err(b) => return fail(b),
+    };
+    match start_session(
+        &pages,
+        &step.realm,
+        &headers,
+        &ip,
+        &user,
+        Some(&step.pending.client_id),
+        step.i18n,
+    )
+    .await
+    {
+        Ok((session, cookie)) => {
+            match save_progress(&pages, &step, signed_in_progress(&user, &session)).await {
+                // The session cookie is set on this response; the next steps
+                // see it on the following requests. Advance with an explicit
+                // session so this request needs no cookie.
                 Ok(step) => {
-                    // The session cookie is set on this response; the next
-                    // steps see it on the following requests. Advance with an
-                    // explicit session so this request needs no cookie.
                     advance_as(&pages, step, &headers, vec![cookie], Some((user, session))).await
                 }
                 Err(r) => r,
             }
         }
-        Err(banner) => render_login(
+        Err(b) => fail(b),
+    }
+}
+
+// ------------------------------------------------------- password change
+
+/// Where a forced password change continues.
+enum PwTarget<'a> {
+    /// An authorization in progress (`ix`).
+    Interaction(&'a Step),
+    /// The account pages (`/account/apps`).
+    Account,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PasswordForm {
+    #[serde(default)]
+    ix: String,
+    #[serde(default)]
+    csrf: String,
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    current: String,
+    #[serde(default)]
+    new_password: String,
+    #[serde(default)]
+    confirm: String,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_password_change(
+    pages: &Pages,
+    realm: &RealmRuntime,
+    headers: &HeaderMap,
+    i18n: I18n,
+    target: PwTarget<'_>,
+    username: &str,
+    error: Option<Banner>,
+    status: StatusCode,
+) -> Response {
+    let (ix, csrf, mut cookies, lang_suffix) = match &target {
+        PwTarget::Interaction(step) => (
+            step.ix.clone(),
+            step.csrf(pages, "password"),
+            step.cookies(pages),
+            format!("&ix={}", step.ix),
+        ),
+        PwTarget::Account => {
+            let (binding, new_binding) = binding_of(pages, headers);
+            let mut c = vec![];
+            if new_binding {
+                c.push(set_cookie(
+                    &pages.config,
+                    &cookie_name(&pages.config, CSRF_COOKIE),
+                    &binding,
+                    "Strict",
+                    None,
+                ));
+            }
+            (
+                ACCOUNT_IX.to_string(),
+                pages.csrf.token(&binding, "password", ACCOUNT_IX),
+                c,
+                String::new(),
+            )
+        }
+    };
+    cookies.retain(|c| !c.is_empty());
+    let shell = Shell::new(i18n, headers, &realm.spec.display_name, &lang_suffix);
+    let nonce = shell.nonce.clone();
+    let min = realm.spec.security.password_min_length.max(8);
+    let t = PasswordTemplate {
+        lede: i18n.t("idp-pw-lede"),
+        rules: i18n.t_arg("idp-pw-rules", "min", min.to_string()),
+        action: format!("/idp/{}/password", realm.spec.name.as_str()),
+        ix,
+        csrf,
+        username: username.to_string(),
+        min_length: min,
+        error,
+        shell,
+    };
+    let mut page = Page::new(t.render().unwrap_or_default(), nonce, Some(realm))
+        .status(status)
+        .cookies(cookies);
+    if let PwTarget::Interaction(step) = target {
+        page = page.form_target(Some(&step.pending.redirect_uri));
+    }
+    page.into_response()
+}
+
+/// `POST /idp/{realm}/password`: the forced password change. The user
+/// proves the current password again (so no unauthenticated state is kept
+/// between the two forms), picks a new one that follows the realm policy,
+/// and only then gets an SSO session.
+async fn password_submit(
+    State(pages): State<Pages>,
+    Path(realm_name): Path<String>,
+    peer: Peer,
+    headers: HeaderMap,
+    Form(form): Form<PasswordForm>,
+) -> Response {
+    let account = form.ix == ACCOUNT_IX;
+    let step = if account {
+        None
+    } else {
+        match load_step(&pages, &realm_name, &form.ix, None, &headers).await {
+            Ok(s) => Some(s),
+            Err(r) => return r,
+        }
+    };
+    let (realm, i18n) = match &step {
+        Some(st) => (st.realm.clone(), st.i18n),
+        None => {
+            let (i18n, _) = I18n::negotiate(None, &headers, &[]);
+            let Some(realm) = realm_or_404(&pages, &realm_name) else {
+                return error_page(
+                    &headers,
+                    None,
+                    i18n,
+                    StatusCode::NOT_FOUND,
+                    i18n.t("idp-error-realm"),
+                );
+            };
+            (realm, i18n)
+        }
+    };
+    // CSRF + Origin.
+    match &step {
+        Some(st) => {
+            if let Err(r) = check_post(&pages, st, &headers, "password", &form.csrf) {
+                return r;
+            }
+        }
+        None => {
+            let (binding, new_binding) = binding_of(&pages, &headers);
+            if new_binding
+                || !csrf::same_origin(&headers, &pages.config.public_origin)
+                || !pages
+                    .csrf
+                    .verify(&binding, "password", ACCOUNT_IX, &form.csrf)
+            {
+                return error_page(
+                    &headers,
+                    Some(&realm),
+                    i18n,
+                    StatusCode::FORBIDDEN,
+                    i18n.t("idp-csrf"),
+                );
+            }
+        }
+    }
+    let target = || match &step {
+        Some(st) => PwTarget::Interaction(st),
+        None => PwTarget::Account,
+    };
+    let again = |banner: Banner, status: StatusCode| {
+        render_password_change(
             &pages,
-            &step,
+            &realm,
             &headers,
+            i18n,
+            target(),
             form.username.trim(),
             Some(banner),
-            StatusCode::UNAUTHORIZED,
+            status,
+        )
+    };
+    let ip = client_ip(&pages.config, &headers, peer.0);
+    let client_id = step.as_ref().map(|s| s.pending.client_id.clone());
+    let user = match check_credentials(
+        &pages,
+        &realm,
+        &ip,
+        &form.username,
+        &form.current,
+        client_id.as_deref(),
+        i18n,
+    )
+    .await
+    {
+        Ok((u, _)) => u,
+        Err(b) => return again(b, StatusCode::UNAUTHORIZED),
+    };
+    if form.new_password != form.confirm {
+        return again(
+            Banner::danger(i18n.t("idp-pw-mismatch"), "idp-error"),
+            StatusCode::BAD_REQUEST,
+        );
+    }
+    if form.new_password == form.current {
+        return again(
+            Banner::danger(i18n.t("idp-pw-same"), "idp-error"),
+            StatusCode::BAD_REQUEST,
+        );
+    }
+    if helios_idp::password::check_policy(
+        realm.spec.security.password_min_length,
+        &user.username,
+        &form.new_password,
+    )
+    .is_err()
+    {
+        let min = realm.spec.security.password_min_length.max(8);
+        return again(
+            Banner::danger(
+                i18n.t_arg("idp-pw-rules", "min", min.to_string()),
+                "idp-error",
+            ),
+            StatusCode::BAD_REQUEST,
+        );
+    }
+    let new = form.new_password.clone();
+    let phc = match pages.hashing.clone().acquire_owned().await {
+        Ok(_permit) => tokio::task::spawn_blocking(move || helios_idp::password::hash(&new))
+            .await
+            .ok(),
+        Err(_) => None,
+    };
+    let stored = match phc {
+        Some(h) => pages
+            .store()
+            .set_password_hash(&realm.id, &user.id, &h, false)
+            .await
+            .is_ok(),
+        None => false,
+    };
+    if !stored {
+        return again(
+            Banner::danger(i18n.t("idp-error-generic"), "idp-error"),
+            StatusCode::SERVICE_UNAVAILABLE,
+        );
+    }
+    tracing::info!(realm = %realm.spec.name.as_str(), user = %user.id, "idp: required password change done");
+    let (session, cookie) = match start_session(
+        &pages,
+        &realm,
+        &headers,
+        &ip,
+        &user,
+        client_id.as_deref(),
+        i18n,
+    )
+    .await
+    {
+        Ok(x) => x,
+        Err(b) => return again(b, StatusCode::SERVICE_UNAVAILABLE),
+    };
+    match step {
+        None => redirect(
+            &format!("/idp/{}/account/apps", realm.spec.name.as_str()),
+            vec![cookie],
         ),
+        Some(step) => match save_progress(&pages, &step, signed_in_progress(&user, &session)).await
+        {
+            Ok(step) => {
+                advance_as(&pages, step, &headers, vec![cookie], Some((user, session))).await
+            }
+            Err(r) => r,
+        },
     }
 }
 
@@ -2123,10 +2449,21 @@ async fn account_login(
         );
     }
     let ip = client_ip(&pages.config, &headers, peer.0);
-    match authenticate(
+    let fail = |b| {
+        render_account_login(
+            &pages,
+            &realm,
+            &headers,
+            i18n,
+            None,
+            form.username.trim(),
+            Some(b),
+            StatusCode::UNAUTHORIZED,
+        )
+    };
+    let user = match check_credentials(
         &pages,
         &realm,
-        &headers,
         &ip,
         &form.username,
         &form.password,
@@ -2135,23 +2472,27 @@ async fn account_login(
     )
     .await
     {
-        Ok((_, _, cookie)) => redirect(
-            &format!("/idp/{}/account/apps", realm.spec.name.as_str()),
-            vec![cookie],
-        ),
-        Err(b) => {
-            render_account_login(
+        Ok((u, false)) => u,
+        Ok((u, true)) => {
+            return render_password_change(
                 &pages,
                 &realm,
                 &headers,
                 i18n,
+                PwTarget::Account,
+                &u.username,
                 None,
-                form.username.trim(),
-                Some(b),
-                StatusCode::UNAUTHORIZED,
-            )
-            .await
+                StatusCode::OK,
+            );
         }
+        Err(b) => return fail(b).await,
+    };
+    match start_session(&pages, &realm, &headers, &ip, &user, None, i18n).await {
+        Ok((_, cookie)) => redirect(
+            &format!("/idp/{}/account/apps", realm.spec.name.as_str()),
+            vec![cookie],
+        ),
+        Err(b) => fail(b).await,
     }
 }
 

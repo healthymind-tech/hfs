@@ -138,6 +138,88 @@ realm for the console user (`client_id hfs-console-resource-access`,
 `user/{Patient,Practitioner,PractitionerRole,RelatedPerson,Person}.rs`),
 like the hosted patient picker does. The API does not check existence.
 
+## 5b. Generic OpenID Connect clients and APIs (Keycloak replacement, P0)
+
+Everything below is opt-in per realm or per client; an untouched realm behaves as before.
+
+* **APIs (resource servers)**: console tab *APIs* or `RealmSpec.resources`
+  (`[{name, identifier, scopes[], accessTokenTtlSecs?}]`). The identifier is the token `aud`: a
+  URI (`https://api.example.org`) or an opaque name (`hfs-api`, the audience HTS checks). Scopes
+  are custom tokens (`orders.read`) or SMART `user/…` / `system/…` patterns for APIs that check
+  SMART scopes themselves (HTS write guard). An app reaches an API with `resource=` (RFC 8707) or
+  `aud=`, or by asking only for scopes that exactly one of its APIs defines. A client lists the
+  APIs it may use (`resources`); `includedAudiences` adds an API to the `aud` of every token the
+  client gets (Keycloak audience mapper). API tokens carry no SMART launch context, and Internal
+  FHIR endpoints reject them (wrong `aud`). `client_credentials` works for API scopes; `system/`
+  scopes without `aud` still go to the bound FHIR endpoints.
+* **Default scopes** (`scopes.defaults`): used when `/authorize` or `client_credentials` has no
+  `scope` (Keycloak default client scopes).
+* **PKCE optional** (`pkce: "if-present"`): confidential clients only, console warning. See D-6.
+* **Redirects**: `http://localhost` is a loopback host (any port, like `127.0.0.1`). Admin-only
+  `redirectUriPatterns` / `postLogoutRedirectUriPatterns` accept `https://host[:port]/prefix/*`
+  (no host wildcards; presented URIs with dot segments or encoded slashes never match).
+* **Claims**: `profile` → `name`, `preferred_username`, `given_name`, `family_name`; `email` →
+  `email`, `email_verified`; in the id_token and userinfo. Users have `givenName` / `familyName`.
+* **Forced password change**: a user whose password was set with `mustChangePassword` gets a
+  *Change your password* form after the password check (current password again, new twice, realm
+  policy) and no SSO session until it is changed; the same on the account page.
+* **Routing**: unknown `/idp/**` paths answer `404 {"error":"not_found"}`; discovery never
+  advertises registration, PAR, device or DPoP (their realm flags are refused).
+* **Keycloak import**: `hfs-eval/eval/idp/kc2hfs.py` (dry run by default).
+
+## 5c. Moving an endpoint from Keycloak to a realm
+
+This is how `/fhir` on hfs.gugulu.tw moved from Keycloak `hfs-test` to realm `main` on 2026-12-01.
+It was rehearsed first on the integration stack (copy of the production database). The record is
+`hfs-eval/eval/idp/CUTOVER.md`.
+
+1. **Back up.** Take a database dump. Save `GET /admin/endpoints/{name}`: `auth: null` (inherit)
+   or the external `auth` section is the rollback target. Back up the compose file. Leave Keycloak
+   running and unchanged.
+2. **Realm.** Create the realm with the Keycloak lifetimes, for example access tokens of 300 s and
+   `RS256` + `ES384` (Backend Services clients sign with RS384 or ES384, and the realm's algorithms
+   become the endpoint's accepted algorithms).
+3. **Import.** Run `kc2hfs.py` as a dry run, review it, then run it with `--apply`
+   (`--clients` leaves out clients you do not move, such as a console client while
+   `HFS_CONSOLE_AUTH_MODE=local`). Clients keep their `client_id` and their secret: only the
+   argon2id hash is stored. The Keycloak audience mapper becomes resource `hfs-api` with
+   `includedAudiences`. Users keep their Keycloak id as `sub` and get a temporary password with
+   `mustChangePassword`. Check the result with `kc2hfs_check.py` (add `KC_ENV_FILE` for real
+   secrets). Run `kc2hfs.py` again: it must report everything unchanged.
+4. **Switch.** Bind the endpoint with one call. It takes effect within 1 s and needs no restart:
+   ```
+   PUT /admin/idp/realms/main/endpoints/default   {"mode": "write-protect"}
+   ```
+   * The endpoint gets `provider: internal{realm}`, the realm's issuer and algorithms, audience
+     = its public base URL, and SMART discovery generated from the realm.
+   * `acceptAdminCredential` and the scope settings are kept.
+   * A `client_credentials` token with `system/` scopes then carries
+     `aud: [<endpoint URL>, "hfs-api"]`, so one token works on `/fhir` and on HTS.
+5. **HTS.** HTS validates a single issuer.
+   * Set `HTS_AUTH_ISSUER=https://<host>/idp/main` and
+     `HTS_AUTH_JWKS_URL=http://hfs:8080/idp/main/jwks` (in-network), keeping
+     `HTS_AUTH_AUDIENCE=hfs-api`.
+   * Recreate only the hts container.
+6. **Verify.**
+   * Discovery issuer.
+   * Anonymous read 200, anonymous write 401, a realm token can write, a Keycloak token gets 401.
+   * `prod_verify.py`, which detects the issuer from discovery.
+   * `$diagnose`.
+   * Inferno SMART STU2.2 on the stack.
+
+**Rollback** (as long as Keycloak runs):
+* `DELETE /admin/idp/realms/main/endpoints/default`. The endpoint goes back to `auth: null` and
+  the `HFS_AUTH_*` environment, which is Keycloak.
+* Restore the two `HTS_AUTH_*` lines and recreate hts.
+
+Keycloak, its clients and its offline sessions were never changed. The realm can stay.
+
+**Consumers.**
+* Service accounts change only the token URL (`…/idp/main/token`). For `private_key_jwt`, the
+  assertion `aud` is that URL.
+* Interactive app users sign in again: Keycloak refresh tokens and offline sessions do not carry
+  over. Their first sign-in shows the forced password change.
+
 ## 6. nginx
 
 ```nginx

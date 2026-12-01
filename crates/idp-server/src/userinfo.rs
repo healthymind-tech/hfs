@@ -8,6 +8,7 @@ use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use helios_idp::OAuthErrorCode;
+use helios_idp::token::StandardClaims;
 use serde_json::{Value, json};
 
 use crate::IdpServer;
@@ -139,19 +140,7 @@ async fn userinfo(
     if (scopes.contains(&"profile") || scopes.contains(&"email"))
         && let Ok(Some(u)) = s.inner.rt.store().get_user(&realm.id, sub).await
     {
-        if scopes.contains(&"profile") {
-            out.insert(
-                "name".into(),
-                json!(u.display_name.clone().unwrap_or(u.username.clone())),
-            );
-            out.insert("preferred_username".into(), json!(u.username));
-        }
-        if scopes.contains(&"email")
-            && let Some(e) = u.email
-        {
-            out.insert("email".into(), json!(e));
-            out.insert("email_verified".into(), json!(u.email_verified));
-        }
+        StandardClaims::of(&u, &scopes).write_into(&mut out);
     }
     http::json_no_store(Value::Object(out))
 }

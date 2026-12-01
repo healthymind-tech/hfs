@@ -147,15 +147,16 @@ where
 
     // Empty-element cleanup (#2554) and write-path validation
     // (HFS_VALIDATION_MODE: off | log | enforce).
-    state
-        .validation_shared()
-        .prepare_write_offloaded(
+    crate::validation_findings::with_interaction(
+        "update",
+        state.validation_shared().prepare_write_offloaded(
             tenant.tenant_id(),
             fhir_version,
             &resource_type,
             &mut resource,
-        )
-        .await?;
+        ),
+    )
+    .await?;
 
     // #1014: an unknown ViewDefinition.resource is rejected on every write.
     super::sof::reject_unknown_view_definition_resource(&resource_type, &resource)?;
@@ -436,15 +437,16 @@ where
 
     // Empty-element cleanup (#2554) and write-path validation
     // (HFS_VALIDATION_MODE: off | log | enforce).
-    state
-        .validation_shared()
-        .prepare_write_offloaded(
+    crate::validation_findings::with_interaction(
+        "conditional-update",
+        state.validation_shared().prepare_write_offloaded(
             tenant.tenant_id(),
             fhir_version,
             &resource_type,
             &mut resource,
-        )
-        .await?;
+        ),
+    )
+    .await?;
 
     // #1014: an unknown ViewDefinition.resource is rejected on every write.
     super::sof::reject_unknown_view_definition_resource(&resource_type, &resource)?;

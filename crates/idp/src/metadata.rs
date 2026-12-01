@@ -8,7 +8,7 @@
 
 use serde_json::{Value, json};
 
-use crate::realm::{DcrPolicy, RealmSpec};
+use crate::realm::RealmSpec;
 
 /// Realm endpoint URLs, all under the issuer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,14 +62,8 @@ fn grant_types(r: &RealmSpec) -> Vec<&'static str> {
     if f.offline_access || f.online_access {
         g.push("refresh_token");
     }
-    if f.backend_services {
+    if f.backend_services || !r.resources.is_empty() {
         g.push("client_credentials");
-    }
-    if f.device_authorization {
-        g.push("urn:ietf:params:oauth:grant-type:device_code");
-    }
-    if f.token_exchange {
-        g.push("urn:ietf:params:oauth:grant-type:token-exchange");
     }
     g
 }
@@ -127,6 +121,28 @@ pub fn smart_capabilities(r: &RealmSpec) -> Vec<&'static str> {
     c
 }
 
+/// Claims the id_token and userinfo actually emit (OIDC Discovery §3
+/// `claims_supported`): keep in step with `idp-server` token.rs/userinfo.rs.
+pub const CLAIMS_SUPPORTED: &[&str] = &[
+    "iss",
+    "sub",
+    "aud",
+    "exp",
+    "iat",
+    "auth_time",
+    "nonce",
+    "amr",
+    "sid",
+    "at_hash",
+    "fhirUser",
+    "name",
+    "given_name",
+    "family_name",
+    "preferred_username",
+    "email",
+    "email_verified",
+];
+
 fn scopes_supported(r: &RealmSpec) -> Vec<&'static str> {
     let f = &r.features;
     let mut s = vec![];
@@ -171,10 +187,10 @@ pub fn authorization_server_metadata(r: &RealmSpec, urls: &RealmUrls) -> Value {
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": auth_methods(r),
         "token_endpoint_auth_signing_alg_values_supported": CLIENT_ASSERTION_ALGS,
-        "scopes_supported": scopes_supported(r),
+        "scopes_supported": as_scopes_supported(r),
         "subject_types_supported": ["public"],
         "id_token_signing_alg_values_supported": ["RS256"],
-        "claims_supported": ["iss","sub","aud","exp","iat","auth_time","nonce","acr","amr","sid","at_hash","fhirUser","name","given_name","family_name","email","email_verified"],
+        "claims_supported": CLAIMS_SUPPORTED,
         "request_parameter_supported": false,
         "request_uri_parameter_supported": false,
         "claims_parameter_supported": false,
@@ -204,28 +220,10 @@ pub fn authorization_server_metadata(r: &RealmSpec, urls: &RealmUrls) -> Value {
             json!(auth_methods(r)),
         );
     }
-    if f.dynamic_registration != DcrPolicy::Off {
-        o.insert("registration_endpoint".into(), json!(urls.registration));
-    }
-    if f.par {
-        o.insert(
-            "pushed_authorization_request_endpoint".into(),
-            json!(urls.par),
-        );
-        o.insert("require_pushed_authorization_requests".into(), json!(false));
-    }
-    if f.dpop {
-        o.insert(
-            "dpop_signing_alg_values_supported".into(),
-            json!(["ES256", "RS256", "PS256"]),
-        );
-    }
-    if f.device_authorization {
-        o.insert(
-            "device_authorization_endpoint".into(),
-            json!(urls.device_authorization),
-        );
-    }
+    // Registration, PAR, DPoP, device authorization and token exchange
+    // have no routes yet; `RealmSpec::validate` refuses their flags, and
+    // nothing is advertised for them here either (discovery must not point
+    // at a 404).
     m
 }
 
@@ -253,13 +251,24 @@ pub fn smart_configuration(r: &RealmSpec, urls: &RealmUrls) -> Value {
     if f.revocation {
         o.insert("revocation_endpoint".into(), json!(urls.revocation));
     }
-    if f.dynamic_registration != DcrPolicy::Off {
-        o.insert("registration_endpoint".into(), json!(urls.registration));
-    }
     if f.openid_connect {
         o.insert("userinfo_endpoint".into(), json!(urls.userinfo));
     }
     m
+}
+
+/// `scopes_supported` of the authorization server metadata: the SMART set
+/// plus the scopes of the registered resources (custom API scopes).
+fn as_scopes_supported(r: &RealmSpec) -> Vec<String> {
+    let mut s: Vec<String> = scopes_supported(r).into_iter().map(String::from).collect();
+    for res in &r.resources {
+        for sc in &res.scopes {
+            if !s.contains(sc) {
+                s.push(sc.clone());
+            }
+        }
+    }
+    s
 }
 
 #[cfg(test)]
@@ -334,23 +343,74 @@ mod tests {
                 .unwrap()
                 .contains(&json!("client_credentials"))
         );
+        // Phase-2 flags (refused by validate) are never advertised.
         r.features.par = true;
-        r.features.dynamic_registration = DcrPolicy::InitialAccessToken;
+        r.features.dpop = true;
+        r.features.device_authorization = true;
+        r.features.token_exchange = true;
+        r.features.dynamic_registration = crate::realm::DcrPolicy::InitialAccessToken;
         r.features.backend_services = false;
         let m = authorization_server_metadata(&r, &urls);
-        assert_eq!(
-            m["pushed_authorization_request_endpoint"],
-            "https://h/idp/patients/par"
-        );
-        assert_eq!(
-            m["registration_endpoint"],
-            "https://h/idp/patients/register"
-        );
+        for k in [
+            "pushed_authorization_request_endpoint",
+            "registration_endpoint",
+            "device_authorization_endpoint",
+            "dpop_signing_alg_values_supported",
+        ] {
+            assert!(m.get(k).is_none(), "{k}");
+        }
+        let gts = m["grant_types_supported"].as_array().unwrap().clone();
+        assert!(!gts.contains(&json!("client_credentials")));
+        assert!(!gts.iter().any(|g| g.as_str().unwrap().starts_with("urn:")));
         assert!(
-            !m["grant_types_supported"]
+            smart_configuration(&r, &urls)
+                .get("registration_endpoint")
+                .is_none()
+        );
+        // A registered resource enables client_credentials and adds its scopes.
+        r.resources.push(crate::realm::ResourceServer {
+            name: "API".into(),
+            identifier: "https://api.example.org".into(),
+            scopes: vec!["api.read".into(), "system/*.rs".into()],
+            access_token_ttl_secs: None,
+        });
+        let m = authorization_server_metadata(&r, &urls);
+        assert!(
+            m["grant_types_supported"]
                 .as_array()
                 .unwrap()
                 .contains(&json!("client_credentials"))
         );
+        let sc = m["scopes_supported"].as_array().unwrap();
+        assert!(sc.contains(&json!("api.read")));
+        // SMART configuration does not list API scopes.
+        let smart = smart_configuration(&r, &urls);
+        assert!(
+            !smart["scopes_supported"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("api.read"))
+        );
+    }
+
+    #[test]
+    fn claims_supported_are_the_emitted_ones() {
+        let m = authorization_server_metadata(&realm(), &RealmUrls::new("https://h/idp/p"));
+        let c: Vec<&str> = m["claims_supported"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        for k in [
+            "preferred_username",
+            "given_name",
+            "family_name",
+            "email_verified",
+            "name",
+        ] {
+            assert!(c.contains(&k), "{k}");
+        }
+        assert!(!c.contains(&"acr"), "acr is never emitted");
     }
 }

@@ -221,6 +221,130 @@ pub enum MfaPolicy {
     Required,
 }
 
+/// A protected resource (API) registered in a realm, so the realm can issue
+/// access tokens for it (the token `aud` is the [`ResourceServer::identifier`]).
+///
+/// Bound FHIR endpoints are resources too, but implicit (their `aud` is the
+/// endpoint's public base URL and their scopes are SMART scopes); this
+/// registry is for everything else: an organisation's own APIs, or an opaque
+/// audience such as `hfs-api` that a resource server (HTS) expects.
+/// A token for a registered resource never carries SMART launch context, and
+/// the internal FHIR verifier rejects it (its `aud` is not the endpoint).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceServer {
+    /// Human-readable name (console).
+    pub name: String,
+    /// The audience value: an absolute URI (`https://api.example.org`) or an
+    /// opaque identifier (`hfs-api`). Unique in the realm; a trailing `/` is
+    /// ignored when matching `aud` / `resource`.
+    pub identifier: String,
+    /// Scopes this resource defines: custom tokens (`api.read`) and/or
+    /// SMART `user/…` and `system/…` resource patterns (`system/*.rs`) for
+    /// resource servers that enforce SMART scopes themselves. A requested
+    /// scope is covered by an equal token or, for SMART patterns, by a
+    /// pattern that covers it.
+    #[serde(default)]
+    pub scopes: Vec<String>,
+    /// Cap on the access token lifetime for this resource (seconds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access_token_ttl_secs: Option<u32>,
+}
+
+/// Identity and refresh scopes: never part of a resource's own scopes.
+const IDENTITY_SCOPES: &[&str] = &[
+    "openid",
+    "profile",
+    "email",
+    "fhirUser",
+    "offline_access",
+    "online_access",
+];
+
+/// `aud` comparison: exact, ignoring one trailing `/`.
+pub fn same_audience(a: &str, b: &str) -> bool {
+    a.trim_end_matches('/') == b.trim_end_matches('/')
+}
+
+impl ResourceServer {
+    /// Whether one of the resource's scopes covers `tok`.
+    pub fn covers(&self, tok: &str) -> bool {
+        use crate::scope::{Scope, parse_scope};
+        let want = parse_scope(tok);
+        self.scopes.iter().any(|s| {
+            if s == tok {
+                return true;
+            }
+            match (parse_scope(s), &want) {
+                (Scope::Resource(have), Scope::Resource(w)) => have.covers(w),
+                _ => false,
+            }
+        })
+    }
+
+    fn validate(&self, i: usize) -> Result<(), IdpError> {
+        let field = |f: &str| format!("resources[{i}].{f}");
+        let name = self.name.trim();
+        if name.is_empty() || name.len() > 128 || name != self.name {
+            return Err(IdpError::invalid(
+                &field("name"),
+                "1-128 characters, no surrounding spaces",
+            ));
+        }
+        let id = &self.identifier;
+        if id.is_empty() || id.len() > 512 || !id.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(IdpError::invalid(
+                &field("identifier"),
+                "1-512 visible ASCII characters (a URI or an opaque name such as hfs-api)",
+            ));
+        }
+        if id.contains(':') {
+            let u = Url::parse(id).map_err(|_| {
+                IdpError::invalid(&field("identifier"), "looks like a URI but does not parse")
+            })?;
+            if u.fragment().is_some() {
+                return Err(IdpError::invalid(
+                    &field("identifier"),
+                    "must not contain a fragment (RFC 8707 §2)",
+                ));
+            }
+        }
+        for s in &self.scopes {
+            crate::scope_catalog::check_syntax(s).map_err(|e| {
+                IdpError::invalid(
+                    &field("scopes"),
+                    format!("{s:?} is not a valid scope: {}", e.message()),
+                )
+            })?;
+            use crate::scope::{Scope, ScopeContext, parse_scope};
+            let bad = match parse_scope(s) {
+                _ if IDENTITY_SCOPES.contains(&s.as_str()) => {
+                    Some("identity and refresh scopes belong to the realm, not to a resource")
+                }
+                Scope::Launch | Scope::LaunchContext { .. } => {
+                    Some("launch scopes need a FHIR endpoint")
+                }
+                Scope::Resource(r) if r.context == ScopeContext::Patient => {
+                    Some("patient/ scopes need a FHIR endpoint and a launch patient")
+                }
+                _ => None,
+            };
+            if let Some(why) = bad {
+                return Err(IdpError::invalid(&field("scopes"), format!("{s:?}: {why}")));
+            }
+        }
+        if let Some(t) = self.access_token_ttl_secs
+            && (t == 0 || t > 3600)
+        {
+            return Err(IdpError::invalid(
+                &field("accessTokenTtlSecs"),
+                "1..3600 seconds",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// A realm's full configuration (`hfs_idp_realms.spec`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -248,6 +372,10 @@ pub struct RealmSpec {
     /// Login page branding (logo URL, colors), applied to the hosted pages.
     #[serde(default)]
     pub branding: serde_json::Value,
+    /// Registered APIs this realm issues tokens for (besides the bound FHIR
+    /// endpoints). Empty: tokens only for FHIR endpoints and userinfo.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resources: Vec<ResourceServer>,
 }
 
 impl RealmSpec {
@@ -266,6 +394,7 @@ impl RealmSpec {
             security: SecurityPolicy::default(),
             endpoints: Vec::new(),
             branding: serde_json::Value::Null,
+            resources: Vec::new(),
         }
     }
 
@@ -276,7 +405,44 @@ impl RealmSpec {
         format!("{base}/{IDP_PATH_PREFIX}/{}", self.name.as_str())
     }
 
+    /// The registered resource whose identifier equals `aud`.
+    pub fn resource(&self, aud: &str) -> Option<&ResourceServer> {
+        self.resources
+            .iter()
+            .find(|r| same_audience(&r.identifier, aud))
+    }
+
     pub fn validate(&self) -> Result<(), IdpError> {
+        // Phase-2 protocol features have no routes yet: refusing them keeps
+        // discovery from advertising endpoints that would answer 404.
+        let f = &self.features;
+        for (on, field) in [
+            (f.par, "features.par"),
+            (f.dpop, "features.dpop"),
+            (f.device_authorization, "features.deviceAuthorization"),
+            (f.token_exchange, "features.tokenExchange"),
+            (f.udap, "features.udap"),
+            (
+                f.dynamic_registration != DcrPolicy::Off,
+                "features.dynamicRegistration",
+            ),
+        ] {
+            if on {
+                return Err(IdpError::invalid(field, "not implemented yet"));
+            }
+        }
+        for (i, r) in self.resources.iter().enumerate() {
+            r.validate(i)?;
+            if self.resources[..i]
+                .iter()
+                .any(|o| same_audience(&o.identifier, &r.identifier))
+            {
+                return Err(IdpError::invalid(
+                    &format!("resources[{i}].identifier"),
+                    format!("{:?} is registered twice", r.identifier),
+                ));
+            }
+        }
         if self.signing_algs.is_empty() {
             return Err(IdpError::invalid("signingAlgs", "at least one algorithm"));
         }
@@ -373,6 +539,81 @@ mod tests {
         r.lifetimes.access_token = 3600;
         r.features.client_confidential_asymmetric = false;
         assert!(r.validate().is_err());
+    }
+
+    fn api(id: &str, scopes: &[&str]) -> ResourceServer {
+        ResourceServer {
+            name: "API".into(),
+            identifier: id.into(),
+            scopes: scopes.iter().map(|s| s.to_string()).collect(),
+            access_token_ttl_secs: None,
+        }
+    }
+
+    #[test]
+    fn phase2_features_refused() {
+        let base = RealmSpec::new(RealmName::parse("p").unwrap(), "P");
+        let cases: Vec<fn(&mut RealmFeatures)> = vec![
+            |f| f.par = true,
+            |f| f.dpop = true,
+            |f| f.device_authorization = true,
+            |f| f.token_exchange = true,
+            |f| f.udap = true,
+            |f| f.dynamic_registration = DcrPolicy::OpenPublic,
+        ];
+        for set in cases {
+            let mut r = base.clone();
+            set(&mut r.features);
+            assert!(r.validate().is_err());
+        }
+    }
+
+    #[test]
+    fn resources_validate() {
+        let mut r = RealmSpec::new(RealmName::parse("p").unwrap(), "P");
+        r.resources = vec![
+            api("hfs-api", &["system/*.cruds", "user/*.rs"]),
+            api("https://api.example.org", &["api.read", "api.write"]),
+        ];
+        r.validate().unwrap();
+        assert_eq!(r.resource("https://api.example.org/").unwrap().name, "API");
+        assert!(r.resource("https://api.example.org/x").is_none());
+        let res = r.resource("hfs-api").unwrap();
+        assert!(res.covers("system/Patient.rs"));
+        assert!(res.covers("system/*.cruds"));
+        assert!(!res.covers("patient/Patient.rs"));
+        assert!(!res.covers("api.read"));
+        assert!(r.resources[1].covers("api.read"));
+        // Duplicate identifier (trailing slash ignored).
+        r.resources.push(api("https://api.example.org/", &[]));
+        assert!(r.validate().is_err());
+        r.resources.pop();
+        for bad in [
+            api("", &[]),
+            api("has space", &[]),
+            api("https://api.example.org/#f", &[]),
+            api("ok", &["openid"]),
+            api("ok", &["offline_access"]),
+            api("ok", &["patient/*.rs"]),
+            api("ok", &["launch/patient"]),
+            api("ok", &["bad scope"]),
+        ] {
+            let mut r2 = r.clone();
+            r2.resources.push(bad.clone());
+            assert!(r2.validate().is_err(), "{bad:?}");
+        }
+        let mut ttl = api("ok", &["x.y"]);
+        ttl.access_token_ttl_secs = Some(0);
+        let mut r2 = r.clone();
+        r2.resources.push(ttl);
+        assert!(r2.validate().is_err());
+    }
+
+    #[test]
+    fn resources_absent_from_old_json() {
+        let r = RealmSpec::new(RealmName::parse("p").unwrap(), "P");
+        let j = serde_json::to_value(&r).unwrap();
+        assert!(j.get("resources").is_none());
     }
 
     #[test]

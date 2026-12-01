@@ -382,6 +382,7 @@ async fn stack() -> Stack {
                 scopes: ScopePolicy {
                     allowed: vec!["openid".into(), "user/*.rs".into()],
                     accept_v1: false,
+                    defaults: vec![],
                 },
                 trusted: false,
                 require_dpop: false,
@@ -389,6 +390,11 @@ async fn stack() -> Stack {
                 backchannel_logout_uri: None,
                 access_token_ttl_secs: None,
                 disabled: false,
+                pkce: Default::default(),
+                redirect_uri_patterns: vec![],
+                post_logout_redirect_uri_patterns: vec![],
+                resources: vec![],
+                included_audiences: vec![],
             },
         )
         .await

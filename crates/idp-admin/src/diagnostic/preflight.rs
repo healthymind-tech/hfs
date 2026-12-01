@@ -448,6 +448,11 @@ mod tests {
             backchannel_logout_uri: None,
             access_token_ttl_secs: None,
             disabled: false,
+            pkce: Default::default(),
+            redirect_uri_patterns: vec![],
+            post_logout_redirect_uri_patterns: vec![],
+            resources: vec![],
+            included_audiences: vec![],
         }
     }
 

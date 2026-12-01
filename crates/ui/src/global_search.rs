@@ -1133,6 +1133,16 @@ pub const EXTRA_PAGES: &[ExtraPage] = &[
         "apps,clients,client id,oauth client,redirect uri,應用程式,用戶端",
     ),
     extra(
+        "idp-tab-apis",
+        "idpc-tab-apis",
+        "/ui/idp/{realm}/apis",
+        "key",
+        "",
+        PageScope::Realm,
+        NavRole::Admin,
+        "apis,resources,audience,resource server,hfs-api,api scopes,API,資源",
+    ),
+    extra(
         "idp-tab-users",
         "idpc-tab-users",
         "/ui/idp/{realm}/users",

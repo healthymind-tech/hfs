@@ -932,6 +932,7 @@ pub(crate) fn client_from_form(body: &[u8], f: &Form, errs: &mut Errors) -> Opti
         scopes: ScopePolicy {
             allowed: scopes,
             accept_v1: f.checked("accept_v1"),
+            defaults: vec![],
         },
         trusted: f.checked("trusted"),
         require_dpop: false,
@@ -939,6 +940,11 @@ pub(crate) fn client_from_form(body: &[u8], f: &Form, errs: &mut Errors) -> Opti
         backchannel_logout_uri: None,
         access_token_ttl_secs: None,
         disabled: false,
+        pkce: Default::default(),
+        redirect_uri_patterns: vec![],
+        post_logout_redirect_uri_patterns: vec![],
+        resources: vec![],
+        included_audiences: vec![],
     })
 }
 
@@ -989,6 +995,8 @@ pub(crate) fn user_from_form(f: &Form) -> RealmUser {
         links,
         external_subject: None,
         disabled: false,
+        given_name: f.opt("user_given"),
+        family_name: f.opt("user_family"),
     }
 }
 

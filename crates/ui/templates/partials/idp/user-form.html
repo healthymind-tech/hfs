@@ -2,6 +2,8 @@
 <div class="form-grid">
   {% call ui::field_text(i18n.t("idpc-user-username"), "user_username", self.v("user_username"), self.err("user_username"), i18n.t("idpc-user-username-hint"), "text", true, "alice", false, false, "off") %}{% endcall %}
   {% call ui::field_text(i18n.t("idpc-user-display"), "user_display", self.v("user_display"), self.err("user_display"), "", "text", false, "Alice Chen") %}{% endcall %}
+  {% call ui::field_text(i18n.t("idpc-user-given"), "user_given", self.v("user_given"), self.err("user_given"), "", "text", false, "Alice", false, false, "off") %}{% endcall %}
+  {% call ui::field_text(i18n.t("idpc-user-family"), "user_family", self.v("user_family"), self.err("user_family"), "", "text", false, "Chen", false, false, "off") %}{% endcall %}
   {% call ui::field_text(i18n.t("idpc-user-password"), "user_password", "", self.err("user_password"), i18n.t_arg("idpc-user-password-hint", "min", password_min.to_string()), "password", false, "", false, false, "new-password") %}{% endcall %}
   <div class="mfield">
     <label class="mfield__label" for="f-user_kind">{{ i18n.t("idpc-user-kind") }}</label>

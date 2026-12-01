@@ -94,7 +94,7 @@ pub async fn check_logout(
             .map_err(|_| OAuthError::new(crate::OAuthErrorCode::ServerError, "store unavailable"))?
             .filter(|c| !c.disabled)
             .ok_or_else(|| OAuthError::invalid_request("unknown client"))?;
-        if !client.post_logout_redirect_uris.iter().any(|r| r == uri) {
+        if !client.post_logout_uri_allowed(uri) {
             return Err(OAuthError::invalid_request(
                 "post_logout_redirect_uri is not registered for this client",
             ));

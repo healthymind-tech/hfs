@@ -111,9 +111,17 @@ fn query_ok(q: &str) -> bool {
 /// Checks one allowed scope. Custom scopes (anything that is not SMART
 /// syntax) are accepted as long as they are a valid OAuth scope token:
 /// they are granted only when an app asks for exactly that string.
+/// HFS named operation scopes (`helios-auth` `ScopeSet::grants_operation`):
+/// `system/{name}` without a resource type, granted only as written.
+pub const NAMED_OPERATION_SCOPES: &[&str] =
+    &["system/bulk-submit", "system/purge", "system/reindex"];
+
 pub fn check_syntax(tok: &str) -> Result<(), SyntaxError> {
     if !scope_token_chars(tok) {
         return Err(SyntaxError::Characters);
+    }
+    if NAMED_OPERATION_SCOPES.contains(&tok) {
+        return Ok(());
     }
     if WELL_KNOWN
         .iter()
@@ -911,6 +919,14 @@ mod tests {
                 assert!(matches!(parse_scope(ok), Scope::Resource(_)), "{ok}");
             }
         }
+    }
+
+    #[test]
+    fn named_operation_scopes_are_valid() {
+        for s in NAMED_OPERATION_SCOPES {
+            check_syntax(s).unwrap();
+        }
+        assert!(check_syntax("system/bulk-submitx").is_err());
     }
 
     #[test]

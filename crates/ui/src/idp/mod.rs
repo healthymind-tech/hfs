@@ -3,7 +3,7 @@
 //! * `/ui/idp` — every realm, drafts with "Resume";
 //! * `/ui/idp/new` + `/ui/idp/new/{realm}/{step}` — the 7-step wizard
 //!   ([`wizard`]), drafts saved server-side after every step;
-//! * `/ui/idp/{realm}` — overview; `/clients`, `/users`, `/keys`,
+//! * `/ui/idp/{realm}` — overview; `/clients`, `/apis`, `/users`, `/keys`,
 //!   `/sessions`, `/settings`, `/test` — management ([`manage`]).
 //!
 //! Server-rendered over [`helios_idp_admin::service::IdpConsole`] (no
@@ -60,6 +60,14 @@ pub(crate) fn routes() -> Router<WebState> {
         .route(
             "/ui/idp/{realm}/clients/{client}/{action}",
             post(manage::client_action),
+        )
+        .route(
+            "/ui/idp/{realm}/apis",
+            get(manage::apis_page).post(manage::apis_save),
+        )
+        .route(
+            "/ui/idp/{realm}/apis/{index}/delete",
+            post(manage::apis_delete),
         )
         .route(
             "/ui/idp/{realm}/users",

@@ -1126,6 +1126,8 @@ mod tests {
             links,
             external_subject: None,
             disabled: false,
+            given_name: None,
+            family_name: None,
         }
     }
 

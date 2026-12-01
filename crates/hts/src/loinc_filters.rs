@@ -138,10 +138,21 @@ mod tests {
 
     #[test]
     fn memo_is_case_insensitive_and_clearable() {
-        remember("loinc-test-memo", "Doc", &["LP32888-7".to_string()]);
+        // The memo is process-global and the backends' write hooks call
+        // `clear()`, so other tests running in parallel can empty it between
+        // `remember` and `cached`. Check the normalisation directly, and retry
+        // the round trip instead of assuming nothing ran in between.
         assert_eq!(
-            cached("loinc-test-memo", " DOC "),
-            Some(vec!["LP32888-7".to_string()])
+            key("loinc-test-memo", " DOC "),
+            key("loinc-test-memo", "doc")
+        );
+        let found = (0..50).any(|_| {
+            remember("loinc-test-memo", "Doc", &["LP32888-7".to_string()]);
+            cached("loinc-test-memo", " DOC ") == Some(vec!["LP32888-7".to_string()])
+        });
+        assert!(
+            found,
+            "a remembered value must be readable case-insensitively"
         );
         assert_eq!(
             with_codes("DOC", vec!["LP1-1".into(), "LP1-1".into()]),

@@ -204,24 +204,30 @@ where
 
     let result = match bundle_type {
         "batch" => {
-            process_batch(
-                &state,
-                tenant,
-                fhir_version,
-                &prefer,
-                &bundle,
-                principal.as_ref(),
+            crate::validation_findings::with_interaction(
+                "batch-entry",
+                process_batch(
+                    &state,
+                    tenant,
+                    fhir_version,
+                    &prefer,
+                    &bundle,
+                    principal.as_ref(),
+                ),
             )
             .await
         }
         "transaction" => {
-            process_transaction(
-                &state,
-                tenant,
-                fhir_version,
-                &prefer,
-                &mut bundle,
-                principal.as_ref(),
+            crate::validation_findings::with_interaction(
+                "transaction-entry",
+                process_transaction(
+                    &state,
+                    tenant,
+                    fhir_version,
+                    &prefer,
+                    &mut bundle,
+                    principal.as_ref(),
+                ),
             )
             .await
         }

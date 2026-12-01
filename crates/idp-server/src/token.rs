@@ -16,12 +16,13 @@ use chrono::{DateTime, Duration, Utc};
 use helios_idp::client::{ClientAuth, ClientSpec, GrantType};
 use helios_idp::events::IdpEvent;
 use helios_idp::launch::LaunchContext;
-use helios_idp::runtime::RealmRuntime;
+use helios_idp::realm::ResourceServer;
+use helios_idp::runtime::{Audience, RealmRuntime};
 use helios_idp::scope::{self, Scope, ScopeContext};
 use helios_idp::store::{CodeTake, GrantRecord};
 use helios_idp::token::{
     AccessTokenClaims, AccessTokenInput, HandleKind, IdTokenClaims, RefreshDecision, RefreshFamily,
-    at_hash, evaluate_refresh, handle_hash, mint_handle,
+    StandardClaims, at_hash, evaluate_refresh, handle_hash, mint_handle,
 };
 use helios_idp::util::random_b64;
 use helios_idp::{OAuthError, OAuthErrorCode, pkce};
@@ -111,12 +112,21 @@ async fn handle(
     }
 }
 
-fn ttl(realm: &RealmRuntime, client: &ClientSpec, backend: bool) -> u32 {
-    let cap = if backend {
+/// Access token lifetime: the realm cap, lowered by the client override
+/// and by the cap of a registered resource the token is for (first `aud`).
+fn ttl(realm: &RealmRuntime, client: &ClientSpec, backend: bool, audience: &[String]) -> u32 {
+    let mut cap = if backend {
         realm.spec.lifetimes.backend_access_token
     } else {
         realm.spec.lifetimes.access_token
     };
+    if let Some(t) = audience
+        .first()
+        .and_then(|a| realm.spec.resource(a))
+        .and_then(|r| r.access_token_ttl_secs)
+    {
+        cap = cap.min(t.max(1));
+    }
     client
         .access_token_ttl_secs
         .map_or(cap, |t| t.clamp(1, cap))
@@ -181,7 +191,7 @@ fn sign_id_token(
     amr: Vec<String>,
     acr: Option<String>,
     fhir_user: Option<String>,
-    profile: (Option<String>, Option<String>),
+    profile: StandardClaims,
     access_token: &str,
     now: DateTime<Utc>,
 ) -> Result<String, OAuthError> {
@@ -201,8 +211,12 @@ fn sign_id_token(
         acr,
         amr: (!amr.is_empty()).then_some(amr),
         fhir_user,
-        name: profile.0,
-        email: profile.1,
+        name: profile.name,
+        preferred_username: profile.preferred_username,
+        given_name: profile.given_name,
+        family_name: profile.family_name,
+        email: profile.email,
+        email_verified: profile.email_verified,
     };
     key.sign_jws("JWT", &c).map_err(server_error)
 }
@@ -227,18 +241,13 @@ async fn profile_claims(
     realm: &RealmRuntime,
     subject: &str,
     scopes: &[String],
-) -> (Option<String>, Option<String>) {
-    let want_name = scopes.iter().any(|x| x == "profile");
-    let want_email = scopes.iter().any(|x| x == "email");
-    if !want_name && !want_email {
-        return (None, None);
+) -> StandardClaims {
+    if !scopes.iter().any(|x| x == "profile" || x == "email") {
+        return StandardClaims::default();
     }
     match s.inner.rt.store().get_user(&realm.id, subject).await {
-        Ok(Some(u)) => (
-            want_name.then(|| u.display_name.clone().unwrap_or(u.username.clone())),
-            if want_email { u.email.clone() } else { None },
-        ),
-        _ => (None, None),
+        Ok(Some(u)) => StandardClaims::of(&u, scopes),
+        _ => StandardClaims::default(),
     }
 }
 
@@ -312,7 +321,21 @@ async fn authorization_code(
             "redirect_uri does not match the authorization request",
         ));
     }
-    if let Err(e) = pkce::verify(p.get("code_verifier"), &c.code_challenge) {
+    if c.code_challenge.is_empty() {
+        // Only a `pkce: if-present` confidential client gets a code without
+        // a challenge. A verifier for such a code is a downgrade attempt
+        // (RFC 9700 §2.1.1): refused.
+        if p.has("code_verifier") {
+            revoke("code_verifier without code_challenge").await;
+            return Err(OAuthError::invalid_grant(
+                "code_verifier sent, but the authorization request had no code_challenge",
+            ));
+        }
+        if client.spec.pkce.is_required() || !client.spec.auth.is_confidential() {
+            revoke("PKCE required").await;
+            return Err(OAuthError::invalid_grant("code_verifier is required"));
+        }
+    } else if let Err(e) = pkce::verify(p.get("code_verifier"), &c.code_challenge) {
         revoke("PKCE verification failed").await;
         return Err(e);
     }
@@ -323,7 +346,7 @@ async fn authorization_code(
         .filter(|g| g.revoked_at.is_none())
         .ok_or_else(|| OAuthError::invalid_grant("the authorization was revoked"))?;
     let scope = c.scopes.join(" ");
-    let ttl_secs = ttl(realm, &client.spec, false);
+    let ttl_secs = ttl(realm, &client.spec, false, &c.audience);
     let issued = sign_access_token(
         realm,
         &client.spec,
@@ -508,7 +531,7 @@ async fn refresh(
     }
     debug_assert_eq!(next, generation + 1);
     let scope = scopes.join(" ");
-    let ttl_secs = ttl(realm, &client.spec, false);
+    let ttl_secs = ttl(realm, &client.spec, false, &fam.audience);
     let issued = sign_access_token(
         realm,
         &client.spec,
@@ -569,6 +592,14 @@ async fn refresh(
     Ok(Value::Object(resp))
 }
 
+/// The audience of a client_credentials token.
+enum CcTarget {
+    /// Bound FHIR endpoints (SMART Backend Services, `system/` scopes).
+    Fhir(Vec<String>),
+    /// A registered resource.
+    Resource(ResourceServer),
+}
+
 async fn client_credentials(
     s: &IdpServer,
     realm: &Arc<RealmRuntime>,
@@ -576,59 +607,120 @@ async fn client_credentials(
     p: &Params,
     ip: &Option<String>,
 ) -> Result<Value, OAuthError> {
-    if !realm.spec.features.backend_services {
-        return Err(OAuthError::new(
-            OAuthErrorCode::UnauthorizedClient,
-            "client_credentials is disabled in this realm",
-        ));
-    }
     if matches!(client.spec.auth, ClientAuth::None) {
         return Err(OAuthError::invalid_client(
             "public clients cannot use client_credentials",
         ));
     }
+    // The request's scope, or the client's default scopes when omitted.
     let requested = scope::split_scopes(
-        p.get("scope")
+        &p.get("scope")
+            .map(str::to_string)
+            .or_else(|| client.spec.scopes.default_scope())
             .ok_or_else(|| OAuthError::invalid_scope("scope is required"))?,
     );
-    // Only system/ resource scopes make sense without a user.
-    let system_only: Vec<String> = requested
-        .iter()
-        .filter(|t| {
-            matches!(scope::parse_scope(t), Scope::Resource(r) if r.context == ScopeContext::System
+    // SMART system/ resource scopes, and HFS named operation scopes
+    // (system/bulk-submit, system/purge, system/reindex).
+    let is_system = |t: &String| {
+        helios_idp::scope_catalog::NAMED_OPERATION_SCOPES.contains(&t.as_str())
+            || matches!(scope::parse_scope(t), Scope::Resource(r) if r.context == ScopeContext::System
                 && (!r.v1 || realm.spec.features.permission_v1))
-        })
-        .cloned()
-        .collect();
-    // Backend Services: requested scope must fall within the pre-authorized scope.
-    let g = scope::grant(&system_only, &client.spec.scopes);
-    if g.granted.is_empty() {
-        return Err(OAuthError::invalid_scope(
-            "none of the requested scopes is pre-authorized for this client",
-        ));
-    }
-    let audience: Vec<String> = match p.get("aud").or(p.get("resource")) {
-        Some(a) => vec![
-            realm
-                .endpoint_for_aud(a)
-                .map(|(_, b)| b.clone())
-                .ok_or_else(|| {
-                    OAuthError::new(
-                        OAuthErrorCode::InvalidTarget,
-                        "aud is not a FHIR endpoint served by this authorization server",
-                    )
-                })?,
-        ],
-        None => realm.endpoints.iter().map(|(_, b)| b.clone()).collect(),
     };
-    if audience.is_empty() {
-        return Err(OAuthError::new(
-            OAuthErrorCode::InvalidTarget,
-            "no FHIR endpoint is bound to this authorization server",
-        ));
-    }
+    let target = match p.get("aud").or(p.get("resource")) {
+        Some(a) => match realm.audience_for(a) {
+            Some(Audience::Endpoint(_, b)) => CcTarget::Fhir(vec![b]),
+            Some(Audience::Resource(r)) if client.spec.may_use_resource(&r.identifier) => {
+                CcTarget::Resource(r)
+            }
+            Some(Audience::Resource(_)) => {
+                return Err(OAuthError::new(
+                    OAuthErrorCode::InvalidTarget,
+                    "the client may not request tokens for this resource",
+                ));
+            }
+            None => {
+                return Err(OAuthError::new(
+                    OAuthErrorCode::InvalidTarget,
+                    if realm.spec.resources.is_empty() {
+                        "aud is not a FHIR endpoint served by this authorization server"
+                    } else {
+                        "aud is neither a FHIR endpoint nor a resource of this authorization server"
+                    },
+                ));
+            }
+        },
+        // No audience: system/ scopes go to the bound FHIR endpoints as
+        // before; otherwise the client's one resource covering the request.
+        None => {
+            let fhir = realm.spec.features.backend_services
+                && !realm.endpoints.is_empty()
+                && requested.iter().any(is_system);
+            let candidates: Vec<&ResourceServer> = realm
+                .spec
+                .resources
+                .iter()
+                .filter(|r| client.spec.may_use_resource(&r.identifier))
+                .filter(|r| requested.iter().any(|t| r.covers(t)))
+                .collect();
+            match candidates.as_slice() {
+                _ if fhir => {
+                    CcTarget::Fhir(realm.endpoints.iter().map(|(_, b)| b.clone()).collect())
+                }
+                [one] => CcTarget::Resource((*one).clone()),
+                [] => CcTarget::Fhir(realm.endpoints.iter().map(|(_, b)| b.clone()).collect()),
+                _ => {
+                    return Err(OAuthError::new(
+                        OAuthErrorCode::InvalidTarget,
+                        "several resources match the requested scopes; send resource",
+                    ));
+                }
+            }
+        }
+    };
+    let (g, audience) = match target {
+        CcTarget::Fhir(audience) => {
+            if !realm.spec.features.backend_services {
+                return Err(OAuthError::new(
+                    OAuthErrorCode::UnauthorizedClient,
+                    "client_credentials is disabled in this realm",
+                ));
+            }
+            // Only system/ resource scopes make sense without a user.
+            let system_only: Vec<String> =
+                requested.iter().filter(|t| is_system(t)).cloned().collect();
+            // Backend Services: requested scope must fall within the pre-authorized scope.
+            let g = scope::grant(&system_only, &client.spec.scopes);
+            if g.granted.is_empty() {
+                return Err(OAuthError::invalid_scope(
+                    "none of the requested scopes is pre-authorized for this client",
+                ));
+            }
+            if audience.is_empty() {
+                return Err(OAuthError::new(
+                    OAuthErrorCode::InvalidTarget,
+                    "no FHIR endpoint is bound to this authorization server",
+                ));
+            }
+            (g, audience)
+        }
+        CcTarget::Resource(r) => {
+            let offered: Vec<String> = requested
+                .iter()
+                .filter(|t| crate::authorize::resource_allows(realm, &r, t, true))
+                .cloned()
+                .collect();
+            let g = scope::grant(&offered, &client.spec.scopes);
+            if g.granted.is_empty() {
+                return Err(OAuthError::invalid_scope(
+                    "none of the requested scopes is defined by the resource and allowed for this client",
+                ));
+            }
+            (g, vec![r.identifier.clone()])
+        }
+    };
+    let audience = realm.with_included_audiences(&client.spec, audience);
     let now = Utc::now();
-    let ttl_secs = ttl(realm, &client.spec, true);
+    let ttl_secs = ttl(realm, &client.spec, true, &audience);
     let scope = g.scope_string();
     let gid = format!("g_{}", random_b64(16));
     let store = s.inner.rt.store();

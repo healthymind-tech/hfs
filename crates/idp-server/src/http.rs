@@ -215,6 +215,20 @@ pub(crate) fn not_found() -> Response {
     r
 }
 
+/// Unknown path under `/idp`: `404` with an OAuth-style JSON body.
+pub(crate) async fn unknown_endpoint() -> Response {
+    let mut r = (
+        StatusCode::NOT_FOUND,
+        axum::Json(serde_json::json!({
+            "error": "not_found",
+            "error_description": "no such endpoint on this authorization server"
+        })),
+    )
+        .into_response();
+    no_store(r.headers_mut());
+    r
+}
+
 /// CORS for the non-interactive endpoints (no cookies, so `*` is safe).
 pub(crate) async fn cors(req: Request<Body>, next: Next) -> Response {
     if req.method() == Method::OPTIONS {

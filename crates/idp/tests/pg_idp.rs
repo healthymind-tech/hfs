@@ -257,6 +257,11 @@ async fn postgres_integration_idp_realm_client_user_roundtrip() {
         backchannel_logout_uri: None,
         access_token_ttl_secs: None,
         disabled: false,
+        pkce: Default::default(),
+        redirect_uri_patterns: vec![],
+        post_logout_redirect_uri_patterns: vec![],
+        resources: vec![],
+        included_audiences: vec![],
     };
     let c = store
         .put_client(
@@ -293,6 +298,8 @@ async fn postgres_integration_idp_realm_client_user_roundtrip() {
         }],
         external_subject: None,
         disabled: false,
+        given_name: None,
+        family_name: None,
     };
     store.put_user(&rid, u.clone()).await.unwrap();
     assert_eq!(

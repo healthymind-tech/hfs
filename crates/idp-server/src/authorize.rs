@@ -17,13 +17,14 @@ use axum::extract::{Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use chrono::{Duration, Utc};
-use helios_idp::client::{GrantType, LaunchType};
+use helios_idp::client::{ClientSpec, GrantType, LaunchType};
 use helios_idp::interaction::{
     AuthorizationResponse, InteractionNeeds, PendingAuthorization, Prompt, ResponseMode,
 };
 use helios_idp::launch::LaunchContext;
-use helios_idp::runtime::RealmRuntime;
-use helios_idp::scope;
+use helios_idp::realm::ResourceServer;
+use helios_idp::runtime::{Audience, RealmRuntime, resource_endpoint};
+use helios_idp::scope::{self, Scope, ScopeContext};
 use helios_idp::token::{HandleKind, handle_hash, mint_handle};
 use helios_idp::{OAuthError, OAuthErrorCode, pkce};
 
@@ -80,6 +81,87 @@ pub(crate) fn respond(resp: &AuthorizationResponse) -> Response {
             r
         }
     }
+}
+
+/// `response_mode` from the (unverified) payload of a request object;
+/// only `query` / `form_post` are returned.
+fn request_object_response_mode(jwt: &str) -> Option<String> {
+    use base64::Engine as _;
+    let payload = jwt.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload.trim_end_matches('='))
+        .ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    match v.get("response_mode")?.as_str()? {
+        m @ ("query" | "form_post") => Some(m.to_string()),
+        _ => None,
+    }
+}
+
+/// Where the token will be used.
+enum Target {
+    /// `aud` / `resource` named a FHIR endpoint or a registered resource.
+    Aud(Audience),
+    /// Identity-only sign-in: the token is for userinfo (aud = issuer).
+    Issuer,
+}
+
+/// OpenID Connect identity and refresh scopes (no FHIR audience needed).
+pub(crate) fn is_identity_scope(t: &str) -> bool {
+    matches!(t, "openid" | "profile" | "email" | "offline_access")
+}
+
+/// Whether a token for the registered resource `r` may carry `tok`: the
+/// realm's identity/refresh scopes (user flows only), or a scope the
+/// resource defines (`system/…` only through client_credentials).
+pub(crate) fn resource_allows(
+    realm: &RealmRuntime,
+    r: &ResourceServer,
+    tok: &str,
+    via_client_credentials: bool,
+) -> bool {
+    match scope::parse_scope(tok) {
+        Scope::OpenId
+        | Scope::Profile
+        | Scope::Email
+        | Scope::OfflineAccess
+        | Scope::OnlineAccess => {
+            !via_client_credentials
+                && helios_idp::scope_catalog::realm_offers(&realm.spec.features, tok, false)
+        }
+        Scope::Resource(res) if res.context == ScopeContext::System => {
+            via_client_credentials && r.covers(tok)
+        }
+        Scope::Resource(res) if res.context == ScopeContext::Patient => false,
+        Scope::Resource(_) | Scope::Other(_) => r.covers(tok),
+        Scope::FhirUser | Scope::Launch | Scope::LaunchContext { .. } => false,
+    }
+}
+
+/// No `aud`: the one registered resource of the client whose scopes cover
+/// every non-identity scope requested (Auth0-style default audience). Only
+/// custom scopes count: a request with SMART scopes still needs `aud`.
+pub(crate) fn infer_resource(
+    realm: &RealmRuntime,
+    client: &ClientSpec,
+    requested: &[String],
+) -> Option<ResourceServer> {
+    let api: Vec<&String> = requested.iter().filter(|t| !is_identity_scope(t)).collect();
+    if api.is_empty()
+        || api
+            .iter()
+            .any(|t| !matches!(scope::parse_scope(t), Scope::Other(_)))
+    {
+        return None;
+    }
+    let mut hits = realm
+        .spec
+        .resources
+        .iter()
+        .filter(|r| client.may_use_resource(&r.identifier))
+        .filter(|r| api.iter().all(|t| r.covers(t)));
+    let first = hits.next()?;
+    hits.next().is_none().then(|| first.clone())
 }
 
 /// Drops scopes the realm does not offer (the server may grant less than
@@ -168,7 +250,14 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
 
     // ---- Phase 2: errors are redirected to the verified redirect URI.
     let state = p.get("state").map(str::to_string);
-    let (mode, mode_err) = match p.get("response_mode") {
+    // A refused request object may carry the response_mode the client
+    // expects its error in (OIDC Core §6.1): read it, unverified, only to
+    // pick how the `request_not_supported` error is delivered.
+    let response_mode = p
+        .get("response_mode")
+        .map(str::to_string)
+        .or_else(|| p.get("request").and_then(request_object_response_mode));
+    let (mode, mode_err) = match response_mode.as_deref() {
         None | Some("query") => (ResponseMode::Query, None),
         Some("form_post") => (ResponseMode::FormPost, None),
         Some(other) => (
@@ -223,7 +312,14 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
             "the client may not use the authorization code grant",
         ));
     }
-    if let Err(e) = pkce::check_challenge(p.get("code_challenge"), p.get("code_challenge_method")) {
+    // PKCE: S256 always for public clients and by default; a confidential
+    // client an admin marked `pkce: if-present` may omit it (a challenge
+    // that is sent is still checked).
+    let pkce_sent = p.has("code_challenge") || p.has("code_challenge_method");
+    if (pkce_sent || client.pkce.is_required() || !client.auth.is_confidential())
+        && let Err(e) =
+            pkce::check_challenge(p.get("code_challenge"), p.get("code_challenge_method"))
+    {
         return fail(e);
     }
     let prompt = match parse_prompt(p.get("prompt")) {
@@ -246,9 +342,16 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
         return fail(OAuthError::invalid_request("parameter too long"));
     }
 
+    // Scope: as requested, or the client's default scopes when omitted.
+    let scope_param: Option<String> = p
+        .get("scope")
+        .map(str::to_string)
+        .or_else(|| client.scopes.default_scope());
+
     // Audience: SMART `aud` (required for SMART launches); RFC 8707
-    // `resource` as a synonym. A pure OpenID Connect sign-in (only
-    // identity scopes: openid, profile, email, offline_access) needs no FHIR
+    // `resource` as a synonym. It names a bound FHIR endpoint or a
+    // registered resource (API). A pure OpenID Connect sign-in (only
+    // identity scopes: openid, profile, email, offline_access) needs no
     // audience; its access token is then only good for userinfo.
     let aud = match (p.get("aud"), p.get("resource")) {
         (Some(a), Some(r)) if a.trim_end_matches('/') != r.trim_end_matches('/') => {
@@ -258,37 +361,70 @@ async fn authorize(s: IdpServer, realm_name: String, p: Params) -> Response {
         (None, Some(r)) => Some(r),
         (None, None) => None,
     };
-    let identity_only = p.get("scope").is_some_and(|sc| {
-        let toks = scope::split_scopes(sc);
-        toks.iter().any(|t| t == "openid")
-            && toks.iter().all(|t| {
-                matches!(
-                    t.as_str(),
-                    "openid" | "profile" | "email" | "offline_access"
-                )
-            })
-    });
-    let (endpoint, aud_url) = match aud {
-        Some(a) => match realm.endpoint_for_aud(a).cloned() {
-            Some(e) => e,
-            None => {
+    let requested = scope_param
+        .as_deref()
+        .map(scope::split_scopes)
+        .unwrap_or_default();
+    // Identity-only: openid plus identity scopes, or custom scopes that no
+    // registered API defines (e.g. OIDC `address`, `phone`): those are not
+    // offered and are simply dropped (the server may grant less). SMART
+    // scopes always need an `aud`.
+    let identity_only = requested.iter().any(|t| t == "openid")
+        && requested.iter().all(|t| {
+            is_identity_scope(t)
+                || (matches!(scope::parse_scope(t), Scope::Other(_))
+                    && !realm.spec.resources.iter().any(|r| r.covers(t)))
+        });
+    let target = match aud {
+        Some(a) => match realm.audience_for(a) {
+            Some(Audience::Resource(r)) if !client.may_use_resource(&r.identifier) => {
+                return fail(OAuthError::new(
+                    OAuthErrorCode::InvalidTarget,
+                    "the client may not request tokens for this resource",
+                ));
+            }
+            Some(t) => Target::Aud(t),
+            None if realm.spec.resources.is_empty() => {
                 return fail(OAuthError::invalid_request(
                     "aud is not a FHIR endpoint served by this authorization server",
                 ));
             }
+            None => {
+                return fail(OAuthError::new(
+                    OAuthErrorCode::InvalidTarget,
+                    "aud is neither a FHIR endpoint nor a resource of this authorization server",
+                ));
+            }
         },
-        None if identity_only && p.get("launch").is_none() => (String::new(), issuer.clone()),
-        None => return fail(OAuthError::invalid_request("aud is required")),
+        None if identity_only && p.get("launch").is_none() => Target::Issuer,
+        None => match infer_resource(&realm, &client, &requested) {
+            Some(r) if p.get("launch").is_none() => Target::Aud(Audience::Resource(r)),
+            _ => return fail(OAuthError::invalid_request("aud is required")),
+        },
+    };
+    let (endpoint, aud_url, resource) = match &target {
+        Target::Aud(Audience::Endpoint(n, b)) => (n.clone(), b.clone(), None),
+        Target::Aud(Audience::Resource(r)) => (
+            resource_endpoint(&r.identifier),
+            r.identifier.clone(),
+            Some(r.clone()),
+        ),
+        Target::Issuer => (String::new(), issuer.clone(), None),
     };
 
-    // Scopes: requested ∩ realm features ∩ client policy.
-    let Some(scope_param) = p.get("scope") else {
+    // Scopes: requested ∩ realm features (or the resource's scopes) ∩
+    // client policy.
+    if scope_param.is_none() {
         return fail(OAuthError::invalid_scope("scope is required"));
-    };
-    let requested = scope::split_scopes(scope_param);
+    }
     let offered: Vec<String> = requested
         .iter()
-        .filter(|t| realm_allows(&realm, t))
+        .filter(|t| match (&target, &resource) {
+            // A userinfo-only token: identity scopes, nothing for an API.
+            (Target::Issuer, _) => is_identity_scope(t) && realm_allows(&realm, t),
+            (_, None) => realm_allows(&realm, t),
+            (_, Some(r)) => resource_allows(&realm, r, t, false),
+        })
         .cloned()
         .collect();
     let mut g = scope::grant(&offered, &client.scopes);
