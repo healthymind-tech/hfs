@@ -8,4 +8,5 @@
 <form method="post" action="/ui/idp/{{ head.name }}/sessions/all-sessions/all/revoke" class="idp-toolbar"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t("idpc-sessions-revoke-all-confirm") }}">{{ i18n.t("idpc-sessions-revoke-all") }}</button></form>
 {% endif %}
 {% include "partials/idp/session-tables.html" %}
+{% include "partials/idp/logouts.html" %}
 {% endblock %}
