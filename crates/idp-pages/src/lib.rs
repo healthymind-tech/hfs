@@ -25,5 +25,6 @@ pub mod pages;
 pub mod scopes;
 pub mod security;
 pub mod smtp;
+pub mod webauthn_pages;
 
 pub use pages::{MailSetup, Pages, PagesConfig, router};

@@ -89,6 +89,85 @@ fn migration_sql_is_the_persistence_copy() {
     );
 }
 
+/// The P1 migration on an existing database (a restored production dump):
+/// `HFS_TEST_PG_EXISTING_DB` names it on `HFS_TEST_PG_HOST`. The run must
+/// add `hm-0023-idp-accounts` on top of whatever is recorded (0020 core,
+/// 0030/0031 audit, 0040 liveness…) without touching existing IdP rows,
+/// and a second run must change nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn postgres_integration_idp_accounts_migration_on_existing_db() {
+    let (Ok(host), Ok(db)) = (
+        std::env::var("HFS_TEST_PG_HOST"),
+        std::env::var("HFS_TEST_PG_EXISTING_DB"),
+    ) else {
+        eprintln!("HFS_TEST_PG_EXISTING_DB unset; skipping");
+        return;
+    };
+    let port: u16 = std::env::var("HFS_TEST_PG_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(5432);
+    let backend = PostgresBackend::new(PostgresConfig {
+        host,
+        port,
+        dbname: db,
+        user: "postgres".into(),
+        password: Some("postgres".into()),
+        max_connections: 4,
+        ..Default::default()
+    })
+    .await
+    .expect("backend");
+    let pool = backend.shared_pool();
+    let c = pool.get().await.unwrap();
+    let before: Vec<String> = c
+        .query("SELECT name FROM hm_schema_migrations ORDER BY name", &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    eprintln!("fork migrations before: {before:?}");
+    let count = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let c = pool.get().await.unwrap();
+            c.query_one(sql, &[]).await.unwrap().get::<_, i64>(0)
+        }
+    };
+    let realms = count("SELECT count(*) FROM hfs_idp_realms").await;
+    let users = count("SELECT count(*) FROM hfs_idp_users").await;
+    let sessions = count("SELECT count(*) FROM hfs_idp_sessions").await;
+    backend.init_schema().await.expect("migrations on the existing database");
+    backend.init_schema().await.expect("second run is a no-op");
+    let after: Vec<String> = c
+        .query("SELECT name FROM hm_schema_migrations ORDER BY name", &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    eprintln!("fork migrations after: {after:?}");
+    assert!(after.contains(&"hm-0023-idp-accounts".to_string()));
+    for b in &before {
+        assert!(after.contains(b), "{b} still recorded");
+    }
+    assert_eq!(count("SELECT count(*) FROM hfs_idp_realms").await, realms);
+    assert_eq!(count("SELECT count(*) FROM hfs_idp_users").await, users);
+    assert_eq!(count("SELECT count(*) FROM hfs_idp_sessions").await, sessions);
+    assert_eq!(count("SELECT count(*) FROM hfs_idp_action_tokens").await, 0);
+    assert_eq!(count("SELECT count(*) FROM hfs_idp_logout_outbox").await, 0);
+    // Existing sessions read back with the new (NULL) columns.
+    let store = PgStore::new(pool.clone());
+    for r in store.list_realms().await.unwrap() {
+        store.list_sessions(&r.id, None).await.unwrap();
+        for u in store.list_users(&r.id).await.unwrap() {
+            assert!(u.authz.is_empty() || !u.id.is_empty());
+        }
+    }
+    eprintln!("existing db: {realms} realms, {users} users, {sessions} sessions intact");
+}
+
 #[test]
 fn accounts_migration_sql_is_the_persistence_copy() {
     assert_eq!(

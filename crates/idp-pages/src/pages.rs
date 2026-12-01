@@ -164,6 +164,7 @@ pub fn router(pages: Pages) -> Router {
         .merge(crate::mfa_pages::routes())
         .merge(crate::account::routes())
         .merge(crate::email_flows::routes())
+        .merge(crate::webauthn_pages::routes())
         .with_state(pages)
 }
 

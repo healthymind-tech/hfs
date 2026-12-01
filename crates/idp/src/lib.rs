@@ -64,6 +64,7 @@ pub mod store_contract;
 pub mod token;
 pub mod user;
 pub mod util;
+pub mod webauthn;
 
 pub use error::{IdpError, OAuthError, OAuthErrorCode};
 pub use realm::{IDP_PATH_PREFIX, RealmName, RealmSpec};

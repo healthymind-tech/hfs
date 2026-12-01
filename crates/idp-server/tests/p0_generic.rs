@@ -759,7 +759,10 @@ async fn standard_claims_in_id_token_and_userinfo() {
     ] {
         assert!(cs.contains(&json!(k)), "{k}");
     }
-    assert!(!cs.contains(&json!("acr")));
+    // acr is emitted since P1 (password "1", second factor "2").
+    assert!(cs.contains(&json!("acr")));
+    assert_eq!(m["acr_values_supported"], json!(["1", "2"]));
+    assert_eq!(m["backchannel_logout_supported"], true);
 }
 
 #[tokio::test]

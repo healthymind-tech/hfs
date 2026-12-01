@@ -1122,3 +1122,153 @@ async fn login_with_email_when_enabled() {
     let r = login(&e2, &mut b, &lp, "alice@clinic.test", "alice-password-1").await;
     assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED, "off by default");
 }
+
+fn webauthn_options(html: &str) -> Value {
+    let i = html.find("data-webauthn-options=\"").expect("webauthn options") + 23;
+    let raw = &html[i..i + html[i..].find('"').unwrap()];
+    let json = raw
+        .replace("&#34;", "\"")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#38;", "&")
+        .replace("&amp;", "&");
+    serde_json::from_str(&json).unwrap()
+}
+
+#[tokio::test]
+async fn webauthn_security_key_enrolment_and_sign_in() {
+    use helios_idp::webauthn::soft::SoftKey;
+    let e = env_with(|s| s.security.webauthn.enabled = true).await;
+    let mut b = Browser::default();
+    account_login(&e, &mut b, "alice", "alice-password-1").await;
+    let acc = b.get(&e.server, "/idp/clinic/account").await.text();
+    assert!(acc.contains("id=\"idp-acc-webauthn-add\""), "{acc}");
+    let page = b.get(&e.server, "/idp/clinic/account/webauthn").await;
+    assert_eq!(page.status_code(), StatusCode::OK, "{}", page.text());
+    let html = page.text();
+    let opts = webauthn_options(&html);
+    assert_eq!(opts["rp"]["id"], "localhost");
+    assert_eq!(opts["pubKeyCredParams"][0]["alg"], -7);
+    let mut key = SoftKey::new();
+    let (cd, att) = key.register("localhost", ORIGIN, opts["challenge"].as_str().unwrap());
+    // A forged challenge is refused.
+    let (cd_bad, att_bad) = key.register("localhost", ORIGIN, "AAAA");
+    let r = b
+        .post(
+            &e.server,
+            "/idp/clinic/account/webauthn",
+            &[
+                ("csrf", &field(&html, "csrf")),
+                ("client_data", &cd_bad),
+                ("attestation", &att_bad),
+                ("label", "x"),
+            ],
+        )
+        .await;
+    assert_eq!(r.status_code(), StatusCode::BAD_REQUEST);
+    // The failed attempt re-rendered with a fresh challenge: register against it.
+    let html = r.text();
+    let opts = webauthn_options(&html);
+    let (cd, att) = {
+        let _ = (cd, att);
+        key.register("localhost", ORIGIN, opts["challenge"].as_str().unwrap())
+    };
+    let r = b
+        .post(
+            &e.server,
+            "/idp/clinic/account/webauthn",
+            &[
+                ("csrf", &field(&html, "csrf")),
+                ("client_data", &cd),
+                ("attestation", &att),
+                ("label", "YubiKey 5"),
+            ],
+        )
+        .await;
+    assert_eq!(location(&r), "/idp/clinic/account?done=webauthn", "{}", r.text());
+    let acc = b.get(&e.server, "/idp/clinic/account").await.text();
+    assert!(acc.contains("YubiKey 5"), "{acc}");
+
+    // Sign-in: password, then the key.
+    let mut b2 = Browser::default();
+    let lp = start(&e, &mut b2, "rp", &[]).await;
+    let r = login(&e, &mut b2, &lp, "alice", "alice-password-1").await;
+    let mfa_path = location(&r);
+    assert!(mfa_path.starts_with("/idp/clinic/mfa?ix="), "{mfa_path}");
+    let page = b2.get(&e.server, &mfa_path).await;
+    let html = page.text();
+    assert!(html.contains("id=\"idp-wa-use\""));
+    let opts = webauthn_options(&html);
+    let ch = opts["challenge"].as_str().unwrap().to_string();
+    let (id, cd, ad, _sig) = key.assert("localhost", ORIGIN, &ch);
+    let form = |id: &str, cd: &str, ad: &str, sig: &str| {
+        vec![
+            ("ix".to_string(), field(&html, "ix")),
+            ("csrf".to_string(), field(&html, "csrf")),
+            ("credential_id".to_string(), id.to_string()),
+            ("client_data".to_string(), cd.to_string()),
+            ("authenticator_data".to_string(), ad.to_string()),
+            ("signature".to_string(), sig.to_string()),
+        ]
+    };
+    // A bad signature fails.
+    let f = form(&id, &cd, &ad, "AAAA");
+    let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let r = b2.post(&e.server, "/idp/clinic/mfa/webauthn", &refs).await;
+    assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED);
+    let html2 = r.text();
+    let ch2 = webauthn_options(&html2)["challenge"].as_str().unwrap().to_string();
+    let (id, cd, ad, sig) = key.assert("localhost", ORIGIN, &ch2);
+    let f = form(&id, &cd, &ad, &sig);
+    let refs: Vec<(&str, &str)> = f.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let r = b2.post(&e.server, "/idp/clinic/mfa/webauthn", &refs).await;
+    let t = token(&e, "rp", &code_of(&r)).await;
+    let id = claims(t["id_token"].as_str().unwrap());
+    assert_eq!(id["acr"], "2");
+    assert_eq!(id["amr"], json!(["pwd", "hwk", "mfa"]));
+    let creds = IdpAdmin::new(e.rt.clone())
+        .list_credentials(&e.realm_id, "u-alice")
+        .await
+        .unwrap();
+    let k = creds.iter().find(|c| c.kind == "webauthn").unwrap();
+    assert_eq!(k.meta["signCount"], 2, "counter stored");
+    assert!(k.secret.is_empty(), "admin view has no key material");
+}
+
+#[tokio::test]
+async fn required_mfa_with_only_webauthn_registers_a_key_during_sign_in() {
+    use helios_idp::webauthn::soft::SoftKey;
+    let e = env_with(|s| {
+        s.security.webauthn.enabled = true;
+        s.security.mfa = MfaPolicy::Required;
+    })
+    .await;
+    let mut b = Browser::default();
+    let lp = start(&e, &mut b, "rp", &[]).await;
+    let r = login(&e, &mut b, &lp, "bob", "bob-password-123").await;
+    let setup = location(&r);
+    assert!(setup.starts_with("/idp/clinic/mfa/setup?ix="), "{setup}");
+    let html = b.get(&e.server, &setup).await.text();
+    let opts = webauthn_options(&html);
+    let key = SoftKey::new();
+    let (cd, att) = key.register("localhost", ORIGIN, opts["challenge"].as_str().unwrap());
+    let r = b
+        .post(
+            &e.server,
+            "/idp/clinic/mfa/webauthn-setup",
+            &[
+                ("ix", &field(&html, "ix")),
+                ("csrf", &field(&html, "csrf")),
+                ("client_data", &cd),
+                ("attestation", &att),
+                ("label", "phone"),
+            ],
+        )
+        .await;
+    assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
+    let html = r.text();
+    assert_eq!(recovery_codes(&html).len(), 10);
+    let r = b.get(&e.server, &field_href(&html, "idp-codes-continue")).await;
+    let t = token(&e, "rp", &code_of(&r)).await;
+    assert_eq!(claims(t["id_token"].as_str().unwrap())["amr"], json!(["pwd", "hwk", "mfa"]));
+}

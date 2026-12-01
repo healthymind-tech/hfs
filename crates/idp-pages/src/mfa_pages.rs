@@ -346,6 +346,8 @@ struct MfaTemplate {
     csrf: String,
     digits: u32,
     error: Option<Banner>,
+    /// Request options of the user's security keys (JSON), if any.
+    webauthn: Option<String>,
 }
 
 #[derive(Template)]
@@ -476,7 +478,7 @@ fn lang_suffix(ctx: &Ctx) -> String {
     format!("&ix={}", ctx.then.ix())
 }
 
-fn render_challenge(
+async fn render_challenge(
     pages: &Pages,
     ctx: &Ctx,
     headers: &HeaderMap,
@@ -485,18 +487,53 @@ fn render_challenge(
 ) -> Response {
     let shell = Shell::new(ctx.i18n, headers, &ctx.realm.spec.display_name, &lang_suffix(ctx));
     let nonce = shell.nonce.clone();
+    let s = &ctx.realm.spec.security;
+    let has_totp = s.otp.enabled
+        && active_factors(pages, &ctx.realm, &ctx.user.id)
+            .await
+            .iter()
+            .any(|c| c.kind == mfa::KIND_TOTP);
+    let mut cookies = vec![];
+    let webauthn = if s.webauthn.enabled {
+        let ids: Vec<String> = crate::webauthn_pages::keys_of(pages, &ctx.realm, &ctx.user.id)
+            .await
+            .into_iter()
+            .map(|(_, id, _, _)| id)
+            .collect();
+        if ids.is_empty() {
+            None
+        } else {
+            let (ch, cookie) = crate::webauthn_pages::new_challenge(
+                pages,
+                &ctx.binding,
+                &ctx.realm.id,
+                "mfa",
+                ctx.then.ix(),
+            );
+            cookies.push(cookie);
+            Some(crate::webauthn_pages::request_json(pages, &ctx.realm, &ch, &ids))
+        }
+    } else {
+        None
+    };
     let t = MfaTemplate {
-        lede: ctx.i18n.t("idp-mfa-lede"),
+        lede: ctx.i18n.t(if webauthn.is_some() && !has_totp {
+            "idp-mfa-lede-key"
+        } else {
+            "idp-mfa-lede"
+        }),
         action: format!("/idp/{}/mfa", ctx.realm.spec.name.as_str()),
         ix: ctx.then.ix().to_string(),
         csrf: pages.csrf.token(&ctx.binding, "mfa", ctx.then.ix()),
-        digits: ctx.realm.spec.security.otp.digits,
+        digits: s.otp.digits,
         error,
+        webauthn,
         shell,
     };
     Page::new(t.render().unwrap_or_default(), nonce, Some(&ctx.realm))
         .form_target(ctx.then.form_target())
         .status(status)
+        .cookies(cookies)
         .into_response()
 }
 
@@ -507,7 +544,7 @@ pub(crate) async fn challenge_page(
     headers: HeaderMap,
 ) -> Response {
     match load(&pages, &realm, &q.ix, q.lang.as_deref(), &headers).await {
-        Ok(ctx) => render_challenge(&pages, &ctx, &headers, None, StatusCode::OK),
+        Ok(ctx) => render_challenge(&pages, &ctx, &headers, None, StatusCode::OK).await,
         Err(r) => r,
     }
 }
@@ -686,7 +723,7 @@ pub(crate) async fn challenge_submit(
     };
     if let Some(until) = pages.lockout.locked_until(&attempt).await {
         let b = locked(until, &ctx);
-        return render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED);
+        return render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED).await;
     }
     match verify_code(&pages, &ctx.realm, &ctx.user, &form.code).await {
         Some(method) => {
@@ -727,7 +764,7 @@ pub(crate) async fn challenge_submit(
                 }
                 None => Banner::danger(ctx.i18n.t("idp-mfa-bad-code"), "idp-error"),
             };
-            render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED)
+            render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED).await
         }
     }
 }
@@ -856,6 +893,9 @@ async fn render_setup(
     error: Option<Banner>,
     status: StatusCode,
 ) -> Response {
+    if !ctx.realm.spec.security.otp.enabled && ctx.realm.spec.security.webauthn.enabled {
+        return render_webauthn_setup(pages, ctx, headers, error, status).await;
+    }
     if !ctx.realm.spec.security.otp.enabled {
         return error_page(
             headers,
@@ -961,6 +1001,144 @@ pub(crate) async fn continue_page(
         Err(r) => return r,
     };
     crate::pages::advance_as(&pages, step, &headers, vec![], None).await
+}
+
+async fn render_webauthn_setup(
+    pages: &Pages,
+    ctx: &Ctx,
+    headers: &HeaderMap,
+    error: Option<Banner>,
+    status: StatusCode,
+) -> Response {
+    let (ch, cookie) = crate::webauthn_pages::new_challenge(
+        pages,
+        &ctx.binding,
+        &ctx.realm.id,
+        "register",
+        ctx.then.ix(),
+    );
+    let shell = Shell::new(ctx.i18n, headers, &ctx.realm.spec.display_name, &lang_suffix(ctx));
+    let nonce = shell.nonce.clone();
+    let t = crate::webauthn_pages::RegisterTemplate {
+        lede: ctx.i18n.t("idp-wa-setup-lede"),
+        action: format!("/idp/{}/mfa/webauthn-setup", ctx.realm.spec.name.as_str()),
+        ix: ctx.then.ix().to_string(),
+        csrf: pages.csrf.token(&ctx.binding, "mfa-setup", ctx.then.ix()),
+        options: crate::webauthn_pages::creation_json(pages, &ctx.realm, &ctx.user, &ch).await,
+        error,
+        cancel_href: None,
+        shell,
+    };
+    Page::new(t.render().unwrap_or_default(), nonce, Some(&ctx.realm))
+        .form_target(ctx.then.form_target())
+        .status(status)
+        .cookies(vec![cookie])
+        .into_response()
+}
+
+/// `POST /mfa/webauthn`: the second factor with a security key.
+pub(crate) async fn webauthn_submit(
+    State(pages): State<Pages>,
+    Path(realm): Path<String>,
+    peer: Peer,
+    headers: HeaderMap,
+    Form(form): Form<crate::webauthn_pages::AssertionForm>,
+) -> Response {
+    let ctx = match load(&pages, &realm, &form.ix, None, &headers).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    if let Err(r) = check_csrf(&pages, &ctx, &headers, "mfa", &form.csrf) {
+        return r;
+    }
+    let ip = client_ip(&pages.config, &headers, peer.0);
+    let attempt = Attempt::new(&ctx.realm.id, Some(&ctx.user.id), &ctx.user.username, &ip);
+    let realm_name = ctx.realm.spec.name.as_str().to_string();
+    if let Some(until) = pages.lockout.locked_until(&attempt).await {
+        let minutes = ((until - Utc::now().timestamp()).max(60) + 59) / 60;
+        let b = Banner::danger(
+            ctx.i18n.t_arg("idp-locked", "minutes", minutes.to_string()),
+            "idp-locked",
+        );
+        return render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED).await;
+    }
+    let ok = match crate::webauthn_pages::take_challenge(&pages, &headers, &ctx.realm.id, "mfa", ctx.then.ix()) {
+        Some(ch) => crate::webauthn_pages::verify_assertion(&pages, &ctx.realm, &ctx.user, &ch, &form).await,
+        None => false,
+    };
+    if ok {
+        pages.lockout.succeeded(&attempt).await;
+        pages.runtime.emit(
+            IdpEvent::account(&realm_name, account_action::MFA_VERIFIED, Some(&ctx.user.id), "0")
+                .with_ip(Some(ip.clone()))
+                .with_client(ctx.then.client_id().map(String::from))
+                .with_detail("webauthn"),
+        );
+        let mut r = complete(&pages, ctx, &headers, &ip, "webauthn", None).await;
+        if let Ok(v) = axum::http::HeaderValue::from_str(&crate::webauthn_pages::clear_challenge(&pages)) {
+            r.headers_mut().append(axum::http::header::SET_COOKIE, v);
+        }
+        return r;
+    }
+    pages.runtime.emit(
+        IdpEvent::account(&realm_name, account_action::MFA_FAILED, Some(&ctx.user.id), "4")
+            .with_ip(Some(ip.clone()))
+            .with_detail("webauthn"),
+    );
+    let b = match pages.lockout.failed(&attempt, &ctx.realm.spec.security).await {
+        Some(until) => {
+            let minutes = ((until - Utc::now().timestamp()).max(60) + 59) / 60;
+            Banner::danger(
+                ctx.i18n.t_arg("idp-locked", "minutes", minutes.to_string()),
+                "idp-locked",
+            )
+        }
+        None => Banner::danger(ctx.i18n.t("idp-wa-failed"), "idp-error"),
+    };
+    render_challenge(&pages, &ctx, &headers, Some(b), StatusCode::UNAUTHORIZED).await
+}
+
+/// `POST /mfa/webauthn-setup`: enrolment of a security key during sign-in.
+pub(crate) async fn webauthn_setup_submit(
+    State(pages): State<Pages>,
+    Path(realm): Path<String>,
+    peer: Peer,
+    headers: HeaderMap,
+    Form(form): Form<crate::webauthn_pages::RegisterForm>,
+) -> Response {
+    let ctx = match load(&pages, &realm, &form.ix, None, &headers).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    if let Err(r) = check_csrf(&pages, &ctx, &headers, "mfa-setup", &form.csrf) {
+        return r;
+    }
+    let ip = client_ip(&pages.config, &headers, peer.0);
+    let res = match crate::webauthn_pages::take_challenge(&pages, &headers, &ctx.realm.id, "register", ctx.then.ix()) {
+        Some(ch) => crate::webauthn_pages::register(&pages, &ctx.realm, &ctx.user, &ch, &form).await,
+        None => Err("no challenge".into()),
+    };
+    match res {
+        Ok(label) => {
+            pages.runtime.emit(
+                IdpEvent::account(
+                    ctx.realm.spec.name.as_str(),
+                    account_action::MFA_ENROLLED,
+                    Some(&ctx.user.id),
+                    "0",
+                )
+                .with_ip(Some(ip.clone()))
+                .with_detail(format!("webauthn: {label}")),
+            );
+            let codes = new_recovery_codes(&pages, &ctx.realm, &ctx.user.id).await;
+            complete(&pages, ctx, &headers, &ip, "webauthn", Some(codes)).await
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "idp: WebAuthn registration refused");
+            let b = Banner::danger(ctx.i18n.t("idp-wa-failed"), "idp-error");
+            render_webauthn_setup(&pages, &ctx, &headers, Some(b), StatusCode::BAD_REQUEST).await
+        }
+    }
 }
 
 pub(crate) fn routes() -> Router<Pages> {

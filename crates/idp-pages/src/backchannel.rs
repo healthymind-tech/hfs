@@ -40,11 +40,30 @@ pub fn notify() {
 pub struct LogoutDispatcher {
     rt: Arc<IdpRuntime>,
     policy: Arc<OutboundPolicy>,
+    roots: Vec<reqwest::Certificate>,
 }
+
+/// Extra trusted CA certificates (PEM file) for back-channel logout
+/// targets on a private PKI: `HFS_IDP_BACKCHANNEL_CA_FILE`.
+pub const CA_FILE_ENV: &str = "HFS_IDP_BACKCHANNEL_CA_FILE";
 
 impl LogoutDispatcher {
     pub fn new(rt: Arc<IdpRuntime>, policy: Arc<OutboundPolicy>) -> Self {
-        Self { rt, policy }
+        Self {
+            rt,
+            policy,
+            roots: vec![],
+        }
+    }
+
+    /// Trusts the CA certificates of a PEM bundle as well as the public roots.
+    pub fn with_ca_pem(mut self, pem: &[u8]) -> Result<Self, String> {
+        let certs = reqwest::Certificate::from_pem_bundle(pem).map_err(|e| e.to_string())?;
+        if certs.is_empty() {
+            return Err("no certificate in the PEM file".into());
+        }
+        self.roots.extend(certs);
+        Ok(self)
     }
 
     /// Runs forever: on a wake-up, and at least every `every`.
@@ -150,7 +169,11 @@ impl LogoutDispatcher {
                 .check_ip(&bare, a.ip())
                 .map_err(|e| e.to_string())?;
         }
-        let client = reqwest::Client::builder()
+        let mut client = reqwest::Client::builder();
+        for c in &self.roots {
+            client = client.add_root_certificate(c.clone());
+        }
+        let client = client
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(10))
             .connect_timeout(Duration::from_secs(3))

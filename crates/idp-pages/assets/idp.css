@@ -115,3 +115,5 @@
 .idp-acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .idp-badge { display: inline-block; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--text-strong); margin-left: var(--space-1); }
 @media (max-width: 560px) { .idp-acc-grid { grid-template-columns: 1fr; } .idp-codes { grid-template-columns: 1fr; } }
+.idp-or { text-align: center; color: var(--muted); font-size: 0.85rem; margin: var(--space-2) 0; }
+.idp-acc-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
