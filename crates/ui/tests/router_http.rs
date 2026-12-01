@@ -1056,6 +1056,62 @@ async fn layout_carries_the_unsaved_changes_helper() {
     assert!(unsaved < addbox, "unsaved.js must load before addbox.js");
 }
 
+/// hm/fix-clipped-menus: every page loads the shared floating-panel helper
+/// after `addbox.js` (which keeps owning Esc / outside click for `.menu` and
+/// `.addbox`), the helper lifts panels into the top layer, and app.css resets
+/// the UA popover box at zero specificity so a lifted panel keeps its own
+/// component styling.
+#[tokio::test]
+async fn layout_carries_the_floating_menu_helper() {
+    let response = app()
+        .oneshot(
+            Request::get("/ui/assets/menu-float.js")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let js = body_text(response).await;
+    for needle in [
+        "showPopover",
+        "data-floating",
+        "\"toggle\"",
+        "position = \"fixed\"",
+    ] {
+        assert!(js.contains(needle), "menu-float.js lacks {needle}");
+    }
+
+    let response = app()
+        .oneshot(Request::get("/ui/resources").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    let addbox = html
+        .find(r#"/addbox.js" defer"#)
+        .expect("addbox.js in the layout");
+    let float = html
+        .find(r#"/menu-float.js" defer"#)
+        .expect("menu-float.js in the layout");
+    assert!(addbox < float, "menu-float.js must load after addbox.js");
+
+    let response = app()
+        .oneshot(
+            Request::get("/ui/assets/app.css")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let css = body_text(response).await;
+    assert!(css.contains(":where([data-floating][popover])"));
+    // `.meta-line` separators sit in a clipped start gutter, never as a
+    // `* + *::before` that would lead a wrapped line.
+    assert!(!css.contains(".meta-line > * + *::before"));
+    assert!(css.contains("clip-path: inset(-8px -8px -8px var(--sep-w))"));
+}
+
 /// #1667: the shared in-page confirmation loads from the layout ahead of
 /// `unsaved.js` (whose `confirmDiscard` asks through `window.HfsConfirm`),
 /// and `<body>` carries its two translated button labels — the rendered

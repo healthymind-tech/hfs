@@ -42,6 +42,24 @@
 }
 }
 
+@layer base {
+/* A dropdown panel lifted into the top layer by menu-float.js. The UA's
+   popover defaults (centered with `inset: 0; margin: auto`, a medium solid
+   border, Canvas colors, its own padding and scrollbar) are reset here at
+   zero specificity in the lowest author layer, so the panel keeps exactly
+   the border, padding, colors and size its own component rules give it; the
+   script sets its position inline. */
+:where([data-floating][popover]) {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0 none;
+  overflow: visible;
+  color: inherit;
+  background-color: transparent;
+}
+}
+
 @layer pages {
 /* CapabilityStatement-only presentation: all card headers stay edge-to-edge,
    while their bodies own the content rhythm appropriate to fields, tags, or
@@ -14452,20 +14470,40 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     gap: 6px;
   }
 
+  /* Items separated by "·" that wrap without ever starting a line with the
+     separator (nor ending one: it belongs to the item after it). Every item
+     carries its separator in a fixed-width gutter on its start side; the
+     list is pulled out by one gutter and clipped back to its own edge, so
+     the gutter of whichever item starts a line — the first one or one that
+     wrapped — falls outside the clip and is never painted. */
   .meta-line {
+    --sep-w: 17px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 0;
     margin: 0;
+    margin-inline-start: calc(-1 * var(--sep-w));
+    clip-path: inset(-8px -8px -8px var(--sep-w));
     font-size: var(--fs-sm);
     color: var(--text-2);
   }
 
-  .meta-line > * + *::before {
+  .meta-line > * {
+    position: relative;
+    margin-inline-start: var(--sep-w);
+  }
+
+  .meta-line > *::before {
     content: "·";
-    margin: 0 8px;
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: var(--sep-w);
+    transform: translateY(-50%);
+    text-align: center;
     color: var(--text-3);
+    pointer-events: none;
   }
 
   .meta-line__inh {
