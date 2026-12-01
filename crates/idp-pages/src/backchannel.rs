@@ -30,6 +30,19 @@ fn wake() -> &'static tokio::sync::Notify {
     N.get_or_init(tokio::sync::Notify::new)
 }
 
+/// An error with its causes (e.g. the TLS reason behind "error sending
+/// request"); URLs are stripped by the caller, no secrets are involved.
+fn error_chain(e: &dyn std::error::Error) -> String {
+    let mut out = e.to_string();
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        out.push_str(": ");
+        out.push_str(&c.to_string());
+        cur = c.source();
+    }
+    out.chars().take(300).collect()
+}
+
 /// Wakes the dispatcher (something was queued).
 pub fn notify() {
     wake().notify_one();
@@ -198,7 +211,7 @@ impl LogoutDispatcher {
             .body(body)
             .send()
             .await
-            .map_err(|e| format!("POST failed: {}", e.without_url()))?;
+            .map_err(|e| format!("POST failed: {}", error_chain(&e.without_url())))?;
         match resp.status().as_u16() {
             200 | 204 => Ok(()),
             s => Err(format!("HTTP {s}")),
