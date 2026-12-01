@@ -1,0 +1,50 @@
+[package]
+name = "helios-validation-scan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage = "https://github.com/HeliosSoftware/hfs/tree/main/crates/validation-scan"
+description = "FHIR server manager: background validation scans of the resources stored in an endpoint"
+keywords = ["helios-software", "fhir", "validation"]
+
+# Depends on the contracts crate (helios-endpoints) and on persistence for the
+# shared `cluster_jobs` queue; never on helios-rest. The REST layer plugs the
+# validator and the storage reader in through `ScanEngine`. Every third-party
+# dependency below is already in the workspace lock.
+
+[features]
+default = ["R4"]
+R4 = ["helios-persistence/R4"]
+R4B = ["helios-persistence/R4B"]
+R5 = ["helios-persistence/R5"]
+R6 = ["helios-persistence/R6"]
+# PostgreSQL scan store over fork migration hm-0050-validation-scans.
+postgres = ["helios-persistence/postgres", "dep:deadpool-postgres", "dep:tokio-postgres"]
+
+[dependencies]
+helios-endpoints = { path = "../endpoints", version = "0.2.9" }
+helios-persistence = { path = "../persistence", version = "0.2.9", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
+async-trait = "0.1"
+thiserror = "2"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+futures = "0.3"
+deadpool-postgres = { version = "0.14", optional = true }
+tokio-postgres = { version = "0.7", features = ["with-serde_json-1", "with-chrono-0_4"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-util"] }
+helios-persistence = { path = "../persistence", version = "0.2.9", default-features = false, features = ["R4", "sqlite"] }
+testcontainers = "0.27"
+testcontainers-modules = { version = "0.15", features = ["postgres"] }
+
+[[test]]
+name = "pg_scan"
+required-features = ["postgres"]

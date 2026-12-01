@@ -588,6 +588,73 @@ impl ValidationService {
         })
     }
 
+    /// Validates a **stored** resource exactly as an `enforce` write to the
+    /// current endpoint ([`crate::endpoint::current`]) would: the endpoint's
+    /// terminology provider, stored-profile switch and the required profiles
+    /// of `resource_type`, whatever mode the endpoint is in (validation
+    /// scans, `helios-validation-scan`). Every issue is returned; the caller
+    /// decides (error severity = enforce would refuse an update).
+    pub async fn validate_as_enforce(
+        &self,
+        tenant: &str,
+        version: FhirVersion,
+        resource_type: &str,
+        resource: &Value,
+    ) -> Vec<ValidationError> {
+        let required: Vec<String> = self
+            .endpoint_override(version)
+            .map(|e| {
+                e.required_profiles
+                    .into_iter()
+                    .filter(|r| r.resource_type == resource_type)
+                    .map(|r| r.profile)
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.validate_resource(version, resource, required, Some(tenant))
+            .await
+    }
+
+    /// The validator settings `endpoint` uses, as a validation scan shows
+    /// and records them: its own `validation` section, or the server's
+    /// `HFS_VALIDATION_*` when it inherits.
+    pub fn scan_settings(&self, endpoint: &helios_endpoints::Endpoint) -> Value {
+        let mode_name = |m: ValidationMode| match m {
+            ValidationMode::Off => "off",
+            ValidationMode::Log => "log",
+            ValidationMode::Enforce => "enforce",
+        };
+        let server = endpoint
+            .spec
+            .terminology
+            .as_ref()
+            .and_then(|b| b.server_url.clone())
+            .or_else(|| self.env_terminology_server.clone());
+        let mut v = match &endpoint.spec.validation {
+            Some(s) => serde_json::json!({
+                "inherited": false,
+                "mode": mode_name(mode_of(s.mode)),
+                "terminology": crate::endpoint::effective::terminology_mode_str(s.terminology),
+                "storedProfiles": s.stored_profiles && self.tenant_profiles.is_some(),
+                "requiredProfiles": s.required_profiles,
+            }),
+            None => serde_json::json!({
+                "inherited": true,
+                "mode": mode_name(self.mode),
+                "terminology": self.terminology_mode_name(),
+                "storedProfiles": self.tenant_profiles.is_some(),
+                "requiredProfiles": [],
+            }),
+        };
+        v["terminologyServer"] = serde_json::json!(server);
+        v["metaProfiles"] = serde_json::json!(self.use_meta_profiles);
+        v["igGlobalProfiles"] = serde_json::json!(self.global_profiles.is_some());
+        v["bestPractice"] = serde_json::json!(self.best_practice);
+        v["suppressedConstraints"] = serde_json::json!(self.suppress_constraints);
+        v["fhirVersion"] = serde_json::json!(endpoint.spec.fhir_version.fhir_version_string());
+        v
+    }
+
     /// Whether `remote` terminology checking has a service to call.
     fn service_available(server: Option<&str>) -> bool {
         server.is_some() || crate::terminology::server_terminology().is_some()

@@ -177,6 +177,7 @@ pub mod validation;
 pub mod validation_cache;
 pub mod validation_log;
 mod validation_pool;
+pub mod validation_scan;
 
 /// Test-only support helpers shared across the crate's unit tests.
 #[cfg(test)]

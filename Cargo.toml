@@ -24,6 +24,7 @@ default-members = [
 	"crates/terminology",
 	"crates/idp-server",
 	"crates/sync",
+	"crates/validation-scan",
 	"crates/persistence",
 	"crates/rest",
 	"crates/sof",

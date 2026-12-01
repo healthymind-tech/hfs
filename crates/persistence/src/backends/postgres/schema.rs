@@ -77,7 +77,14 @@ pub const FORK_MIGRATIONS: &[&str] = &[
     FORK_IDP_CORE,
     FORK_SEARCH_INDEX_LIVENESS,
     FORK_AUDIT_EVENT_TABLE,
+    FORK_VALIDATION_SCANS,
 ];
+
+/// FHIR server manager: validation scans of an endpoint's stored resources
+/// and the failing resources they found (`helios-validation-scan`'s
+/// `PgScanStore`). Additive: two new tables, nothing else touched. The
+/// validation line owns `hm-0050`…`hm-0059`.
+pub const FORK_VALIDATION_SCANS: &str = "hm-0050-validation-scans";
 
 /// `search_index` rows follow their resource out of the database (row
 /// triggers on `resources`), and `hfs_search_index_liveness` records which
@@ -449,6 +456,7 @@ async fn run_fork_migrations(client: &mut deadpool_postgres::Client) -> StorageR
             FORK_IDP_CORE => fork_idp_core(client).await?,
             FORK_SEARCH_INDEX_LIVENESS => fork_search_index_liveness(client).await?,
             FORK_AUDIT_EVENT_TABLE => super::audit_table::fork_audit_event_table(client).await?,
+            FORK_VALIDATION_SCANS => fork_validation_scans(client).await?,
             other => return Err(pg_error(format!("Unknown fork migration: {other}"))),
         }
         client
@@ -5783,6 +5791,58 @@ async fn fork_endpoint_sync(client: &deadpool_postgres::Client) -> StorageResult
         )
         .await
         .map_err(|e| pg_error(format!("Fork migration {FORK_ENDPOINT_SYNC} failed: {e}")))
+}
+
+/// Fork migration `hm-0050-validation-scans`: `hfs_validation_scans` (one
+/// row per scan: state, request, limits, cursor and counters as JSONB, the
+/// `cluster_jobs` lease that may write it; at most one active scan per
+/// endpoint) and `hfs_validation_scan_failures` (the failing resources a
+/// scan kept, capped by the scan). Idempotent.
+async fn fork_validation_scans(client: &deadpool_postgres::Client) -> StorageResult<()> {
+    client
+        .batch_execute(
+            "CREATE TABLE IF NOT EXISTS hfs_validation_scans (
+                 id             TEXT PRIMARY KEY,
+                 endpoint_id    TEXT NOT NULL,
+                 endpoint_name  TEXT NOT NULL,
+                 tenant_id      TEXT NOT NULL,
+                 state          TEXT NOT NULL
+                                CHECK (state IN ('queued','running','paused','completed','failed','cancelled')),
+                 requested      TEXT CHECK (requested IN ('pause','cancel')),
+                 spec           JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 limits         JSONB NOT NULL,
+                 settings       JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 cursor         JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 counters       JSONB NOT NULL DEFAULT '{}'::jsonb,
+                 error          TEXT,
+                 cluster_job_id TEXT,
+                 fencing_token  BIGINT NOT NULL DEFAULT 0,
+                 created_by     TEXT,
+                 created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                 started_at     TIMESTAMPTZ,
+                 updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                 finished_at    TIMESTAMPTZ
+             );
+             CREATE INDEX IF NOT EXISTS idx_hfs_validation_scans_endpoint
+                 ON hfs_validation_scans (endpoint_id, created_at DESC);
+             CREATE UNIQUE INDEX IF NOT EXISTS uq_hfs_validation_scans_active
+                 ON hfs_validation_scans (endpoint_id)
+                 WHERE state IN ('queued','running','paused');
+
+             CREATE TABLE IF NOT EXISTS hfs_validation_scan_failures (
+                 scan_id       TEXT NOT NULL REFERENCES hfs_validation_scans (id) ON DELETE CASCADE,
+                 resource_type TEXT NOT NULL,
+                 resource_id   TEXT NOT NULL,
+                 version_id    TEXT,
+                 error_count   INTEGER NOT NULL DEFAULT 0,
+                 warning_count INTEGER NOT NULL DEFAULT 0,
+                 codes         TEXT[] NOT NULL DEFAULT '{}',
+                 issues        JSONB NOT NULL DEFAULT '[]'::jsonb,
+                 PRIMARY KEY (scan_id, resource_type, resource_id)
+             );",
+        )
+        .await
+        .map_err(|e| pg_error(format!("Fork migration {FORK_VALIDATION_SCANS} failed: {e}")))
 }
 
 /// v46 -> v47: `idx_resources_reindex_id`, the id-range `$reindex` walk's

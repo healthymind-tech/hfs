@@ -33,7 +33,7 @@ xml = ["helios-fhir/xml", "dep:helios-serde", "helios-serde?/xml", "helios-fhir-
 
 # Database backends (pass through to helios-persistence)
 sqlite = ["helios-persistence/sqlite"]
-postgres = ["helios-persistence/postgres", "helios-endpoints/postgres", "helios-sync/postgres"]
+postgres = ["helios-persistence/postgres", "helios-endpoints/postgres", "helios-sync/postgres", "helios-validation-scan/postgres"]
 mongodb = ["helios-persistence/mongodb"]
 elasticsearch = ["helios-persistence/elasticsearch"]
 s3 = ["helios-persistence/s3", "dep:aws-sdk-s3", "dep:aws-config"]
@@ -61,6 +61,7 @@ helios-admin-auth = { path = "../admin-auth", version = "0.2.9", features = ["co
 # FHIR server manager P6: the sync admin API (`/admin/sync/**`) is a thin
 # layer over helios-sync's service.
 helios-sync = { path = "../sync", version = "0.2.9", default-features = false }
+helios-validation-scan = { path = "../validation-scan", version = "0.2.9", default-features = false }
 helios-audit = { path = "../audit", version = "0.2.9", default-features = false }
 helios-subscriptions = { path = "../subscriptions", version = "0.2.9", optional = true, default-features = false }
 helios-fhir-validator = { path = "../fhir-validator", version = "0.2.9", default-features = false, features = ["fhirpath"] }

@@ -58,6 +58,7 @@ security:
 tags:
   - name: endpoints
   - name: packages
+  - name: validation-scans
   - name: secrets
 
 paths:
@@ -648,6 +649,220 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/Conflict"}
 
+  /admin/endpoints/{name}/validation-scans:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      tags: [validation-scans]
+      operationId: listValidationScans
+      summary: The endpoint's validation scans and the settings a new scan uses
+      description: |
+        Newest first (at most 50). `settings` is what the validator applies
+        to this endpoint in enforce mode (its own `validation` section or the
+        server's `HFS_VALIDATION_*`); `defaults` are the server's scan limits.
+      responses:
+        "200":
+          description: Scans.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint: {type: string}
+                  settings: {type: object}
+                  defaults: {$ref: "#/components/schemas/ScanLimits"}
+                  scans: {type: array, items: {$ref: "#/components/schemas/ValidationScan"}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+    post:
+      tags: [validation-scans]
+      operationId: startValidationScan
+      summary: Start a validation scan of the endpoint's stored resources
+      description: |
+        Validates every current (non-deleted) resource — or those of
+        `resourceTypes` — last updated before the scan started, exactly as an
+        enforce-mode write to this endpoint would. Runs in the background as
+        a `cluster_jobs` job (any instance). One active (queued, running or
+        paused) scan per endpoint: `409` otherwise.
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ScanSpec"}
+      responses:
+        "202":
+          description: Queued; `Location` is the scan.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ValidationScan"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    get:
+      tags: [validation-scans]
+      operationId: getValidationScan
+      summary: Status of one scan (state, progress, counters, verdict)
+      responses:
+        "200":
+          description: The scan.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ValidationScan"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}/$pause:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    post:
+      tags: [validation-scans]
+      operationId: pauseValidationScan
+      summary: Pause (queued at once, running at the next page boundary)
+      responses:
+        "200":
+          description: The scan (`requested` = `pause` while the worker finishes its page).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ValidationScan"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}/$resume:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    post:
+      tags: [validation-scans]
+      operationId: resumeValidationScan
+      summary: Resume a paused scan from its cursor
+      responses:
+        "200":
+          description: The scan, queued again.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ValidationScan"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}/$cancel:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    post:
+      tags: [validation-scans]
+      operationId: cancelValidationScan
+      summary: Cancel (queued or paused at once, running at the next page boundary); the counts so far stay
+      responses:
+        "200":
+          description: The scan.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ValidationScan"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}/summary:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    get:
+      tags: [validation-scans]
+      operationId: validationScanSummary
+      summary: Totals by resource type and by (severity, code, path), and the verdict
+      responses:
+        "200":
+          description: Summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verdict: {type: object}
+                  settings: {type: object}
+                  totals: {type: object}
+                  byType: {type: array, items: {type: object}}
+                  issues: {type: array, items: {type: object}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}/failures:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    get:
+      tags: [validation-scans]
+      operationId: validationScanFailures
+      summary: Failing resources (at least one error), ordered by type then id
+      parameters:
+        - {name: type, in: query, schema: {type: string}}
+        - {name: code, in: query, description: OperationOutcome issue type of an error, schema: {type: string}}
+        - {name: _offset, in: query, schema: {type: integer, minimum: 0}}
+        - {name: _count, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 50}}
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  offset: {type: integer}
+                  count: {type: integer}
+                  items: {type: array, items: {type: object}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
+  /admin/endpoints/{name}/validation-scans/{id}/export:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+      - $ref: "#/components/parameters/ScanId"
+    get:
+      tags: [validation-scans]
+      operationId: exportValidationScan
+      summary: Download the failing resources (CSV, one row per kept issue; or NDJSON)
+      parameters:
+        - {name: format, in: query, schema: {type: string, enum: [csv, ndjson], default: csv}}
+        - {name: type, in: query, schema: {type: string}}
+        - {name: code, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: The file (`Content-Disposition: attachment`).
+          content:
+            text/csv: {schema: {type: string}}
+            application/x-ndjson: {schema: {type: string}}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+
   /admin/secrets/$rewrap:
     post:
       tags: [secrets]
@@ -702,6 +917,12 @@ components:
       in: path
       required: true
       description: Endpoint name (`^[a-z][a-z0-9-]{0,62}$`, not ending in `-`).
+      schema: {type: string}
+    ScanId:
+      name: id
+      in: path
+      required: true
+      description: Validation scan id (UUID).
       schema: {type: string}
     IfMatch:
       name: If-Match
@@ -778,6 +999,11 @@ components:
       content:
         application/fhir+json:
           schema: {$ref: "#/components/schemas/OperationOutcome"}
+    Unavailable:
+      description: Validation scans are not enabled here (`HFS_MANAGER=off`), or storage / the job queue failed.
+      content:
+        application/fhir+json:
+          schema: {$ref: "#/components/schemas/OperationOutcome"}
     NotImplemented:
       description: The service behind this route is not installed in this server.
       content:
@@ -785,6 +1011,51 @@ components:
           schema: {$ref: "#/components/schemas/OperationOutcome"}
 
   schemas:
+    ScanLimits:
+      type: object
+      properties:
+        concurrency: {type: integer}
+        pageSize: {type: integer}
+        maxPerSecond: {type: integer, description: "0 = no limit"}
+        issuesPerResource: {type: integer}
+        maxFailures: {type: integer}
+    ScanSpec:
+      type: object
+      description: Every field optional; unset ones take the server defaults (`HFS_VALIDATION_SCAN_*`).
+      properties:
+        resourceTypes: {type: array, items: {type: string}, description: "Empty = every type the endpoint holds."}
+        concurrency: {type: integer, minimum: 1, maximum: 16}
+        pageSize: {type: integer, minimum: 10, maximum: 1000}
+        maxPerSecond: {type: integer, minimum: 0, maximum: 100000}
+        issuesPerResource: {type: integer, minimum: 1, maximum: 50}
+        maxFailures: {type: integer, minimum: 1, maximum: 100000}
+    ValidationScan:
+      type: object
+      properties:
+        id: {type: string}
+        endpointId: {type: string}
+        endpointName: {type: string}
+        tenantId: {type: string}
+        state: {type: string, enum: [queued, running, paused, completed, failed, cancelled]}
+        requested: {type: [string, "null"], enum: [pause, cancel, null]}
+        spec: {$ref: "#/components/schemas/ScanSpec"}
+        limits: {$ref: "#/components/schemas/ScanLimits"}
+        settings: {type: object}
+        cursor: {type: object}
+        counters: {type: object}
+        error: {type: [string, "null"]}
+        percent: {type: [integer, "null"]}
+        verdict:
+          type: object
+          properties:
+            final: {type: boolean}
+            safeToEnforce: {type: boolean}
+            invalid: {type: integer}
+            scanned: {type: integer}
+            text: {type: string}
+        links: {type: object}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: [string, "null"], format: date-time}
     OperationOutcome:
       type: object
       required: [resourceType, issue]

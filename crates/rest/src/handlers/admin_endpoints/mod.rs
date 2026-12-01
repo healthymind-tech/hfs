@@ -20,6 +20,7 @@
 //! | `GET /admin/endpoints/{name}/stats` | counts by type, last write, traffic |
 //! | `GET\|POST /admin/endpoints/{name}/packages`, `GET\|DELETE …/packages/{pkg}/{ver}` | package API in the endpoint's tenant |
 //! | `GET /admin/endpoints/{name}/audit` | AuditEvents of the endpoint's tenant (Bundle) |
+//! | `GET\|POST /admin/endpoints/{name}/validation-scans[/{id}[/summary\|failures\|export\|$pause\|$resume\|$cancel]]` | validation scans of the stored resources ([`validation_scans`]) |
 //! | `POST /admin/secrets/$rewrap` | re-seal every secret under the active key |
 //!
 //! Concurrency is optimistic: every endpoint response carries
@@ -48,6 +49,7 @@ pub mod packages;
 pub mod secrets;
 pub mod service;
 pub mod spec_input;
+pub mod validation_scans;
 
 use std::sync::Arc;
 

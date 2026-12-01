@@ -3343,6 +3343,11 @@ async fn start_sqlite(
         },
     )
     .await?;
+    manager::validation_scan::install_validation_scan(
+        manager.as_ref(),
+        backend.cluster_job_store(),
+        None,
+    );
     let app = create_app_with_auth_bulk_settings_and_ops(
         backend,
         config.clone(),
@@ -4616,6 +4621,13 @@ async fn start_postgres(
         },
     )
     .await?;
+    manager::validation_scan::install_validation_scan(
+        manager.as_ref(),
+        backend.cluster_job_store(),
+        Some(Arc::new(helios_validation_scan::pg::PgScanStore::new(
+            backend.shared_pool(),
+        ))),
+    );
     let app = create_app_with_auth_bulk_settings_and_ops(
         backend.clone(),
         config.clone(),

@@ -20,6 +20,7 @@ pub mod endpoints;
 pub mod sync;
 #[cfg(feature = "ui")]
 pub mod ui;
+pub mod validation_scan;
 
 use std::sync::Arc;
 

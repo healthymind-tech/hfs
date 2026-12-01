@@ -24,7 +24,9 @@ use helios_persistence::core::{ResourceStorage, SearchProvider};
 
 use crate::handlers::admin_endpoints::audit::AdminEvent;
 use crate::handlers::admin_endpoints::authz::AdminRequest;
-use crate::handlers::admin_endpoints::{AdminEndpointsState, endpoints as h, packages as p};
+use crate::handlers::admin_endpoints::{
+    AdminEndpointsState, endpoints as h, packages as p, validation_scans as vs,
+};
 use crate::packages::PackageManager;
 use crate::state::AppState;
 
@@ -56,6 +58,33 @@ pub const ROUTES: &[(&str, &str)] = &[
         "DELETE",
         "/admin/endpoints/{name}/packages/{package}/{version}",
     ),
+    ("GET", "/admin/endpoints/{name}/validation-scans"),
+    ("POST", "/admin/endpoints/{name}/validation-scans"),
+    ("GET", "/admin/endpoints/{name}/validation-scans/{id}"),
+    (
+        "POST",
+        "/admin/endpoints/{name}/validation-scans/{id}/$pause",
+    ),
+    (
+        "POST",
+        "/admin/endpoints/{name}/validation-scans/{id}/$resume",
+    ),
+    (
+        "POST",
+        "/admin/endpoints/{name}/validation-scans/{id}/$cancel",
+    ),
+    (
+        "GET",
+        "/admin/endpoints/{name}/validation-scans/{id}/summary",
+    ),
+    (
+        "GET",
+        "/admin/endpoints/{name}/validation-scans/{id}/failures",
+    ),
+    (
+        "GET",
+        "/admin/endpoints/{name}/validation-scans/{id}/export",
+    ),
     ("POST", "/admin/secrets/$rewrap"),
 ];
 
@@ -72,11 +101,23 @@ pub fn app_routes<S>(
     package_upload_limit: usize,
 ) -> Router
 where
-    S: ResourceStorage + SearchProvider + Send + Sync + 'static,
+    S: ResourceStorage
+        + SearchProvider
+        + helios_persistence::core::ExportDataProvider
+        + Send
+        + Sync
+        + 'static,
 {
     let Some(runtime) = state.endpoint_runtime() else {
         return Router::new();
     };
+    // Validation scans: the process-global scan service (installed by the
+    // server with the manager) gets this app's storage and validator.
+    crate::validation_scan::install(
+        state.storage_arc(),
+        state.validation_shared(),
+        state.config().default_fhir_version,
+    );
     let admin =
         AdminEndpointsState::builder(Arc::clone(&runtime.store), Arc::clone(&runtime.registry))
             .env_defaults(None)
@@ -149,6 +190,38 @@ pub fn routes(state: AdminEndpointsState) -> Router {
         .route(
             "/admin/endpoints/{name}/packages/{package}/{version}",
             get(p::detail_handler).delete(p::uninstall_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans",
+            get(vs::list_handler).post(vs::start_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}",
+            get(vs::get_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}/$pause",
+            post(vs::pause_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}/$resume",
+            post(vs::resume_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}/$cancel",
+            post(vs::cancel_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}/summary",
+            get(vs::summary_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}/failures",
+            get(vs::failures_handler),
+        )
+        .route(
+            "/admin/endpoints/{name}/validation-scans/{id}/export",
+            get(vs::export_handler),
         )
         .route("/admin/secrets/$rewrap", post(h::rewrap_handler))
         // `route_layer`: only matched routes are authorized, so an unknown
