@@ -1000,3 +1000,271 @@ async fn pages_speak_traditional_chinese_with_an_english_brand() {
     assert!(!html.contains("療心"), "no Chinese brand");
     assert!(b.jar.get("hfs_lang").is_some_and(|v| v == "zh-Hant"));
 }
+
+// ------------------------------------------------- P0: required actions, routing
+
+fn session_cookie(b: &Browser) -> Option<String> {
+    b.jar
+        .iter()
+        .find(|(k, _)| k.contains("hmidp-clinic"))
+        .map(|(_, v)| v.clone())
+}
+
+async fn must_change_user(e: &Env, id: &str, name: &str, pw: &str) {
+    let admin = IdpAdmin::new(e.rt.clone());
+    let u: RealmUser = serde_json::from_value(json!({
+        "id": id, "username": name, "kind": "patient", "displayName": name,
+        "email": null, "emailVerified": false,
+        "links": [{"endpoint": "lab", "reference": "Patient/p3", "isFhirUser": true}],
+        "externalSubject": null, "disabled": false
+    }))
+    .unwrap();
+    admin
+        .create_user(&e.realm_id, u, Some(pw), true)
+        .await
+        .unwrap();
+}
+
+async fn post_password(
+    e: &Env,
+    b: &mut Browser,
+    html: &str,
+    current: &str,
+    new: &str,
+    confirm: &str,
+) -> TestResponse {
+    let ix = field(html, "ix");
+    let csrf = field(html, "csrf");
+    let user = field(html, "username");
+    b.post(
+        &e.server,
+        "/idp/clinic/password",
+        &[
+            ("ix", &ix),
+            ("csrf", &csrf),
+            ("username", &user),
+            ("current", current),
+            ("new_password", new),
+            ("confirm", confirm),
+        ],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn must_change_password_is_enforced_before_any_session() {
+    let e = env().await;
+    must_change_user(&e, "u-dana", "dana", "dana-temporary-1").await;
+    let mut b = Browser::default();
+    let login_path = start(&e, &mut b, PATIENT_SCOPE, &[]).await;
+    let r = login(&e, &mut b, &login_path, "dana", "dana-temporary-1").await;
+    assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
+    let html = r.text();
+    assert!(html.contains("Change your password"), "{html}");
+    assert!(html.contains("action=\"/idp/clinic/password\""));
+    assert!(
+        session_cookie(&b).is_none(),
+        "no SSO session before the change"
+    );
+    assert!(
+        !e.events
+            .take()
+            .iter()
+            .any(|x| matches!(x, IdpEvent::LoginSucceeded { .. }))
+    );
+    // A second authorize in the same browser still needs a sign-in.
+    let again = b.get(&e.server, &login_path).await;
+    assert!(again.text().contains("name=\"password\""));
+
+    // Wrong current password, mismatch, unchanged, too short: refused.
+    let r = post_password(
+        &e,
+        &mut b,
+        &html,
+        "wrong-password-xx",
+        "a-new-password-1",
+        "a-new-password-1",
+    )
+    .await;
+    assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED);
+    let html = r.text();
+    let r = post_password(
+        &e,
+        &mut b,
+        &html,
+        "dana-temporary-1",
+        "a-new-password-1",
+        "a-new-password-2",
+    )
+    .await;
+    assert_eq!(r.status_code(), StatusCode::BAD_REQUEST);
+    assert!(r.text().contains("do not match"));
+    let html = r.text();
+    let r = post_password(
+        &e,
+        &mut b,
+        &html,
+        "dana-temporary-1",
+        "dana-temporary-1",
+        "dana-temporary-1",
+    )
+    .await;
+    assert_eq!(r.status_code(), StatusCode::BAD_REQUEST);
+    let html = r.text();
+    let r = post_password(&e, &mut b, &html, "dana-temporary-1", "short", "short").await;
+    assert_eq!(r.status_code(), StatusCode::BAD_REQUEST);
+    assert!(r.text().contains("At least 12 characters"));
+    assert!(session_cookie(&b).is_none());
+    let html = r.text();
+    // A forged CSRF token is refused.
+    let mut forged = html.clone();
+    let tok = field(&html, "csrf");
+    forged = forged.replace(&tok, "forged");
+    let r = post_password(
+        &e,
+        &mut b,
+        &forged,
+        "dana-temporary-1",
+        "a-new-password-1",
+        "a-new-password-1",
+    )
+    .await;
+    assert_eq!(r.status_code(), StatusCode::FORBIDDEN);
+
+    // The real change: session starts, the flow continues to consent.
+    let r = post_password(
+        &e,
+        &mut b,
+        &html,
+        "dana-temporary-1",
+        "a-new-password-1",
+        "a-new-password-1",
+    )
+    .await;
+    assert_eq!(r.status_code(), StatusCode::SEE_OTHER, "{}", r.text());
+    assert!(
+        location(&r).starts_with("/idp/clinic/consent?ix="),
+        "{}",
+        location(&r)
+    );
+    assert!(session_cookie(&b).is_some());
+    let (_, must) =
+        e.rt.store()
+            .get_password_hash(&e.realm_id, "u-dana")
+            .await
+            .unwrap()
+            .unwrap();
+    assert!(!must, "the flag is cleared");
+    let r = allow(&e, &mut b, &location(&r), false).await;
+    let q = query_of(&location(&r));
+    let t = token(&e, &q["code"]).await;
+    assert_eq!(claims(t["access_token"].as_str().unwrap())["sub"], "u-dana");
+
+    // Later sign-ins use the new password and see no change form.
+    let mut b2 = Browser::default();
+    let lp = start(&e, &mut b2, PATIENT_SCOPE, &[]).await;
+    let r = login(&e, &mut b2, &lp, "dana", "dana-temporary-1").await;
+    assert_eq!(r.status_code(), StatusCode::UNAUTHORIZED);
+    let r = login(&e, &mut b2, &lp, "dana", "a-new-password-1").await;
+    assert_eq!(r.status_code(), StatusCode::SEE_OTHER, "{}", r.text());
+}
+
+#[tokio::test]
+async fn must_change_password_from_the_account_page() {
+    let e = env().await;
+    must_change_user(&e, "u-erin", "erin", "erin-temporary-1").await;
+    let mut b = Browser::default();
+    let page = b.get(&e.server, "/idp/clinic/account/apps").await;
+    let html = page.text();
+    let r = b
+        .post(
+            &e.server,
+            "/idp/clinic/account/login",
+            &[
+                ("ix", &field(&html, "ix")),
+                ("csrf", &field(&html, "csrf")),
+                ("username", "erin"),
+                ("password", "erin-temporary-1"),
+            ],
+        )
+        .await;
+    assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
+    let html = r.text();
+    assert!(html.contains("Change your password"));
+    assert!(session_cookie(&b).is_none());
+    let r = post_password(
+        &e,
+        &mut b,
+        &html,
+        "erin-temporary-1",
+        "erin-new-password",
+        "erin-new-password",
+    )
+    .await;
+    assert_eq!(r.status_code(), StatusCode::SEE_OTHER, "{}", r.text());
+    assert_eq!(location(&r), "/idp/clinic/account/apps");
+    assert!(session_cookie(&b).is_some());
+}
+
+#[tokio::test]
+async fn advertised_endpoints_exist_and_unknown_paths_are_oauth_404s() {
+    let e = env().await;
+    let meta: Value = e
+        .server
+        .get("/idp/clinic/.well-known/openid-configuration")
+        .await
+        .json();
+    let mut checked = 0;
+    for (k, v) in meta.as_object().unwrap() {
+        let Some(url) = v.as_str() else { continue };
+        if !k.ends_with("_endpoint") && k != "jwks_uri" {
+            continue;
+        }
+        let path = local(url);
+        let r = e.server.get(&path).await;
+        assert_ne!(r.status_code(), StatusCode::NOT_FOUND, "{k} = {url}");
+        checked += 1;
+    }
+    assert!(checked >= 7, "{meta}");
+    // Every key that names an endpoint is one we serve.
+    for k in [
+        "registration_endpoint",
+        "pushed_authorization_request_endpoint",
+        "device_authorization_endpoint",
+    ] {
+        assert!(meta.get(k).is_none(), "{k}");
+    }
+    for (method, path) in [
+        ("POST", "/idp/clinic/register"),
+        ("POST", "/idp/clinic/par"),
+        ("POST", "/idp/clinic/device_authorization"),
+        ("GET", "/idp/clinic/nope/deeper"),
+        ("GET", "/idp/clinic"),
+        ("GET", "/idp/clinic/"),
+        ("GET", "/idp/unknown-realm/whatever"),
+        ("GET", "/idp"),
+    ] {
+        let r = match method {
+            "POST" => {
+                e.server
+                    .post(path)
+                    .text("client_id=app")
+                    .content_type("application/x-www-form-urlencoded")
+                    .await
+            }
+            _ => e.server.get(path).await,
+        };
+        assert_eq!(r.status_code(), StatusCode::NOT_FOUND, "{method} {path}");
+        let j: Value = r.json();
+        assert_eq!(j["error"], "not_found", "{method} {path}: {j}");
+    }
+    // Real routes still win over the catch-all.
+    assert_eq!(
+        e.server.get("/idp/assets/idp.css").await.status_code(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        e.server.get("/idp/clinic/jwks").await.status_code(),
+        StatusCode::OK
+    );
+}

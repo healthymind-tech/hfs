@@ -248,6 +248,18 @@ pub struct ScopePolicy {
     pub allowed: Vec<String>,
     /// Grant v1 tokens (`patient/*.read`) by mapping to v2 coverage.
     pub accept_v1: bool,
+    /// Scopes granted when a request omits `scope` (Keycloak "default client
+    /// scopes"), at `/authorize` and for `client_credentials`. Each must be
+    /// covered by [`ScopePolicy::allowed`]. Empty: `scope` stays required.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub defaults: Vec<String>,
+}
+
+impl ScopePolicy {
+    /// The scope to use when a request has none: the defaults, if any.
+    pub fn default_scope(&self) -> Option<String> {
+        (!self.defaults.is_empty()).then(|| self.defaults.join(" "))
+    }
 }
 
 /// Result of [`grant`].
@@ -376,6 +388,7 @@ mod tests {
                 "openid fhirUser launch/patient offline_access patient/*.rs user/Observation.cruds?category=laboratory",
             ),
             accept_v1: true,
+            defaults: vec![],
         };
         let g = grant(
             &v(
@@ -400,6 +413,7 @@ mod tests {
         let policy = ScopePolicy {
             allowed: v("patient/*.cruds"),
             accept_v1: false,
+            defaults: vec![],
         };
         assert!(grant(&v("patient/*.read"), &policy).granted.is_empty());
     }

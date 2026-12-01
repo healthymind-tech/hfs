@@ -33,7 +33,7 @@ mod userinfo;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{any, get, post};
 use helios_endpoints::OutboundPolicy;
 use helios_idp::interaction::AuthorizationCompleter;
 use helios_idp::runtime::{IdpRuntime, RealmRuntime};
@@ -135,6 +135,17 @@ impl IdpServer {
             // Browser apps call these cross-origin (no cookies involved).
             .layer(axum::middleware::from_fn(http::cors))
             .layer(axum::extract::DefaultBodyLimit::max(64 * 1024));
+        // Anything else under /idp is an unknown endpoint of this server: an
+        // OAuth-style JSON 404, never a fall-through to the FHIR router
+        // (which would read `idp` as a resource type and answer 401/404 with
+        // an OperationOutcome). The hosted pages' routes are more specific
+        // and win when merged.
+        let unknown = Router::new()
+            .route("/idp", any(http::unknown_endpoint))
+            .route("/idp/", any(http::unknown_endpoint))
+            .route("/idp/{realm}", any(http::unknown_endpoint))
+            .route("/idp/{realm}/", any(http::unknown_endpoint))
+            .route("/idp/{realm}/{*rest}", any(http::unknown_endpoint));
         Router::new()
             .route(
                 "/idp/{realm}/authorize",
@@ -142,6 +153,7 @@ impl IdpServer {
             )
             .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
             .merge(api)
+            .merge(unknown)
             .layer(axum::middleware::from_fn(http::security_headers))
             .with_state(self.clone())
     }

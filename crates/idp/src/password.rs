@@ -62,6 +62,27 @@ pub fn generate_client_secret() -> String {
     crate::util::random_b64(32)
 }
 
+/// The realm's password rules (minimum length, at least 8; at most
+/// [`MAX_LENGTH`] bytes; not the username; not one repeated character).
+/// `Err` is a short English reason.
+pub fn check_policy(min_length: u32, username: &str, pw: &str) -> Result<(), String> {
+    let min = min_length.max(8) as usize;
+    if pw.chars().count() < min {
+        return Err(format!("at least {min} characters"));
+    }
+    if pw.len() > MAX_LENGTH {
+        return Err("too long".into());
+    }
+    if pw.eq_ignore_ascii_case(username) {
+        return Err("must differ from the username".into());
+    }
+    let first = pw.chars().next().unwrap_or_default();
+    if pw.chars().all(|c| c == first) {
+        return Err("must not repeat one character".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +99,16 @@ mod tests {
         let s = generate_client_secret();
         assert_eq!(s.len(), 43);
         assert_ne!(s, generate_client_secret());
+    }
+
+    #[test]
+    fn policy() {
+        assert!(check_policy(12, "alice", "short").is_err());
+        assert!(check_policy(12, "alicealicealice", "alicealicealice").is_err());
+        assert!(check_policy(12, "alice", &"a".repeat(20)).is_err());
+        assert!(check_policy(12, "alice", &"ab".repeat(200)).is_err());
+        assert!(check_policy(4, "alice", "abcdefg").is_err(), "minimum is 8");
+        check_policy(12, "alice", "correct horse battery").unwrap();
     }
 
     #[test]

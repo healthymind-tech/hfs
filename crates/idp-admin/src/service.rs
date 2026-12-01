@@ -771,6 +771,7 @@ impl IdpConsole {
                 scopes: ScopePolicy {
                     allowed: scopes.iter().map(|s| s.to_string()).collect(),
                     accept_v1: false,
+                    defaults: vec![],
                 },
                 trusted: false,
                 require_dpop: false,
@@ -778,6 +779,11 @@ impl IdpConsole {
                 backchannel_logout_uri: None,
                 access_token_ttl_secs: None,
                 disabled: false,
+                pkce: Default::default(),
+                redirect_uri_patterns: vec![],
+                post_logout_redirect_uri_patterns: vec![],
+                resources: vec![],
+                included_audiences: vec![],
             };
             let _: CreatedClient = self.admin.create_client(&rec.id, spec).await?;
             clients.push(public_id.clone());
@@ -801,6 +807,7 @@ impl IdpConsole {
                 scopes: ScopePolicy {
                     allowed: vec!["system/*.rs".into()],
                     accept_v1: false,
+                    defaults: vec![],
                 },
                 trusted: false,
                 require_dpop: false,
@@ -808,6 +815,11 @@ impl IdpConsole {
                 backchannel_logout_uri: None,
                 access_token_ttl_secs: None,
                 disabled: false,
+                pkce: Default::default(),
+                redirect_uri_patterns: vec![],
+                post_logout_redirect_uri_patterns: vec![],
+                resources: vec![],
+                included_audiences: vec![],
             };
             if let Err(e) = self.admin.create_client(&rec.id, spec).await {
                 for c in &clients {
@@ -855,6 +867,8 @@ impl IdpConsole {
                 links,
                 external_subject: None,
                 disabled: false,
+                given_name: None,
+                family_name: None,
             };
             match self
                 .admin

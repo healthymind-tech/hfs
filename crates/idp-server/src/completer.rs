@@ -171,6 +171,9 @@ impl AuthorizationCompleter for IdpServer {
             scopes.retain(|s| s != "fhirUser");
         }
 
+        // The requested audience plus the client's included audiences
+        // (Keycloak audience mapper; none unless an admin configured them).
+        let audience = rt.with_included_audiences(&client, vec![p.audience.clone()]);
         let gid = format!("g_{}", random_b64(16));
         let lt = &rt.spec.lifetimes;
         store
@@ -180,7 +183,7 @@ impl AuthorizationCompleter for IdpServer {
                 client_id: client.client_id.clone(),
                 subject: user.id.clone(),
                 scopes: scopes.clone(),
-                audience: vec![p.audience.clone()],
+                audience: audience.clone(),
                 context: ctx.clone(),
                 fhir_user: fhir_user.clone(),
                 sso_session_id: d.session_id_hash.clone(),
@@ -204,7 +207,7 @@ impl AuthorizationCompleter for IdpServer {
                 code_challenge: p.code_challenge.clone(),
                 subject: user.id.clone(),
                 scopes,
-                audience: vec![p.audience.clone()],
+                audience: audience.clone(),
                 endpoint: Some(p.endpoint.clone()),
                 nonce: p.nonce.clone(),
                 auth_time: d.auth_time,

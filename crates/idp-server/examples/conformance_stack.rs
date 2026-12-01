@@ -58,6 +58,7 @@ fn policy(s: &str) -> ScopePolicy {
     ScopePolicy {
         allowed: s.split(' ').map(str::to_string).collect(),
         accept_v1: true,
+        defaults: vec![],
     }
 }
 
@@ -117,6 +118,11 @@ async fn main() {
         backchannel_logout_uri: None,
         access_token_ttl_secs: None,
         disabled: false,
+        pkce: Default::default(),
+        redirect_uri_patterns: vec![],
+        post_logout_redirect_uri_patterns: vec![],
+        resources: vec![],
+        included_audiences: vec![],
     };
     let code_refresh = vec![GrantType::AuthorizationCode, GrantType::RefreshToken];
     admin
@@ -221,6 +227,8 @@ async fn main() {
                     }],
                     external_subject: None,
                     disabled: false,
+                    given_name: None,
+                    family_name: None,
                 },
                 Some("correct horse battery staple"),
                 false,

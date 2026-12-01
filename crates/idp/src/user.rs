@@ -47,9 +47,36 @@ pub struct RealmUser {
     /// Subject at an upstream IdP or the console (`console:{id}`).
     pub external_subject: Option<String>,
     pub disabled: bool,
+    /// OIDC `given_name`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given_name: Option<String>,
+    /// OIDC `family_name`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family_name: Option<String>,
+}
+
+fn non_blank(s: &Option<String>) -> Option<&str> {
+    s.as_deref().map(str::trim).filter(|s| !s.is_empty())
 }
 
 impl RealmUser {
+    /// OIDC `name`: the display name, else "given family", else the
+    /// username.
+    pub fn full_name(&self) -> String {
+        if let Some(d) = non_blank(&self.display_name) {
+            return d.to_string();
+        }
+        let parts: Vec<&str> = [non_blank(&self.given_name), non_blank(&self.family_name)]
+            .into_iter()
+            .flatten()
+            .collect();
+        if parts.is_empty() {
+            self.username.clone()
+        } else {
+            parts.join(" ")
+        }
+    }
+
     /// The `fhirUser` claim for a token whose `aud` is `endpoint`, as an
     /// absolute URL (SMART: "the URL of a FHIR resource").
     pub fn fhir_user(&self, endpoint: &str, endpoint_base_url: &str) -> Option<String> {
@@ -109,6 +136,8 @@ mod tests {
             ],
             external_subject: None,
             disabled: false,
+            given_name: None,
+            family_name: None,
         };
         assert_eq!(
             u.fhir_user("clinic", "https://h/fhir/clinic/").as_deref(),
@@ -116,5 +145,17 @@ mod tests {
         );
         assert_eq!(u.selectable_patients("clinic"), vec!["child1", "p1"]);
         assert!(u.fhir_user("nope", "https://h").is_none());
+        assert_eq!(u.full_name(), "alice");
+        let mut u2 = u.clone();
+        u2.given_name = Some("Alice".into());
+        u2.family_name = Some("Example".into());
+        assert_eq!(u2.full_name(), "Alice Example");
+        u2.display_name = Some("Dr. A".into());
+        assert_eq!(u2.full_name(), "Dr. A");
+        // Names are optional in JSON and not written when absent.
+        let j = serde_json::to_value(&u).unwrap();
+        assert!(j.get("givenName").is_none());
+        let back: RealmUser = serde_json::from_value(j).unwrap();
+        assert_eq!(back, u);
     }
 }

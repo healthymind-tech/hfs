@@ -199,6 +199,10 @@ struct Profile {
     email: Option<String>,
     #[serde(default)]
     email_verified: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    given_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    family_name: Option<String>,
 }
 
 impl PgStore {
@@ -245,6 +249,8 @@ impl PgStore {
                     links: from_json::<Vec<FhirLink>>(r.get("links"))?,
                     external_subject: r.get("external_subject"),
                     disabled: r.get("disabled"),
+                    given_name: p.given_name,
+                    family_name: p.family_name,
                 })
             })
             .collect()
@@ -583,6 +589,8 @@ impl IdpStore for PgStore {
             display_name: user.display_name.clone(),
             email: user.email.clone(),
             email_verified: user.email_verified,
+            given_name: user.given_name.clone(),
+            family_name: user.family_name.clone(),
         })?;
         let n = tx
             .execute(

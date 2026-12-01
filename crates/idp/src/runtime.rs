@@ -64,6 +64,24 @@ fn norm(u: &str) -> &str {
     u.trim_end_matches('/')
 }
 
+/// What an `aud` / `resource` request parameter designates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Audience {
+    /// A bound FHIR endpoint: (endpoint name, base URL = the token `aud`).
+    Endpoint(String, String),
+    /// A registered resource (the token `aud` is its identifier).
+    Resource(crate::realm::ResourceServer),
+}
+
+/// The pseudo endpoint name recorded on interactions, codes, grants and
+/// consents of a registered resource (`resource:{identifier}`). It never
+/// names a FHIR endpoint (endpoint names have no `:`), so nothing FHIR
+/// specific (patient picker, `fhirUser`, launch handles) applies to it, and
+/// consent is remembered per resource.
+pub fn resource_endpoint(identifier: &str) -> String {
+    format!("resource:{}", identifier.trim_end_matches('/'))
+}
+
 /// One realm, ready to serve.
 pub struct RealmRuntime {
     pub id: String,
@@ -132,6 +150,34 @@ impl RealmRuntime {
     /// ignored; everything else exact).
     pub fn endpoint_for_aud(&self, aud: &str) -> Option<&(String, String)> {
         self.endpoints.iter().find(|(_, b)| b == norm(aud))
+    }
+
+    /// Resolves an `aud` / `resource` value: a bound FHIR endpoint first,
+    /// then a registered resource.
+    pub fn audience_for(&self, aud: &str) -> Option<Audience> {
+        if let Some((n, b)) = self.endpoint_for_aud(aud) {
+            return Some(Audience::Endpoint(n.clone(), b.clone()));
+        }
+        self.spec.resource(aud).cloned().map(Audience::Resource)
+    }
+
+    /// `primary` plus the client's included audiences that are still
+    /// registered (Keycloak audience mapper), without duplicates.
+    pub fn with_included_audiences(
+        &self,
+        client: &crate::client::ClientSpec,
+        mut primary: Vec<String>,
+    ) -> Vec<String> {
+        for a in &client.included_audiences {
+            if let Some(r) = self.spec.resource(a)
+                && !primary
+                    .iter()
+                    .any(|p| crate::realm::same_audience(p, &r.identifier))
+            {
+                primary.push(r.identifier.clone());
+            }
+        }
+        primary
     }
 
     pub fn endpoint_base(&self, name: &str) -> Option<&str> {

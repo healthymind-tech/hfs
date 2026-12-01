@@ -120,6 +120,7 @@ impl IdpAdmin {
     /// Creates a realm and one active signing key per configured algorithm.
     pub async fn create_realm(&self, spec: RealmSpec) -> Result<RealmRecord, IdpError> {
         spec.validate()?;
+        self.check_resources_fit(&spec)?;
         if self.rt.key_ring().is_none() {
             return Err(IdpError::Conflict(
                 "configure HFS_SECRET_KEYS before creating an authorization server (signing keys are sealed with it)"
@@ -148,12 +149,24 @@ impl IdpAdmin {
         expected_revision: i64,
     ) -> Result<RealmRecord, IdpError> {
         spec.validate()?;
+        self.check_resources_fit(&spec)?;
         let cur = self.realm(realm_id).await?;
         if cur.spec.name != spec.name {
             return Err(IdpError::invalid(
                 "name",
                 "a realm cannot be renamed (its issuer URL would change)",
             ));
+        }
+        for c in self.store().list_clients(realm_id).await? {
+            if let Some(r) = c.spec.resources.iter().find(|r| spec.resource(r).is_none()) {
+                return Err(IdpError::invalid(
+                    "resources",
+                    format!(
+                        "resource {r:?} is still used by client {:?}; remove it there first",
+                        c.spec.client_id
+                    ),
+                ));
+            }
         }
         let rec = self
             .store()
@@ -418,7 +431,8 @@ impl IdpAdmin {
             let ok = match g {
                 GrantType::AuthorizationCode => f.launch_ehr || f.launch_standalone,
                 GrantType::RefreshToken => f.offline_access || f.online_access,
-                GrantType::ClientCredentials => f.backend_services,
+                // FHIR system scopes (Backend Services) or a registered API.
+                GrantType::ClientCredentials => f.backend_services || !spec.resources.is_empty(),
                 _ => false,
             };
             if !ok {
@@ -442,6 +456,37 @@ impl IdpAdmin {
         }
         if c.require_dpop || c.require_par {
             return Err(IdpError::invalid("requireDpop", "DPoP and PAR are phase 2"));
+        }
+        if let Some(r) = c.resources.iter().find(|r| spec.resource(r).is_none()) {
+            return Err(IdpError::invalid(
+                "resources",
+                format!("{r:?} is not a resource registered in this realm"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// A registered resource must not take the `aud` of a bound FHIR
+    /// endpoint or of the realm itself (the issuer: identity-only tokens).
+    fn check_resources_fit(&self, spec: &RealmSpec) -> Result<(), IdpError> {
+        let issuer = spec.issuer(self.rt.public_base());
+        for (i, r) in spec.resources.iter().enumerate() {
+            let clash = crate::realm::same_audience(&r.identifier, &issuer)
+                || spec.endpoints.iter().any(|e| {
+                    self.rt
+                        .endpoint_urls()
+                        .base_url(e)
+                        .is_some_and(|b| crate::realm::same_audience(&b, &r.identifier))
+                });
+            if clash {
+                return Err(IdpError::invalid(
+                    &format!("resources[{i}].identifier"),
+                    format!(
+                        "{:?} is the audience of the realm or of a bound FHIR endpoint",
+                        r.identifier
+                    ),
+                ));
+            }
         }
         Ok(())
     }
@@ -607,30 +652,8 @@ impl IdpAdmin {
     }
 
     fn check_password(realm: &RealmSpec, user: &RealmUser, pw: &str) -> Result<(), IdpError> {
-        let min = realm.security.password_min_length.max(8) as usize;
-        if pw.chars().count() < min {
-            return Err(IdpError::invalid(
-                "password",
-                format!("at least {min} characters"),
-            ));
-        }
-        if pw.len() > password::MAX_LENGTH {
-            return Err(IdpError::invalid("password", "too long"));
-        }
-        if pw.eq_ignore_ascii_case(&user.username) {
-            return Err(IdpError::invalid(
-                "password",
-                "must differ from the username",
-            ));
-        }
-        let first = pw.chars().next().unwrap_or_default();
-        if pw.chars().all(|c| c == first) {
-            return Err(IdpError::invalid(
-                "password",
-                "must not repeat one character",
-            ));
-        }
-        Ok(())
+        password::check_policy(realm.security.password_min_length, &user.username, pw)
+            .map_err(|e| IdpError::invalid("password", e))
     }
 
     fn check_user(user: &RealmUser) -> Result<(), IdpError> {
