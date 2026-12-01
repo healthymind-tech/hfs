@@ -95,3 +95,28 @@ Pinned by `crates/rest/tests/bulk_submit_validation_enforce.rs` (it asserts the
 current behaviour and is expected to be flipped by the fix, tracked separately on
 hm/bulk-submit-validate). Until then: run a validation scan after every bulk
 import into an endpoint that is, or will be, in `enforce`.
+
+## Performance (measured 2026-12-02)
+
+Throw-away stack on the shared test server (release build, PostgreSQL 16, one
+hfs instance, `HFS_VALIDATION_TERMINOLOGY=embedded`; the host carried other
+people's builds, load average 25–30, so absolute numbers are noisy). Endpoint
+`lab`: 50,000 resources (20,000 Patient, 30,000 vital-signs Observation), 5,800
+seeded invalid — every scan counted exactly 5,800. Writer: 8 clients PUTting
+valid Patients into the default endpoint (enforce), 45 s per phase
+(`hfs-eval/eval/scripts/vscan/bench.py`).
+
+| Phase | Scan rate | Writes/s | Write p50 / p95 / p99 (ms) |
+|---|---|---|---|
+| no scan | — | 72 | 100 / 202 / 331 |
+| scan at the defaults (concurrency 2, 200/s) | 200/s | 82 | 84 / 197 / 306 |
+| scan unthrottled, concurrency 4 | 1,003/s | 59 | 97 / 384 / 453 |
+
+Full scans without writers: 50,000 resources in 250 s at the defaults
+(200/s), 42 s unthrottled with concurrency 4 (1,196/s).
+
+At the default throttle the scan's effect on write latency is within the
+noise of this host. Unthrottled it costs writes about a fifth of their
+throughput and doubles p95, because scan and write validation share the
+validation thread pool — keep `maxPerSecond` on for a live endpoint and
+lift it only in a quiet window. At 200/s, 1 M resources take about 1.4 h.
