@@ -8,6 +8,9 @@
 //! factor) ask for the current password again. Profile editing is off
 //! unless the realm turns it on (`account.editProfile`).
 
+// Handlers short-circuit with a finished `Response` as the error value.
+#![allow(clippy::result_large_err)]
+
 use std::sync::Arc;
 
 use askama::Template;

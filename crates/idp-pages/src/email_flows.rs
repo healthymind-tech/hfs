@@ -14,6 +14,9 @@
 //!   reveals accounts.
 //! * Sending fails closed: no mailer or SMTP → the links are not offered.
 
+// Handlers short-circuit with a finished `Response` as the error value.
+#![allow(clippy::result_large_err)]
+
 use std::sync::Arc;
 
 use askama::Template;

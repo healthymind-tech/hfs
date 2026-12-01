@@ -18,6 +18,9 @@
 //! count towards the account lockout like failed passwords. TOTP codes are
 //! single-use (the accepted time step is stored and must increase).
 
+// Handlers short-circuit with a finished `Response` as the error value.
+#![allow(clippy::result_large_err)]
+
 use std::sync::Arc;
 
 use askama::Template;

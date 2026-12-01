@@ -14,6 +14,9 @@
 //! options from `data-webauthn-options`, calls `navigator.credentials` and
 //! posts the result in the page's form.
 
+// Handlers short-circuit with a finished `Response` as the error value.
+#![allow(clippy::result_large_err)]
+
 use askama::Template;
 use axum::Router;
 use axum::extract::{Form, Path, Query, State};
