@@ -197,9 +197,41 @@ pub struct SecurityPolicy {
     pub lockout_threshold: u32,
     pub lockout_secs: u32,
     pub password_min_length: u32,
-    /// TOTP (phase 2) / WebAuthn (phase 3) required for these roles.
+    /// Whether second factors are used at all ([`MfaPolicy`]). Nothing is
+    /// asked unless a method ([`SecurityPolicy::otp`],
+    /// [`SecurityPolicy::webauthn`]) is also enabled.
     pub mfa: MfaPolicy,
+    /// TOTP authenticator apps (RFC 6238). Off by default.
+    #[serde(skip_serializing_if = "OtpSettings::is_default")]
+    pub otp: OtpSettings,
+    /// WebAuthn security keys and passkeys. Off by default.
+    #[serde(skip_serializing_if = "WebAuthnSettings::is_default")]
+    pub webauthn: WebAuthnSettings,
+    /// Brute-force backoff: each further lockout of the same account within
+    /// a day doubles the lock time, up to [`SecurityPolicy::lockout_max_secs`].
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lockout_backoff: bool,
+    /// Longest lock time with backoff (seconds).
+    #[serde(skip_serializing_if = "is_default_lockout_max")]
+    pub lockout_max_secs: u32,
+    /// Failed sign-ins from one address before it is locked, as a multiple
+    /// of [`SecurityPolicy::lockout_threshold`] (default 4).
+    #[serde(skip_serializing_if = "is_default_ip_factor")]
+    pub lockout_ip_factor: u32,
 }
+
+fn is_default_lockout_max(v: &u32) -> bool {
+    *v == DEFAULT_LOCKOUT_MAX_SECS
+}
+
+fn is_default_ip_factor(v: &u32) -> bool {
+    *v == DEFAULT_LOCKOUT_IP_FACTOR
+}
+
+/// Default of [`SecurityPolicy::lockout_max_secs`] (one day).
+pub const DEFAULT_LOCKOUT_MAX_SECS: u32 = 86_400;
+/// Default of [`SecurityPolicy::lockout_ip_factor`].
+pub const DEFAULT_LOCKOUT_IP_FACTOR: u32 = 4;
 
 impl Default for SecurityPolicy {
     fn default() -> Self {
@@ -208,17 +240,254 @@ impl Default for SecurityPolicy {
             lockout_secs: 900,
             password_min_length: 12,
             mfa: MfaPolicy::Optional,
+            otp: OtpSettings::default(),
+            webauthn: WebAuthnSettings::default(),
+            lockout_backoff: false,
+            lockout_max_secs: DEFAULT_LOCKOUT_MAX_SECS,
+            lockout_ip_factor: DEFAULT_LOCKOUT_IP_FACTOR,
         }
     }
 }
 
+impl SecurityPolicy {
+    /// Whether any second-factor method is enabled (and MFA is not off).
+    pub fn mfa_available(&self) -> bool {
+        self.mfa != MfaPolicy::Off && (self.otp.enabled || self.webauthn.enabled)
+    }
+}
+
+/// How second factors are used in a realm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum MfaPolicy {
+    /// Never asked, cannot be enrolled.
     Off,
+    /// Users may enrol a second factor (account console); once enrolled it
+    /// is asked at every sign-in. Apps can ask for it (`acr_values=2`) and
+    /// clients can require it (`requireMfa`).
     #[default]
     Optional,
+    /// Every user must use a second factor; users without one enrol at
+    /// their next sign-in.
     Required,
+}
+
+/// TOTP settings (RFC 6238). Authenticator apps support the defaults
+/// (SHA-1, 6 digits, 30 s); other values are for special tokens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OtpSettings {
+    pub enabled: bool,
+    /// 6 or 8.
+    pub digits: u32,
+    /// Time step (seconds), 30 or 60.
+    pub period: u32,
+    pub algorithm: OtpAlgorithm,
+    /// Accepted clock drift in time steps either side (0..=2).
+    pub skew: u32,
+}
+
+impl Default for OtpSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            digits: 6,
+            period: 30,
+            algorithm: OtpAlgorithm::Sha1,
+            skew: 1,
+        }
+    }
+}
+
+impl OtpSettings {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// TOTP HMAC algorithm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum OtpAlgorithm {
+    #[default]
+    Sha1,
+    Sha256,
+    Sha512,
+}
+
+impl OtpAlgorithm {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OtpAlgorithm::Sha1 => "SHA1",
+            OtpAlgorithm::Sha256 => "SHA256",
+            OtpAlgorithm::Sha512 => "SHA512",
+        }
+    }
+}
+
+/// WebAuthn settings (security keys, passkeys).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WebAuthnSettings {
+    pub enabled: bool,
+    /// Relying party id; default: the host of the public base URL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rp_id: Option<String>,
+    /// Ask the authenticator for user verification (PIN, biometrics).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub require_user_verification: bool,
+}
+
+impl WebAuthnSettings {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// End-user account features: e-mail flows, self-registration and the
+/// account console. Everything that changes sign-in is off by default.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AccountSettings {
+    /// "Forgot password?" on the sign-in page: a single-use link by e-mail.
+    pub reset_password: bool,
+    /// Users with an unverified e-mail address must verify it (link by
+    /// e-mail) before they can sign in.
+    pub verify_email: bool,
+    /// Self-registration ("Create an account") on the sign-in page.
+    pub registration: bool,
+    /// Kind of self-registered users.
+    pub registration_kind: crate::user::UserKind,
+    /// Realm roles given to self-registered users.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub default_roles: Vec<String>,
+    /// Groups self-registered users join.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub default_groups: Vec<String>,
+    /// Users may edit their names and e-mail address in the account console
+    /// (a changed address must be verified again).
+    pub edit_profile: bool,
+    /// Users may sign in with their e-mail address as well as their username.
+    pub login_with_email: bool,
+    /// Validity of a password-reset link (seconds).
+    pub reset_link_ttl_secs: u32,
+    /// Validity of an e-mail verification link (seconds).
+    pub verify_link_ttl_secs: u32,
+    /// Realm SMTP server; `None` = the server-wide `HFS_IDP_SMTP_*` settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smtp: Option<SmtpSettings>,
+}
+
+impl Default for AccountSettings {
+    fn default() -> Self {
+        Self {
+            reset_password: false,
+            verify_email: false,
+            registration: false,
+            registration_kind: crate::user::UserKind::Patient,
+            default_roles: vec![],
+            default_groups: vec![],
+            edit_profile: false,
+            login_with_email: false,
+            reset_link_ttl_secs: 1800,
+            verify_link_ttl_secs: 86_400,
+            smtp: None,
+        }
+    }
+}
+
+impl AccountSettings {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+    /// Whether any flow sends e-mail.
+    pub fn sends_mail(&self) -> bool {
+        self.reset_password || self.verify_email
+    }
+}
+
+/// SMTP transport security.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SmtpEncryption {
+    /// No TLS (a local relay or a test sink only).
+    None,
+    /// STARTTLS on the submission port (587).
+    #[default]
+    Starttls,
+    /// Implicit TLS (465).
+    Tls,
+}
+
+/// A realm's SMTP server. The password is sealed
+/// (`idp-realm:{realm id}:smtp.password`) and never returned by the API.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmtpSettings {
+    pub host: String,
+    pub port: u16,
+    #[serde(default)]
+    pub encryption: SmtpEncryption,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<helios_endpoints::SealedSecret>,
+    /// Sender address (`From`).
+    pub from: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_name: Option<String>,
+}
+
+/// AAD of the sealed SMTP password of a realm.
+pub fn smtp_password_aad(realm_id: &str) -> String {
+    format!("idp-realm:{realm_id}:smtp.password")
+}
+
+/// A role (realm role, or a client role in [`crate::client::ClientSpec`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoleDef {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Composite role: holding it also grants these (realm role names, or
+    /// `client-id:role` for a client role).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub composites: Vec<String>,
+}
+
+/// A group. Members inherit the group's roles and those of its parents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupDef {
+    pub name: String,
+    /// Parent group name (`None` = top level). Paths are `/parent/child`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub realm_roles: Vec<String>,
+    /// `client-id:role`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub client_roles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// Validates a role or group name: 1-100 characters, printable, no `/`,
+/// `:` or surrounding spaces.
+pub fn check_role_name(field: &str, n: &str) -> Result<(), IdpError> {
+    if n.is_empty()
+        || n.chars().count() > 100
+        || n.trim() != n
+        || n.contains(['/', ':'])
+        || n.chars().any(char::is_control)
+    {
+        return Err(IdpError::invalid(
+            field,
+            format!("{n:?}: 1-100 characters, no '/', ':' or surrounding spaces"),
+        ));
+    }
+    Ok(())
 }
 
 /// A protected resource (API) registered in a realm, so the realm can issue
@@ -376,9 +645,216 @@ pub struct RealmSpec {
     /// endpoints). Empty: tokens only for FHIR endpoints and userinfo.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resources: Vec<ResourceServer>,
+    /// E-mail flows, self-registration, account console options.
+    #[serde(default, skip_serializing_if = "AccountSettings::is_default")]
+    pub account: AccountSettings,
+    /// Realm roles.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<RoleDef>,
+    /// Groups (a tree through [`GroupDef::parent`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupDef>,
+    /// Claim mappers: which roles, groups and attributes go into tokens.
+    /// None by default (no role claims).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub claim_mappers: Vec<crate::authz::ClaimMapper>,
 }
 
 impl RealmSpec {
+    /// The realm role named `name`.
+    pub fn role(&self, name: &str) -> Option<&RoleDef> {
+        self.roles.iter().find(|r| r.name == name)
+    }
+
+    /// The group named `name`.
+    pub fn group(&self, name: &str) -> Option<&GroupDef> {
+        self.groups.iter().find(|g| g.name == name)
+    }
+
+    /// `/parent/child` path of a group (its ancestors first).
+    pub fn group_path(&self, name: &str) -> String {
+        let mut parts = vec![name.to_string()];
+        let mut cur = self.group(name).and_then(|g| g.parent.clone());
+        let mut guard = 0;
+        while let Some(p) = cur {
+            guard += 1;
+            if guard > 64 {
+                break;
+            }
+            parts.push(p.clone());
+            cur = self.group(&p).and_then(|g| g.parent.clone());
+        }
+        parts.reverse();
+        format!("/{}", parts.join("/"))
+    }
+
+    /// Validation of the P1 sections (security methods, account settings,
+    /// roles, groups and claim mappers).
+    fn validate_p1(&self) -> Result<(), IdpError> {
+        let s = &self.security;
+        if !matches!(s.otp.digits, 6 | 8) {
+            return Err(IdpError::invalid("security.otp.digits", "6 or 8"));
+        }
+        if !matches!(s.otp.period, 30 | 60) {
+            return Err(IdpError::invalid("security.otp.period", "30 or 60 seconds"));
+        }
+        if s.otp.skew > 2 {
+            return Err(IdpError::invalid("security.otp.skew", "0..2 time steps"));
+        }
+        if s.mfa == MfaPolicy::Required && !(s.otp.enabled || s.webauthn.enabled) {
+            return Err(IdpError::invalid(
+                "security.mfa",
+                "required MFA needs an enabled method (otp or webauthn)",
+            ));
+        }
+        if let Some(rp) = &s.webauthn.rp_id
+            && (rp.is_empty() || rp.contains(['/', ':', ' ']) || rp.len() > 253)
+        {
+            return Err(IdpError::invalid(
+                "security.webauthn.rpId",
+                "a host name such as example.org",
+            ));
+        }
+        if s.lockout_backoff && s.lockout_max_secs < s.lockout_secs {
+            return Err(IdpError::invalid(
+                "security.lockoutMaxSecs",
+                "must be at least lockoutSecs",
+            ));
+        }
+        if s.lockout_ip_factor == 0 || s.lockout_ip_factor > 100 {
+            return Err(IdpError::invalid("security.lockoutIpFactor", "1..100"));
+        }
+        let a = &self.account;
+        if !(60..=86_400).contains(&a.reset_link_ttl_secs) {
+            return Err(IdpError::invalid(
+                "account.resetLinkTtlSecs",
+                "60..86400 seconds",
+            ));
+        }
+        if !(300..=7 * 86_400).contains(&a.verify_link_ttl_secs) {
+            return Err(IdpError::invalid(
+                "account.verifyLinkTtlSecs",
+                "300..604800 seconds",
+            ));
+        }
+        if let Some(m) = &a.smtp {
+            if m.host.trim().is_empty() || m.host.contains([' ', '/']) {
+                return Err(IdpError::invalid("account.smtp.host", "a host name"));
+            }
+            if m.port == 0 {
+                return Err(IdpError::invalid("account.smtp.port", "1..65535"));
+            }
+            if !crate::mail::looks_like_address(&m.from) {
+                return Err(IdpError::invalid(
+                    "account.smtp.from",
+                    "an e-mail address such as no-reply@example.org",
+                ));
+            }
+        }
+        // Roles: unique names; composites name existing realm roles or
+        // `client:role` (client roles are checked against the clients by
+        // the admin service).
+        for (i, r) in self.roles.iter().enumerate() {
+            let f = format!("roles[{i}]");
+            check_role_name(&format!("{f}.name"), &r.name)?;
+            if self.roles[..i].iter().any(|o| o.name == r.name) {
+                return Err(IdpError::invalid(
+                    &format!("{f}.name"),
+                    format!("role {:?} is defined twice", r.name),
+                ));
+            }
+            for c in &r.composites {
+                if c == &r.name {
+                    return Err(IdpError::invalid(
+                        &format!("{f}.composites"),
+                        "a role cannot contain itself",
+                    ));
+                }
+                if !c.contains(':') && self.role(c).is_none() {
+                    return Err(IdpError::invalid(
+                        &format!("{f}.composites"),
+                        format!("unknown realm role {c:?}"),
+                    ));
+                }
+            }
+        }
+        for (i, g) in self.groups.iter().enumerate() {
+            let f = format!("groups[{i}]");
+            check_role_name(&format!("{f}.name"), &g.name)?;
+            if self.groups[..i].iter().any(|o| o.name == g.name) {
+                return Err(IdpError::invalid(
+                    &format!("{f}.name"),
+                    format!("group {:?} is defined twice", g.name),
+                ));
+            }
+            if let Some(p) = &g.parent
+                && self.group(p).is_none()
+            {
+                return Err(IdpError::invalid(
+                    &format!("{f}.parent"),
+                    format!("unknown group {p:?}"),
+                ));
+            }
+            for r in &g.realm_roles {
+                if self.role(r).is_none() {
+                    return Err(IdpError::invalid(
+                        &format!("{f}.realmRoles"),
+                        format!("unknown realm role {r:?}"),
+                    ));
+                }
+            }
+            for r in &g.client_roles {
+                if !r.contains(':') {
+                    return Err(IdpError::invalid(
+                        &format!("{f}.clientRoles"),
+                        format!("{r:?}: use client-id:role"),
+                    ));
+                }
+            }
+            // No cycles through parents.
+            let mut seen = vec![g.name.as_str()];
+            let mut cur = g.parent.as_deref();
+            while let Some(p) = cur {
+                if seen.contains(&p) {
+                    return Err(IdpError::invalid(
+                        &format!("{f}.parent"),
+                        "groups must not form a cycle",
+                    ));
+                }
+                seen.push(p);
+                cur = self.group(p).and_then(|x| x.parent.as_deref());
+            }
+        }
+        for r in &a.default_roles {
+            if self.role(r).is_none() {
+                return Err(IdpError::invalid(
+                    "account.defaultRoles",
+                    format!("unknown realm role {r:?}"),
+                ));
+            }
+        }
+        for g in &a.default_groups {
+            if self.group(g).is_none() {
+                return Err(IdpError::invalid(
+                    "account.defaultGroups",
+                    format!("unknown group {g:?}"),
+                ));
+            }
+        }
+        // Composite cycles among realm roles.
+        crate::authz::check_composite_cycles(self)?;
+        for (i, m) in self.claim_mappers.iter().enumerate() {
+            m.validate(&format!("claimMappers[{i}]"))?;
+            if self.claim_mappers[..i].iter().any(|o| o.name == m.name) {
+                return Err(IdpError::invalid(
+                    &format!("claimMappers[{i}].name"),
+                    format!("mapper {:?} is defined twice", m.name),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// A spec with the defaults the creation wizard starts from.
     pub fn new(name: RealmName, display_name: impl Into<String>) -> Self {
         Self {
@@ -395,6 +871,10 @@ impl RealmSpec {
             endpoints: Vec::new(),
             branding: serde_json::Value::Null,
             resources: Vec::new(),
+            account: AccountSettings::default(),
+            roles: Vec::new(),
+            groups: Vec::new(),
+            claim_mappers: Vec::new(),
         }
     }
 
@@ -443,6 +923,7 @@ impl RealmSpec {
                 ));
             }
         }
+        self.validate_p1()?;
         if self.signing_algs.is_empty() {
             return Err(IdpError::invalid("signingAlgs", "at least one algorithm"));
         }

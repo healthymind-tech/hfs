@@ -140,6 +140,40 @@ fn session_row(r: &Row) -> SsoSession {
         last_seen_at: r.get("last_seen_at"),
         expires_at: r.get("expires_at"),
         revoked_at: r.get("revoked_at"),
+        ip: r.get("ip"),
+        user_agent: r.get("user_agent"),
+    }
+}
+
+fn credential_row(r: &Row) -> Credential {
+    Credential {
+        id: r.get("id"),
+        user_id: r.get("user_id"),
+        kind: r.get("kind"),
+        secret: r.get("secret"),
+        meta: r.get("meta"),
+        created_at: r.get("created_at"),
+        last_used_at: r.get("last_used_at"),
+    }
+}
+
+const LOGOUT_COLS: &str = "id, realm_id, client_id, uri, claims, attempts, status, created_at, \
+     next_attempt_at, delivered_at, last_error";
+
+fn logout_row(r: &Row) -> LogoutDelivery {
+    let attempts: i32 = r.get("attempts");
+    LogoutDelivery {
+        id: r.get("id"),
+        realm_id: r.get("realm_id"),
+        client_id: r.get("client_id"),
+        uri: r.get("uri"),
+        claims: r.get("claims"),
+        attempts: attempts.max(0) as u32,
+        status: r.get("status"),
+        created_at: r.get("created_at"),
+        next_attempt_at: r.get("next_attempt_at"),
+        delivered_at: r.get("delivered_at"),
+        last_error: r.get("last_error"),
     }
 }
 
@@ -177,7 +211,7 @@ fn grant_row(r: &Row) -> Result<GrantRecord, IdpError> {
 const GRANT_COLS: &str = "id, realm_id, client_id, subject, scopes, audience, context, fhir_user, \
      sso_session_id, auth_time, created_at, expires_at, revoked_at, revoked_reason";
 const SESSION_COLS: &str = "id_hash, realm_id, user_id, sid, auth_time, amr, acr, created_at, \
-     last_seen_at, expires_at, revoked_at";
+     last_seen_at, expires_at, revoked_at, ip, user_agent";
 const FAMILY_COLS: &str =
     "f.payload, f.current_generation, f.last_used_at, f.revoked_at, f.revoked_reason";
 
@@ -203,6 +237,9 @@ struct Profile {
     given_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     family_name: Option<String>,
+    /// Roles, groups, attributes (P1).
+    #[serde(flatten, default)]
+    authz: crate::user::UserAuthz,
 }
 
 impl PgStore {
@@ -251,6 +288,7 @@ impl PgStore {
                     disabled: r.get("disabled"),
                     given_name: p.given_name,
                     family_name: p.family_name,
+                    authz: p.authz,
                 })
             })
             .collect()
@@ -591,6 +629,7 @@ impl IdpStore for PgStore {
             email_verified: user.email_verified,
             given_name: user.given_name.clone(),
             family_name: user.family_name.clone(),
+            authz: user.authz.clone(),
         })?;
         let n = tx
             .execute(
@@ -740,8 +779,8 @@ impl IdpStore for PgStore {
         let c = self.client().await?;
         c.execute(
             "INSERT INTO hfs_idp_sessions (id_hash, realm_id, user_id, sid, auth_time, amr, acr,
-                 created_at, last_seen_at, expires_at, revoked_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                 created_at, last_seen_at, expires_at, revoked_at, ip, user_agent)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              ON CONFLICT (id_hash) DO UPDATE SET auth_time = EXCLUDED.auth_time, amr = EXCLUDED.amr,
                  acr = EXCLUDED.acr, last_seen_at = EXCLUDED.last_seen_at,
                  expires_at = EXCLUDED.expires_at, revoked_at = EXCLUDED.revoked_at
@@ -759,6 +798,8 @@ impl IdpStore for PgStore {
                 &s.last_seen_at,
                 &s.expires_at,
                 &s.revoked_at,
+                &s.ip,
+                &s.user_agent,
             ],
         )
         .await
@@ -1069,6 +1110,7 @@ impl IdpStore for PgStore {
                      WHERE realm_id = $1 AND ($2::text IS NULL OR subject = $2)
                        AND ($3::text IS NULL OR client_id = $3)
                        AND ($4 OR revoked_at IS NULL)
+                       AND ($6::text IS NULL OR sso_session_id = $6)
                      ORDER BY created_at DESC LIMIT $5"
                 ),
                 &[
@@ -1077,6 +1119,7 @@ impl IdpStore for PgStore {
                     &f.client_id,
                     &f.include_revoked,
                     &limit,
+                    &f.sso_session_id,
                 ],
             )
             .await
@@ -1398,6 +1441,307 @@ impl IdpStore for PgStore {
         Ok(())
     }
 
+    async fn list_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<Credential>, IdpError> {
+        let c = self.client().await?;
+        let rows = c
+            .query(
+                "SELECT c.id, c.user_id, c.kind, c.secret, c.meta, c.created_at, c.last_used_at
+                 FROM hfs_idp_credentials c JOIN hfs_idp_users u ON u.id = c.user_id
+                 WHERE u.realm_id = $1 AND c.user_id = $2 AND c.kind <> 'password'
+                 ORDER BY c.created_at, c.id",
+                &[&realm_id, &user_id],
+            )
+            .await
+            .map_err(pe)?;
+        Ok(rows.iter().map(credential_row).collect())
+    }
+
+    async fn put_credential(&self, realm_id: &str, cr: Credential) -> Result<(), IdpError> {
+        let c = self.client().await?;
+        let n = c
+            .execute(
+                "INSERT INTO hfs_idp_credentials (id, user_id, kind, secret, meta, created_at, last_used_at)
+                 SELECT $1, u.id, $3, $4, $5, $6, $7 FROM hfs_idp_users u
+                 WHERE u.realm_id = $8 AND u.id = $2",
+                &[
+                    &cr.id,
+                    &cr.user_id,
+                    &cr.kind,
+                    &cr.secret,
+                    &cr.meta,
+                    &cr.created_at,
+                    &cr.last_used_at,
+                    &realm_id,
+                ],
+            )
+            .await
+            .map_err(pe)?;
+        if n != 1 {
+            return Err(IdpError::NotFound(format!("user {}", cr.user_id)));
+        }
+        Ok(())
+    }
+
+    async fn delete_credentials(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: Option<&str>,
+        id: Option<&str>,
+    ) -> Result<u64, IdpError> {
+        let c = self.client().await?;
+        c.execute(
+            "DELETE FROM hfs_idp_credentials c USING hfs_idp_users u
+             WHERE u.id = c.user_id AND u.realm_id = $1 AND c.user_id = $2
+               AND c.kind <> 'password'
+               AND ($3::text IS NULL OR c.kind = $3) AND ($4::text IS NULL OR c.id = $4)",
+            &[&realm_id, &user_id, &kind, &id],
+        )
+        .await
+        .map_err(pe)
+    }
+
+    async fn advance_credential_step(
+        &self,
+        realm_id: &str,
+        credential_id: &str,
+        step: i64,
+        now: DateTime<Utc>,
+    ) -> Result<bool, IdpError> {
+        let c = self.client().await?;
+        let n = c
+            .execute(
+                "UPDATE hfs_idp_credentials c
+                    SET meta = jsonb_set(COALESCE(c.meta, '{}'::jsonb), '{lastStep}', to_jsonb($3::bigint)),
+                        last_used_at = $4
+                   FROM hfs_idp_users u
+                  WHERE u.id = c.user_id AND u.realm_id = $1 AND c.id = $2
+                    AND COALESCE((c.meta->>'lastStep')::bigint, -1) < $3",
+                &[&realm_id, &credential_id, &step, &now],
+            )
+            .await
+            .map_err(pe)?;
+        Ok(n == 1)
+    }
+
+    async fn consume_credential(
+        &self,
+        realm_id: &str,
+        user_id: &str,
+        kind: &str,
+        secret: &str,
+    ) -> Result<bool, IdpError> {
+        let c = self.client().await?;
+        let n = c
+            .execute(
+                "DELETE FROM hfs_idp_credentials WHERE id = (
+                     SELECT c.id FROM hfs_idp_credentials c JOIN hfs_idp_users u ON u.id = c.user_id
+                     WHERE u.realm_id = $1 AND c.user_id = $2 AND c.kind = $3 AND c.secret = $4
+                     LIMIT 1 FOR UPDATE SKIP LOCKED)",
+                &[&realm_id, &user_id, &kind, &secret],
+            )
+            .await
+            .map_err(pe)?;
+        Ok(n == 1)
+    }
+
+    async fn update_credential_meta(
+        &self,
+        realm_id: &str,
+        credential_id: &str,
+        meta: Value,
+        now: DateTime<Utc>,
+    ) -> Result<(), IdpError> {
+        let c = self.client().await?;
+        c.execute(
+            "UPDATE hfs_idp_credentials c SET meta = $3, last_used_at = $4
+               FROM hfs_idp_users u WHERE u.id = c.user_id AND u.realm_id = $1 AND c.id = $2",
+            &[&realm_id, &credential_id, &meta, &now],
+        )
+        .await
+        .map_err(pe)?;
+        Ok(())
+    }
+
+    async fn issue_action_token(
+        &self,
+        t: ActionToken,
+        min_interval_secs: i64,
+    ) -> Result<bool, IdpError> {
+        let mut c = self.client().await?;
+        let tx = c.transaction().await.map_err(pe)?;
+        // Serialise issuance per user and kind.
+        tx.execute(
+            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            &[&format!("idp-action:{}:{}", t.user_id, t.kind)],
+        )
+        .await
+        .map_err(pe)?;
+        let since = t.created_at - Duration::seconds(min_interval_secs);
+        let recent = tx
+            .query_opt(
+                "SELECT 1 FROM hfs_idp_action_tokens
+                 WHERE realm_id = $1 AND user_id = $2 AND kind = $3
+                   AND expires_at > $4 AND created_at > $5 LIMIT 1",
+                &[&t.realm_id, &t.user_id, &t.kind, &t.created_at, &since],
+            )
+            .await
+            .map_err(pe)?;
+        if recent.is_some() {
+            tx.rollback().await.map_err(pe)?;
+            return Ok(false);
+        }
+        tx.execute(
+            "DELETE FROM hfs_idp_action_tokens WHERE realm_id = $1 AND user_id = $2 AND kind = $3",
+            &[&t.realm_id, &t.user_id, &t.kind],
+        )
+        .await
+        .map_err(pe)?;
+        tx.execute(
+            "INSERT INTO hfs_idp_action_tokens (token_hash, realm_id, user_id, kind, payload, created_at, expires_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            &[
+                &t.token_hash,
+                &t.realm_id,
+                &t.user_id,
+                &t.kind,
+                &t.payload,
+                &t.created_at,
+                &t.expires_at,
+            ],
+        )
+        .await
+        .map_err(pe)?;
+        tx.commit().await.map_err(pe)?;
+        Ok(true)
+    }
+
+    async fn take_action_token(
+        &self,
+        realm_id: &str,
+        token_hash: &str,
+        kind: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<ActionToken>, IdpError> {
+        let c = self.client().await?;
+        let row = c
+            .query_opt(
+                "DELETE FROM hfs_idp_action_tokens WHERE token_hash = $1 AND realm_id = $2 AND kind = $3
+                 RETURNING token_hash, realm_id, user_id, kind, payload, created_at, expires_at",
+                &[&token_hash, &realm_id, &kind],
+            )
+            .await
+            .map_err(pe)?;
+        Ok(row
+            .map(|r| ActionToken {
+                token_hash: r.get("token_hash"),
+                realm_id: r.get("realm_id"),
+                user_id: r.get("user_id"),
+                kind: r.get("kind"),
+                payload: r.get("payload"),
+                created_at: r.get("created_at"),
+                expires_at: r.get("expires_at"),
+            })
+            .filter(|t| t.expires_at > now))
+    }
+
+    async fn enqueue_logout(&self, d: LogoutDelivery) -> Result<(), IdpError> {
+        let c = self.client().await?;
+        let attempts = d.attempts as i32;
+        c.execute(
+            "INSERT INTO hfs_idp_logout_outbox (id, realm_id, client_id, uri, claims, attempts, status,
+                 created_at, next_attempt_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            &[
+                &d.id,
+                &d.realm_id,
+                &d.client_id,
+                &d.uri,
+                &d.claims,
+                &attempts,
+                &d.status,
+                &d.created_at,
+                &d.next_attempt_at,
+            ],
+        )
+        .await
+        .map_err(pe)?;
+        Ok(())
+    }
+
+    async fn due_logouts(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> Result<Vec<LogoutDelivery>, IdpError> {
+        let c = self.client().await?;
+        let limit = limit.min(1000) as i64;
+        let rows = c
+            .query(
+                &format!(
+                    "SELECT {LOGOUT_COLS} FROM hfs_idp_logout_outbox
+                     WHERE status = 'pending' AND next_attempt_at <= $1
+                     ORDER BY next_attempt_at LIMIT $2"
+                ),
+                &[&now, &limit],
+            )
+            .await
+            .map_err(pe)?;
+        Ok(rows.iter().map(logout_row).collect())
+    }
+
+    async fn finish_logout(
+        &self,
+        id: &str,
+        delivered: bool,
+        next_attempt_at: Option<DateTime<Utc>>,
+        error: Option<String>,
+        now: DateTime<Utc>,
+    ) -> Result<(), IdpError> {
+        let c = self.client().await?;
+        let status = if delivered {
+            "delivered"
+        } else if next_attempt_at.is_some() {
+            "pending"
+        } else {
+            "failed"
+        };
+        c.execute(
+            "UPDATE hfs_idp_logout_outbox SET attempts = attempts + 1, status = $2,
+                 next_attempt_at = COALESCE($3, next_attempt_at), last_error = $4,
+                 delivered_at = CASE WHEN $2 = 'delivered' THEN $5 ELSE delivered_at END
+             WHERE id = $1 AND status = 'pending'",
+            &[&id, &status, &next_attempt_at, &error, &now],
+        )
+        .await
+        .map_err(pe)?;
+        Ok(())
+    }
+
+    async fn list_logouts(
+        &self,
+        realm_id: &str,
+        limit: usize,
+    ) -> Result<Vec<LogoutDelivery>, IdpError> {
+        let c = self.client().await?;
+        let limit = limit.min(1000) as i64;
+        let rows = c
+            .query(
+                &format!(
+                    "SELECT {LOGOUT_COLS} FROM hfs_idp_logout_outbox WHERE realm_id = $1
+                     ORDER BY created_at DESC LIMIT $2"
+                ),
+                &[&realm_id, &limit],
+            )
+            .await
+            .map_err(pe)?;
+        Ok(rows.iter().map(logout_row).collect())
+    }
+
     async fn purge_expired(&self, now: DateTime<Utc>) -> Result<u64, IdpError> {
         let c = self.client().await?;
         let day = now - Duration::days(1);
@@ -1415,6 +1759,14 @@ impl IdpStore for PgStore {
             ),
             ("DELETE FROM hfs_idp_jti WHERE expires_at <= $1", now),
             ("DELETE FROM hfs_idp_sessions WHERE expires_at <= $1", day),
+            (
+                "DELETE FROM hfs_idp_action_tokens WHERE expires_at <= $1",
+                now,
+            ),
+            (
+                "DELETE FROM hfs_idp_logout_outbox WHERE status <> 'pending' AND created_at <= $1",
+                now - Duration::days(7),
+            ),
             (
                 "DELETE FROM hfs_idp_refresh_families WHERE absolute_expiry <= $1",
                 day,

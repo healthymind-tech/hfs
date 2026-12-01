@@ -938,6 +938,10 @@ pub(crate) fn client_from_form(body: &[u8], f: &Form, errs: &mut Errors) -> Opti
         require_dpop: false,
         require_par: false,
         backchannel_logout_uri: None,
+        backchannel_logout_session_required: false,
+        frontchannel_logout_uri: None,
+        require_mfa: false,
+        roles: vec![],
         access_token_ttl_secs: None,
         disabled: false,
         pkce: Default::default(),
@@ -997,6 +1001,7 @@ pub(crate) fn user_from_form(f: &Form) -> RealmUser {
         disabled: false,
         given_name: f.opt("user_given"),
         family_name: f.opt("user_family"),
+        authz: Default::default(),
     }
 }
 

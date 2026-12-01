@@ -53,6 +53,33 @@ pub struct RealmUser {
     /// OIDC `family_name`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub family_name: Option<String>,
+    /// Roles, groups and attributes (P1; flattened into the user JSON).
+    #[serde(flatten)]
+    pub authz: UserAuthz,
+}
+
+/// A user's directly assigned roles and groups, and free attributes (for
+/// attribute claim mappers). Stored in `hfs_idp_users.profile`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserAuthz {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub realm_roles: Vec<String>,
+    /// client id -> role names.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub client_roles: std::collections::BTreeMap<String, Vec<String>>,
+    /// Group names.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<String>,
+    /// Attribute name -> values (Keycloak user attributes).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub attributes: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+impl UserAuthz {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 fn non_blank(s: &Option<String>) -> Option<&str> {
@@ -138,6 +165,7 @@ mod tests {
             disabled: false,
             given_name: None,
             family_name: None,
+            authz: Default::default(),
         };
         assert_eq!(
             u.fhir_user("clinic", "https://h/fhir/clinic/").as_deref(),

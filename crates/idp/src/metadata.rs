@@ -131,6 +131,7 @@ pub const CLAIMS_SUPPORTED: &[&str] = &[
     "iat",
     "auth_time",
     "nonce",
+    "acr",
     "amr",
     "sid",
     "at_hash",
@@ -203,8 +204,14 @@ pub fn authorization_server_metadata(r: &RealmSpec, urls: &RealmUrls) -> Value {
     if f.openid_connect {
         o.insert("userinfo_endpoint".into(), json!(urls.userinfo));
         o.insert("end_session_endpoint".into(), json!(urls.end_session));
-        o.insert("frontchannel_logout_supported".into(), json!(false));
-        o.insert("backchannel_logout_supported".into(), json!(false));
+        o.insert("frontchannel_logout_supported".into(), json!(true));
+        o.insert("frontchannel_logout_session_supported".into(), json!(true));
+        o.insert("backchannel_logout_supported".into(), json!(true));
+        o.insert("backchannel_logout_session_supported".into(), json!(true));
+        o.insert(
+            "acr_values_supported".into(),
+            json!(crate::mfa::ACR_VALUES),
+        );
     }
     if f.introspection {
         o.insert("introspection_endpoint".into(), json!(urls.introspection));
@@ -411,6 +418,6 @@ mod tests {
         ] {
             assert!(c.contains(&k), "{k}");
         }
-        assert!(!c.contains(&"acr"), "acr is never emitted");
+        assert!(c.contains(&"acr"), "acr is emitted since P1");
     }
 }

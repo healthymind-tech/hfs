@@ -89,6 +89,40 @@ fn migration_sql_is_the_persistence_copy() {
     );
 }
 
+#[test]
+fn accounts_migration_sql_is_the_persistence_copy() {
+    assert_eq!(
+        helios_persistence::backends::postgres::FORK_IDP_ACCOUNTS_SQL,
+        helios_idp::schema::IDP_ACCOUNTS_SQL
+    );
+    assert_eq!(
+        helios_persistence::backends::postgres::FORK_IDP_ACCOUNTS,
+        helios_idp::schema::FORK_IDP_ACCOUNTS
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn postgres_integration_idp_p1_store_contract() {
+    let Some((store, rid, _backend)) = store_with_realm("idp_p1").await else {
+        return;
+    };
+    helios_idp::store_contract::p1_contract(&store, &rid).await;
+    // The accounts migration is recorded and re-runnable.
+    let c = _backend.shared_pool().get().await.unwrap();
+    c.batch_execute(helios_idp::schema::IDP_ACCOUNTS_SQL)
+        .await
+        .unwrap();
+    let n: i64 = c
+        .query_one(
+            "SELECT count(*) FROM hm_schema_migrations WHERE name = 'hm-0021-idp-accounts'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(n, 1);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_integration_idp_migration_is_idempotent_and_epoch_moves() {
     let Some((pool, backend)) = fresh("idp_mig").await else {
@@ -255,6 +289,10 @@ async fn postgres_integration_idp_realm_client_user_roundtrip() {
         require_dpop: false,
         require_par: false,
         backchannel_logout_uri: None,
+        backchannel_logout_session_required: false,
+        frontchannel_logout_uri: None,
+        require_mfa: false,
+        roles: vec![],
         access_token_ttl_secs: None,
         disabled: false,
         pkce: Default::default(),
@@ -300,6 +338,7 @@ async fn postgres_integration_idp_realm_client_user_roundtrip() {
         disabled: false,
         given_name: None,
         family_name: None,
+        authz: Default::default(),
     };
     store.put_user(&rid, u.clone()).await.unwrap();
     assert_eq!(
@@ -341,6 +380,8 @@ async fn postgres_integration_idp_realm_client_user_roundtrip() {
         last_seen_at: now,
         expires_at: now + Duration::hours(1),
         revoked_at: None,
+        ip: None,
+        user_agent: None,
     };
     store.put_session(s.clone()).await.unwrap();
     assert_eq!(
@@ -480,6 +521,9 @@ async fn postgres_integration_idp_refresh_cas_race_and_family_revocation() {
         .await
         .unwrap();
     let fam = RefreshFamily {
+        acr: None,
+        amr: vec![],
+        sid: None,
         family_id: "f1".into(),
         grant_id: "g1".into(),
         client_id: "app".into(),
@@ -627,6 +671,7 @@ async fn postgres_integration_idp_jti_launch_interaction_and_purge() {
         audience: "https://h/fhir".into(),
         prompt: vec![],
         max_age: None,
+        acr_values: vec![],
         login_hint: None,
         ui_locales: vec![],
         launch_context: LaunchContext::default(),

@@ -138,6 +138,83 @@ pub enum IdpEvent {
         /// Entries after the change.
         total: usize,
     },
+    /// Account, second-factor and session events (P1): `action` is one of
+    /// [`account_action`]'s constants. `outcome` uses the AuditEvent codes
+    /// (`0` success, `4` minor failure, `8` serious failure).
+    Account {
+        realm: String,
+        action: String,
+        user_id: Option<String>,
+        client_id: Option<String>,
+        /// `user`, `system`, or the console/API administrator.
+        actor: Option<String>,
+        outcome: String,
+        /// Short detail (method, reason, attempt count); never a secret.
+        detail: Option<String>,
+        ip: Option<String>,
+    },
+}
+
+/// `action` values of [`IdpEvent::Account`].
+pub mod account_action {
+    pub const MFA_VERIFIED: &str = "mfa-verified";
+    pub const MFA_FAILED: &str = "mfa-failed";
+    pub const MFA_ENROLLED: &str = "mfa-enrolled";
+    pub const MFA_REMOVED: &str = "mfa-removed";
+    pub const RECOVERY_CODE_USED: &str = "recovery-code-used";
+    pub const PASSWORD_CHANGED: &str = "password-changed";
+    pub const PASSWORD_REHASHED: &str = "password-rehashed";
+    pub const RESET_REQUESTED: &str = "password-reset-requested";
+    pub const PASSWORD_RESET: &str = "password-reset";
+    pub const VERIFY_SENT: &str = "email-verification-sent";
+    pub const EMAIL_VERIFIED: &str = "email-verified";
+    pub const PROFILE_UPDATED: &str = "profile-updated";
+    pub const REGISTERED: &str = "user-registered";
+    pub const SESSION_REVOKED: &str = "session-revoked";
+    pub const BACKCHANNEL_LOGOUT: &str = "backchannel-logout";
+    pub const MAIL_FAILED: &str = "mail-failed";
+}
+
+impl IdpEvent {
+    /// An [`IdpEvent::Account`] with the common fields.
+    pub fn account(realm: &str, action: &str, user_id: Option<&str>, outcome: &str) -> Self {
+        IdpEvent::Account {
+            realm: realm.to_string(),
+            action: action.to_string(),
+            user_id: user_id.map(String::from),
+            client_id: None,
+            actor: None,
+            outcome: outcome.to_string(),
+            detail: None,
+            ip: None,
+        }
+    }
+
+    /// Builder helpers for [`IdpEvent::Account`] (no-ops on other events).
+    pub fn with_ip(mut self, v: Option<String>) -> Self {
+        if let IdpEvent::Account { ip, .. } = &mut self {
+            *ip = v;
+        }
+        self
+    }
+    pub fn with_detail(mut self, v: impl Into<String>) -> Self {
+        if let IdpEvent::Account { detail, .. } = &mut self {
+            *detail = Some(v.into());
+        }
+        self
+    }
+    pub fn with_actor(mut self, v: impl Into<String>) -> Self {
+        if let IdpEvent::Account { actor, .. } = &mut self {
+            *actor = Some(v.into());
+        }
+        self
+    }
+    pub fn with_client(mut self, v: Option<String>) -> Self {
+        if let IdpEvent::Account { client_id, .. } = &mut self {
+            *client_id = v;
+        }
+        self
+    }
 }
 
 /// Receives events. Synchronous and fire-and-forget: implementations
@@ -167,6 +244,9 @@ impl IdpEventSink for TracingEventSink {
             | IdpEvent::ClientAuthFailed { .. }
             | IdpEvent::LoginFailed { .. }
             | IdpEvent::LockedOut { .. } => {
+                tracing::warn!(target: "helios_idp::events", "{json}")
+            }
+            IdpEvent::Account { ref outcome, .. } if outcome != "0" => {
                 tracing::warn!(target: "helios_idp::events", "{json}")
             }
             _ => tracing::info!(target: "helios_idp::events", "{json}"),

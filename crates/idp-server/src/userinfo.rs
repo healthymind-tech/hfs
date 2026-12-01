@@ -137,10 +137,16 @@ async fn userinfo(
     {
         out.insert("fhirUser".into(), fu.clone());
     }
-    if (scopes.contains(&"profile") || scopes.contains(&"email"))
+    let wants_profile = scopes.contains(&"profile") || scopes.contains(&"email");
+    if (wants_profile || !realm.spec.claim_mappers.is_empty())
         && let Ok(Some(u)) = s.inner.rt.store().get_user(&realm.id, sub).await
     {
-        StandardClaims::of(&u, &scopes).write_into(&mut out);
+        if wants_profile {
+            StandardClaims::of(&u, &scopes).write_into(&mut out);
+        }
+        let client_id = claims.get("client_id").and_then(Value::as_str).unwrap_or("");
+        let mapped = realm.mapped_claims(helios_idp::authz::Target::Userinfo, client_id, &u);
+        helios_idp::authz::merge_into(&mut out, mapped);
     }
     http::json_no_store(Value::Object(out))
 }

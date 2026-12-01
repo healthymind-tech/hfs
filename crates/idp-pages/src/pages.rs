@@ -2553,6 +2553,7 @@ async fn apps_revoke(
         .list_grants(
             &realm.id,
             &GrantFilter {
+                sso_session_id: None,
                 subject: Some(user.clone()),
                 client_id: Some(form.client_id.clone()),
                 include_revoked: false,

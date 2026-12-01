@@ -20,6 +20,7 @@ use helios_idp::realm::ResourceServer;
 use helios_idp::runtime::{Audience, RealmRuntime};
 use helios_idp::scope::{self, Scope, ScopeContext};
 use helios_idp::store::{CodeTake, GrantRecord};
+use helios_idp::user::RealmUser;
 use helios_idp::token::{
     AccessTokenClaims, AccessTokenInput, HandleKind, IdTokenClaims, RefreshDecision, RefreshFamily,
     StandardClaims, at_hash, evaluate_refresh, handle_hash, mint_handle,
@@ -132,6 +133,42 @@ fn ttl(realm: &RealmRuntime, client: &ClientSpec, backend: bool, audience: &[Str
         .map_or(cap, |t| t.clamp(1, cap))
 }
 
+/// What the sign-in contributes to tokens: `acr`/`amr` and the claims of
+/// the realm's mappers (roles, groups, attributes) for the access token and
+/// the id_token.
+#[derive(Default)]
+struct SignInFacts {
+    acr: Option<String>,
+    amr: Vec<String>,
+    mapped_at: serde_json::Map<String, Value>,
+    mapped_id: serde_json::Map<String, Value>,
+}
+
+impl SignInFacts {
+    fn new(
+        realm: &RealmRuntime,
+        client_id: &str,
+        user: Option<&RealmUser>,
+        acr: Option<String>,
+        amr: Vec<String>,
+    ) -> Self {
+        use helios_idp::authz::Target;
+        let (mapped_at, mapped_id) = match user {
+            Some(u) => (
+                realm.mapped_claims(Target::AccessToken, client_id, u),
+                realm.mapped_claims(Target::IdToken, client_id, u),
+            ),
+            None => Default::default(),
+        };
+        Self {
+            acr,
+            amr,
+            mapped_at,
+            mapped_id,
+        }
+    }
+}
+
 struct Issued {
     access_token: String,
     jti: String,
@@ -151,11 +188,12 @@ fn sign_access_token(
     context: LaunchContext,
     gid: &str,
     now: DateTime<Utc>,
+    auth: &SignInFacts,
 ) -> Result<Issued, OAuthError> {
     let key = realm
         .access_token_signer()
         .ok_or_else(|| server_error("no signing key"))?;
-    let claims = AccessTokenClaims::build(
+    let mut claims = AccessTokenClaims::build(
         AccessTokenInput {
             issuer: realm.issuer(),
             subject,
@@ -171,8 +209,18 @@ fn sign_access_token(
         },
         now,
     );
+    claims.acr = auth.acr.clone();
+    claims.amr = (!auth.amr.is_empty()).then(|| auth.amr.clone());
     let jti = claims.jti.clone();
-    let access_token = key.sign_jws("at+jwt", &claims).map_err(server_error)?;
+    let access_token = if auth.mapped_at.is_empty() {
+        key.sign_jws("at+jwt", &claims).map_err(server_error)?
+    } else {
+        let mut v = serde_json::to_value(&claims).map_err(server_error)?;
+        if let Value::Object(m) = &mut v {
+            helios_idp::authz::merge_into(m, auth.mapped_at.clone());
+        }
+        key.sign_jws("at+jwt", &v).map_err(server_error)?
+    };
     Ok(Issued {
         access_token,
         jti,
@@ -194,6 +242,7 @@ fn sign_id_token(
     profile: StandardClaims,
     access_token: &str,
     now: DateTime<Utc>,
+    mapped: &serde_json::Map<String, Value>,
 ) -> Result<String, OAuthError> {
     let key = realm
         .id_token_signer()
@@ -218,7 +267,14 @@ fn sign_id_token(
         email: profile.email,
         email_verified: profile.email_verified,
     };
-    key.sign_jws("JWT", &c).map_err(server_error)
+    if mapped.is_empty() {
+        return key.sign_jws("JWT", &c).map_err(server_error);
+    }
+    let mut v = serde_json::to_value(&c).map_err(server_error)?;
+    if let Value::Object(m) = &mut v {
+        helios_idp::authz::merge_into(m, mapped.clone());
+    }
+    key.sign_jws("JWT", &v).map_err(server_error)
 }
 
 fn base_response(
@@ -236,19 +292,33 @@ fn base_response(
     m
 }
 
-async fn profile_claims(
+fn profile_claims(user: Option<&RealmUser>, scopes: &[String]) -> StandardClaims {
+    match user {
+        Some(u) if scopes.iter().any(|x| x == "profile" || x == "email") => {
+            StandardClaims::of(u, scopes)
+        }
+        _ => StandardClaims::default(),
+    }
+}
+
+/// The token's user, when its claims need it (profile, e-mail, mappers).
+async fn token_user(
     s: &IdpServer,
     realm: &RealmRuntime,
     subject: &str,
     scopes: &[String],
-) -> StandardClaims {
-    if !scopes.iter().any(|x| x == "profile" || x == "email") {
-        return StandardClaims::default();
+) -> Result<Option<RealmUser>, OAuthError> {
+    let needed = !realm.spec.claim_mappers.is_empty()
+        || scopes.iter().any(|x| x == "profile" || x == "email");
+    if !needed {
+        return Ok(None);
     }
-    match s.inner.rt.store().get_user(&realm.id, subject).await {
-        Ok(Some(u)) => StandardClaims::of(&u, scopes),
-        _ => StandardClaims::default(),
-    }
+    s.inner
+        .rt
+        .store()
+        .get_user(&realm.id, subject)
+        .await
+        .map_err(server_error)
 }
 
 fn wants_refresh(client: &ClientSpec, scopes: &[String]) -> bool {
@@ -347,6 +417,14 @@ async fn authorization_code(
         .ok_or_else(|| OAuthError::invalid_grant("the authorization was revoked"))?;
     let scope = c.scopes.join(" ");
     let ttl_secs = ttl(realm, &client.spec, false, &c.audience);
+    let user = token_user(s, realm, &c.subject, &c.scopes).await?;
+    let facts = SignInFacts::new(
+        realm,
+        &client.spec.client_id,
+        user.as_ref(),
+        c.acr.clone(),
+        c.amr.clone(),
+    );
     let issued = sign_access_token(
         realm,
         &client.spec,
@@ -359,6 +437,7 @@ async fn authorization_code(
         c.context.clone(),
         &c.grant_id,
         now,
+        &facts,
     )?;
     let mut resp = base_response(&issued, &scope, &c.context);
     let mut grant_expiry = now + Duration::seconds(ttl_secs as i64);
@@ -367,6 +446,9 @@ async fn authorization_code(
         let lt = &realm.spec.lifetimes;
         let online_only = !c.scopes.iter().any(|x| x == "offline_access");
         let fam = RefreshFamily {
+            acr: c.acr.clone(),
+            amr: c.amr.clone(),
+            sid: c.sid.clone(),
             family_id: format!("f_{}", random_b64(16)),
             grant_id: c.grant_id.clone(),
             client_id: client.spec.client_id.clone(),
@@ -398,7 +480,7 @@ async fn authorization_code(
         resp.insert("refresh_token".into(), json!(rt.value));
     }
     if c.scopes.iter().any(|x| x == "openid") {
-        let profile = profile_claims(s, realm, &c.subject, &c.scopes).await;
+        let profile = profile_claims(user.as_ref(), &c.scopes);
         let id = sign_id_token(
             realm,
             &client.spec.client_id,
@@ -412,6 +494,7 @@ async fn authorization_code(
             profile,
             &issued.access_token,
             now,
+            &facts.mapped_id,
         )?;
         resp.insert("id_token".into(), json!(id));
     }
@@ -532,6 +615,17 @@ async fn refresh(
     debug_assert_eq!(next, generation + 1);
     let scope = scopes.join(" ");
     let ttl_secs = ttl(realm, &client.spec, false, &fam.audience);
+    let user = token_user(s, realm, &fam.subject, &scopes).await?;
+    if user.as_ref().is_some_and(|u| u.disabled) {
+        return Err(OAuthError::invalid_grant("the user is disabled"));
+    }
+    let facts = SignInFacts::new(
+        realm,
+        &client.spec.client_id,
+        user.as_ref(),
+        fam.acr.clone(),
+        fam.amr.clone(),
+    );
     let issued = sign_access_token(
         realm,
         &client.spec,
@@ -548,20 +642,21 @@ async fn refresh(
         fam.context.clone(),
         &fam.grant_id,
         now,
+        &facts,
     )?;
     let mut resp = base_response(&issued, &scope, &fam.context);
     resp.insert("refresh_token".into(), json!(new_rt.value));
     if scopes.iter().any(|x| x == "openid") {
-        let profile = profile_claims(s, realm, &fam.subject, &scopes).await;
+        let profile = profile_claims(user.as_ref(), &scopes);
         let id = sign_id_token(
             realm,
             &client.spec.client_id,
             &fam.subject,
             fam.auth_time.unwrap_or(grant.created_at),
             None,
-            None,
-            vec![],
-            None,
+            fam.sid.clone(),
+            fam.amr.clone(),
+            fam.acr.clone(),
             if scopes.iter().any(|x| x == "fhirUser") {
                 fam.fhir_user.clone()
             } else {
@@ -570,6 +665,7 @@ async fn refresh(
             profile,
             &issued.access_token,
             now,
+            &facts.mapped_id,
         )?;
         resp.insert("id_token".into(), json!(id));
     }
@@ -756,6 +852,7 @@ async fn client_credentials(
         LaunchContext::default(),
         &gid,
         now,
+        &SignInFacts::default(),
     )?;
     let resp = base_response(&issued, &scope, &LaunchContext::default());
     s.inner.rt.emit(IdpEvent::TokenIssued {

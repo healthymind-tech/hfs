@@ -18,12 +18,55 @@
 /// grants, one-time artefacts and refresh token families.
 pub const FORK_IDP_CORE: &str = "hm-0020-idp-core";
 
-/// Phase 2 (reserved): PAR request URIs, device codes, DPoP nonces,
-/// back-channel logout queue, DCR initial access tokens.
-pub const FORK_IDP_PHASE2: &str = "hm-0021-idp-phase2";
+/// P1 (Keycloak replacement for people): e-mail action tokens, the
+/// back-channel logout outbox, client address and browser of SSO sessions.
+/// Additive only (new tables, `ADD COLUMN IF NOT EXISTS`); a build without
+/// it ignores the new tables and columns.
+pub const FORK_IDP_ACCOUNTS: &str = "hm-0021-idp-accounts";
 
-/// Phase 3 (reserved): UDAP trust anchors and certifications, WebAuthn.
-pub const FORK_IDP_PHASE3: &str = "hm-0022-idp-phase3";
+/// Phase 2 (reserved): PAR request URIs, device codes, DPoP nonces,
+/// DCR initial access tokens.
+pub const FORK_IDP_PHASE2: &str = "hm-0022-idp-phase2";
+
+/// Phase 3 (reserved): UDAP trust anchors and certifications.
+pub const FORK_IDP_PHASE3: &str = "hm-0023-idp-phase3";
+
+/// SQL of [`FORK_IDP_ACCOUNTS`]. Requires [`FORK_IDP_CORE`].
+pub const IDP_ACCOUNTS_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS hfs_idp_action_tokens (
+    token_hash TEXT PRIMARY KEY,          -- sha256 of the link token
+    realm_id   TEXT NOT NULL REFERENCES hfs_idp_realms (id) ON DELETE CASCADE,
+    user_id    TEXT NOT NULL REFERENCES hfs_idp_users (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,             -- reset-password | verify-email
+    payload    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_action_tokens_user ON hfs_idp_action_tokens (user_id, kind);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_action_tokens_expiry ON hfs_idp_action_tokens (expires_at);
+
+CREATE TABLE IF NOT EXISTS hfs_idp_logout_outbox (
+    id              TEXT PRIMARY KEY,
+    realm_id        TEXT NOT NULL REFERENCES hfs_idp_realms (id) ON DELETE CASCADE,
+    client_id       TEXT NOT NULL,
+    uri             TEXT NOT NULL,
+    claims          JSONB NOT NULL,       -- logout token claims, signed at delivery
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    delivered_at    TIMESTAMPTZ,
+    last_error      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_logout_outbox_due
+    ON hfs_idp_logout_outbox (next_attempt_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_logout_outbox_realm ON hfs_idp_logout_outbox (realm_id, created_at);
+
+ALTER TABLE hfs_idp_sessions ADD COLUMN IF NOT EXISTS ip TEXT;
+ALTER TABLE hfs_idp_sessions ADD COLUMN IF NOT EXISTS user_agent TEXT;
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_grants_session
+    ON hfs_idp_grants (realm_id, sso_session_id) WHERE sso_session_id IS NOT NULL;
+"#;
 
 /// SQL of [`FORK_IDP_CORE`]. Requires `hm-0008-endpoints` (for
 /// `hfs_config_epochs` and `hfs_bump_config_epoch()`).
@@ -282,8 +325,33 @@ mod tests {
     }
 
     #[test]
+    fn accounts_sql_is_additive() {
+        for stmt in IDP_ACCOUNTS_SQL
+            .split(';')
+            .map(|s| {
+                s.lines()
+                    .filter(|l| !l.trim_start().starts_with("--"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+        {
+            let ok = stmt.starts_with("CREATE TABLE IF NOT EXISTS")
+                || stmt.starts_with("CREATE INDEX IF NOT EXISTS")
+                || (stmt.starts_with("ALTER TABLE") && stmt.contains("ADD COLUMN IF NOT EXISTS"));
+            assert!(ok, "non-additive statement: {stmt}");
+        }
+    }
+
+    #[test]
     fn migration_names_in_reserved_block() {
-        for n in [FORK_IDP_CORE, FORK_IDP_PHASE2, FORK_IDP_PHASE3] {
+        for n in [
+            FORK_IDP_CORE,
+            FORK_IDP_ACCOUNTS,
+            FORK_IDP_PHASE2,
+            FORK_IDP_PHASE3,
+        ] {
             assert!(n.starts_with("hm-002"), "{n}");
         }
     }

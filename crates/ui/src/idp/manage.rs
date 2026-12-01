@@ -1131,6 +1131,7 @@ async fn sessions_of(
         })
         .collect();
     let f = GrantFilter {
+        sso_session_id: None,
         subject: user.map(String::from),
         client_id: None,
         include_revoked: false,

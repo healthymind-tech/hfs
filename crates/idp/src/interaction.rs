@@ -93,6 +93,9 @@ pub struct PendingAuthorization {
     #[serde(default)]
     pub prompt: Vec<Prompt>,
     pub max_age: Option<u64>,
+    /// `acr_values` (OIDC Core §3.1.2.1), space separated, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acr_values: Vec<String>,
     pub login_hint: Option<String>,
     #[serde(default)]
     pub ui_locales: Vec<String>,

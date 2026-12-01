@@ -645,6 +645,7 @@ async fn list_grants(Path(realm): Path<String>, Query(q): Query<UserQuery>) -> A
     let c = console()?;
     let rec = op(c.realm(&realm).await)?;
     let f = GrantFilter {
+        sso_session_id: None,
         subject: q.user,
         client_id: q.client,
         include_revoked: q.include_revoked,

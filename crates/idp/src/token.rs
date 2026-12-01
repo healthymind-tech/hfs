@@ -289,6 +289,13 @@ pub struct RefreshFamily {
     pub last_used_at: DateTime<Utc>,
     pub absolute_expiry: DateTime<Utc>,
     /// `online_access`: valid only while this SSO session lives.
+    /// `acr` / `amr` / `sid` of the sign-in (repeated in refreshed tokens).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acr: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub amr: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sid: Option<String>,
     pub sso_session_id: Option<String>,
     pub revoked_at: Option<DateTime<Utc>>,
     pub revoked_reason: Option<String>,
@@ -404,6 +411,9 @@ mod tests {
 
     fn family(now: DateTime<Utc>) -> RefreshFamily {
         RefreshFamily {
+            acr: None,
+            amr: vec![],
+            sid: None,
             family_id: "f".into(),
             grant_id: "g".into(),
             audience: vec![],

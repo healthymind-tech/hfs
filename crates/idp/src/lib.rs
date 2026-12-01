@@ -28,12 +28,16 @@
 //! | [`admin`] | administrative service used by the console and `/admin/idp` |
 //! | [`jws`] | JWS verification (client assertions, own tokens) |
 //! | [`password`] | argon2id for user passwords and client secrets |
-//! | [`logout`] | RP-initiated logout validation |
+//! | [`logout`] | RP-initiated logout validation, back-channel logout tokens |
+//! | [`authz`] | roles, groups and claim mappers (P1) |
+//! | [`mfa`] | TOTP, recovery codes, `acr`/`amr` (P1) |
+//! | [`mail`] | account e-mail model and SMTP settings (P1) |
 //!
 //! Everything is inert unless `HFS_IDP=on` ([`FLAG_ENV`]).
 
 pub mod access;
 pub mod admin;
+pub mod authz;
 pub mod client;
 pub mod error;
 pub mod events;
@@ -42,8 +46,10 @@ pub mod jws;
 pub mod keys;
 pub mod launch;
 pub mod logout;
+pub mod mail;
 pub mod memory;
 pub mod metadata;
+pub mod mfa;
 pub mod password;
 #[cfg(feature = "postgres")]
 pub mod pg;
@@ -54,6 +60,7 @@ pub mod schema;
 pub mod scope;
 pub mod scope_catalog;
 pub mod store;
+pub mod store_contract;
 pub mod token;
 pub mod user;
 pub mod util;

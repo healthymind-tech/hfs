@@ -77,6 +77,7 @@ pub const FORK_MIGRATIONS: &[&str] = &[
     FORK_IDP_CORE,
     FORK_SEARCH_INDEX_LIVENESS,
     FORK_AUDIT_EVENT_TABLE,
+    FORK_IDP_ACCOUNTS,
 ];
 
 /// `search_index` rows follow their resource out of the database (row
@@ -106,6 +107,12 @@ pub const FORK_ENDPOINT_SYNC: &str = "hm-0010-endpoint-sync";
 /// `helios_idp::schema::IDP_CORE_SQL` (helios-idp's `pg_idp` test asserts
 /// the two are identical; persistence cannot depend on helios-idp).
 pub const FORK_IDP_CORE: &str = "hm-0020-idp-core";
+
+/// Built-in authorization server P1: e-mail action tokens, back-channel
+/// logout outbox, session address/browser columns. Additive. The SQL is
+/// [`FORK_IDP_ACCOUNTS_SQL`], a copy of `helios_idp::schema::IDP_ACCOUNTS_SQL`
+/// (checked by helios-idp's `pg_idp` test).
+pub const FORK_IDP_ACCOUNTS: &str = "hm-0021-idp-accounts";
 
 /// Dedicated append-only audit store: `audit_event` and `audit_event_ref`,
 /// partitioned by month, with their immutability trigger and partition
@@ -447,6 +454,9 @@ async fn run_fork_migrations(client: &mut deadpool_postgres::Client) -> StorageR
             FORK_CONSOLE_AUTH => fork_console_auth(client).await?,
             FORK_ENDPOINT_SYNC => fork_endpoint_sync(client).await?,
             FORK_IDP_CORE => fork_idp_core(client).await?,
+            FORK_IDP_ACCOUNTS => client.batch_execute(FORK_IDP_ACCOUNTS_SQL).await.map_err(|e| {
+                pg_error(format!("Failed to apply {FORK_IDP_ACCOUNTS}: {e}"))
+            })?,
             FORK_SEARCH_INDEX_LIVENESS => fork_search_index_liveness(client).await?,
             FORK_AUDIT_EVENT_TABLE => super::audit_table::fork_audit_event_table(client).await?,
             other => return Err(pg_error(format!("Unknown fork migration: {other}"))),
@@ -5686,6 +5696,44 @@ DROP TRIGGER IF EXISTS trg_hfs_idp_grants_epoch ON hfs_idp_grants;
 CREATE TRIGGER trg_hfs_idp_grants_epoch
     AFTER UPDATE OF revoked_at ON hfs_idp_grants
     FOR EACH STATEMENT EXECUTE FUNCTION hfs_bump_config_epoch('idp');
+"#;
+
+/// SQL of fork migration [`FORK_IDP_ACCOUNTS`]. Every statement is additive
+/// and idempotent.
+pub const FORK_IDP_ACCOUNTS_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS hfs_idp_action_tokens (
+    token_hash TEXT PRIMARY KEY,          -- sha256 of the link token
+    realm_id   TEXT NOT NULL REFERENCES hfs_idp_realms (id) ON DELETE CASCADE,
+    user_id    TEXT NOT NULL REFERENCES hfs_idp_users (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,             -- reset-password | verify-email
+    payload    JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_action_tokens_user ON hfs_idp_action_tokens (user_id, kind);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_action_tokens_expiry ON hfs_idp_action_tokens (expires_at);
+
+CREATE TABLE IF NOT EXISTS hfs_idp_logout_outbox (
+    id              TEXT PRIMARY KEY,
+    realm_id        TEXT NOT NULL REFERENCES hfs_idp_realms (id) ON DELETE CASCADE,
+    client_id       TEXT NOT NULL,
+    uri             TEXT NOT NULL,
+    claims          JSONB NOT NULL,       -- logout token claims, signed at delivery
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    delivered_at    TIMESTAMPTZ,
+    last_error      TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_logout_outbox_due
+    ON hfs_idp_logout_outbox (next_attempt_at) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_logout_outbox_realm ON hfs_idp_logout_outbox (realm_id, created_at);
+
+ALTER TABLE hfs_idp_sessions ADD COLUMN IF NOT EXISTS ip TEXT;
+ALTER TABLE hfs_idp_sessions ADD COLUMN IF NOT EXISTS user_agent TEXT;
+CREATE INDEX IF NOT EXISTS idx_hfs_idp_grants_session
+    ON hfs_idp_grants (realm_id, sso_session_id) WHERE sso_session_id IS NOT NULL;
 "#;
 
 /// Fork migration `hm-0020-idp-core` (built-in authorization server).
