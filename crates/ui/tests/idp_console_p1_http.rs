@@ -198,12 +198,19 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     .await;
     assert_eq!(s, StatusCode::SEE_OTHER);
     // Duplicate name refused.
-    let (s, _, html) = send(&app, post("/ui/idp/corp/roles", "kind=role&role_name=admin")).await;
+    let (s, _, html) = send(
+        &app,
+        post("/ui/idp/corp/roles", "kind=role&role_name=admin"),
+    )
+    .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(html.contains("href=\"#f-role_name\""), "{html}");
     // Edit keeps the name.
     let (_, _, html) = send(&app, get("/ui/idp/corp/roles?edit_role=viewer")).await;
-    assert!(html.contains("name=\"role_original\" value=\"viewer\""), "{html}");
+    assert!(
+        html.contains("name=\"role_original\" value=\"viewer\""),
+        "{html}"
+    );
     let (s, _, _) = send(
         &app,
         post(
@@ -267,13 +274,19 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     assert_eq!(location(&h), "/ui/idp/corp/roles?done=mappers-added");
     let spec = c.realm("corp").await.unwrap().spec;
     assert_eq!(spec.roles.len(), 2);
-    assert_eq!(spec.role("viewer").unwrap().description.as_deref(), Some("Read only"));
+    assert_eq!(
+        spec.role("viewer").unwrap().description.as_deref(),
+        Some("Read only")
+    );
     assert_eq!(spec.group("ops").unwrap().parent.as_deref(), Some("staff"));
     assert_eq!(spec.claim_mappers.len(), 4);
     let dept = &spec.claim_mappers[0];
     assert!(dept.access_token && !dept.id_token && dept.userinfo);
     let (_, _, html) = send(&app, get("/ui/idp/corp/roles")).await;
-    assert!(html.contains("realm_access.roles") && html.contains("/staff/ops"), "{html}");
+    assert!(
+        html.contains("realm_access.roles") && html.contains("/staff/ops"),
+        "{html}"
+    );
     // Deleting a group with subgroups is refused; deleting a role cleans references.
     let (s, _, html) = send(&app, post("/ui/idp/corp/roles/delete-group", "name=staff")).await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{html}");
@@ -304,8 +317,18 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     .await;
     assert_eq!(s, StatusCode::SEE_OTHER);
     assert!(location(&h).starts_with("/ui/idp/corp/clients/grafana?done=saved"));
-    let cs = c.admin.runtime().store().get_client(&rec.id, "grafana").await.unwrap().unwrap();
-    assert_eq!(cs.backchannel_logout_uri.as_deref(), Some("https://grafana.example.org/bcl"));
+    let cs = c
+        .admin
+        .runtime()
+        .store()
+        .get_client(&rec.id, "grafana")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        cs.backchannel_logout_uri.as_deref(),
+        Some("https://grafana.example.org/bcl")
+    );
     assert!(cs.backchannel_logout_session_required && cs.require_mfa);
     assert_eq!(cs.roles.len(), 3);
     assert_eq!(cs.roles[0].composites, ["Editor"]);
@@ -316,11 +339,18 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     // --- User: roles, client roles, groups, attributes; effective roles shown.
     let (s, _, html) = send(&app, get("/ui/idp/corp/users/u1")).await;
     assert_eq!(s, StatusCode::OK);
-    assert!(html.contains("id=\"idp-user-role-admin\"") && html.contains("id=\"idp-user-crole-grafana:Viewer\""), "{html}");
+    assert!(
+        html.contains("id=\"idp-user-role-admin\"")
+            && html.contains("id=\"idp-user-crole-grafana:Viewer\""),
+        "{html}"
+    );
     assert!(html.contains("id=\"idp-factors-none\""));
     let (s, _, html) = send(
         &app,
-        post("/ui/idp/corp/users/u1/roles", "user_attributes=no+equals+sign"),
+        post(
+            "/ui/idp/corp/users/u1/roles",
+            "user_attributes=no+equals+sign",
+        ),
     )
     .await;
     assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
@@ -334,14 +364,28 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     )
     .await;
     assert_eq!(s, StatusCode::SEE_OTHER);
-    let u = c.admin.runtime().store().get_user(&rec.id, "u1").await.unwrap().unwrap();
+    let u = c
+        .admin
+        .runtime()
+        .store()
+        .get_user(&rec.id, "u1")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(u.authz.realm_roles, ["admin"]);
     assert_eq!(u.authz.client_roles["grafana"], ["Viewer"]);
     assert_eq!(u.authz.groups, ["ops"]);
     assert_eq!(u.authz.attributes["dept"], ["icu", "er"]);
-    assert_eq!(u.display_name.as_deref(), Some("Alice"), "profile untouched");
+    assert_eq!(
+        u.display_name.as_deref(),
+        Some("Alice"),
+        "profile untouched"
+    );
     let (_, _, html) = send(&app, get("/ui/idp/corp/users/u1")).await;
-    assert!(html.contains("grafana:Admin") && html.contains("grafana:Editor"), "effective: {html}");
+    assert!(
+        html.contains("grafana:Admin") && html.contains("grafana:Editor"),
+        "effective: {html}"
+    );
     // The profile form keeps the roles.
     let (s, _, _) = send(
         &app,
@@ -352,7 +396,14 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     )
     .await;
     assert_eq!(s, StatusCode::SEE_OTHER);
-    let u = c.admin.runtime().store().get_user(&rec.id, "u1").await.unwrap().unwrap();
+    let u = c
+        .admin
+        .runtime()
+        .store()
+        .get_user(&rec.id, "u1")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(u.authz.realm_roles, ["admin"]);
     // Second factors: listed, then reset.
     c.admin
@@ -373,28 +424,56 @@ async fn idp_console_p1_roles_mfa_account_settings() {
         .await
         .unwrap();
     let (_, _, html) = send(&app, get("/ui/idp/corp/users/u1")).await;
-    assert!(html.contains("id=\"idp-factors-table\"") && !html.contains("value=\"x\""), "{html}");
+    assert!(
+        html.contains("id=\"idp-factors-table\"") && !html.contains("value=\"x\""),
+        "{html}"
+    );
     let (s, h, _) = send(&app, post("/ui/idp/corp/users/u1/reset-mfa", "")).await;
-    assert_eq!((s, location(&h).as_str()), (StatusCode::SEE_OTHER, "/ui/idp/corp/users/u1?done=mfa-reset"));
-    assert!(c.admin.list_credentials(&rec.id, "u1").await.unwrap().is_empty());
+    assert_eq!(
+        (s, location(&h).as_str()),
+        (
+            StatusCode::SEE_OTHER,
+            "/ui/idp/corp/users/u1?done=mfa-reset"
+        )
+    );
+    assert!(
+        c.admin
+            .list_credentials(&rec.id, "u1")
+            .await
+            .unwrap()
+            .is_empty()
+    );
     let (s, h, _) = send(&app, post("/ui/idp/corp/users/u1/logout-all", "")).await;
     assert_eq!(s, StatusCode::SEE_OTHER);
     assert!(location(&h).ends_with("done=signed-out-everywhere"));
-    let (_, _, html) = send(&app, get("/ui/idp/corp/users/u1?done=signed-out-everywhere")).await;
+    let (_, _, html) = send(
+        &app,
+        get("/ui/idp/corp/users/u1?done=signed-out-everywhere"),
+    )
+    .await;
     assert!(html.contains("Signed out everywhere."));
 
     // Deleting a role removes it from composites and groups.
     let (s, _, _) = send(&app, post("/ui/idp/corp/roles/delete-role", "name=viewer")).await;
     assert_eq!(s, StatusCode::SEE_OTHER);
     let spec = c.realm("corp").await.unwrap().spec;
-    assert!(spec.role("admin").unwrap().composites.iter().all(|x| x != "viewer"));
+    assert!(
+        spec.role("admin")
+            .unwrap()
+            .composites
+            .iter()
+            .all(|x| x != "viewer")
+    );
     assert!(spec.group("staff").unwrap().realm_roles.is_empty());
 
     // --- Settings: defaults off; MFA required without a method refused.
     let (s, _, html) = send(&app, get("/ui/idp/corp/settings")).await;
     assert_eq!(s, StatusCode::OK);
     assert!(html.contains("id=\"idp-settings-p1-save\""));
-    assert!(!html.contains("name=\"account.resetPassword\" value=\"on\" checked"), "off by default");
+    assert!(
+        !html.contains("name=\"account.resetPassword\" value=\"on\" checked"),
+        "off by default"
+    );
     let base_form = "security.otp.digits=6&security.otp.period=30&security.otp.skew=1&security.otp.algorithm=SHA1&security.lockoutMaxSecs=86400&security.lockoutIpFactor=4&account.resetLinkTtlSecs=1800&account.verifyLinkTtlSecs=86400";
     let (s, _, html) = send(
         &app,
@@ -437,15 +516,29 @@ async fn idp_console_p1_roles_mfa_account_settings() {
     let sealed = smtp.password.clone().expect("password sealed");
     assert!(!sealed.envelope().contains("s3cret"), "stored sealed");
     let (_, _, html) = send(&app, get("/ui/idp/corp/settings")).await;
-    assert!(!html.contains("s3cret-smtp") && !html.contains(sealed.envelope()), "never shown");
+    assert!(
+        !html.contains("s3cret-smtp") && !html.contains(sealed.envelope()),
+        "never shown"
+    );
     // Blank password keeps; "clear" removes; switching SMTP off removes it.
-    let keep = format!("{base_form}&security.mfa=optional&smtp_on=on&account.smtp.host=smtp2.example.org&account.smtp.port=465&account.smtp.encryption=tls&account.smtp.from=no-reply%40example.org&account.smtp.password=");
+    let keep = format!(
+        "{base_form}&security.mfa=optional&smtp_on=on&account.smtp.host=smtp2.example.org&account.smtp.port=465&account.smtp.encryption=tls&account.smtp.from=no-reply%40example.org&account.smtp.password="
+    );
     let (s, _, _) = send(&app, post("/ui/idp/corp/settings/mfa-account", &keep)).await;
     assert_eq!(s, StatusCode::SEE_OTHER);
     let spec = c.realm("corp").await.unwrap().spec;
-    assert_eq!(spec.account.smtp.as_ref().unwrap().password.as_ref(), Some(&sealed));
-    assert_eq!(spec.account.smtp.as_ref().unwrap().host, "smtp2.example.org");
-    assert!(!spec.account.reset_password, "unchecked boxes turn flows off");
+    assert_eq!(
+        spec.account.smtp.as_ref().unwrap().password.as_ref(),
+        Some(&sealed)
+    );
+    assert_eq!(
+        spec.account.smtp.as_ref().unwrap().host,
+        "smtp2.example.org"
+    );
+    assert!(
+        !spec.account.reset_password,
+        "unchecked boxes turn flows off"
+    );
     let (s, _, _) = send(
         &app,
         post(
@@ -500,11 +593,19 @@ async fn idp_console_p1_roles_mfa_account_settings() {
         .await
         .unwrap();
     let (_, _, html) = send(&app, get("/ui/idp/corp/sessions")).await;
-    assert!(html.contains("id=\"idp-logouts-table\"") && html.contains("HTTP 503") && html.contains("Pending"), "{html}");
+    assert!(
+        html.contains("id=\"idp-logouts-table\"")
+            && html.contains("HTTP 503")
+            && html.contains("Pending"),
+        "{html}"
+    );
 
     // --- zh-TW strings.
     let (_, _, html) = send(&app, get_lang("/ui/idp/corp/roles", "zh-TW")).await;
-    assert!(html.contains("角色與群組") && html.contains("權杖宣告"), "{html}");
+    assert!(
+        html.contains("角色與群組") && html.contains("權杖宣告"),
+        "{html}"
+    );
     let (_, _, html) = send(&app, get_lang("/ui/idp/corp/settings", "zh-TW")).await;
     assert!(html.contains("兩步驟登入") && html.contains("帳號與電子郵件"));
 }

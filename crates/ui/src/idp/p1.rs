@@ -150,6 +150,9 @@ impl RolesPage {
     }
 }
 
+/// A pending edit of the realm spec (one per form kind).
+type SpecEdit = Box<dyn FnOnce(&mut RealmSpec) -> Result<(), OpError> + Send>;
+
 fn enc(s: &str) -> String {
     form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
@@ -293,9 +296,7 @@ async fn roles_render(
         }
         m
     });
-    if role_form.contains_key("role_original")
-        && !role_form["role_original"].is_empty()
-    {
+    if role_form.contains_key("role_original") && !role_form["role_original"].is_empty() {
         role_editing = true;
     }
     let mut group_form = group_form.unwrap_or_else(|| {
@@ -316,8 +317,16 @@ async fn roles_render(
     let group_editing = group_form
         .get("group_original")
         .is_some_and(|o| !o.is_empty());
-    let selected_roles = split_list(group_form.get("group_realm_roles").map(String::as_str).unwrap_or(""));
-    let editing_name = group_form.get("group_original").cloned().unwrap_or_default();
+    let selected_roles = split_list(
+        group_form
+            .get("group_realm_roles")
+            .map(String::as_str)
+            .unwrap_or(""),
+    );
+    let editing_name = group_form
+        .get("group_original")
+        .cloned()
+        .unwrap_or_default();
     let group_parents = s
         .groups
         .iter()
@@ -480,73 +489,72 @@ pub(crate) async fn roles_save(
     let f = Form::parse(&body);
     let kind = f.get("kind").to_string();
     let rev: Option<i64> = f.get("revision").parse().ok();
-    let edit: Result<Box<dyn FnOnce(&mut RealmSpec) -> Result<(), OpError> + Send>, OpError> =
-        match kind.as_str() {
-            "role" => {
-                let original = f.get("role_original").to_string();
-                let def = RoleDef {
-                    name: f.get("role_name").to_string(),
-                    description: f.opt("role_description"),
-                    composites: split_list(f.get("role_composites")),
-                };
-                Ok(Box::new(move |s: &mut RealmSpec| {
-                    if original.is_empty() {
-                        if s.role(&def.name).is_some() {
-                            return Err(OpError::invalid(
-                                "role_name",
-                                format!("role {:?} exists", def.name),
-                            ));
-                        }
-                        s.roles.push(def);
-                    } else {
-                        let Some(r) = s.roles.iter_mut().find(|r| r.name == original) else {
-                            return Err(OpError::invalid("role_name", "the role is gone"));
-                        };
-                        // The name is the key users are assigned by: kept.
-                        r.description = def.description;
-                        r.composites = def.composites;
+    let edit: Result<SpecEdit, OpError> = match kind.as_str() {
+        "role" => {
+            let original = f.get("role_original").to_string();
+            let def = RoleDef {
+                name: f.get("role_name").to_string(),
+                description: f.opt("role_description"),
+                composites: split_list(f.get("role_composites")),
+            };
+            Ok(Box::new(move |s: &mut RealmSpec| {
+                if original.is_empty() {
+                    if s.role(&def.name).is_some() {
+                        return Err(OpError::invalid(
+                            "role_name",
+                            format!("role {:?} exists", def.name),
+                        ));
                     }
-                    Ok(())
-                }))
-            }
-            "group" => {
-                let original = f.get("group_original").to_string();
-                let def = GroupDef {
-                    name: f.get("group_name").to_string(),
-                    parent: f.opt("group_parent"),
-                    realm_roles: values(&body, "group_realm_role"),
-                    client_roles: split_list(f.get("group_client_roles")),
-                    description: f.opt("group_description"),
-                };
-                Ok(Box::new(move |s: &mut RealmSpec| {
-                    if original.is_empty() {
-                        if s.group(&def.name).is_some() {
-                            return Err(OpError::invalid(
-                                "group_name",
-                                format!("group {:?} exists", def.name),
-                            ));
-                        }
-                        s.groups.push(def);
-                    } else {
-                        let Some(g) = s.groups.iter_mut().find(|g| g.name == original) else {
-                            return Err(OpError::invalid("group_name", "the group is gone"));
-                        };
-                        g.parent = def.parent;
-                        g.realm_roles = def.realm_roles;
-                        g.client_roles = def.client_roles;
-                        g.description = def.description;
+                    s.roles.push(def);
+                } else {
+                    let Some(r) = s.roles.iter_mut().find(|r| r.name == original) else {
+                        return Err(OpError::invalid("role_name", "the role is gone"));
+                    };
+                    // The name is the key users are assigned by: kept.
+                    r.description = def.description;
+                    r.composites = def.composites;
+                }
+                Ok(())
+            }))
+        }
+        "group" => {
+            let original = f.get("group_original").to_string();
+            let def = GroupDef {
+                name: f.get("group_name").to_string(),
+                parent: f.opt("group_parent"),
+                realm_roles: values(&body, "group_realm_role"),
+                client_roles: split_list(f.get("group_client_roles")),
+                description: f.opt("group_description"),
+            };
+            Ok(Box::new(move |s: &mut RealmSpec| {
+                if original.is_empty() {
+                    if s.group(&def.name).is_some() {
+                        return Err(OpError::invalid(
+                            "group_name",
+                            format!("group {:?} exists", def.name),
+                        ));
                     }
-                    Ok(())
-                }))
-            }
-            "mapper" => mapper_from(&f).map(|m| {
-                Box::new(move |s: &mut RealmSpec| {
-                    s.claim_mappers.push(m);
-                    Ok(())
-                }) as Box<dyn FnOnce(&mut RealmSpec) -> Result<(), OpError> + Send>
-            }),
-            _ => return (StatusCode::BAD_REQUEST, "unknown kind").into_response(),
-        };
+                    s.groups.push(def);
+                } else {
+                    let Some(g) = s.groups.iter_mut().find(|g| g.name == original) else {
+                        return Err(OpError::invalid("group_name", "the group is gone"));
+                    };
+                    g.parent = def.parent;
+                    g.realm_roles = def.realm_roles;
+                    g.client_roles = def.client_roles;
+                    g.description = def.description;
+                }
+                Ok(())
+            }))
+        }
+        "mapper" => mapper_from(&f).map(|m| {
+            Box::new(move |s: &mut RealmSpec| {
+                s.claim_mappers.push(m);
+                Ok(())
+            }) as SpecEdit
+        }),
+        _ => return (StatusCode::BAD_REQUEST, "unknown kind").into_response(),
+    };
     let result = match edit {
         Ok(e) => c.update(&realm, rev, e).await.map(|_| ()),
         Err(e) => Err(e),
@@ -1004,7 +1012,9 @@ pub(crate) async fn user_reset_mfa(Path((realm, user)): Path<(String, String)>) 
 pub(crate) async fn user_logout_all(Path((realm, user)): Path<(String, String)>) -> Response {
     let (c, rec) = ctx!(c, realm);
     match c.admin.logout_user(&rec.id, &user).await {
-        Ok(_) => see_other(&format!("/ui/idp/{realm}/users/{user}?done=signed-out-everywhere")),
+        Ok(_) => see_other(&format!(
+            "/ui/idp/{realm}/users/{user}?done=signed-out-everywhere"
+        )),
         Err(e) => (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
     }
 }
@@ -1367,8 +1377,17 @@ mod tests {
     #[test]
     fn error_fields_map_to_inputs() {
         assert_eq!(roles_error_field("roles[2].name", "role"), "role_name");
-        assert_eq!(roles_error_field("roles[0].composites", "role"), "role_composites");
-        assert_eq!(roles_error_field("groups[1].parent", "group"), "group_parent");
-        assert_eq!(roles_error_field("claimMappers[0].claim", "mapper"), "mapper_claim");
+        assert_eq!(
+            roles_error_field("roles[0].composites", "role"),
+            "role_composites"
+        );
+        assert_eq!(
+            roles_error_field("groups[1].parent", "group"),
+            "group_parent"
+        );
+        assert_eq!(
+            roles_error_field("claimMappers[0].claim", "mapper"),
+            "mapper_claim"
+        );
     }
 }

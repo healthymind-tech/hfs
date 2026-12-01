@@ -71,7 +71,10 @@ pub(crate) fn routes() -> Router<WebState> {
             get(p1::roles_page).post(p1::roles_save),
         )
         .route("/ui/idp/{realm}/roles/{action}", post(p1::roles_action))
-        .route("/ui/idp/{realm}/users/{user}/roles", post(p1::user_roles_save))
+        .route(
+            "/ui/idp/{realm}/users/{user}/roles",
+            post(p1::user_roles_save),
+        )
         .route(
             "/ui/idp/{realm}/users/{user}/reset-mfa",
             post(p1::user_reset_mfa),
