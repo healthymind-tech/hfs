@@ -22,14 +22,15 @@ pub const FORK_IDP_CORE: &str = "hm-0020-idp-core";
 /// back-channel logout outbox, client address and browser of SSO sessions.
 /// Additive only (new tables, `ADD COLUMN IF NOT EXISTS`); a build without
 /// it ignores the new tables and columns.
-pub const FORK_IDP_ACCOUNTS: &str = "hm-0021-idp-accounts";
+pub const FORK_IDP_ACCOUNTS: &str = "hm-0023-idp-accounts";
 
-/// Phase 2 (reserved): PAR request URIs, device codes, DPoP nonces,
-/// DCR initial access tokens.
-pub const FORK_IDP_PHASE2: &str = "hm-0022-idp-phase2";
+/// Phase 2 (reserved name, never shipped a body): PAR request URIs,
+/// device codes, DPoP nonces, DCR initial access tokens.
+pub const FORK_IDP_PHASE2: &str = "hm-0021-idp-phase2";
 
-/// Phase 3 (reserved): UDAP trust anchors and certifications.
-pub const FORK_IDP_PHASE3: &str = "hm-0023-idp-phase3";
+/// Phase 3 (reserved name, never shipped a body): UDAP trust anchors and
+/// certifications.
+pub const FORK_IDP_PHASE3: &str = "hm-0022-idp-phase3";
 
 /// SQL of [`FORK_IDP_ACCOUNTS`]. Requires [`FORK_IDP_CORE`].
 pub const IDP_ACCOUNTS_SQL: &str = r#"

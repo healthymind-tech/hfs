@@ -114,7 +114,7 @@ async fn postgres_integration_idp_p1_store_contract() {
         .unwrap();
     let n: i64 = c
         .query_one(
-            "SELECT count(*) FROM hm_schema_migrations WHERE name = 'hm-0021-idp-accounts'",
+            "SELECT count(*) FROM hm_schema_migrations WHERE name = 'hm-0023-idp-accounts'",
             &[],
         )
         .await
