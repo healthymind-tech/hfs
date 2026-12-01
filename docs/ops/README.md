@@ -15,6 +15,7 @@ hospital production environment.
 | [upgrade.md](upgrade.md) | image upgrades, verification, rollback |
 | [ci.md](ci.md) | HealthyMind CI on GitHub-hosted runners, coverage, disabled upstream workflows |
 | [upstream-rebase.md](upstream-rebase.md) | bringing in upstream releases (v0.2.4 → v0.2.8 plan) |
+| [validation-scan.md](validation-scan.md) | re-validating stored resources before switching an endpoint to `enforce`; the `$bulk-submit` finding |
 | [ig-update-sop.md](ig-update-sop.md) | changing installed Implementation Guides |
 | [terminology-release-calendar.md](terminology-release-calendar.md) | yearly terminology calendar and change SOP |
 | [terminology-updates.md](terminology-updates.md) | per-terminology import commands |
