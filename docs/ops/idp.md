@@ -138,6 +138,35 @@ realm for the console user (`client_id hfs-console-resource-access`,
 `user/{Patient,Practitioner,PractitionerRole,RelatedPerson,Person}.rs`),
 like the hosted patient picker does. The API does not check existence.
 
+## 5b. Generic OpenID Connect clients and APIs (Keycloak replacement, P0)
+
+Everything below is opt-in per realm or per client; an untouched realm behaves as before.
+
+* **APIs (resource servers)**: console tab *APIs* or `RealmSpec.resources`
+  (`[{name, identifier, scopes[], accessTokenTtlSecs?}]`). The identifier is the token `aud`: a
+  URI (`https://api.example.org`) or an opaque name (`hfs-api`, the audience HTS checks). Scopes
+  are custom tokens (`orders.read`) or SMART `user/…` / `system/…` patterns for APIs that check
+  SMART scopes themselves (HTS write guard). An app reaches an API with `resource=` (RFC 8707) or
+  `aud=`, or by asking only for scopes that exactly one of its APIs defines. A client lists the
+  APIs it may use (`resources`); `includedAudiences` adds an API to the `aud` of every token the
+  client gets (Keycloak audience mapper). API tokens carry no SMART launch context, and Internal
+  FHIR endpoints reject them (wrong `aud`). `client_credentials` works for API scopes; `system/`
+  scopes without `aud` still go to the bound FHIR endpoints.
+* **Default scopes** (`scopes.defaults`): used when `/authorize` or `client_credentials` has no
+  `scope` (Keycloak default client scopes).
+* **PKCE optional** (`pkce: "if-present"`): confidential clients only, console warning. See D-6.
+* **Redirects**: `http://localhost` is a loopback host (any port, like `127.0.0.1`). Admin-only
+  `redirectUriPatterns` / `postLogoutRedirectUriPatterns` accept `https://host[:port]/prefix/*`
+  (no host wildcards; presented URIs with dot segments or encoded slashes never match).
+* **Claims**: `profile` → `name`, `preferred_username`, `given_name`, `family_name`; `email` →
+  `email`, `email_verified`; in the id_token and userinfo. Users have `givenName` / `familyName`.
+* **Forced password change**: a user whose password was set with `mustChangePassword` gets a
+  *Change your password* form after the password check (current password again, new twice, realm
+  policy) and no SSO session until it is changed; the same on the account page.
+* **Routing**: unknown `/idp/**` paths answer `404 {"error":"not_found"}`; discovery never
+  advertises registration, PAR, device or DPoP (their realm flags are refused).
+* **Keycloak import**: `hfs-eval/eval/idp/kc2hfs.py` (dry run by default).
+
 ## 6. nginx
 
 ```nginx

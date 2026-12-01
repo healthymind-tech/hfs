@@ -112,7 +112,7 @@
       },
       "RealmSpec": {
         "type": "object",
-        "description": "helios_idp::realm::RealmSpec (camelCase): name, displayName, enabled, userSource{kind:local|console}, signingAlgs[RS256|RS384|PS256|PS384|ES256|ES384], rsaBits, rotation{rotateAfterDays,prepublishHours,retainHours}, lifetimes{…}, features{launchEhr,launchStandalone,clientPublic,…}, security{…}, endpoints[], branding",
+        "description": "helios_idp::realm::RealmSpec (camelCase): name, displayName, enabled, userSource{kind:local|console}, signingAlgs[RS256|RS384|PS256|PS384|ES256|ES384], rsaBits, rotation{rotateAfterDays,prepublishHours,retainHours}, lifetimes{…}, features{launchEhr,launchStandalone,clientPublic,…}, security{…}, endpoints[], branding, resources[{name, identifier, scopes[], accessTokenTtlSecs?}] (registered APIs: identifier is the token aud, a URI or an opaque name such as hfs-api; scopes are custom tokens or SMART user/ system/ patterns; patient/, launch and identity scopes are refused; identifiers must not equal the issuer or a bound endpoint's base URL). features.par|dpop|deviceAuthorization|tokenExchange|udap and dynamicRegistration≠off are refused (not implemented).",
         "required": [
           "name",
           "displayName",
@@ -141,7 +141,7 @@
       },
       "ClientSpec": {
         "type": "object",
-        "description": "helios_idp::client::ClientSpec (camelCase): clientId, name, auth{method:none|client_secret|private_key_jwt,…}, grantTypes, redirectUris, launchTypes[ehr|standalone|backend], scopes{allowed[],acceptV1}, trusted, disabled. Every scopes.allowed entry must be a valid OAuth scope token; SMART-looking ones (patient/…, user/…, system/…, launch/…) must follow the SMART v1/v2 grammar, granular `?name=value` filters included (400 with field `scopes` otherwise).",
+        "description": "helios_idp::client::ClientSpec (camelCase): clientId, name, auth{method:none|client_secret|private_key_jwt,…}, grantTypes, redirectUris, launchTypes[ehr|standalone|backend], scopes{allowed[],acceptV1,defaults[]}, trusted, disabled, pkce[required|if-present] (if-present: confidential clients only), redirectUriPatterns[] and postLogoutRedirectUriPatterns[] (admin-only, https://host/path/*), postLogoutRedirectUris[], resources[] (identifiers of the realm's registered APIs the client may target), includedAudiences[] (subset of resources added to every access token's aud). scopes.defaults are granted when a request omits scope and must be covered by scopes.allowed. Every scopes.allowed entry must be a valid OAuth scope token; SMART-looking ones (patient/…, user/…, system/…, launch/…) must follow the SMART v1/v2 grammar, granular `?name=value` filters included (400 with field `scopes` otherwise).",
         "required": [
           "clientId",
           "name",
@@ -169,7 +169,7 @@
       },
       "RealmUser": {
         "type": "object",
-        "description": "helios_idp::user::RealmUser: id, username, kind[patient|practitioner|related-person|staff], displayName, email, links[{endpoint,reference,isFhirUser,accessiblePatients}], disabled",
+        "description": "helios_idp::user::RealmUser: id, username, kind[patient|practitioner|related-person|staff], displayName, givenName, familyName, email, emailVerified, links[{endpoint,reference,isFhirUser,accessiblePatients}], disabled",
         "additionalProperties": true
       },
       "NewUser": {
