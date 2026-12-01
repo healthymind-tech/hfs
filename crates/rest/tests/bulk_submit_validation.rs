@@ -348,7 +348,7 @@ async fn enforce_rejects_invalid_resources_per_entry_and_keeps_the_valid_ones() 
     // One error line per refused resource, with its issues, the resource
     // (when it has an id) and its input file and line.
     let mut errors = import.errors().await;
-    errors.sort_by_key(|e| input_line(e));
+    errors.sort_by_key(input_line);
     assert_eq!(errors.len(), 3, "{errors:#?}");
     let bad = &errors[0];
     assert_eq!(input_line(bad), Some(2));
