@@ -2316,12 +2316,18 @@ async fn resources_param_catalog_lists_an_endpoint_without_stored_parameters() {
     };
     let gender = line("gender");
     assert!(gender.contains(r#"data-type="token""#), "{gender}");
-    assert!(gender.contains(r#"data-description="Gender of the patient""#), "{gender}");
+    assert!(
+        gender.contains(r#"data-description="Gender of the patient""#),
+        "{gender}"
+    );
     assert!(
         gender.contains(r#"data-binding="http://hl7.org/fhir/ValueSet/administrative-gender""#),
         "{gender}"
     );
-    assert!(gender.contains(r#"data-binding-strength="required""#), "{gender}");
+    assert!(
+        gender.contains(r#"data-binding-strength="required""#),
+        "{gender}"
+    );
     assert!(line("general-practitioner").contains("Practitioner"));
     assert!(line("birthdate").contains(r#"data-type="date""#));
     for common in ["_id", "_lastUpdated", "_tag", "_profile", "_has"] {
@@ -2346,59 +2352,124 @@ async fn get_html(router: Router, uri: &str) -> String {
 /// picker over its targets plus the guided chain.
 #[tokio::test]
 async fn value_control_fits_the_search_parameter_type() {
-    let gender = get_html(app(), "/ui/resources/value-control?type=Patient&param=gender&value=female,male").await;
+    let gender = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=gender&value=female,male",
+    )
+    .await;
     assert!(gender.contains(r#"data-kind="valueset""#), "{gender}");
     assert!(gender.contains(r#"data-fhir-input="multi""#));
     assert!(gender.contains(r#"data-code="female""#) && gender.contains(r#"data-code="male""#));
     assert!(gender.contains("administrative-gender"));
     assert!(!gender.contains("<html"), "fragment, not a page");
 
-    let birth = get_html(app(), "/ui/resources/value-control?type=Patient&param=birthdate&value=ge1980-01-01").await;
+    let birth = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=birthdate&value=ge1980-01-01",
+    )
+    .await;
     assert!(birth.contains(r#"data-kind="date""#), "{birth}");
     assert!(birth.contains(r#"<option value="ge" selected>"#), "{birth}");
     assert!(birth.contains(r#"value="1980-01-01""#));
     assert!(birth.contains(r#"name="range""#));
     assert!(birth.contains(r#"data-fhir-input="date""#));
 
-    let qty = get_html(app(), "/ui/resources/value-control?type=Observation&param=value-quantity").await;
-    assert!(qty.contains(r#"data-kind="quantity""#) && qty.contains(r#"data-fhir-input="unit""#), "{qty}");
+    let qty = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=value-quantity",
+    )
+    .await;
+    assert!(
+        qty.contains(r#"data-kind="quantity""#) && qty.contains(r#"data-fhir-input="unit""#),
+        "{qty}"
+    );
 
-    let subject = get_html(app(), "/ui/resources/value-control?type=Observation&param=subject").await;
+    let subject = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=subject",
+    )
+    .await;
     assert!(subject.contains(r#"data-kind="reference""#), "{subject}");
     assert!(subject.contains(r#"data-fhir-input="reference""#));
-    assert!(subject.contains(r#"<option value="Patient">Patient</option>"#), "chain targets: {subject}");
+    assert!(
+        subject.contains(r#"<option value="Patient">Patient</option>"#),
+        "chain targets: {subject}"
+    );
     assert!(subject.contains(r#"data-sv-leaves="Patient""#));
 
-    let code = get_html(app(), "/ui/resources/value-control?type=Observation&param=code").await;
-    assert!(code.contains(r#"data-kind="token""#) && code.contains(r#"name="system""#), "{code}");
+    let code = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=code",
+    )
+    .await;
+    assert!(
+        code.contains(r#"data-kind="token""#) && code.contains(r#"name="system""#),
+        "{code}"
+    );
     assert!(code.contains("http://loinc.org"));
 
-    let name = get_html(app(), "/ui/resources/value-control?type=Patient&param=name&modifier=exact&value=Smith").await;
+    let name = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=name&modifier=exact&value=Smith",
+    )
+    .await;
     assert!(name.contains(r#"data-kind="string""#), "{name}");
     assert!(name.contains(r#"value="exact" checked"#), "{name}");
 
-    let cvq = get_html(app(), "/ui/resources/value-control?type=Observation&param=code-value-quantity").await;
+    let cvq = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=code-value-quantity",
+    )
+    .await;
     assert!(cvq.contains(r#"data-kind="composite""#), "{cvq}");
     assert_eq!(cvq.matches(r#"name="comp""#).count(), 2, "{cvq}");
 
-    let missing = get_html(app(), "/ui/resources/value-control?type=Patient&param=birthdate&modifier=missing&value=true").await;
-    assert!(missing.contains(r#"name="missing" value="true" checked"#), "{missing}");
+    let missing = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=birthdate&modifier=missing&value=true",
+    )
+    .await;
+    assert!(
+        missing.contains(r#"name="missing" value="true" checked"#),
+        "{missing}"
+    );
 }
 
 /// `/ui/resources/condition` turns a submitted control into query pairs.
 #[tokio::test]
 async fn condition_builds_query_pairs_per_type() {
     let cases = [
-        ("param=gender&kind=valueset&value=female&value=male", "gender=female,male"),
-        ("param=birthdate&kind=date&range=on&from=1970-01-01&to=1989-12-31", "birthdate=ge1970-01-01&#38;birthdate=le1989-12-31"),
-        ("param=subject&kind=reference&value=Patient%2F1&value=Patient%2F2", "subject=Patient%2F1,Patient%2F2"),
-        ("param=subject&kind=reference&chain_type=Patient&chain_leaf=name&text=peter", "subject:Patient.name=peter"),
-        ("param=birthdate&kind=date&missing=true&text=1980", "birthdate:missing=true"),
-        ("param=value-quantity&kind=quantity&prefix=gt&number=5&unit=mg", "value-quantity=gt5%7Chttp%3A%2F%2Funitsofmeasure.org%7Cmg"),
+        (
+            "param=gender&kind=valueset&value=female&value=male",
+            "gender=female,male",
+        ),
+        (
+            "param=birthdate&kind=date&range=on&from=1970-01-01&to=1989-12-31",
+            "birthdate=ge1970-01-01&#38;birthdate=le1989-12-31",
+        ),
+        (
+            "param=subject&kind=reference&value=Patient%2F1&value=Patient%2F2",
+            "subject=Patient%2F1,Patient%2F2",
+        ),
+        (
+            "param=subject&kind=reference&chain_type=Patient&chain_leaf=name&text=peter",
+            "subject:Patient.name=peter",
+        ),
+        (
+            "param=birthdate&kind=date&missing=true&text=1980",
+            "birthdate:missing=true",
+        ),
+        (
+            "param=value-quantity&kind=quantity&prefix=gt&number=5&unit=mg",
+            "value-quantity=gt5%7Chttp%3A%2F%2Funitsofmeasure.org%7Cmg",
+        ),
     ];
     for (query, parts) in cases {
         let html = get_html(app(), &format!("/ui/resources/condition?{query}")).await;
-        assert!(html.contains(&format!(r#"data-parts="{parts}""#)), "{query}: {html}");
+        assert!(
+            html.contains(&format!(r#"data-parts="{parts}""#)),
+            "{query}: {html}"
+        );
     }
     let empty = get_html(app(), "/ui/resources/condition?param=name&kind=string").await;
     assert!(empty.contains(r#"data-error="true""#), "{empty}");

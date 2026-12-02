@@ -273,9 +273,19 @@ pub(crate) fn control_for(
                 let label = embedded
                     .iter()
                     .find(|o| o.code == code && (system.is_empty() || o.system == system))
-                    .map(|o| if o.display.is_empty() { o.code.clone() } else { o.display.clone() })
+                    .map(|o| {
+                        if o.display.is_empty() {
+                            o.code.clone()
+                        } else {
+                            o.display.clone()
+                        }
+                    })
                     .unwrap_or_else(|| code.clone());
-                control.chips.push(ChipView { system, code, label });
+                control.chips.push(ChipView {
+                    system,
+                    code,
+                    label,
+                });
             }
         }
         Kind::Token => {
@@ -405,7 +415,8 @@ pub(crate) fn build_parts(form: &ConditionForm) -> Result<Vec<String>, BuildErro
         ""
     };
     let pair = |key: &str, alternatives: Vec<String>| -> Result<Vec<String>, BuildError> {
-        let alternatives: Vec<String> = alternatives.into_iter().filter(|a| !a.is_empty()).collect();
+        let alternatives: Vec<String> =
+            alternatives.into_iter().filter(|a| !a.is_empty()).collect();
         if alternatives.is_empty() {
             return Err(BuildError::Empty);
         }
@@ -419,7 +430,8 @@ pub(crate) fn build_parts(form: &ConditionForm) -> Result<Vec<String>, BuildErro
 
     match kind {
         Kind::ValueSet | Kind::Token => {
-            let mut alternatives: Vec<String> = form.values.iter().map(|v| token_value(v, "")).collect();
+            let mut alternatives: Vec<String> =
+                form.values.iter().map(|v| token_value(v, "")).collect();
             if alternatives.is_empty() && !form.code.is_empty() {
                 alternatives.push(token_value(&form.code, &form.system));
             }
@@ -429,10 +441,16 @@ pub(crate) fn build_parts(form: &ConditionForm) -> Result<Vec<String>, BuildErro
             if form.range {
                 let mut parts = Vec::new();
                 if !form.from.is_empty() {
-                    parts.push(format!("{param}=ge{}", encode_uri_component(&escape(&form.from))));
+                    parts.push(format!(
+                        "{param}=ge{}",
+                        encode_uri_component(&escape(&form.from))
+                    ));
                 }
                 if !form.to.is_empty() {
-                    parts.push(format!("{param}=le{}", encode_uri_component(&escape(&form.to))));
+                    parts.push(format!(
+                        "{param}=le{}",
+                        encode_uri_component(&escape(&form.to))
+                    ));
                 }
                 if parts.is_empty() {
                     return Err(BuildError::Empty);
@@ -480,7 +498,10 @@ pub(crate) fn build_parts(form: &ConditionForm) -> Result<Vec<String>, BuildErro
                 {
                     return Err(BuildError::IncompleteChain);
                 }
-                return pair(&format!("{param}:{chain_type}.{leaf}"), vec![escape(&form.text)]);
+                return pair(
+                    &format!("{param}:{chain_type}.{leaf}"),
+                    vec![escape(&form.text)],
+                );
             }
             let mut alternatives: Vec<String> = form.values.iter().map(|v| escape(v)).collect();
             if alternatives.is_empty() {
@@ -709,8 +730,14 @@ mod tests {
     fn controls_follow_the_search_type() {
         let mut composite = param("code-value-quantity", "composite");
         composite.components = vec![
-            CatalogComponent { code: "code".into(), param_type: "token".into() },
-            CatalogComponent { code: "value-quantity".into(), param_type: "quantity".into() },
+            CatalogComponent {
+                code: "code".into(),
+                param_type: "token".into(),
+            },
+            CatalogComponent {
+                code: "value-quantity".into(),
+                param_type: "quantity".into(),
+            },
         ];
         let cases = [
             (param("code", "token"), Kind::Token),
@@ -732,20 +759,32 @@ mod tests {
     #[test]
     fn prefill_reads_prefixes_units_modifiers_and_missing() {
         let date = control_for(&param("birthdate", "date"), None, "", "ge1980-01-01");
-        assert_eq!((date.prefix.as_str(), date.text.as_str()), ("ge", "1980-01-01"));
+        assert_eq!(
+            (date.prefix.as_str(), date.text.as_str()),
+            ("ge", "1980-01-01")
+        );
         let q = control_for(
             &param("value-quantity", "quantity"),
             None,
             "",
             "lt5.4|http://unitsofmeasure.org|mg",
         );
-        assert_eq!((q.prefix.as_str(), q.number.as_str(), q.unit.as_str()), ("lt", "5.4", "mg"));
+        assert_eq!(
+            (q.prefix.as_str(), q.number.as_str(), q.unit.as_str()),
+            ("lt", "5.4", "mg")
+        );
         let s = control_for(&param("name", "string"), None, "exact", r"Smith\, Jr");
-        assert_eq!((s.modifier.as_str(), s.text.as_str()), ("exact", "Smith, Jr"));
+        assert_eq!(
+            (s.modifier.as_str(), s.text.as_str()),
+            ("exact", "Smith, Jr")
+        );
         let m = control_for(&param("name", "string"), None, "missing", "true");
         assert_eq!(m.missing, "true");
         let t = control_for(&param("code", "token"), None, "", "http://loinc.org|1234-5");
-        assert_eq!((t.system.as_str(), t.code.as_str()), ("http://loinc.org", "1234-5"));
+        assert_eq!(
+            (t.system.as_str(), t.code.as_str()),
+            ("http://loinc.org", "1234-5")
+        );
     }
 
     #[test]
@@ -762,7 +801,10 @@ mod tests {
         let mut f = form("code", "token");
         f.system = "http://loinc.org".into();
         f.code = "8480-6".into();
-        assert_eq!(build_parts(&f).unwrap(), ["code=http%3A%2F%2Floinc.org%7C8480-6"]);
+        assert_eq!(
+            build_parts(&f).unwrap(),
+            ["code=http%3A%2F%2Floinc.org%7C8480-6"]
+        );
         // A free `system|code` entry is taken as typed.
         let mut free = form("code", "token");
         free.code = "http://snomed.info/sct|38341003".into();
@@ -783,7 +825,11 @@ mod tests {
         f.text = "1980-01-01".into();
         assert_eq!(build_parts(&f).unwrap(), ["birthdate=ge1980-01-01"]);
         f.prefix = "eq".into();
-        assert_eq!(build_parts(&f).unwrap(), ["birthdate=1980-01-01"], "eq is the default");
+        assert_eq!(
+            build_parts(&f).unwrap(),
+            ["birthdate=1980-01-01"],
+            "eq is the default"
+        );
         let mut range = form("birthdate", "date");
         range.range = true;
         range.from = "1970-01-01".into();
@@ -827,7 +873,10 @@ mod tests {
     fn reference_picks_and_chains() {
         let mut r = form("subject", "reference");
         r.values = vec!["Patient/123".into(), "Patient/456".into()];
-        assert_eq!(build_parts(&r).unwrap(), ["subject=Patient%2F123,Patient%2F456"]);
+        assert_eq!(
+            build_parts(&r).unwrap(),
+            ["subject=Patient%2F123,Patient%2F456"]
+        );
         let mut manual = form("subject", "reference");
         manual.text = "Patient/abc".into();
         assert_eq!(build_parts(&manual).unwrap(), ["subject=Patient%2Fabc"]);
@@ -852,7 +901,10 @@ mod tests {
         let mut u = form("url", "uri");
         u.text = "http://acme.org/fhir/".into();
         u.modifier = "below".into();
-        assert_eq!(build_parts(&u).unwrap(), ["url:below=http%3A%2F%2Facme.org%2Ffhir%2F"]);
+        assert_eq!(
+            build_parts(&u).unwrap(),
+            ["url:below=http%3A%2F%2Facme.org%2Ffhir%2F"]
+        );
     }
 
     #[test]

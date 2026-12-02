@@ -63,10 +63,22 @@ pub(crate) struct CatalogParam {
 /// and a short description used when no definition describes them.
 const COMMON: &[(&str, &str, &str)] = &[
     ("_id", "token", "Logical id of this artifact"),
-    ("_lastUpdated", "date", "When the resource version last changed"),
+    (
+        "_lastUpdated",
+        "date",
+        "When the resource version last changed",
+    ),
     ("_tag", "token", "Tags applied to this resource"),
-    ("_profile", "uri", "Profiles this resource claims to conform to"),
-    ("_security", "token", "Security labels applied to this resource"),
+    (
+        "_profile",
+        "uri",
+        "Profiles this resource claims to conform to",
+    ),
+    (
+        "_security",
+        "token",
+        "Security labels applied to this resource",
+    ),
     ("_source", "uri", "Identifies where the resource comes from"),
     (
         "_has",
@@ -148,11 +160,17 @@ pub(crate) fn build_catalog(
         .map(|d| d.as_ref())
         .collect();
     for d in &stored_applying {
-        push(from_definition(version, resource_type, d, &by_url), &mut out);
+        push(
+            from_definition(version, resource_type, d, &by_url),
+            &mut out,
+        );
     }
     if !have_capability && stored_applying.is_empty() {
         for d in spec.iter().filter(|d| d.applies_to(resource_type)) {
-            push(from_definition(version, resource_type, d, &by_url), &mut out);
+            push(
+                from_definition(version, resource_type, d, &by_url),
+                &mut out,
+            );
         }
     }
 
@@ -299,7 +317,15 @@ pub(crate) fn expression_paths(resource_type: &str, expression: &str) -> Vec<Vec
 }
 
 /// FHIRPath functions and filters that end an element path.
-const STOP_WORDS: &[&str] = &["where", "exists", "ofType", "as", "resolve", "first", "extension"];
+const STOP_WORDS: &[&str] = &[
+    "where",
+    "exists",
+    "ofType",
+    "as",
+    "resolve",
+    "first",
+    "extension",
+];
 
 /// Splits on top-level `|` (not inside parentheses or quotes).
 fn split_union(expression: &str) -> Vec<&str> {
@@ -415,7 +441,16 @@ mod tests {
         ]));
         let list = build_catalog(version(), "Patient", Some(&cap), &[], &spec);
         let got = codes(&list);
-        for code in ["gender", "general-practitioner", "birthdate", "_id", "_lastUpdated", "_tag", "_profile", "_has"] {
+        for code in [
+            "gender",
+            "general-practitioner",
+            "birthdate",
+            "_id",
+            "_lastUpdated",
+            "_tag",
+            "_profile",
+            "_has",
+        ] {
             assert!(got.contains(&code), "{code} offered: {got:?}");
         }
         // The capability decides the list: spec-only params are not added.
@@ -423,10 +458,20 @@ mod tests {
         let gender = list.iter().find(|p| p.code == "gender").unwrap();
         assert_eq!(gender.param_type, "token");
         assert_eq!(gender.description, "Gender of the patient");
-        let gp = list.iter().find(|p| p.code == "general-practitioner").unwrap();
-        assert!(gp.targets.iter().any(|t| t == "Practitioner"), "{:?}", gp.targets);
+        let gp = list
+            .iter()
+            .find(|p| p.code == "general-practitioner")
+            .unwrap();
+        assert!(
+            gp.targets.iter().any(|t| t == "Practitioner"),
+            "{:?}",
+            gp.targets
+        );
         let birth = list.iter().find(|p| p.code == "birthdate").unwrap();
-        assert!(!birth.description.is_empty(), "enriched from the spec by code");
+        assert!(
+            !birth.description.is_empty(),
+            "enriched from the spec by code"
+        );
         assert_eq!(list.iter().filter(|p| p.code == "_id").count(), 1);
     }
 
@@ -444,8 +489,17 @@ mod tests {
             }))
             .expect("custom parses");
         let cap = statement(json!([{"name": "gender", "type": "token"}]));
-        let list = build_catalog(version(), "Patient", Some(&cap), &[Arc::new(custom)], &spec());
-        let nick = list.iter().find(|p| p.code == "nickname").expect("custom listed");
+        let list = build_catalog(
+            version(),
+            "Patient",
+            Some(&cap),
+            &[Arc::new(custom)],
+            &spec(),
+        );
+        let nick = list
+            .iter()
+            .find(|p| p.code == "nickname")
+            .expect("custom listed");
         assert_eq!(nick.param_type, "string");
         assert_eq!(nick.description, "A custom nickname");
     }
@@ -454,7 +508,10 @@ mod tests {
     fn without_capability_or_storage_the_spec_answers() {
         let list = build_catalog(version(), "Patient", None, &[], &spec());
         let got = codes(&list);
-        assert!(got.contains(&"family") && got.contains(&"gender"), "{got:?}");
+        assert!(
+            got.contains(&"family") && got.contains(&"gender"),
+            "{got:?}"
+        );
     }
 
     #[test]
@@ -470,7 +527,10 @@ mod tests {
 
     #[test]
     fn expression_paths_handle_unions_casts_and_filters() {
-        assert_eq!(expression_paths("Patient", "Patient.gender"), vec![vec!["gender"]]);
+        assert_eq!(
+            expression_paths("Patient", "Patient.gender"),
+            vec![vec!["gender"]]
+        );
         assert_eq!(
             expression_paths("Patient", "Patient.gender | Practitioner.gender"),
             vec![vec!["gender"]]
@@ -484,7 +544,10 @@ mod tests {
             vec![vec!["name"]]
         );
         assert_eq!(
-            expression_paths("Patient", "Patient.deceased.exists() and Patient.deceased != false"),
+            expression_paths(
+                "Patient",
+                "Patient.deceased.exists() and Patient.deceased != false"
+            ),
             vec![vec!["deceased"]]
         );
         assert!(expression_paths("Patient", "Observation.code").is_empty());
@@ -494,11 +557,17 @@ mod tests {
     fn bindings_resolve_through_the_structure_definition() {
         let v = version();
         let gender = resolve_binding(v, "Patient", "Patient.gender").expect("gender bound");
-        assert!(gender.value_set.ends_with("/administrative-gender"), "{gender:?}");
+        assert!(
+            gender.value_set.ends_with("/administrative-gender"),
+            "{gender:?}"
+        );
         assert_eq!(gender.strength, "required");
         let status = resolve_binding(v, "Condition", "Condition.clinicalStatus")
             .expect("clinical-status bound");
-        assert!(status.value_set.contains("condition-clinical"), "{status:?}");
+        assert!(
+            status.value_set.contains("condition-clinical"),
+            "{status:?}"
+        );
         let obs = resolve_binding(v, "Observation", "Observation.status").expect("status bound");
         assert!(obs.value_set.contains("observation-status"), "{obs:?}");
         assert!(resolve_binding(v, "Patient", "Patient.identifier").is_none());
@@ -509,7 +578,14 @@ mod tests {
         let spec = spec();
         let list = build_catalog(version(), "Patient", None, &[], &spec);
         let gender = list.iter().find(|p| p.code == "gender").unwrap();
-        assert!(gender.binding.as_ref().unwrap().value_set.ends_with("administrative-gender"));
+        assert!(
+            gender
+                .binding
+                .as_ref()
+                .unwrap()
+                .value_set
+                .ends_with("administrative-gender")
+        );
         let obs = build_catalog(version(), "Observation", None, &[], &spec);
         let cvq = obs
             .iter()
@@ -521,7 +597,10 @@ mod tests {
             .iter()
             .map(|c| (c.code.as_str(), c.param_type.as_str()))
             .collect();
-        assert_eq!(comps, vec![("code", "token"), ("value-quantity", "quantity")]);
+        assert_eq!(
+            comps,
+            vec![("code", "token"), ("value-quantity", "quantity")]
+        );
         let date = obs.iter().find(|p| p.code == "date").unwrap();
         assert!(date.comparators.is_empty() || date.comparators.iter().any(|c| c == "ge"));
     }

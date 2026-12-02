@@ -122,7 +122,10 @@ impl SpCatalog {
         .unwrap_or_default()
     }
 
-    async fn spec_definitions(&self, version: FhirVersion) -> Arc<Vec<Arc<SearchParameterDefinition>>> {
+    async fn spec_definitions(
+        &self,
+        version: FhirVersion,
+    ) -> Arc<Vec<Arc<SearchParameterDefinition>>> {
         if let Some(cached) = self.spec.lock().expect("spec lock").get(&version) {
             return cached.clone();
         }
@@ -148,7 +151,11 @@ impl SpCatalog {
     async fn capability(&self, tenant: &str, version: FhirVersion) -> Option<Arc<Value>> {
         // The endpoint prefix is part of the key: two endpoints may share a
         // tenant id but not a CapabilityStatement.
-        let key = (crate::conformance::endpoint_prefix(), tenant.to_string(), version);
+        let key = (
+            crate::conformance::endpoint_prefix(),
+            tenant.to_string(),
+            version,
+        );
         if let Some((at, statement)) = self.capabilities.lock().expect("capability lock").get(&key)
             && at.elapsed() < CAPABILITY_TTL
         {

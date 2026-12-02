@@ -11712,7 +11712,10 @@ mod tests {
         assert!(html.contains(r#"value="birthdate""#));
         assert!(html.contains(r#"data-type="date""#));
         assert!(html.contains(r#"data-targets="Organization,Practitioner""#));
-        assert!(html.contains(r#"data-description="Nominated GP""#), "{html}");
+        assert!(
+            html.contains(r#"data-description="Nominated GP""#),
+            "{html}"
+        );
         assert!(!html.contains("<html"), "fragment, not a page");
     }
 
