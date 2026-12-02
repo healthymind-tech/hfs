@@ -16,6 +16,29 @@ Use this when working in `helios-audit`. The crate emits FHIR `AuditEvent` recor
 - In `hfs` every real sink is wrapped in `QueuedSink` (`sinks/queued.rs`): a bounded queue drained by `HFS_AUDIT_WRITERS` tasks. The middleware awaits `sink.record` inline (no per-request `tokio::spawn`, #2234), so under `HFS_AUDIT_OVERFLOW=block` a full queue is backpressure on the response. `flush()` drains the queue.
 - Lost events are counted, not just logged: `audit_events_dropped_total{sink,reason}`, `audit_write_retries_total{sink}`, `audit_queue_depth{sink}` (`metrics.rs`). `DatabaseSink` retries `AuditStorageError::transient` (hfs maps `StorageError::is_unavailable()`) up to `HFS_AUDIT_WRITE_RETRIES`.
 
+## Event codes and agents of non-REST events
+
+Every server-written event must pass validation (`crates/rest/tests/audit_event_validity.rs`
+runs the real validator over each kind; the hfs console/sync/HTS-admin kinds are in
+`crates/hfs/src/manager/console_auth.rs`). Use `AuditEventBuilder::event_code` /
+`subtype_code` with the constants in `balp::event_codes`, never a made-up code:
+`audit-event-type` defines only `rest` (the old `#object` failed 400 prod events).
+
+| Event | `type` | `subtype` |
+|---|---|---|
+| server start / stop (`lifecycle.rs`) | DCM 110100 Application Activity | DCM 110120 Application Start / 110121 Application Stop |
+| package install/uninstall, sync, console & endpoint admin, HTS admin, reindex | DCM 110100 | restful-interaction of the action (HTS: its admin action) |
+| bulk `$export` / bulk submit | DCM 110106 Export / 110107 Import | `operation` |
+| purge, audit retention | ISO 21089 `destroy` | `delete` |
+
+Agents: `.agent(who, …)` classifies `who` (`agent.rs`): only a literal `Type/id`,
+absolute URL or `urn:` becomes `who.reference`; anything else (a username, a token
+`sub`, `admin`) is `who.identifier.value`. `source.observer` is classified the same way.
+System actors are Device references: `Device/hfs` (the server, agent of lifecycle
+events, `requestor: false`), `Device/hfs-sync`, `Device/hfs-package-manager`; when a
+user asked, the user is the requestor and the device is a `secondary_agent`.
+A BALP REST profile (`meta.profile`) is claimed only when `type` is `rest`.
+
 ## Persistence-layer operation events
 
 Beyond the request/response events the middleware records, three long-running or
