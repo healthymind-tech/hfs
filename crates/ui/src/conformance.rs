@@ -382,6 +382,16 @@ pub trait ConformanceSource: Send + Sync {
         tenant: &str,
     ) -> Result<Vec<Value>, String>;
 
+    /// The FHIR spec bundle's SearchParameter resources for `version` — the
+    /// core definitions the search builder enriches an endpoint's own list
+    /// with (targets, expressions, components) and falls back to. Read from
+    /// the shipped `data/` directory, never from storage, so a named
+    /// endpoint whose tenant holds no SearchParameter still gets them.
+    async fn spec_search_parameters(&self, version: FhirVersion) -> Result<Vec<Value>, String> {
+        let _ = version;
+        Err("no spec bundle is available from this source".to_string())
+    }
+
     /// The server's live CapabilityStatement for `version` and `tenant`
     /// (`GET /metadata`, #653), or an `Err` message when the fetch fails —
     /// the page degrades, it never fabricates capabilities.
@@ -745,6 +755,27 @@ impl HttpConformanceSource {
 
 #[async_trait]
 impl ConformanceSource for HttpConformanceSource {
+    async fn spec_search_parameters(&self, version: FhirVersion) -> Result<Vec<Value>, String> {
+        // `HFS_DATA_DIR` unset means the server's own default, `./data` —
+        // the directory startup seeding reads the same bundle from.
+        let dir = self
+            .data_dir
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("./data"));
+        tokio::task::spawn_blocking(move || {
+            helios_fhir::search::SearchParameterLoader::new(version)
+                .load_spec_resources(&dir)
+                .map_err(|e| {
+                    format!(
+                        "loading the FHIR {} SearchParameter bundle failed: {e}",
+                        version.as_str()
+                    )
+                })
+        })
+        .await
+        .map_err(|e| format!("spec bundle load failed: {e}"))?
+    }
+
     /// `GET /metadata` on the loopback base (#653). `/metadata` composes the
     /// statement fresh from live server state and selects the described
     /// version from the Accept header's `fhirVersion` parameter, so the
@@ -1460,6 +1491,8 @@ pub struct StaticConformanceSource {
     /// Ignore `name:contains` and report it unapplied, the way standalone S3
     /// answers a definition search by scan (#1722).
     ignores_name_filter: bool,
+    /// What `spec_search_parameters()` answers, per version.
+    spec_params: HashMap<FhirVersion, Vec<Value>>,
 }
 
 impl StaticConformanceSource {
@@ -1477,6 +1510,7 @@ impl StaticConformanceSource {
             sql_run_calls: Arc::new(Mutex::new(Vec::new())),
             sql_run_bindings_calls: Arc::new(Mutex::new(Vec::new())),
             ignores_name_filter: false,
+            spec_params: HashMap::new(),
         }
     }
 
@@ -1569,6 +1603,12 @@ impl StaticConformanceSource {
         self
     }
 
+    /// Seeds what `spec_search_parameters()` answers for `version`.
+    pub fn with_spec_search_parameters(mut self, version: FhirVersion, params: Vec<Value>) -> Self {
+        self.spec_params.insert(version, params);
+        self
+    }
+
     /// Seeds the CapabilityStatement `metadata()` answers with (#653).
     pub fn with_metadata(mut self, statement: Value) -> Self {
         self.metadata = Some(statement);
@@ -1619,7 +1659,9 @@ impl StaticConformanceSource {
         let mut source = Self::empty();
         for version in crate::search_params::enabled_versions() {
             if let Ok(params) = SearchParameterLoader::new(version).load_spec_resources(data_dir) {
-                source = source.with("SearchParameter", version, params);
+                source = source
+                    .with_spec_search_parameters(version, params.clone())
+                    .with("SearchParameter", version, params);
             }
             if let Ok(defs) =
                 CompartmentDefinitionLoader::new(version).load_spec_resources(data_dir)
@@ -1647,6 +1689,13 @@ impl ConformanceSource for StaticConformanceSource {
             .get(&(resource_type.to_string(), version))
             .cloned()
             .unwrap_or_default())
+    }
+
+    async fn spec_search_parameters(&self, version: FhirVersion) -> Result<Vec<Value>, String> {
+        self.spec_params
+            .get(&version)
+            .cloned()
+            .ok_or_else(|| "no spec SearchParameters seeded".to_string())
     }
 
     async fn metadata(&self, _version: FhirVersion, _tenant: &str) -> Result<Value, String> {
