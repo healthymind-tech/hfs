@@ -145,7 +145,7 @@
                 aria-label="{% if row.collapsed %}{{ i18n.t("editor-show-fields") }}{% else %}{{ i18n.t("editor-hide-fields") }}{% endif %} — {{ row.path }}"
                 title="{% if row.collapsed %}{{ i18n.t("editor-show-fields") }}{% else %}{{ i18n.t("editor-hide-fields") }}{% endif %}">{% include "icons/chevron-down.svg" %}</button>
         {% endif %}
-        <span class="editor-row__label">{{ row.label }}</span>{% if row.required %}<span class="editor-row__req" title="{{ i18n.t("editor-required-hint") }}" aria-label="{{ i18n.t("editor-required-hint") }}">*</span>{% endif %}
+        <span class="editor-row__label">{{ row.label }}</span>{% if row.required %}<span class="editor-row__req" title="{{ i18n.t("editor-required-hint") }}" aria-hidden="true">*</span>{% endif %}
 
         {% if !row.type_label.is_empty() %}
         <span class="editor-row__type">{{ row.type_label }}</span>
