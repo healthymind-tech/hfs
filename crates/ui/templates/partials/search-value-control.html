@@ -3,6 +3,7 @@
     GET form: `/ui/resources/condition` turns it into query pairs, and
     search-builder.js moves those into the row. The widgets are the shared
     `assets/fhir-inputs.js` ones, declared by `data-fhir-input`. -#}
+{%- import "partials/fhir-date-input.html" as fhir_date %}
 <form class="search-value" data-search-value data-kind="{{ c.kind.as_str() }}"
       action="/ui/resources/condition" method="get" autocomplete="off">
   <input type="hidden" name="param" value="{{ c.param }}">
@@ -48,26 +49,16 @@
   {%- when crate::search_value::Kind::Date %}
     <div class="search-value__line" data-sv-single>
       {% call prefix_select() %}{% endcall %}
-      <span class="fhir-date search-value__wide" data-fhir-input="date" data-kind="datetime">
-        <input type="text" class="search-value__input" name="text" value="{{ c.text }}" data-fhir-date-text data-fhir-check="datetime"
-               aria-label="{{ i18n.t("sv-date") }}" placeholder="YYYY-MM-DD">
-        {% call date_picker("datetime") %}{% endcall %}
-      </span>
+      <span class="search-value__wide">{% call fhir_date::date_input("datetime", c.text, name="text", label=i18n.t("sv-date"), extra_class="search-value__input") %}{% endcall %}</span>
     </div>
     <label class="search-value__check">
       <input type="checkbox" name="range" value="on" data-sv-range> {{ i18n.t("sv-range") }}
     </label>
     <div class="search-value__line" data-sv-range-fields hidden>
       <span class="search-value__label">{{ i18n.t("sv-from") }}</span>
-      <span class="fhir-date" data-fhir-input="date" data-kind="date">
-        <input type="text" class="search-value__input" name="from" data-fhir-date-text data-fhir-check="datetime" aria-label="{{ i18n.t("sv-from") }}" placeholder="YYYY-MM-DD">
-        {% call date_picker("date") %}{% endcall %}
-      </span>
+      {% call fhir_date::date_input("date", "", name="from", label=i18n.t("sv-from"), extra_class="search-value__input") %}{% endcall %}
       <span class="search-value__label">{{ i18n.t("sv-to") }}</span>
-      <span class="fhir-date" data-fhir-input="date" data-kind="date">
-        <input type="text" class="search-value__input" name="to" data-fhir-date-text data-fhir-check="datetime" aria-label="{{ i18n.t("sv-to") }}" placeholder="YYYY-MM-DD">
-        {% call date_picker("date") %}{% endcall %}
-      </span>
+      {% call fhir_date::date_input("date", "", name="to", label=i18n.t("sv-to"), extra_class="search-value__input") %}{% endcall %}
     </div>
   {%- when crate::search_value::Kind::Number %}
     <div class="search-value__line">
@@ -147,27 +138,7 @@
 </select>
 {%- endmacro %}
 
-{%- macro date_picker(kind) %}
-<details class="fhir-date__picker">
-  <summary class="fhir-date__toggle" aria-label="{{ i18n.t("sv-pick-date") }}" title="{{ i18n.t("sv-pick-date") }}">
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 1h1v2h6V1h1v2h2v12H2V3h2zm-1 5v8h10V6z"/></svg>
-  </summary>
-  <div class="fhir-date__panel">
-    {%- if kind == "date" %}
-    <label>{{ i18n.t("sv-date") }}<input type="date" data-fhir-date-native></label>
-    <label>{{ i18n.t("sv-precision") }}<select data-fhir-date-precision>
-      <option value="day">{{ i18n.t("sv-precision-day") }}</option>
-      <option value="month">{{ i18n.t("sv-precision-month") }}</option>
-      <option value="year">{{ i18n.t("sv-precision-year") }}</option>
-    </select></label>
-    {%- else %}
-    <label>{{ i18n.t("sv-date") }}<input type="datetime-local" step="1" data-fhir-date-native></label>
-    <label>{{ i18n.t("sv-zone") }}<input type="text" data-fhir-date-zone size="6" placeholder="+00:00"></label>
-    {%- endif %}
-    <button type="button" class="btn" data-fhir-date-apply>{{ i18n.t("sv-use-date") }}</button>
-  </div>
-</details>
-{%- endmacro %}
+
 
 {%- macro modifier_radios() %}
 <fieldset class="search-value__mods">

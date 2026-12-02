@@ -238,7 +238,8 @@
   }
 
   function renderEditor(resource) {
-    return renderFull(JSON.stringify(resource));
+    // Raw text passes through untouched (a decimal's 1.50 survives).
+    return renderFull(typeof resource === "string" ? resource : JSON.stringify(resource));
   }
 
   /* Installs the saved canonical document into the editor as one undoable
@@ -263,7 +264,7 @@
     if (window.HfsCombobox) window.HfsCombobox.destroy(editorBody);
     editorBody.innerHTML = "";
     fetch(fhirUrl("/" + type + "/" + id), { headers: fhirHeaders() })
-      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
       .then(renderEditor)
       .then(function (ok) {
         if (ok === false) say(messages.msgLoadError, "error");
@@ -363,11 +364,20 @@
       // causes: let that round trip land in the JSON pane before reading it.
       return window.HfsEditorAdd.whenMutationsSettled(editorBody).then(function () {
         var doc = currentDoc();
+        var docText = currentDocText();
         if (!doc) { say(messages.msgSaveInvalid, "error"); return; }
+        var invalid = window.HfsFhirInputs ? window.HfsFhirInputs.invalidFields(editorBody) : [];
+        if (invalid.length) {
+          var box = editorBody.querySelector("[data-server-check]");
+          say((box && box.dataset.msgInvalidFields) || messages.msgSaveBlocked, "error");
+          invalid[0].focus();
+          return;
+        }
         // Validate the exact document being saved by re-rendering the form
         // for it, then block the save if the editor reports any issue — an
-        // invalid resource must not be persisted.
-        return validateDocument(JSON.stringify(doc)).then(function (rendered) {
+        // invalid resource must not be persisted. The text itself is sent,
+        // not a re-serialization (number spellings are significant).
+        return validateDocument(docText).then(function (rendered) {
           if (!rendered) { say(messages.msgLoadError, "error"); return; }
           var form = editorBody.querySelector("#editor-form");
           var errors = form ? parseInt(form.dataset.errorCount || "0", 10) : 0;
@@ -385,7 +395,7 @@
             return fetch(fhirUrl(target.url), {
               method: target.method,
               headers: fhirHeaders(saveHeaders),
-              body: JSON.stringify(doc),
+              body: docText,
             })
               .then(function (r) {
                 return r.json().then(function (body) { return { ok: r.ok, body: body }; });

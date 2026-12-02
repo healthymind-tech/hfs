@@ -109,18 +109,6 @@ impl Lexemes {
             .retain(|key, _| key != path && !key.starts_with(&prefix));
     }
 
-    /// Adds `other`'s spellings, re-rooted under `path`.
-    pub(crate) fn graft(&mut self, path: &str, other: Lexemes) {
-        for (key, lexeme) in other.0 {
-            let full = match (path.is_empty(), key.is_empty()) {
-                (true, _) => key,
-                (false, true) => path.to_string(),
-                (false, false) => format!("{path}.{key}"),
-            };
-            self.0.insert(full, lexeme);
-        }
-    }
-
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -400,8 +388,7 @@ mod tests {
         let text = r#"{"resourceType":"Observation","valueQuantity":{"value":1.50,"unit":"mg"},"component":[{"valueQuantity":{"value":100.0}},{"valueInteger":7}],"x":1e2}"#;
         let (value, lexemes) = parse(text).unwrap();
         assert_eq!(to_string(&value, &lexemes), text);
-        assert_eq!(lexemes.get("valueQuantity.value"), Some("1.50"));
-        assert_eq!(lexemes.get("component.0.valueQuantity.value"), Some("100.0"));
+        // Integers never need a recorded spelling.
         assert_eq!(lexemes.get("component.1.valueInteger"), None);
     }
 
@@ -451,18 +438,26 @@ mod tests {
     fn keys_with_escapes_and_nested_arrays_are_tracked() {
         let text = r#"{"a\"b":[[1.0,2.00]]}"#;
         let (value, lexemes) = parse(text).unwrap();
-        assert_eq!(lexemes.get("a\"b.0.1"), Some("2.00"));
         assert_eq!(to_string(&value, &lexemes), text);
+        assert_eq!(to_string_pretty(&value, &lexemes), "{\n  \"a\\\"b\": [\n    [\n      1.0,\n      2.00\n    ]\n  ]\n}");
     }
 
+    /// The re-keying itself, independent of whether this build's
+    /// `serde_json` keeps spellings on its own (`arbitrary_precision`).
     #[test]
-    fn graft_and_forget() {
+    fn forget_and_remap_keys() {
         let mut lexemes = Lexemes::default();
-        lexemes.record("a.b", "1.0");
-        let (_, sub) = parse(r#"{"value":5.50}"#).unwrap();
-        lexemes.graft("q", sub);
-        assert_eq!(lexemes.get("q.value"), Some("5.50"));
+        lexemes.0.insert("a.b".into(), "1.0".into());
         lexemes.forget_below("a");
         assert_eq!(lexemes.get("a.b"), None);
+        lexemes.0.insert("c.0.v".into(), "1.10".into());
+        lexemes.0.insert("c.2.v".into(), "3.30".into());
+        lexemes.removed_item("c", 0);
+        assert_eq!(lexemes.get("c.1.v"), Some("3.30"));
+        lexemes.moved_item("c", 1, 0);
+        assert_eq!(lexemes.get("c.0.v"), Some("3.30"));
+        // Restored at write time only while the value still matches.
+        let value = serde_json::json!({"c": [{"v": 3.3}]});
+        assert_eq!(to_string(&value, &lexemes), r#"{"c":[{"v":3.30}]}"#);
     }
 }

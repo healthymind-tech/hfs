@@ -122,9 +122,28 @@ impl Control {
         }
     }
 
+    /// The lower bound worth showing: the 32-bit limits of plain `integer`
+    /// are a type fact, not a hint anyone needs.
+    pub fn hint_min(&self) -> &str {
+        if self.min == INT_MIN.to_string() {
+            ""
+        } else {
+            &self.min
+        }
+    }
+
+    /// The upper bound worth showing (see [`Self::hint_min`]).
+    pub fn hint_max(&self) -> &str {
+        if self.max == INT_MAX.to_string() {
+            ""
+        } else {
+            &self.max
+        }
+    }
+
     /// Whether the control shows a numeric range hint.
     pub fn has_range(&self) -> bool {
-        !self.min.is_empty() || !self.max.is_empty()
+        !self.hint_min().is_empty() || !self.hint_max().is_empty()
     }
 
     /// Whether the binding accepts only codes of the value set.

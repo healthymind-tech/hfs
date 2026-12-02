@@ -2151,6 +2151,44 @@ impl ValidationService {
     }
 }
 
+/// Every live validation service of this process (one per endpoint with the
+/// FHIR server manager), so a UI can follow the same stored profiles writes
+/// are validated against without holding a request's state.
+static SHARED_SERVICES: std::sync::Mutex<Vec<std::sync::Weak<ValidationService>>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Registers `service` for [`stored_profile_resolver`]. `build_app` calls it
+/// for every application state it builds.
+pub fn register_shared(service: &Arc<ValidationService>) {
+    let mut services = SHARED_SERVICES.lock().unwrap_or_else(|e| e.into_inner());
+    services.retain(|weak| weak.strong_count() > 0);
+    if !services
+        .iter()
+        .any(|weak| std::ptr::eq(weak.as_ptr(), Arc::as_ptr(service)))
+    {
+        services.push(Arc::downgrade(service));
+    }
+}
+
+/// The stored StructureDefinitions (and loaded packages) of `tenant` for
+/// `version`, as the validator layers them over the core pack — the resolver
+/// the resource editor walks a `meta.profile` with. `None` when no
+/// registered service holds profiles for that tenant.
+pub fn stored_profile_resolver(
+    tenant: Option<&str>,
+    version: FhirVersion,
+) -> Option<Arc<dyn SchemaResolver>> {
+    let services: Vec<Arc<ValidationService>> = SHARED_SERVICES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter_map(std::sync::Weak::upgrade)
+        .collect();
+    services
+        .iter()
+        .find_map(|service| service.tenant_overlay(tenant, version))
+}
+
 /// Resolver adapter over a shared, mutable registry.
 struct LockedRegistryResolver(Arc<RwLock<SchemaRegistry>>);
 
