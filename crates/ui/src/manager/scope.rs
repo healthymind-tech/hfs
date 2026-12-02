@@ -115,6 +115,29 @@ pub(crate) fn split_endpoint_path(path: &str) -> Option<(&str, &str)> {
     (!name.is_empty()).then_some((name, rest))
 }
 
+/// The endpoint data sub-page (`data`, `data/resources`, …) an old,
+/// unscoped address stands for: what [`decide`] redirects a navigation to
+/// it to, under the visitor's endpoint. `None` for a page outside any
+/// endpoint (the overview, Terminology, Settings, …) and for every
+/// `/ui/e/…` address.
+///
+/// The console itself still writes such addresses into the location bar: a
+/// type picked in the Resources rail is pushed as `/ui/resources?type=…`.
+pub(crate) fn legacy_data_sub(path: &str, query: &str) -> Option<String> {
+    if !under(path, "/ui") || UNSCOPED.iter().any(|p| under(path, p)) {
+        return None;
+    }
+    if path == "/ui" {
+        let dashboard = form_urlencoded::parse(query.as_bytes())
+            .any(|(k, _)| DASHBOARD_KEYS.contains(&k.as_ref()));
+        return dashboard.then(|| "data".to_string());
+    }
+    match &path["/ui".len()..] {
+        "/dashboard" => Some("data".to_string()),
+        rest => Some(format!("data{rest}")),
+    }
+}
+
 /// The endpoint the referring console page was scoped to.
 fn referring_endpoint(headers: &HeaderMap) -> Option<String> {
     for name in ["hx-current-url", header::REFERER.as_str()] {
@@ -462,6 +485,35 @@ mod tests {
             decide_for(Method::GET, "/ui?window=1h", NAV),
             Decision::Redirect("/ui/e/default/data?window=1h".into())
         );
+    }
+
+    #[test]
+    fn legacy_addresses_name_their_data_sub_page() {
+        assert_eq!(
+            legacy_data_sub("/ui/resources", "type=Patient").as_deref(),
+            Some("data/resources")
+        );
+        assert_eq!(
+            legacy_data_sub("/ui/search-parameters", "").as_deref(),
+            Some("data/search-parameters")
+        );
+        assert_eq!(
+            legacy_data_sub("/ui/dashboard", "").as_deref(),
+            Some("data")
+        );
+        assert_eq!(legacy_data_sub("/ui", "window=1h").as_deref(), Some("data"));
+        for (path, query) in [
+            ("/ui", ""),
+            ("/ui", "q=lab"),
+            ("/ui/terminology/code-systems", ""),
+            ("/ui/settings", ""),
+            ("/ui/idp/main", ""),
+            ("/ui/e/default/data/resources", ""),
+            ("/uix", ""),
+            ("/fhir/Patient", ""),
+        ] {
+            assert_eq!(legacy_data_sub(path, query), None, "{path}?{query}");
+        }
     }
 
     #[test]

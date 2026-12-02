@@ -692,6 +692,34 @@ async fn fhir_get(
     scope: &EndpointScope,
     path_and_query: &str,
 ) -> Result<serde_json::Value, String> {
+    let response = fhir_send(state, scope, path_and_query).await?;
+    if !response.status().is_success() {
+        return Err(format!("HTTP {}", response.status().as_u16()));
+    }
+    response.json().await.map_err(|e| e.to_string())
+}
+
+/// The status of one FHIR read through the loopback self-call (as
+/// [`fhir_get`]), with the body when it succeeded; `Err` when the call
+/// itself failed (no answer, no credential).
+pub(crate) async fn fhir_status(
+    state: &WebState,
+    scope: &EndpointScope,
+    path_and_query: &str,
+) -> Result<(u16, Option<serde_json::Value>), String> {
+    let response = fhir_send(state, scope, path_and_query).await?;
+    let status = response.status().as_u16();
+    if !response.status().is_success() {
+        return Ok((status, None));
+    }
+    Ok((status, response.json().await.ok()))
+}
+
+async fn fhir_send(
+    state: &WebState,
+    scope: &EndpointScope,
+    path_and_query: &str,
+) -> Result<reqwest::Response, String> {
     let url = format!(
         "{}{}{}",
         state.self_base_url,
@@ -719,11 +747,7 @@ async fn fhir_get(
             .await
             .map_err(|e| e.to_string())?,
     };
-    let response = request.send().await.map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-        return Err(format!("HTTP {}", response.status().as_u16()));
-    }
-    response.json().await.map_err(|e| e.to_string())
+    request.send().await.map_err(|e| e.to_string())
 }
 
 fn scope_for(rt: &RequestTenant, runtime: &ManagerRuntime, e: &Endpoint) -> EndpointScope {

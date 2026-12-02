@@ -2028,3 +2028,11 @@ sv-info-type = Typ
 sv-info-modifiers = Modifikatoren
 sv-info-binding = Value Set
 sv-info-targets = Ziele
+||||||| 66eb982dc
+
+## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
+## switch that could not keep the page exactly.
+switch-notice-page = Diese Seite gibt es auf diesem Endpunkt nicht – die nächstgelegene wird angezeigt.
+switch-notice-unsupported = { $endpoint } unterstützt { $type } nicht – stattdessen werden die Ressourcen angezeigt.
+switch-notice-missing = { $type }/{ $id } ist auf { $endpoint } nicht vorhanden – stattdessen wird die { $type }-Liste angezeigt.
+switch-notice-empty = Auf { $endpoint } gibt es noch keine { $type }-Ressourcen.

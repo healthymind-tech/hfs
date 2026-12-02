@@ -3344,6 +3344,17 @@ struct RailEntry {
 /// `?type=<name>`, marked `current` against `selected`. `available` is the
 /// dashboard snapshot's per-type totals (`None` when no provider answered â€”
 /// every entry then gets `count: None`, never a fabricated zero).
+/// A data page's address on the endpoint this request works on —
+/// `/ui/e/{ep}/data{sub}` under the manager console, `/ui{sub}` without it.
+/// What a type rail pushes into the location bar, so a reload, a shared
+/// link and the endpoint switcher see the endpoint the page is on.
+fn data_page_href(rt: &RequestTenant, sub: &str) -> String {
+    match &rt.scope {
+        Some(scope) => scope.href(&format!("/data{sub}")),
+        None => format!("/ui{sub}"),
+    }
+}
+
 fn build_rail_entries(
     base: &str,
     resource_types: &[String],
@@ -3608,14 +3619,15 @@ async fn search(
         helios_observability::dashboard::snapshot(DashboardWindow::default(), &rt.id, &[], false)
             .await;
     let counts = rail_counts(&live);
+    let rail_base = data_page_href(&rt, "/search");
     let rail_entries = build_rail_entries(
-        "/ui/search",
+        &rail_base,
         &resource_types,
         counts,
         Some(selected_type.as_str()),
         &I18n::new(locale).lang(),
     );
-    let recent_entries = resolve_type_recents(&rail, &rail_entries, "/ui/search");
+    let recent_entries = resolve_type_recents(&rail, &rail_entries, &rail_base);
     render(SearchPage {
         status: current_status(&state, rv.0, &rt),
         i18n: I18n::new(locale),
@@ -3713,15 +3725,16 @@ async fn resources(
         helios_observability::dashboard::snapshot(DashboardWindow::default(), &rt.id, &[], false)
             .await;
     let counts = rail_counts(&live);
+    let rail_base = data_page_href(&rt, "/resources");
     let rail_entries = build_rail_entries(
-        "/ui/resources",
+        &rail_base,
         &resource_types,
         counts,
         Some(selected_type.as_str()),
         &I18n::new(locale).lang(),
     );
     let rail_counts_approximate = rail_counts_approximate(counts);
-    let recent_entries = resolve_type_recents(&rail, &rail_entries, "/ui/resources");
+    let recent_entries = resolve_type_recents(&rail, &rail_entries, &rail_base);
     render(ResourcesPage {
         status: current_status(&state, rv.0, &rt),
         i18n,
