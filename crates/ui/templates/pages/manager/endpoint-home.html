@@ -16,6 +16,10 @@
 <div class="notice {% if w.starts_with("mgr-warn") %}notice--warn{% else %}notice--info{% endif %}">{% if w.starts_with("mgr-warn") %}{% call ui::icon("alert") %}{% endcall %}{% else %}{% call ui::icon("info") %}{% endcall %}{% endif %}<span>{{ i18n.t(w) }}</span></div>
 {% endfor %}
 
+{% if let Some(prov) = provisioning %}
+{% include "partials/manager/provision-progress.html" %}
+{% endif %}
+
 <section class="kpi-grid" aria-label="{{ i18n.t("mgr-kpi-title") }}">
   <a class="card kpi" href="/ui/e/{{ head.name }}/data/resources">
     <span class="kpi__label">{{ i18n.t("mgr-stat-resources") }}</span>

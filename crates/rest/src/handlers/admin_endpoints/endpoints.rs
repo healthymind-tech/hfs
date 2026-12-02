@@ -478,6 +478,21 @@ pub async fn stats_handler(
     Ok(Json(json!(s)).into_response())
 }
 
+/// `GET /admin/endpoints/{name}/provisioning` — the duplication copy's
+/// progress (phases with totals and done counts, weighted percent, ETA,
+/// error, cancel / retry links).
+pub async fn provisioning_handler(
+    State(state): State<AdminEndpointsState>,
+    Path(name): Path<String>,
+) -> ApiResult<Response> {
+    let v = state.endpoint_provisioning(&name).await?;
+    Ok((
+        [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
+        Json(v),
+    )
+        .into_response())
+}
+
 /// Query of `GET /admin/endpoints/{name}/audit`.
 #[derive(Debug, Default, Deserialize)]
 pub struct AuditQuery {

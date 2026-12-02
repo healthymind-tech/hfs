@@ -1890,6 +1890,54 @@ activity-running = { $count ->
 }
 activity-detail = Terminology imports running: { $imports } · Sync runs: { $syncs } · Validation scans: { $scans }
 
+## Provisioning progress of a duplicated endpoint (src/manager/provisioning.rs)
+activity-detail-provisioning = Endpoints provisioning: { $count }
+activity-provisioning-one = Provisioning { $endpoint } · { $percent }%
+prov-title = Provisioning
+prov-queued = Waiting for a worker
+prov-running = Copying
+prov-complete = Ready
+prov-failed = Provisioning failed
+prov-cancelled = Provisioning cancelled
+prov-resuming = Resumed (attempt { $attempt }) ·
+prov-phase-preparing = Preparing
+prov-phase-settings = Copying settings
+prov-phase-resources = Copying resources
+prov-phase-history = Copying history
+prov-phase-search-index = Copying the search index
+prov-phase-full-text = Copying the full-text index
+prov-phase-packages = Copying packages
+prov-phase-finalizing = Committing the copy
+prov-phase-validation = Registering profiles
+prov-phase-catch-up = Catching up on new changes
+prov-phase-enabling = Enabling
+prov-state-pending = Pending
+prov-state-running = In progress
+prov-state-done = Done
+prov-state-skipped = Skipped
+prov-state-failed = Failed
+prov-unit-resources = resources
+prov-unit-rows = rows
+prov-eta-sec = { $n ->
+    [one] About 1 second left
+   *[other] About { $n } seconds left
+}
+prov-eta-min = { $n ->
+    [one] About 1 minute left
+   *[other] About { $n } minutes left
+}
+prov-eta-unknown = Estimating time left…
+prov-started = Started { $at }
+prov-retry = Retry
+prov-delete = Delete endpoint
+prov-cancel = Cancel copy
+prov-cancel-confirm = Cancel the copy? Nothing copied so far is kept; the endpoint stays in provisioning until you retry or delete it.
+prov-phases = Provisioning phases
+prov-types = { $count ->
+    [one] 1 resource type
+   *[other] { $count } resource types
+}
+
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Collapse list
 ws-rail-expand = Show list

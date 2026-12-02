@@ -18,6 +18,7 @@
 //! | `POST /admin/endpoints/{name}/$verify-auth`, `POST /admin/endpoints/$verify-auth` | step-by-step auth verification (`VerifyReport`) |
 //! | `POST /admin/endpoints/$verify-terminology` | terminology server verification (`VerifyReport`) |
 //! | `GET /admin/endpoints/{name}/stats` | counts by type, last write, traffic |
+//! | `GET /admin/endpoints/{name}/provisioning` | duplication copy progress (phases, percent, ETA) |
 //! | `GET\|POST /admin/endpoints/{name}/packages`, `GET\|DELETE …/packages/{pkg}/{ver}` | package API in the endpoint's tenant |
 //! | `GET /admin/endpoints/{name}/audit` | AuditEvents of the endpoint's tenant (Bundle) |
 //! | `GET\|POST /admin/endpoints/{name}/validation-scans[/{id}[/summary\|failures\|export\|$pause\|$resume\|$cancel]]` | validation scans of the stored resources ([`validation_scans`]) |

@@ -251,6 +251,8 @@ pub struct EndpointCard {
     pub can_toggle: bool,
     /// Current revision (for the toggle form).
     pub revision: u64,
+    /// Provisioning progress while the endpoint is being duplicated into.
+    pub provisioning: Option<super::provisioning::ProvView>,
 }
 
 impl EndpointCard {
@@ -311,6 +313,7 @@ impl EndpointCard {
                     EndpointStatus::Enabled | EndpointStatus::Disabled
                 ),
             revision: endpoint.revision,
+            provisioning: None,
         }
     }
 

@@ -15,6 +15,8 @@
 //!   the endpoint by [`scope`], which rewrites the address onto the
 //!   unchanged handler and stamps the endpoint's tenant, FHIR release and
 //!   API base on the request;
+//! * `/ui/e/{endpoint}/provisioning` — a duplicated endpoint's copy
+//!   progress, polled by its card and its home ([`provisioning`]);
 //! * `/ui/about` — product, version and attribution.
 //!
 //! Old addresses (`/ui/resources`, …) answer `302` to the endpoint the
@@ -26,6 +28,7 @@ pub mod backend;
 pub(crate) mod forms;
 pub mod nav;
 pub(crate) mod pages;
+pub(crate) mod provisioning;
 pub(crate) mod scope;
 pub(crate) mod switch;
 /// Verify panels: the checklist view of a verification report.

@@ -435,6 +435,11 @@ pub struct SyncProgress {
     /// Estimated total (initial load), if known.
     #[serde(default)]
     pub estimated_total: Option<u64>,
+    /// Phase-by-phase progress of an endpoint duplication's copy run
+    /// (design §9.3), persisted with the counters so every instance reads
+    /// it and a takeover continues from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provision: Option<crate::provision::ProvisionProgress>,
 }
 
 /// One run (`hfs_sync_runs`).

@@ -1873,6 +1873,45 @@ activity-idle = 沒有進行中的工作
 activity-running = { $count } 個工作進行中
 activity-detail = 術語匯入進行中：{ $imports } · 同步：{ $syncs } · 驗證掃描：{ $scans }
 
+## 複製端點的佈建進度（src/manager/provisioning.rs）
+activity-detail-provisioning = 佈建中的端點：{ $count }
+activity-provisioning-one = 正在佈建 { $endpoint } · { $percent }%
+prov-title = 佈建
+prov-queued = 等待工作程序
+prov-running = 複製中
+prov-complete = 已就緒
+prov-failed = 佈建失敗
+prov-cancelled = 佈建已取消
+prov-resuming = 已續行（第 { $attempt } 次）·
+prov-phase-preparing = 準備中
+prov-phase-settings = 正在複製設定
+prov-phase-resources = 正在複製資源
+prov-phase-history = 正在複製歷史版本
+prov-phase-search-index = 正在複製搜尋索引
+prov-phase-full-text = 正在複製全文索引
+prov-phase-packages = 正在複製套件
+prov-phase-finalizing = 正在提交複製內容
+prov-phase-validation = 正在註冊 Profile
+prov-phase-catch-up = 正在同步新變更
+prov-phase-enabling = 正在啟用
+prov-state-pending = 等待中
+prov-state-running = 進行中
+prov-state-done = 完成
+prov-state-skipped = 略過
+prov-state-failed = 失敗
+prov-unit-resources = 筆資源
+prov-unit-rows = 列
+prov-eta-sec = 約剩 { $n } 秒
+prov-eta-min = 約剩 { $n } 分鐘
+prov-eta-unknown = 正在估算剩餘時間…
+prov-started = 開始於 { $at }
+prov-retry = 重試
+prov-delete = 刪除端點
+prov-cancel = 取消複製
+prov-cancel-confirm = 要取消複製嗎？已複製的內容不會保留；端點會維持佈建中，直到您重試或刪除它。
+prov-phases = 佈建階段
+prov-types = { $count } 種資源類型
+
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = 收合清單
 ws-rail-expand = 顯示清單
