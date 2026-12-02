@@ -643,6 +643,16 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
         // Stopped (cancel / lease lost) mid-copy: the copy rolled back.
         st.handle.check()?;
         let report = copied.map_err(|e| EngineError::Failed(format!("storage copy failed: {e}")))?;
+        // The rows went in behind every per-write counter (dashboard totals,
+        // the tenant inventory), which may already have counted the target
+        // while it was empty: send the "figures are stale" signal a purge
+        // sends, so they recount it from storage.
+        if let Some(obs) = &st.env.observer {
+            obs.on_write(&helios_persistence::core::WriteEvent::Erased {
+                tenant: helios_persistence::tenant::TenantId::new(dst.as_str()),
+                scope: helios_persistence::core::ErasedScope::Tenant,
+            });
+        }
         st.progress.read += report.resources;
         st.progress.created += report.resources;
         st.log(

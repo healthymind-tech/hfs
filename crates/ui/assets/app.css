@@ -17940,6 +17940,13 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   .provision--page {
     gap: 10px;
     margin-bottom: 16px;
+    padding-bottom: 14px;
+  }
+
+  /* The card's own head spans the card; everything below sits in the
+     card's body padding. */
+  .provision--page > :not(.card-head) {
+    margin-inline: 14px;
   }
 
   .provision__head {

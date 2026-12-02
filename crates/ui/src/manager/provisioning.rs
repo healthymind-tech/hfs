@@ -179,7 +179,8 @@ fn phase_row(p: &ProvisionPhase) -> PhaseRow {
         state,
         state_key,
         done: p.done,
-        total: p.total,
+        // "0 / 0 rows" says nothing: an empty phase shows no count.
+        total: p.total.filter(|t| *t > 0),
         exact: p.exact,
         unit_key: match p.unit {
             PhaseUnit::Resources => "prov-unit-resources",
