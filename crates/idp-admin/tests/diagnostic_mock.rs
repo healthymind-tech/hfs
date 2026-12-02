@@ -843,3 +843,29 @@ async fn rate_limits_are_waited_out_and_reported() {
         Some("rate-waited")
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn auth_off_endpoint_is_not_a_discovery_failure() {
+    // An endpoint bound to the realm but in auth mode Off publishes no SMART
+    // configuration (the mock serves none for ep2). Discovery must skip it
+    // instead of failing the realm; preflight is where the open endpoint is
+    // reported.
+    let (base, _st, backend) = spawn(Faults::default()).await;
+    let mut cfg = config(&base, backend);
+    cfg.endpoints.push(EndpointView {
+        name: "ep2".into(),
+        base_url: format!("{base}/fhir/ep2"),
+        auth_mode: "off".into(),
+        provider: EndpointProvider::Internal { realm: "r".into() },
+        fhir_version: "R4".into(),
+    });
+    let mut r = diagnostic::Report::new("r", &cfg.issuer);
+    diagnostic::runner::run(cfg, &mut r).await;
+    r.finish();
+    let c = r.check("discovery.smart.ep2").unwrap();
+    assert_eq!(c.status, Status::Skipped);
+    assert_eq!(c.code, "endpoint-auth-off-no-smart");
+    assert_eq!(c.field.as_deref(), Some("endpoints.ep2"));
+    assert!(fails(&r).is_empty(), "{:#?}", r.problems());
+    assert_ne!(r.status, Status::Fail);
+}

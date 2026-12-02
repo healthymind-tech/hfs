@@ -506,6 +506,21 @@ async fn step_discovery(cx: &mut Ctx) -> Step {
     }
     for e in eps {
         let id = format!("discovery.smart.{}", e.name);
+        // An endpoint whose auth mode is Off publishes no SMART configuration
+        // (tokens are ignored there). The preflight step already warns that it
+        // trusts this server while open; a missing document is expected, not a
+        // failure of this authorization server.
+        if e.auth_mode == "off" {
+            s.push(
+                Check::skipped(&id, "endpoint-auth-off-no-smart", format!(
+                    "Endpoint {} has auth mode Off, so it publishes no SMART configuration; nothing to check.",
+                    e.name
+                ))
+                .param("endpoint", &e.name)
+                .field(format!("endpoints.{}", e.name)),
+            );
+            continue;
+        }
         let url = format!(
             "{}/.well-known/smart-configuration",
             e.base_url.trim_end_matches('/')
