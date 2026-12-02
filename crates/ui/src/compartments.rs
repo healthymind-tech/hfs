@@ -199,7 +199,7 @@ impl CompartmentCatalog {
 
 /// The generated `Resource` enum's type names for `version` — the authority
 /// on what this build actually serves, `ViewDefinition` included (#648).
-fn provider_type_names(version: FhirVersion) -> Vec<&'static str> {
+pub(crate) fn provider_type_names(version: FhirVersion) -> Vec<&'static str> {
     use helios_fhir::FhirResourceTypeProvider;
     match version {
         #[cfg(feature = "R4")]

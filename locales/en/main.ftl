@@ -2024,3 +2024,10 @@ vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent skipped
    *[other] { $count } AuditEvents skipped
 }
+
+## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
+## switch that could not keep the page exactly.
+switch-notice-page = That page isn't available on this endpoint — showing the nearest one that is.
+switch-notice-unsupported = { $endpoint } doesn't serve { $type } — showing Resources instead.
+switch-notice-missing = { $type }/{ $id } isn't on { $endpoint } — showing the { $type } list instead.
+switch-notice-empty = No { $type } resources on { $endpoint } yet.

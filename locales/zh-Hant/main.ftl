@@ -1995,3 +1995,10 @@ vscan-exclude-audit-short = 略過 AuditEvent
 vscan-col-skipped = 已略過（套件）
 vscan-skipped-packages = 已略過 { $count } 筆套件資源
 vscan-skipped-audit = 已略過 { $count } 筆 AuditEvent
+
+## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
+## switch that could not keep the page exactly.
+switch-notice-page = 此端點沒有該頁面 — 已改為顯示最接近的可用頁面。
+switch-notice-unsupported = { $endpoint } 不支援 { $type } — 已改為顯示資源總覽。
+switch-notice-missing = { $endpoint } 沒有 { $type }/{ $id } — 已改為顯示 { $type } 清單。
+switch-notice-empty = { $endpoint } 目前沒有任何 { $type } 資源。
