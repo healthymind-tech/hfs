@@ -198,7 +198,10 @@
     }
 
     form.addEventListener("submit", function (event) {
+      /* This form sits inside the builder's own form: its submit must not
+         reach that one (which would run the search). */
       event.preventDefault();
+      event.stopPropagation();
       build(form).then(function (result) {
         if (preview && result.node) {
           preview.textContent = "";
