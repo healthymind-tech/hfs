@@ -1627,7 +1627,11 @@
     var panel = document.createElement("div");
     panel.className = "menu__panel builder-row__infopanel";
     info.appendChild(panel);
-    row.appendChild(info);
+    /* Sits over the key field's right edge (app.css), so the type costs
+     * the row no width. */
+    var keyEl = row.querySelector(".builder-row__key");
+    if (keyEl) keyEl.after(info);
+    else row.appendChild(info);
 
     var typed = document.createElement("button");
     typed.type = "button";
@@ -1638,7 +1642,7 @@
     typed.setAttribute("aria-label", sections.dataset.msgValueControl || "");
     typed.textContent = "▾";
     typed.hidden = true;
-    row.appendChild(typed);
+    info.after(typed);
   }
 
   function infoLine(panel, label, text, mono) {

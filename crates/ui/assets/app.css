@@ -6854,17 +6854,31 @@ details.card > summary.card-head::-webkit-details-marker {
 
 /* Parameter info tooltip and typed value helper (hm/search-builder-typed). */
 .builder-row__info {
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
+  width: 70px;
+  margin-left: -82px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.builder-row__key:has(+ .builder-row__info:not([hidden])) {
+  padding-right: 82px;
 }
 
 .builder-row__infobtn {
   display: inline-flex;
   align-items: center;
-  height: 26px;
-  padding: 0 8px;
+  max-width: 70px;
+  height: 22px;
+  padding: 0 7px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--accent-soft);
   border: 1px solid var(--surface-border);
   border-radius: 999px;
-  color: var(--muted);
+  color: var(--text);
   font-size: var(--fs-xs);
   list-style: none;
   cursor: pointer;

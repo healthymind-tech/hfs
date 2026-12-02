@@ -191,8 +191,45 @@ pub(crate) fn build_catalog(
         push(param, &mut out);
     }
 
+    for param in &mut out {
+        param.description = clean_description(&param.description, resource_type);
+    }
     out.sort_by(|a, b| a.code.cmp(&b.code));
     out
+}
+
+/// A spec description as one plain line for `resource_type`: the shared
+/// "Multiple Resources:" form keeps only this type's bullet, and Markdown
+/// links keep only their text (`[Patient](patient.html)` → `Patient`).
+pub(crate) fn clean_description(text: &str, resource_type: &str) -> String {
+    let text = text.trim();
+    let mut chosen = text.to_string();
+    if text.starts_with("Multiple Resources") {
+        let marker = format!("[{resource_type}]");
+        let bullets: Vec<&str> = text.split("* ").skip(1).map(str::trim).collect();
+        if let Some(line) = bullets.iter().find(|b| b.starts_with(&marker)) {
+            chosen = line
+                .split_once("):")
+                .map(|(_, rest)| rest.trim().to_string())
+                .unwrap_or_else(|| line.to_string());
+        }
+    }
+    // Markdown links: keep the link text.
+    let mut out = String::with_capacity(chosen.len());
+    let mut rest = chosen.as_str();
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        match after.find("](").and_then(|mid| after[mid..].find(')').map(|end| (mid, mid + end))) {
+            Some((mid, end)) => {
+                out.push_str(&rest[..open]);
+                out.push_str(&after[..mid]);
+                rest = &after[end + 1..];
+            }
+            None => break,
+        }
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// One `rest.resource.searchParam` entry of a CapabilityStatement.
@@ -523,6 +560,18 @@ mod tests {
         let lb = build_catalog(version(), "Patient", Some(&b), &[], &spec);
         assert!(codes(&la).contains(&"gender") && !codes(&la).contains(&"name"));
         assert!(codes(&lb).contains(&"name") && !codes(&lb).contains(&"gender"));
+    }
+
+    #[test]
+    fn descriptions_are_one_plain_line_for_the_type() {
+        let shared = "Multiple Resources: \n\n* [Patient](patient.html): Gender of the patient\n* [Person](person.html): The gender of the person\n";
+        assert_eq!(clean_description(shared, "Patient"), "Gender of the patient");
+        assert_eq!(clean_description(shared, "Person"), "The gender of the person");
+        assert_eq!(
+            clean_description("Who the [Patient](patient.html) is", "Patient"),
+            "Who the Patient is"
+        );
+        assert_eq!(clean_description("plain", "Patient"), "plain");
     }
 
     #[test]

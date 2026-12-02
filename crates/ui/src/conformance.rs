@@ -756,7 +756,19 @@ impl HttpConformanceSource {
 #[async_trait]
 impl ConformanceSource for HttpConformanceSource {
     async fn spec_search_parameters(&self, version: FhirVersion) -> Result<Vec<Value>, String> {
-        self.fetch_spec_bundle("SearchParameter", version).await
+        // `HFS_DATA_DIR` unset means the server's own default, `./data` —
+        // the directory startup seeding reads the same bundle from.
+        let dir = self
+            .data_dir
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("./data"));
+        tokio::task::spawn_blocking(move || {
+            helios_fhir::search::SearchParameterLoader::new(version)
+                .load_spec_resources(&dir)
+                .map_err(|e| format!("loading the FHIR {} SearchParameter bundle failed: {e}", version.as_str()))
+        })
+        .await
+        .map_err(|e| format!("spec bundle load failed: {e}"))?
     }
 
     /// `GET /metadata` on the loopback base (#653). `/metadata` composes the
