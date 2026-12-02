@@ -2063,9 +2063,11 @@ fn mount_ui(
     // The resource editor follows a resource's `meta.profile` through the
     // same stored profiles (StructureDefinitions + packages) the validator
     // checks writes against.
-    helios_ui::set_profile_source(Some(Arc::new(|tenant: Option<&str>, version: helios_fhir::FhirVersion| {
-        helios_rest::validation::stored_profile_resolver(tenant, version)
-    })));
+    helios_ui::set_profile_source(Some(Arc::new(
+        |tenant: Option<&str>, version: helios_fhir::FhirVersion| {
+            helios_rest::validation::stored_profile_resolver(tenant, version)
+        },
+    )));
     // The UI reads SearchParameter/CompartmentDefinition from the server's
     // own FHIR API over HTTP. It calls itself on the loopback address, with
     // the configured outbound service token (HFS_OUTBOUND_BEARER_TOKEN) when

@@ -257,7 +257,10 @@ impl CoreTerminology {
         for (url, codes) in pairs {
             let mut by_code: ValueSetCodes = HashMap::new();
             for (system, code) in &codes {
-                by_code.entry(code.clone()).or_default().push(system.clone());
+                by_code
+                    .entry(code.clone())
+                    .or_default()
+                    .push(system.clone());
             }
             sets.insert(url.clone(), by_code);
             listed.insert(url, codes);

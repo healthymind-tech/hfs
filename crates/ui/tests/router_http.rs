@@ -2462,8 +2462,9 @@ async fn editor_choice_selects_keep_their_native_contract_in_both_response_shape
             let dom = Dom::fragment(&response);
             // The add picker's type pick; a present arm's own switch select
             // (`data-confirm-switch`) is a different control.
-            let selector =
-                format!("select[data-choose=''][data-declarer='{name}']:not([data-confirm-switch])");
+            let selector = format!(
+                "select[data-choose=''][data-declarer='{name}']:not([data-confirm-switch])"
+            );
             let select = dom.one(&selector);
             assert!(select.has_attr("data-combobox-select"));
             assert!(!select.has_attr("hidden"));
@@ -2671,7 +2672,10 @@ async fn editor_collection_direct_append_retains_existing_target_and_focuses_the
         dom.one("[data-code-path='target.0']").attr("value"),
         Some("Observation")
     );
-    assert_eq!(dom.one("[data-code-path='target.1']").attr("value"), Some(""));
+    assert_eq!(
+        dom.one("[data-code-path='target.1']").attr("value"),
+        Some("")
+    );
     assert_eq!(
         dom.one("[data-code-path='target.1']").attr("aria-label"),
         Some("target[1] — target.1")
