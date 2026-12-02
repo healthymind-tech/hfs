@@ -216,6 +216,10 @@ pub struct CoreTerminology {
     release: &'static str,
     /// Value-set URL (version-stripped) → its expanded codes.
     sets: HashMap<String, ValueSetCodes>,
+    /// Value-set URL (version-stripped) → its `(system, code)` pairs in the
+    /// order the pack lists them (sorted by code), for
+    /// [`Self::expansion`].
+    listed: HashMap<String, Vec<(String, String)>>,
     /// The FHIR version of the packs (selects the display pack).
     version: FhirVersion,
 }
@@ -249,18 +253,49 @@ impl CoreTerminology {
         let pairs: Vec<(String, Vec<(String, String)>)> =
             serde_json::from_slice(&json).expect("embedded terminology pack parses");
         let mut sets = HashMap::with_capacity(pairs.len());
+        let mut listed = HashMap::with_capacity(pairs.len());
         for (url, codes) in pairs {
             let mut by_code: ValueSetCodes = HashMap::new();
-            for (system, code) in codes {
-                by_code.entry(code).or_default().push(system);
+            for (system, code) in &codes {
+                by_code
+                    .entry(code.clone())
+                    .or_default()
+                    .push(system.clone());
             }
-            sets.insert(url, by_code);
+            sets.insert(url.clone(), by_code);
+            listed.insert(url, codes);
         }
         Self {
             release,
             sets,
+            listed,
             version,
         }
+    }
+
+    /// The embedded expansion of a core value set, as `(system, code,
+    /// display)` in pack order (sorted by code) — what the resource editor offers in
+    /// a bound field without a terminology server. `None` when the value set
+    /// is not embedded (not a core value set, or one too large to embed).
+    /// A `|version` suffix is ignored, as everywhere in this pack.
+    pub fn expansion(&self, value_set: &str) -> Option<Vec<(String, String, String)>> {
+        let url = value_set.split('|').next().unwrap_or(value_set);
+        let codes = self.listed.get(url)?;
+        let displays = core_displays(self.version);
+        Some(
+            codes
+                .iter()
+                .map(|(system, code)| {
+                    let display = displays
+                        .and_then(|d| d.get(system))
+                        .and_then(|by_code| by_code.get(code))
+                        .and_then(|names| names.first())
+                        .cloned()
+                        .unwrap_or_default();
+                    (system.clone(), code.clone(), display)
+                })
+                .collect(),
+        )
     }
 
     /// The code-system check of one Coding, when the embedded packs know its
@@ -555,6 +590,20 @@ impl TerminologyProvider for CompositeTerminologyProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "R4")]
+    #[test]
+    fn expansion_lists_a_core_value_set_with_displays() {
+        let tx = core_terminology(FhirVersion::R4);
+        let codes = tx
+            .expansion("http://hl7.org/fhir/ValueSet/administrative-gender|4.0.1")
+            .unwrap();
+        let listed: Vec<&str> = codes.iter().map(|(_, code, _)| code.as_str()).collect();
+        assert_eq!(listed, ["female", "male", "other", "unknown"]);
+        assert_eq!(codes[1].0, "http://hl7.org/fhir/administrative-gender");
+        assert_eq!(codes[1].2, "Male");
+        assert!(tx.expansion("http://example.org/ValueSet/nope").is_none());
+    }
 
     #[cfg(feature = "R4")]
     #[tokio::test]

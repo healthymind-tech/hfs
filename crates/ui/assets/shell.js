@@ -924,9 +924,14 @@
     // Master-detail pages: the same view under a new selection swaps only
     // the regions that changed (rail, list, detail), with their own motion;
     // the rest of #main, the scroll positions and the focus stay.
+    // Never across endpoints: the endpoint switcher landing on the same
+    // view of another endpoint must also swap the sidebar, the endpoint
+    // chip and the per-endpoint <head> values below.
     var curMd = document.querySelector("#main [data-md]");
     var nextMd = next.querySelector("[data-md]");
-    if (curMd && nextMd && curMd.getAttribute("data-md") === nextMd.getAttribute("data-md") && !(detail.requestConfig && detail.requestConfig.elt && detail.requestConfig.elt.hasAttribute && detail.requestConfig.elt.hasAttribute("data-md-full"))) {
+    // (The nav key names the sidebar's endpoint.)
+    var sameEndpoint = !doc.body || doc.body.getAttribute("data-nav-key") === document.body.getAttribute("data-nav-key");
+    if (curMd && nextMd && sameEndpoint && curMd.getAttribute("data-md") === nextMd.getAttribute("data-md") && !(detail.requestConfig && detail.requestConfig.elt && detail.requestConfig.elt.hasAttribute && detail.requestConfig.elt.hasAttribute("data-md-full"))) {
       detail.swapOverride = "none";
       detail.selectOverride = "#main";
       detail.target = document.getElementById("main");
@@ -1125,8 +1130,9 @@
 
   /* ---- shared page components (console redesign §6, §7) ---------------- */
 
-  // A short confirmation that rises in at the bottom right and leaves.
-  function toast(message) {
+  // A short confirmation that rises in at the bottom right and leaves
+  // (after `ms`, default 2 s).
+  function toast(message, ms) {
     var t = document.createElement("div");
     t.className = "toast";
     t.setAttribute("role", "status");
@@ -1137,7 +1143,7 @@
       setTimeout(function () {
         t.remove();
       }, 200);
-    }, 2000);
+    }, ms || 2000);
   }
   window.HM.toast = toast;
 
@@ -1167,7 +1173,9 @@
     try {
       text = decodeURIComponent(m[1].replace(/\+/g, " "));
     } catch (err) {}
-    if (text) toast(text);
+    // An explanation (the switcher's fallback), not a confirmation: long
+    // enough to read a sentence.
+    if (text) toast(text, 6000);
   }
   document.addEventListener("hm:navigated", cookieToast);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", cookieToast);

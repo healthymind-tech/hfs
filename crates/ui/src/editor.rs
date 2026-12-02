@@ -71,8 +71,6 @@ pub struct Row {
     pub is_unknown: bool,
     /// The primitive carries an `_name` sibling (extensions on a primitive).
     pub has_primitive_extension: bool,
-    /// A required binding: the value must come from a value set.
-    pub binding: Option<String>,
     /// Validation issues anchored exactly here.
     pub errors: Vec<String>,
     /// What may be added under this node.
@@ -95,6 +93,43 @@ pub struct Row {
     /// The `short` human label; the raw element name stays as the technical
     /// hint next to it.
     pub short: String,
+    /// The typed control this row renders instead of a plain text box
+    /// (hm/editor-smart-inputs) — see [`crate::editor_controls`].
+    pub control: Option<crate::editor_controls::Control>,
+    /// `min >= 1` on this element: marked, and checked before Save.
+    pub required: bool,
+    /// An element that is not in the document yet, shown because it is
+    /// required, must-support, or "Show all elements" is on. Its control
+    /// creates the element on first input.
+    pub ghost: bool,
+    /// `min..max` (`0..1`, `1..*`), for the help popover.
+    pub cardinality: String,
+    /// The element's FHIR type, for the help popover (`type_label` is empty
+    /// on a ghost's plain add button).
+    pub fhir_type: String,
+    /// A typed control on a complex row (a code picker, a Quantity, a
+    /// Reference, a multi-select) stands for its child rows: they start
+    /// collapsed under it, revealed with the row's own toggle.
+    pub collapsible: bool,
+    /// Whether the children start hidden (no error is hiding among them).
+    pub collapsed: bool,
+    /// An array item's position, for the reorder buttons.
+    pub move_up: bool,
+    pub move_down: bool,
+    pub item_index: usize,
+    /// A present `value[x]` arm: the other arms it can switch to.
+    pub choice_arms: Vec<String>,
+    pub choice_declarer: String,
+    pub choice_parent: String,
+    /// A ghost element that is a `value[x]`: its arms, picked to create it.
+    pub ghost_arms: Vec<String>,
+    /// A ghost element that has no typed control: added with the "+ Add"
+    /// mechanism (`data-add`), seeded by the server.
+    pub ghost_add: bool,
+    /// A ghost element that is a slice of its array.
+    pub ghost_slice: String,
+    /// i18n key of a live low ≤ high violation (Period, Range).
+    pub check: Option<&'static str>,
 }
 
 /// Presentation of an existing JSON array. An append still mutates the
@@ -297,6 +332,12 @@ pub struct EditorBody {
     /// `editor.js`'s own fetch, so this is always `false` here: rendering it
     /// `true` would hide a card that page has no other way to reveal.
     pub needs_js: bool,
+    /// "Show all elements": optional elements not in the document render as
+    /// ghost rows too, not only the required and must-support ones.
+    pub show_all: bool,
+    /// The profile the form follows (`meta.profile` resolved), empty for the
+    /// base resource.
+    pub profile: String,
 }
 
 /// The `pane=form` fragment (#843): the guided-form panel alone, for a host —
@@ -334,6 +375,10 @@ pub struct EditorFormPane {
     /// leave permanently hidden. See `app.css`'s `.needs-js` for the reveal
     /// rule this flag ultimately controls.
     pub needs_js: bool,
+    /// See [`EditorBody::show_all`].
+    pub show_all: bool,
+    /// See [`EditorBody::profile`].
+    pub profile: String,
 }
 
 #[derive(Deserialize)]
@@ -345,7 +390,7 @@ pub struct EditorQuery {
 }
 
 /// A mutation, plus the document it applies to.
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct EditorForm {
     /// The whole in-flight resource.
     pub doc: String,
@@ -384,6 +429,25 @@ pub struct EditorForm {
     /// See [`Legend::resolve`].
     #[serde(default)]
     pub legend: String,
+    /// Typed mutations (hm/editor-smart-inputs): a chosen coding.
+    #[serde(default)]
+    pub system: String,
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub display: String,
+    /// `codes`: the multi-select's ordered items as JSON.
+    #[serde(default)]
+    pub items: String,
+    /// `quantity`: the unit text.
+    #[serde(default)]
+    pub unit: String,
+    /// `move`: the target index.
+    #[serde(default)]
+    pub to: String,
+    /// `1` renders optional ghost rows too ("Show all elements").
+    #[serde(default)]
+    pub show_all: String,
 }
 
 /// The editor shell. The resource itself is fetched by the browser from the
@@ -413,6 +477,108 @@ pub async fn page(
     })
 }
 
+/// Where the stored profiles come from (hm/editor-smart-inputs): the server
+/// installs the validator's own per-tenant profile registry (stored
+/// StructureDefinitions and loaded packages) with [`set_profile_source`], so
+/// the editor follows exactly the profiles writes are validated against.
+pub type ProfileSource = dyn Fn(
+        Option<&str>,
+        helios_fhir::FhirVersion,
+    ) -> Option<Arc<dyn helios_fhir_validator::SchemaResolver>>
+    + Send
+    + Sync;
+
+static PROFILE_SOURCE: std::sync::RwLock<Option<Arc<ProfileSource>>> = std::sync::RwLock::new(None);
+
+/// Installs (or, with `None`, removes) the editor's profile source.
+pub fn set_profile_source(source: Option<Arc<ProfileSource>>) {
+    *PROFILE_SOURCE.write().unwrap_or_else(|e| e.into_inner()) = source;
+}
+
+fn profile_overlay(
+    tenant: Option<&str>,
+    version: helios_fhir::FhirVersion,
+) -> Option<Arc<dyn helios_fhir_validator::SchemaResolver>> {
+    let source = PROFILE_SOURCE
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()?;
+    source(tenant, version)
+}
+
+/// The schemas one render works against: the resolver (stored profiles over
+/// the core pack), the core registry (extension catalogue), and the key the
+/// walk starts from — the resource's first resolvable `meta.profile` of its
+/// own type, else the base resource type.
+pub(crate) struct Schemas {
+    pub resolver: Arc<dyn helios_fhir_validator::SchemaResolver>,
+    pub registry: Arc<helios_fhir_validator::SchemaRegistry>,
+    pub root: String,
+    /// The profile canonical `root` names, empty for the base resource.
+    pub profile: String,
+}
+
+impl Schemas {
+    /// The core pack alone, rooted at the resource type.
+    pub(crate) fn core(
+        registry: Arc<helios_fhir_validator::SchemaRegistry>,
+        resource_type: &str,
+    ) -> Self {
+        Self {
+            resolver: Arc::clone(&registry) as _,
+            registry,
+            root: resource_type.to_string(),
+            profile: String::new(),
+        }
+    }
+
+    /// Stored profiles layered over `registry`, rooted at the document's
+    /// declared profile when one resolves.
+    pub(crate) fn for_document(
+        registry: Arc<helios_fhir_validator::SchemaRegistry>,
+        overlay: Option<Arc<dyn helios_fhir_validator::SchemaResolver>>,
+        resource_type: &str,
+        document: &Value,
+    ) -> Self {
+        let resolver: Arc<dyn helios_fhir_validator::SchemaResolver> = match overlay {
+            Some(overlay) => Arc::new(helios_fhir_validator::CompositeResolver::new(vec![
+                overlay,
+                Arc::clone(&registry) as _,
+            ])),
+            None => Arc::clone(&registry) as _,
+        };
+        let declared = document
+            .pointer("/meta/profile")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str);
+        for canonical in declared {
+            let url = canonical.split('|').next().unwrap_or(canonical);
+            let resolved = resolver
+                .resolve(canonical)
+                .or_else(|| resolver.resolve(url));
+            if let Some(schema) = resolved
+                && schema.type_.as_deref() == Some(resource_type)
+                && schema.derivation.as_deref() == Some("constraint")
+            {
+                return Self {
+                    resolver,
+                    registry,
+                    root: url.to_string(),
+                    profile: url.to_string(),
+                };
+            }
+        }
+        Self {
+            resolver,
+            registry,
+            root: resource_type.to_string(),
+            profile: String::new(),
+        }
+    }
+}
+
 /// Applies a mutation and re-renders. One endpoint for every structural edit:
 /// the operation and the whole document arrive together, and the whole editor
 /// body goes back.
@@ -420,6 +586,7 @@ pub async fn render_body(
     State(_state): State<WebState>,
     locale: RequestLocale,
     rv: RequestVersion,
+    rt: RequestTenant,
     Form(form): Form<EditorForm>,
 ) -> Response {
     let i18n = I18n::new(locale);
@@ -434,9 +601,11 @@ pub async fn render_body(
     // names are hidden, or a row could survive a mutation `apply` silently
     // dropped (or vice versa).
     let hidden = parse_hidden(&form.hidden);
+    let show_all = form.show_all == "1" || form.show_all == "true";
 
-    let mut document: Value = match serde_json::from_str(&form.doc) {
-        Ok(value) => value,
+    // Lossless: number spellings (`1.50`) survive the round trip.
+    let (mut document, mut lexemes) = match crate::editor_json::parse(&form.doc) {
+        Ok(parsed) => parsed,
         Err(error) => {
             // A malformed document is the source view's fault, and the user is
             // mid-keystroke. Say what is wrong and keep their text. The
@@ -457,6 +626,8 @@ pub async fn render_body(
                     auto_open_add: false,
                     legend,
                     needs_js: false,
+                    show_all,
+                    profile: String::new(),
                 })
             } else {
                 render(EditorBody {
@@ -472,6 +643,8 @@ pub async fn render_body(
                     auto_open_add: false,
                     legend,
                     needs_js: false,
+                    show_all,
+                    profile: String::new(),
                 })
             };
         }
@@ -483,33 +656,62 @@ pub async fn render_body(
         .unwrap_or("Patient")
         .to_string();
 
-    let created = apply(&*registry, &resource_type, &mut document, &form, &hidden);
+    let overlay = profile_overlay(Some(rt.id.as_str()), rv.0);
+    let schemas = Schemas::for_document(registry, overlay, &resource_type, &document);
+    let created = apply(
+        &*schemas.resolver,
+        &schemas.root,
+        &mut document,
+        &form,
+        &hidden,
+        &mut lexemes,
+    );
+    // A mutation may have added or removed `meta.profile`.
+    let schemas = Schemas::for_document(
+        Arc::clone(&schemas.registry),
+        profile_overlay(Some(rt.id.as_str()), rv.0),
+        &resource_type,
+        &document,
+    );
+    let options = RenderOptions {
+        hidden: &hidden,
+        legend: &form.legend,
+        show_all,
+        lexemes: &lexemes,
+    };
 
     if form_pane_only {
-        render(build_form_pane(
+        render(build_form_pane_with(
             i18n,
-            registry,
+            &schemas,
             rv.0,
             resource_type,
             document,
             created,
             false, // #843: this HTTP endpoint never renders needs-js — see EditorFormPane::needs_js
-            &hidden,
-            &form.legend,
+            &options,
         ))
     } else {
         render(build_body(
             i18n,
-            registry,
+            &schemas,
             rv.0,
             resource_type,
             document,
             None,
             created,
-            &hidden,
-            &form.legend,
+            &options,
         ))
     }
+}
+
+/// What a render carries besides the document: the host's hidden names and
+/// legend (#840), "Show all elements", and the number spellings to keep.
+pub(crate) struct RenderOptions<'a> {
+    pub hidden: &'a [String],
+    pub legend: &'a str,
+    pub show_all: bool,
+    pub lexemes: &'a crate::editor_json::Lexemes,
 }
 
 /// Parses `hidden` (#840): a comma-separated list of first-level element
@@ -548,7 +750,9 @@ fn apply(
     document: &mut Value,
     form: &EditorForm,
     hidden: &[String],
+    lexemes: &mut crate::editor_json::Lexemes,
 ) -> Option<editor::Path> {
+    use crate::editor_ops;
     let path = editor::path_from_string(&form.path);
 
     let mutates_hidden = path_is_hidden(&path, hidden)
@@ -572,6 +776,7 @@ fn apply(
             return editor::add_element(resolver, resource_type, document, &path, &form.name);
         }
         "choose" => {
+            // Switching a present arm drops the old arm's value.
             return editor::choose_type(
                 resolver,
                 resource_type,
@@ -597,10 +802,61 @@ fn apply(
             );
         }
         "remove" => {
-            editor::remove_at(document, &path);
+            editor_ops::remove(document, &path, lexemes);
         }
         "set" => {
-            editor::set_value(resolver, resource_type, document, &path, &form.value);
+            editor_ops::set(
+                resolver,
+                resource_type,
+                document,
+                &path,
+                &form.value,
+                lexemes,
+            );
+        }
+        "code" => {
+            editor_ops::set_code(
+                resolver,
+                resource_type,
+                document,
+                &path,
+                form.system.trim(),
+                form.code.trim(),
+                form.display.trim(),
+                lexemes,
+            );
+        }
+        "codes" => {
+            let items: Vec<editor_ops::CodesItem> =
+                serde_json::from_str(&form.items).unwrap_or_default();
+            editor_ops::set_codes(resolver, resource_type, document, &path, &items, lexemes);
+        }
+        "quantity" => {
+            editor_ops::set_quantity(
+                resolver,
+                resource_type,
+                document,
+                &path,
+                &form.value,
+                form.unit.trim(),
+                form.system.trim(),
+                form.code.trim(),
+                lexemes,
+            );
+        }
+        "reference" => {
+            editor_ops::set_reference(
+                document,
+                &path,
+                form.value.trim(),
+                form.display.trim(),
+                lexemes,
+            );
+        }
+        "move" => {
+            if let Ok(to) = form.to.parse::<usize>() {
+                editor_ops::move_item(document, &path, to, lexemes);
+            }
         }
         // No op: a plain re-render (the first load, or a mode switch).
         _ => {}
@@ -678,18 +934,20 @@ struct FormAnalysis {
 /// `hidden` only keeps them off a row that does not exist, which is exactly
 /// what sends them to `orphan_errors` instead (see `claimed` below).
 fn analyze(
-    registry: &Arc<helios_fhir_validator::SchemaRegistry>,
+    schemas: &Schemas,
     version: helios_fhir::FhirVersion,
     resource_type: &str,
     document: &Value,
     created: Option<editor::Path>,
-    hidden: &[String],
-    legend: &str,
+    options: &RenderOptions<'_>,
 ) -> FormAnalysis {
+    let hidden = options.hidden;
+    let legend = options.legend;
     // The cheap pass, on every mutation. Pure, no I/O — this is what makes
-    // continuous validation affordable at all.
-    let resolver: Arc<dyn helios_fhir_validator::SchemaResolver> = Arc::clone(registry) as _;
-    let validator = Validator::new(resolver);
+    // continuous validation affordable at all. Stored profiles are in the
+    // resolver, so `meta.profile` constraints (min, fixed values, slices,
+    // bindings) are checked here exactly as a write would check them.
+    let validator = Validator::new(Arc::clone(&schemas.resolver));
     let SyncOutcome {
         mut errors,
         deferred,
@@ -762,17 +1020,24 @@ fn analyze(
     let mut rows = Vec::new();
     build_rows(
         &RowCtx {
-            resolver: registry.as_ref(),
-            registry: registry.as_ref(),
+            resolver: schemas.resolver.as_ref(),
+            registry: schemas.registry.as_ref(),
             resource_type,
+            root: &schemas.root,
             document,
             errors: &by_path,
             hidden,
+            version,
+            lexemes: options.lexemes,
+            show_all: options.show_all,
         },
         &[],
         0,
         &mut rows,
     );
+    // A live low ≤ high violation (Period, Range) blocks Save like any
+    // validator error: the server's per-1 / rng-2 invariants reject it.
+    error_count += rows.iter().filter(|row| row.check.is_some()).count();
 
     // Anything that did not land on a row still has to be seen.
     let claimed: std::collections::HashSet<&str> =
@@ -807,8 +1072,8 @@ fn analyze(
 
     FormAnalysis {
         issues,
-        document: serde_json::to_string(document).unwrap_or_default(),
-        pretty: serde_json::to_string_pretty(document).unwrap_or_default(),
+        document: crate::editor_json::to_string(document, options.lexemes),
+        pretty: crate::editor_json::to_string_pretty(document, options.lexemes),
         error_count,
         orphan_errors,
         rows,
@@ -834,23 +1099,21 @@ fn analyze(
 #[allow(clippy::too_many_arguments)]
 fn build_body(
     i18n: I18n,
-    registry: Arc<helios_fhir_validator::SchemaRegistry>,
+    schemas: &Schemas,
     version: helios_fhir::FhirVersion,
     resource_type: String,
     document: Value,
     parse_error: Option<String>,
     created: Option<editor::Path>,
-    hidden: &[String],
-    legend: &str,
+    options: &RenderOptions<'_>,
 ) -> EditorBody {
     let analysis = analyze(
-        &registry,
+        schemas,
         version,
         &resource_type,
         &document,
         created,
-        hidden,
-        legend,
+        options,
     );
     EditorBody {
         i18n,
@@ -865,6 +1128,8 @@ fn build_body(
         auto_open_add: analysis.auto_open_add,
         legend: analysis.legend,
         needs_js: false,
+        show_all: options.show_all,
+        profile: schemas.profile.clone(),
     }
 }
 
@@ -877,16 +1142,12 @@ fn build_body(
 /// `crate::sql_view_definitions_save`) calls this directly, `needs_js: true`,
 /// to render the guided-form card inline, server-side, on the page's own
 /// first paint — there is no HTTP round trip to make for a document this
-/// render already has parsed. `hidden` and `legend` (#840) exist so a future
+/// render already has parsed. `hidden` and `legend` (#840) exist so a
 /// caller in the same position — a Library's Details panel, whose SQL
 /// attachment lives in its own card — can render inline on its own first
 /// paint too, passing `hidden: &["content".to_string()]` and
-/// `legend: "sql-library"` instead of the empty defaults below.
-///
-/// `hidden` and `legend` (#840) pass straight through to [`analyze`]. A
-/// caller with nothing to hide and no legend override — every caller today
-/// except the Libraries pages — passes `&[]` and `""`, which derives the
-/// legend from `resource_type` exactly as before this parameter existed.
+/// `legend: "sql-library"`. These hosts edit against the core pack only and
+/// keep `serde_json`'s number spellings (their documents carry no decimals).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_form_pane(
     i18n: I18n,
@@ -899,14 +1160,45 @@ pub(crate) fn build_form_pane(
     hidden: &[String],
     legend: &str,
 ) -> EditorFormPane {
+    let schemas = Schemas::core(registry, &resource_type);
+    let lexemes = crate::editor_json::Lexemes::default();
+    let options = RenderOptions {
+        hidden,
+        legend,
+        show_all: false,
+        lexemes: &lexemes,
+    };
+    build_form_pane_with(
+        i18n,
+        &schemas,
+        version,
+        resource_type,
+        document,
+        created,
+        needs_js,
+        &options,
+    )
+}
+
+/// [`build_form_pane`] over explicit [`Schemas`] and [`RenderOptions`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_form_pane_with(
+    i18n: I18n,
+    schemas: &Schemas,
+    version: helios_fhir::FhirVersion,
+    resource_type: String,
+    document: Value,
+    created: Option<editor::Path>,
+    needs_js: bool,
+    options: &RenderOptions<'_>,
+) -> EditorFormPane {
     let analysis = analyze(
-        &registry,
+        schemas,
         version,
         &resource_type,
         &document,
         created,
-        hidden,
-        legend,
+        options,
     );
     EditorFormPane {
         i18n,
@@ -921,6 +1213,8 @@ pub(crate) fn build_form_pane(
         auto_open_add: analysis.auto_open_add,
         legend: analysis.legend,
         needs_js,
+        show_all: options.show_all,
+        profile: schemas.profile.clone(),
     }
 }
 
@@ -959,8 +1253,14 @@ fn dotted_path_from_pointer(pointer: &str) -> String {
 struct RowCtx<'a> {
     resolver: &'a dyn helios_fhir_validator::SchemaResolver,
     registry: &'a helios_fhir_validator::SchemaRegistry,
+    /// The resource type (labels, extension contexts).
     resource_type: &'a str,
+    /// The schema key every walk starts from: the profile, or the type.
+    root: &'a str,
     document: &'a Value,
+    version: helios_fhir::FhirVersion,
+    lexemes: &'a crate::editor_json::Lexemes,
+    show_all: bool,
     errors: &'a HashMap<String, Vec<String>>,
     /// First-level element names the host does not show (#840) — see
     /// [`analyze`]'s own doc comment. Only ever filters the root row: a
@@ -992,7 +1292,7 @@ fn collection_row(
     if !editor::node_at(ctx.document, parent_path).is_some_and(Value::is_object) {
         return collection;
     }
-    collection.append = editor::addable(ctx.resolver, ctx.resource_type, ctx.document, parent_path)
+    collection.append = editor::addable(ctx.resolver, ctx.root, ctx.document, parent_path)
         .into_iter()
         .filter(|option| option.name == *name)
         .map(to_option)
@@ -1012,12 +1312,8 @@ fn collection_row(
         }) {
             return collection;
         }
-        let parent_schema = editor::schema_at_in(
-            ctx.resolver,
-            ctx.resource_type,
-            Some(ctx.document),
-            parent_path,
-        );
+        let parent_schema =
+            editor::schema_at_in(ctx.resolver, ctx.root, Some(ctx.document), parent_path);
         if parent_schema
             .as_ref()
             .and_then(|parent| parent.excluded.as_ref())
@@ -1027,12 +1323,8 @@ fn collection_row(
         }
         let mut declarer_path = parent_path.to_vec();
         declarer_path.push(Step::Field(declarer.clone()));
-        let declarer_schema = editor::schema_at_in(
-            ctx.resolver,
-            ctx.resource_type,
-            Some(ctx.document),
-            &declarer_path,
-        );
+        let declarer_schema =
+            editor::schema_at_in(ctx.resolver, ctx.root, Some(ctx.document), &declarer_path);
         if declarer_schema
             .as_ref()
             .and_then(|schema| schema.choices.as_ref())
@@ -1053,15 +1345,116 @@ fn collection_row(
     collection
 }
 
-/// Walks the document, emitting one row per node, depth-first, in spec order.
+/// A blank row: every field empty, to be filled by the builders below.
+fn blank_row(path: String, indent: usize, label: String, accessible_label: String) -> Row {
+    Row {
+        path,
+        indent,
+        label,
+        accessible_label,
+        collection: None,
+        type_label: String::new(),
+        value: String::new(),
+        is_primitive: false,
+        is_extension: false,
+        is_modifier: false,
+        is_unknown: false,
+        has_primitive_extension: false,
+        errors: Vec::new(),
+        addable: Vec::new(),
+        accepts_extension: false,
+        can_remove: false,
+        ext_options: Vec::new(),
+        must_support: false,
+        slice: String::new(),
+        binding_strength: String::new(),
+        binding_url: String::new(),
+        short: String::new(),
+        control: None,
+        required: false,
+        ghost: false,
+        cardinality: String::new(),
+        fhir_type: String::new(),
+        collapsible: false,
+        collapsed: false,
+        move_up: false,
+        move_down: false,
+        item_index: 0,
+        choice_arms: Vec::new(),
+        choice_declarer: String::new(),
+        choice_parent: String::new(),
+        ghost_arms: Vec::new(),
+        ghost_add: false,
+        ghost_slice: String::new(),
+        check: None,
+    }
+}
+
+/// Whether an element schema is a primitive leaf.
+fn schema_is_primitive(
+    resolver: &dyn helios_fhir_validator::SchemaResolver,
+    schema: &helios_fhir_validator::FhirSchema,
+) -> bool {
+    if schema.is_primitive() {
+        return true;
+    }
+    match schema.type_.as_deref() {
+        Some(type_name) => {
+            let name = crate::editor_controls::primitive_name(type_name);
+            name != type_name
+                || resolver
+                    .resolve(type_name)
+                    .map(|s| s.is_primitive())
+                    .unwrap_or(false)
+        }
+        None => false,
+    }
+}
+
+/// Whether any error is anchored at or below `key`.
+fn errors_below(errors: &HashMap<String, Vec<String>>, key: &str) -> bool {
+    let prefix = format!("{key}.");
+    errors
+        .keys()
+        .any(|path| path == key || path.starts_with(&prefix))
+}
+
+/// The bindings on an element that start the walk at a binding strength a
+/// row shows (only the name, for the chip).
+fn binding_fields(schema: Option<&helios_fhir_validator::FhirSchema>) -> (String, String) {
+    schema
+        .and_then(|schema| schema.binding.as_ref())
+        .map(|binding| {
+            (
+                binding.strength.clone().unwrap_or_default(),
+                binding
+                    .value_set
+                    .split('|')
+                    .next()
+                    .unwrap_or_default()
+                    .to_string(),
+            )
+        })
+        .unwrap_or_default()
+}
+
+/// Walks the document, emitting one row per node, depth-first, in spec order
+/// — must-support children first — followed by ghost rows for the required
+/// and must-support elements not in the document yet (every optional one too
+/// under "Show all elements").
 fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>) {
+    use crate::editor_controls as controls;
     let RowCtx {
         resolver,
         registry,
         resource_type,
+        root,
         document,
         errors,
         hidden,
+        version,
+        lexemes,
+        show_all,
     } = *ctx;
     let key = editor::path_to_string(path);
     let node = match editor::node_at(document, path) {
@@ -1069,11 +1462,11 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
         None => return,
     };
 
-    let children = editor::present_children(resolver, resource_type, document, path);
+    let mut children = editor::present_children(resolver, root, document, path);
     let offered = if node.is_array() {
         Vec::new()
     } else {
-        editor::addable(resolver, resource_type, document, path)
+        editor::addable(resolver, root, document, path)
     };
 
     // #840: `hidden` only ever names first-level elements, so it only ever
@@ -1081,20 +1474,23 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
     // their own) and its own "+ Add" list. A non-root row's
     // `children`/`offered` cannot contain a hidden name in the first place,
     // since the walk never descends into one to compute them.
-    let (children, offered) = if path.is_empty() && !hidden.is_empty() {
-        (
-            children
-                .into_iter()
-                .filter(|child| !hidden.iter().any(|name| name == &child.name))
-                .collect(),
-            offered
-                .into_iter()
-                .filter(|option| !hidden.iter().any(|name| name == &option.name))
-                .collect(),
-        )
+    let offered: Vec<Addable> = if path.is_empty() && !hidden.is_empty() {
+        children.retain(|child| !hidden.iter().any(|name| name == &child.name));
+        offered
+            .into_iter()
+            .filter(|option| !hidden.iter().any(|name| name == &option.name))
+            .collect()
     } else {
-        (children, offered)
+        offered
     };
+    // Must-support elements first (stable: spec order within each group).
+    children.sort_by_key(|child| {
+        !child
+            .schema
+            .as_ref()
+            .and_then(|schema| schema.must_support)
+            .unwrap_or(false)
+    });
 
     let last = path.last();
     let label = match last {
@@ -1117,7 +1513,7 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
         format!("{accessible_name} — {key}")
     };
 
-    let schema = editor::schema_at_in(resolver, resource_type, Some(document), path);
+    let schema = editor::schema_at_in(resolver, root, Some(document), path);
     let is_primitive = node.is_string() || node.is_boolean() || node.is_number();
     let collection = node
         .is_array()
@@ -1138,121 +1534,170 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
         _ => false,
     };
 
-    out.push(Row {
-        path: key.clone(),
-        indent: depth * 18,
-        label,
-        accessible_label,
-        collection,
-        type_label: schema
-            .as_ref()
-            .and_then(|schema| schema.type_.clone())
-            .unwrap_or_default(),
-        value: match node {
-            Value::String(text) => text.clone(),
-            Value::Bool(flag) => flag.to_string(),
-            Value::Number(number) => number.to_string(),
-            _ => String::new(),
-        },
-        is_primitive,
-        is_extension: matches!(name_of_node, Some("extension") | Some("modifierExtension")),
-        is_modifier: matches!(name_of_node, Some("modifierExtension")),
-        is_unknown: !path.is_empty() && schema.is_none(),
-        has_primitive_extension,
-        // Collection headers display binding metadata but have no input and
-        // must not add an input-only datalist of their own.
-        binding: schema
-            .as_ref()
-            .filter(|_| !node.is_array())
-            .and_then(|schema| {
-                schema.binding.as_ref().and_then(|binding| {
-                    (binding.strength.as_deref() == Some("required")).then(|| {
-                        binding
-                            .value_set
-                            .split('/')
-                            .next_back()
-                            .unwrap_or_default()
-                            // The value set carries a `|4.0.1` version suffix.
-                            .split('|')
-                            .next()
-                            .unwrap_or_default()
-                            .to_string()
-                    })
-                })
-            }),
-        must_support: schema
-            .as_ref()
-            .and_then(|schema| schema.must_support)
-            .unwrap_or(false),
-        slice: match path.split_last() {
-            Some((Step::Index(_), parent_path)) => {
-                editor::slice_label(resolver, resource_type, document, parent_path, node)
-                    .unwrap_or_default()
-            }
-            _ => String::new(),
-        },
-        binding_strength: schema
-            .as_ref()
-            .and_then(|schema| schema.binding.as_ref())
-            .and_then(|binding| binding.strength.clone())
-            .unwrap_or_default(),
-        binding_url: schema
-            .as_ref()
-            .and_then(|schema| schema.binding.as_ref())
-            .map(|binding| {
-                binding
-                    .value_set
-                    .split('|')
-                    .next()
-                    .unwrap_or_default()
-                    .to_string()
-            })
-            .unwrap_or_default(),
-        short: schema
-            .as_ref()
-            .and_then(|schema| schema.short.clone())
-            .unwrap_or_default(),
-        errors: errors.get(&key).cloned().unwrap_or_default(),
-        accepts_extension: !is_primitive && offered.iter().any(|option| option.name == "extension"),
-        ext_options: if !is_primitive && offered.iter().any(|option| option.name == "extension") {
-            let dotted = std::iter::once(resource_type.to_string())
-                .chain(path.iter().filter_map(|step| match step {
-                    Step::Field(name) => Some(name.clone()),
-                    Step::Index(_) => None,
-                }))
-                .collect::<Vec<_>>()
-                .join(".");
-            let type_context = schema
-                .as_ref()
-                .and_then(|schema| schema.type_.clone())
-                .unwrap_or_default();
-            // The abstract bases come from the shared list so this stays one
-            // statement of that set rather than a third hand-copy of it.
-            let contexts: Vec<&str> = [resource_type, dotted.as_str(), type_context.as_str()]
-                .into_iter()
-                .chain(["Element"])
-                .chain(helios_fhir::search::ABSTRACT_BASE_TYPES)
-                .collect();
-            registry
-                .extensions_applicable(&contexts)
-                .into_iter()
-                .take(30)
-                .map(|ext| ExtOption {
-                    url: ext.url.clone().unwrap_or_default(),
-                    name: ext.name.clone().unwrap_or_default(),
-                    short: ext.short.clone().unwrap_or_default(),
-                })
-                .collect()
-        } else {
-            Vec::new()
-        },
-        addable: if is_primitive {
-            Vec::new()
-        } else {
-            offered.into_iter().map(to_option).collect()
-        },
-        can_remove: !path.is_empty() && !node.is_array(),
+    // Whether this element is required (min >= 1): an array's own `min`, or
+    // the parent's `required` list for the element name.
+    let required = match path.split_last() {
+        Some((Step::Field(name), parent_path)) => {
+            schema.as_ref().and_then(|s| s.min).unwrap_or(0) >= 1
+                || editor::schema_at_in(resolver, root, Some(document), parent_path)
+                    .and_then(|parent| parent.required.clone())
+                    .is_some_and(|names| names.iter().any(|n| n == name))
+        }
+        _ => false,
+    };
+
+    let site = controls::Site {
+        resolver,
+        version,
+        root,
+        document,
+        lexemes,
+    };
+    let in_extension = matches!(name_of_node, Some("extension") | Some("modifierExtension"));
+    let control = match (&schema, node) {
+        (Some(_), _) if path.is_empty() => None,
+        (Some(schema), Value::Array(items)) => controls::multi_control(&site, schema, items),
+        (Some(schema), Value::Object(_))
+            if !(in_extension && matches!(last, Some(Step::Index(_)))) =>
+        {
+            controls::complex_control(&site, path, schema, Some(node))
+        }
+        (Some(schema), _) if is_primitive => {
+            Some(controls::primitive_control(&site, path, schema, Some(node)))
+        }
+        _ => None,
+    };
+    let collapsible = control.as_ref().is_some_and(|c| {
+        matches!(
+            c.kind,
+            "coding" | "concept" | "quantity" | "reference" | "multi"
+        )
     });
+
+    // A present `value[x]` arm can switch to another arm.
+    let (choice_arms, choice_declarer, choice_parent) = match (&schema, path.split_last()) {
+        (Some(schema), Some((Step::Field(name), parent_path))) => match &schema.choice_of {
+            Some(declarer) => {
+                let mut declarer_path = parent_path.to_vec();
+                declarer_path.push(Step::Field(declarer.clone()));
+                let arms = editor::schema_at_in(resolver, root, Some(document), &declarer_path)
+                    .and_then(|d| d.choices.clone())
+                    .unwrap_or_default();
+                if arms.len() > 1 && arms.iter().any(|arm| arm == name) {
+                    (arms, declarer.clone(), editor::path_to_string(parent_path))
+                } else {
+                    (Vec::new(), String::new(), String::new())
+                }
+            }
+            None => (Vec::new(), String::new(), String::new()),
+        },
+        _ => (Vec::new(), String::new(), String::new()),
+    };
+
+    let (move_up, move_down, item_index) = match path.split_last() {
+        Some((Step::Index(index), parent_path)) => {
+            let len = editor::node_at(document, parent_path)
+                .and_then(Value::as_array)
+                .map(Vec::len)
+                .unwrap_or(0);
+            (*index > 0, index + 1 < len, *index)
+        }
+        _ => (false, false, 0),
+    };
+
+    let (binding_strength, binding_url) = binding_fields(schema.as_deref());
+    let mut row = blank_row(key.clone(), depth * 18, label, accessible_label);
+    row.collection = collection;
+    row.type_label = schema
+        .as_ref()
+        .and_then(|schema| schema.type_.clone())
+        .unwrap_or_default();
+    row.fhir_type = row.type_label.clone();
+    row.value = match node {
+        Value::String(text) => text.clone(),
+        Value::Bool(flag) => flag.to_string(),
+        Value::Number(number) => crate::editor_json::number_text(number, &key, lexemes),
+        _ => String::new(),
+    };
+    row.is_primitive = is_primitive;
+    row.is_extension = in_extension;
+    row.is_modifier = matches!(name_of_node, Some("modifierExtension"));
+    row.is_unknown = !path.is_empty() && schema.is_none();
+    row.has_primitive_extension = has_primitive_extension;
+    row.must_support = schema
+        .as_ref()
+        .and_then(|schema| schema.must_support)
+        .unwrap_or(false);
+    row.slice = match path.split_last() {
+        Some((Step::Index(_), parent_path)) => {
+            editor::slice_label(resolver, root, document, parent_path, node).unwrap_or_default()
+        }
+        _ => String::new(),
+    };
+    row.binding_strength = binding_strength;
+    row.binding_url = binding_url;
+    row.short = schema
+        .as_ref()
+        .and_then(|schema| schema.short.clone())
+        .unwrap_or_default();
+    row.errors = errors.get(&key).cloned().unwrap_or_default();
+    row.required = required;
+    row.cardinality = schema
+        .as_deref()
+        .map(|schema| controls::cardinality(schema, required))
+        .unwrap_or_default();
+    row.collapsible = collapsible;
+    row.collapsed = collapsible && !errors_below(errors, &key);
+    row.move_up = move_up;
+    row.move_down = move_down;
+    row.item_index = item_index;
+    row.choice_arms = choice_arms;
+    row.choice_declarer = choice_declarer;
+    row.choice_parent = choice_parent;
+    row.check = if node.is_object() {
+        controls::compound_issue(&row.type_label, node)
+    } else {
+        None
+    };
+    row.control = control;
+    row.accepts_extension =
+        !is_primitive && offered.iter().any(|option| option.name == "extension");
+    row.ext_options = if row.accepts_extension {
+        let dotted = std::iter::once(resource_type.to_string())
+            .chain(path.iter().filter_map(|step| match step {
+                Step::Field(name) => Some(name.clone()),
+                Step::Index(_) => None,
+            }))
+            .collect::<Vec<_>>()
+            .join(".");
+        let type_context = row.type_label.clone();
+        // The abstract bases come from the shared list so this stays one
+        // statement of that set rather than a third hand-copy of it.
+        let contexts: Vec<&str> = [resource_type, dotted.as_str(), type_context.as_str()]
+            .into_iter()
+            .chain(["Element"])
+            .chain(helios_fhir::search::ABSTRACT_BASE_TYPES)
+            .collect();
+        registry
+            .extensions_applicable(&contexts)
+            .into_iter()
+            .take(30)
+            .map(|ext| ExtOption {
+                url: ext.url.clone().unwrap_or_default(),
+                name: ext.name.clone().unwrap_or_default(),
+                short: ext.short.clone().unwrap_or_default(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    row.addable = if is_primitive {
+        Vec::new()
+    } else {
+        offered.iter().cloned().map(to_option).collect()
+    };
+    row.can_remove = !path.is_empty() && !node.is_array();
+    out.push(row);
 
     // Keep the array's own row, then its independently editable/removable
     // indexed entries. Empty arrays from raw JSON still have a named header.
@@ -1274,6 +1719,86 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
         child_path.push(Step::Field(child.name.clone()));
         build_rows(ctx, &child_path, depth + 1, out);
     }
+
+    // Ghost rows: what is required, must-support, or (show all) optional,
+    // and not in the document yet. Extensions stay in the "+ Add" picker,
+    // where their catalogue lives.
+    for option in offered {
+        if matches!(option.kind, AddableKind::AddAnother)
+            || option.name == "extension"
+            || option.name == "modifierExtension"
+            || !(option.required || option.must_support || show_all)
+        {
+            continue;
+        }
+        if let Some(ghost) = ghost_row(ctx, path, depth + 1, &option) {
+            out.push(ghost);
+        }
+    }
+}
+
+/// One ghost row for an element the document does not have yet.
+fn ghost_row(ctx: &RowCtx<'_>, parent: &[Step], depth: usize, option: &Addable) -> Option<Row> {
+    use crate::editor_controls as controls;
+    let mut path = parent.to_vec();
+    path.push(Step::Field(option.name.clone()));
+    let key = editor::path_to_string(&path);
+    let label = option.name.clone();
+    let accessible = format!("{label} — {key}");
+    let mut row = blank_row(key.clone(), depth * 18, label, accessible);
+    row.ghost = true;
+    row.required = option.required;
+    row.must_support = option.must_support;
+    row.short = option.short.clone().unwrap_or_default();
+    row.ghost_slice = option.slice.clone().unwrap_or_default();
+    row.errors = ctx.errors.get(&key).cloned().unwrap_or_default();
+
+    if let AddableKind::Choice(arms) = &option.kind {
+        row.ghost_arms = arms.clone();
+        row.label = format!("{}[x]", option.name);
+        row.cardinality = if option.required { "1..1" } else { "0..1" }.to_string();
+        return Some(row);
+    }
+
+    let schema = editor::schema_at_in(ctx.resolver, ctx.root, Some(ctx.document), &path)?;
+    row.type_label = schema.type_.clone().unwrap_or_default();
+    row.fhir_type = row.type_label.clone();
+    row.cardinality = controls::cardinality(&schema, option.required);
+    let (strength, url) = binding_fields(Some(&schema));
+    row.binding_strength = strength;
+    row.binding_url = url;
+    let site = controls::Site {
+        resolver: ctx.resolver,
+        version: ctx.version,
+        root: ctx.root,
+        document: ctx.document,
+        lexemes: ctx.lexemes,
+    };
+    if !row.ghost_slice.is_empty() {
+        row.ghost_add = true;
+        return Some(row);
+    }
+    let array = schema.array == Some(true);
+    if array && let Some(control) = controls::multi_control(&site, &schema, &[]) {
+        row.control = Some(control);
+        return Some(row);
+    }
+    if schema_is_primitive(ctx.resolver, &schema) {
+        // A repeating primitive's ghost writes its first item.
+        if array {
+            row.path = format!("{key}.0");
+        }
+        let target = editor::path_from_string(&row.path);
+        row.control = Some(controls::primitive_control(&site, &target, &schema, None));
+        row.is_primitive = true;
+        return Some(row);
+    }
+    if !array && let Some(control) = controls::complex_control(&site, &path, &schema, None) {
+        row.control = Some(control);
+        return Some(row);
+    }
+    row.ghost_add = true;
+    Some(row)
 }
 
 /// Live `$expand` proxy for bound fields (#365): forwards to the configured
@@ -1285,6 +1810,9 @@ pub struct ExpandQuery {
     pub url: String,
     #[serde(default)]
     pub filter: String,
+    /// Page size, 1–200 (default 25).
+    #[serde(default)]
+    pub count: Option<u32>,
 }
 
 /// Shared client for the `$expand` proxy below, for the reason spelled out on
@@ -1382,9 +1910,10 @@ pub async fn expand(State(state): State<WebState>, Query(query): Query<ExpandQue
     if !has_terminology(state.terminology.as_deref()) {
         return StatusCode::NO_CONTENT.into_response();
     }
+    let count = query.count.unwrap_or(25).clamp(1, 200).to_string();
     let mut request = helios_terminology::TxRequest::get("ValueSet/$expand")
         .with_query_param("url", &query.url)
-        .with_query_param("count", "25");
+        .with_query_param("count", &count);
     if !query.filter.is_empty() {
         request = request.with_query_param("filter", &query.filter);
     }
@@ -1398,6 +1927,7 @@ pub async fn expand(State(state): State<WebState>, Query(query): Query<ExpandQue
                 .iter()
                 .map(|item| {
                     serde_json::json!({
+                        "system": item["system"].as_str().unwrap_or_default(),
                         "code": item["code"].as_str().unwrap_or_default(),
                         "display": item["display"].as_str().unwrap_or_default(),
                     })
@@ -1405,7 +1935,12 @@ pub async fn expand(State(state): State<WebState>, Query(query): Query<ExpandQue
                 .collect()
         })
         .unwrap_or_default();
-    axum::Json(serde_json::json!({ "codes": codes })).into_response()
+    // `total` lets a picker say "showing 50 of 1,200 — type to narrow";
+    // absent from the expansion, it is the page itself.
+    let total = body["expansion"]["total"]
+        .as_u64()
+        .unwrap_or(codes.len() as u64);
+    axum::Json(serde_json::json!({ "codes": codes, "total": total })).into_response()
 }
 
 fn to_option(addable: Addable) -> AddOption {
@@ -1429,6 +1964,53 @@ fn to_option(addable: Addable) -> AddOption {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor_json::Lexemes;
+
+    /// The pre-profile shape of [`super::analyze`]: the core pack, no number
+    /// spellings, no ghost rows beyond required/must-support.
+    fn analyze(
+        registry: &Arc<helios_fhir_validator::SchemaRegistry>,
+        version: helios_fhir::FhirVersion,
+        resource_type: &str,
+        document: &Value,
+        created: Option<editor::Path>,
+        hidden: &[String],
+        legend: &str,
+    ) -> FormAnalysis {
+        let schemas = Schemas::core(Arc::clone(registry), resource_type);
+        let lexemes = Lexemes::default();
+        super::analyze(
+            &schemas,
+            version,
+            resource_type,
+            document,
+            created,
+            &RenderOptions {
+                hidden,
+                legend,
+                show_all: false,
+                lexemes: &lexemes,
+            },
+        )
+    }
+
+    /// [`super::apply`] without number spellings to track.
+    fn apply(
+        resolver: &dyn helios_fhir_validator::SchemaResolver,
+        resource_type: &str,
+        document: &mut Value,
+        form: &EditorForm,
+        hidden: &[String],
+    ) -> Option<editor::Path> {
+        super::apply(
+            resolver,
+            resource_type,
+            document,
+            form,
+            hidden,
+            &mut Lexemes::default(),
+        )
+    }
 
     fn collection_registry(schema: Value) -> Arc<helios_fhir_validator::SchemaRegistry> {
         let mut registry = helios_fhir_validator::SchemaRegistry::new();
@@ -1630,11 +2212,12 @@ mod tests {
         }
         assert_eq!(group.binding_strength, "required");
         assert_eq!(group.short, "Codes in the collection");
-        assert!(
-            group.binding.is_none(),
-            "headers do not emit input-only datalists"
-        );
-        assert_eq!(item.binding.as_deref(), Some("test"));
+        // A bound item gets the value-set combobox (not a datalist); the
+        // header's own control is the multi-select for the same value set.
+        let combo = item.control.as_ref().expect("bound item control");
+        assert_eq!(combo.kind, "code-combo");
+        assert_eq!(combo.vs_url, "http://example.org/ValueSet/test");
+        assert_eq!(group.control.as_ref().map(|c| c.kind), Some("multi"));
     }
 
     #[test]
@@ -1871,6 +2454,7 @@ mod tests {
             pane: String::new(),
             hidden: String::new(),
             legend: String::new(),
+            ..EditorForm::default()
         }
     }
 
@@ -1959,5 +2543,405 @@ mod tests {
         sorted.sort_by(|a, b| (&a.path, &a.message).cmp(&(&b.path, &b.message)));
         sorted.dedup();
         assert_eq!(analysis.issues, sorted);
+    }
+
+    // ---- hm/editor-smart-inputs ------------------------------------------
+
+    const US_CORE_PATIENT: &str = r#"{
+  "resourceType": "Patient",
+  "id": "example",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient"
+    ]
+  },
+  "extension": [
+    {
+      "extension": [
+        {
+          "url": "ombCategory",
+          "valueCoding": {
+            "system": "urn:oid:2.16.840.1.113883.6.238",
+            "code": "2106-3",
+            "display": "White"
+          }
+        },
+        {
+          "url": "text",
+          "valueString": "Mixed"
+        }
+      ],
+      "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-race"
+    },
+    {
+      "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-birthsex",
+      "valueCode": "F"
+    }
+  ],
+  "identifier": [
+    {
+      "use": "usual",
+      "type": {
+        "coding": [
+          {
+            "system": "http://terminology.hl7.org/CodeSystem/v2-0203",
+            "code": "MR",
+            "display": "Medical Record Number"
+          }
+        ],
+        "text": "Medical Record Number"
+      },
+      "system": "http://hospital.smarthealthit.org",
+      "value": "1032702"
+    }
+  ],
+  "active": true,
+  "name": [
+    {
+      "family": "Shaw",
+      "given": [
+        "Amy",
+        "V."
+      ],
+      "_given": [
+        null,
+        {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/iso21090-EN-qualifier",
+              "valueCode": "MID"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gender": "female",
+  "birthDate": "1987-02-20",
+  "_birthDate": {
+    "extension": [
+      {
+        "url": "http://hl7.org/fhir/StructureDefinition/patient-birthTime",
+        "valueDateTime": "1987-02-20T08:30:00-05:00"
+      }
+    ]
+  },
+  "multipleBirthInteger": 2
+}"#;
+
+    const OBSERVATION_COMPONENTS: &str = r#"{"resourceType":"Observation","id":"bp","status":"final","category":[{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/observation-category","code":"vital-signs","display":"Vital Signs"}]}],"code":{"coding":[{"system":"http://loinc.org","code":"85354-9","display":"Blood pressure panel"}]},"subject":{"reference":"Patient/example"},"effectiveDateTime":"2024-05-01T10:00:00+08:00","component":[{"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"valueQuantity":{"value":107.50,"unit":"mmHg","system":"http://unitsofmeasure.org","code":"mm[Hg]"}},{"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"value":60.0,"unit":"mmHg","system":"http://unitsofmeasure.org","code":"mm[Hg]"}}],"referenceRange":[{"low":{"value":1.0},"high":{"value":2.50}}]}"#;
+
+    const QUESTIONNAIRE: &str = r#"{
+  "resourceType": "Questionnaire",
+  "id": "phq",
+  "url": "http://example.org/Questionnaire/phq",
+  "status": "active",
+  "subjectType": [
+    "Patient"
+  ],
+  "item": [
+    {
+      "linkId": "1",
+      "text": "Group",
+      "type": "group",
+      "item": [
+        {
+          "linkId": "1.1",
+          "text": "Score",
+          "type": "decimal",
+          "required": true,
+          "initial": [
+            {
+              "valueDecimal": 0.50
+            }
+          ],
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/minValue",
+              "valueDecimal": 0.0
+            }
+          ]
+        },
+        {
+          "linkId": "1.2",
+          "type": "choice",
+          "answerOption": [
+            {
+              "valueCoding": {
+                "system": "http://loinc.org",
+                "code": "LA6568-5",
+                "display": "Not at all"
+              }
+            }
+          ],
+          "enableWhen": [
+            {
+              "question": "1.1",
+              "operator": ">",
+              "answerDecimal": 1.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}"#;
+
+    /// Opens `text` in the editor (a plain render, no mutation) and returns
+    /// what the form hands back as the document — compact and pretty.
+    fn open_unchanged(text: &str, show_all: bool) -> (String, String, FormAnalysis) {
+        let (document, lexemes) = crate::editor_json::parse(text).unwrap();
+        let resource_type = document["resourceType"].as_str().unwrap().to_string();
+        let registry = packs::core_registry(helios_fhir::FhirVersion::R4);
+        let schemas = Schemas::core(registry, &resource_type);
+        let analysis = super::analyze(
+            &schemas,
+            helios_fhir::FhirVersion::R4,
+            &resource_type,
+            &document,
+            None,
+            &RenderOptions {
+                hidden: &[],
+                legend: "",
+                show_all,
+                lexemes: &lexemes,
+            },
+        );
+        (analysis.document.clone(), analysis.pretty.clone(), analysis)
+    }
+
+    #[test]
+    fn complex_resources_round_trip_byte_equal_through_an_unchanged_render() {
+        for text in [US_CORE_PATIENT, OBSERVATION_COMPONENTS, QUESTIONNAIRE] {
+            for show_all in [false, true] {
+                let (compact, pretty, analysis) = open_unchanged(text, show_all);
+                let original: Value = serde_json::from_str(text).unwrap();
+                // Semantically equal ...
+                assert_eq!(serde_json::from_str::<Value>(&pretty).unwrap(), original);
+                // ... and byte-equal to the source, number spellings included
+                // (the pretty fixtures are written in the editor's layout).
+                if text.starts_with("{\n") {
+                    assert_eq!(pretty, text);
+                } else {
+                    assert_eq!(compact, text);
+                }
+                assert!(!analysis.rows.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn a_mutation_elsewhere_keeps_every_decimal_spelling() {
+        let (mut document, mut lexemes) =
+            crate::editor_json::parse(OBSERVATION_COMPONENTS).unwrap();
+        let registry = packs::core_registry(helios_fhir::FhirVersion::R4);
+        // Remove the first component: the second's 60.0 moves to index 0.
+        let form = mutation_form(&document, "remove", "component.0", "", "");
+        super::apply(
+            &*registry,
+            "Observation",
+            &mut document,
+            &form,
+            &[],
+            &mut lexemes,
+        );
+        let form = mutation_form(&document, "set", "status", "", "amended");
+        super::apply(
+            &*registry,
+            "Observation",
+            &mut document,
+            &form,
+            &[],
+            &mut lexemes,
+        );
+        let text = crate::editor_json::to_string(&document, &lexemes);
+        assert!(text.contains(r#""value":60.0"#), "{text}");
+        assert!(
+            text.contains(r#""low":{"value":1.0},"high":{"value":2.50}"#),
+            "{text}"
+        );
+        assert!(text.contains(r#""status":"amended""#));
+        // A typed decimal keeps its precision too.
+        let form = mutation_form(
+            &document,
+            "set",
+            "component.0.valueQuantity.value",
+            "",
+            "61.250",
+        );
+        super::apply(
+            &*registry,
+            "Observation",
+            &mut document,
+            &form,
+            &[],
+            &mut lexemes,
+        );
+        assert!(crate::editor_json::to_string(&document, &lexemes).contains(r#""value":61.250"#));
+    }
+
+    #[test]
+    fn rows_carry_typed_controls() {
+        let (_, _, analysis) = open_unchanged(US_CORE_PATIENT, false);
+        let kind = |path: &str| {
+            analysis
+                .rows
+                .iter()
+                .find(|row| row.path == path)
+                .and_then(|row| row.control.as_ref())
+                .map(|c| c.kind)
+        };
+        assert_eq!(kind("gender"), Some("code-select"));
+        assert_eq!(kind("active"), Some("switch"));
+        assert_eq!(kind("birthDate"), Some("date"));
+        assert_eq!(kind("multipleBirthInteger"), Some("integer"));
+        assert_eq!(kind("identifier.0.type"), Some("concept"));
+        assert_eq!(kind("name.0.family"), Some("text"));
+        // A complex control collapses its children; the root has no control.
+        let concept = analysis
+            .rows
+            .iter()
+            .find(|r| r.path == "identifier.0.type")
+            .unwrap();
+        assert!(concept.collapsible && concept.collapsed);
+        assert_eq!(kind(""), None);
+        // Reorder: the second given name can move up, not down.
+        let given = analysis
+            .rows
+            .iter()
+            .find(|r| r.path == "name.0.given.1")
+            .unwrap();
+        assert!(given.move_up && !given.move_down);
+
+        let (_, _, obs) = open_unchanged(OBSERVATION_COMPONENTS, false);
+        let row = |path: &str| obs.rows.iter().find(|r| r.path == path).unwrap();
+        assert_eq!(row("category").control.as_ref().unwrap().kind, "multi");
+        assert_eq!(row("subject").control.as_ref().unwrap().kind, "reference");
+        let q = row("component.0.valueQuantity").control.as_ref().unwrap();
+        assert_eq!((q.kind, q.value.as_str()), ("quantity", "107.50"));
+        // valueQuantity is a value[x] arm: it can switch to another.
+        let arm = row("component.0.valueQuantity");
+        assert_eq!(arm.choice_declarer, "value");
+        assert!(arm.choice_arms.iter().any(|a| a == "valueString"));
+    }
+
+    #[test]
+    fn ghost_rows_show_required_elements_and_show_all_adds_the_optional_ones() {
+        let (_, _, empty) = open_unchanged(r#"{"resourceType":"Observation"}"#, false);
+        let ghosts: Vec<&str> = empty
+            .rows
+            .iter()
+            .filter(|r| r.ghost)
+            .map(|r| r.path.as_str())
+            .collect();
+        assert!(
+            ghosts.contains(&"status") && ghosts.contains(&"code"),
+            "{ghosts:?}"
+        );
+        assert!(
+            !ghosts.contains(&"issued"),
+            "optional elements wait for Show all"
+        );
+        let status = empty.rows.iter().find(|r| r.path == "status").unwrap();
+        assert!(status.required);
+        assert_eq!(status.control.as_ref().unwrap().kind, "code-select");
+        let code = empty.rows.iter().find(|r| r.path == "code").unwrap();
+        assert_eq!(code.control.as_ref().unwrap().kind, "concept");
+
+        let (_, _, all) = open_unchanged(r#"{"resourceType":"Observation"}"#, true);
+        let row = |path: &str| all.rows.iter().find(|r| r.path == path && r.ghost);
+        assert!(row("issued").is_some());
+        assert_eq!(
+            row("category").unwrap().control.as_ref().unwrap().kind,
+            "multi"
+        );
+        assert_eq!(
+            row("subject").unwrap().control.as_ref().unwrap().kind,
+            "reference"
+        );
+        assert!(
+            !row("value").unwrap().ghost_arms.is_empty(),
+            "value[x] picks a type"
+        );
+        assert!(row("referenceRange").unwrap().ghost_add);
+        // The ghost's control creates the element.
+        let registry = packs::core_registry(helios_fhir::FhirVersion::R4);
+        let mut document = serde_json::json!({"resourceType": "Observation"});
+        let form = mutation_form(&document, "set", "status", "", "final");
+        apply(&*registry, "Observation", &mut document, &form, &[]);
+        assert_eq!(document["status"], "final");
+    }
+
+    #[test]
+    fn period_order_is_checked_live_and_counts_as_an_error() {
+        let (_, _, analysis) = open_unchanged(
+            r#"{"resourceType":"Encounter","status":"finished","class":{"code":"AMB"},"period":{"start":"2024-05-02","end":"2024-05-01"}}"#,
+            false,
+        );
+        let period = analysis.rows.iter().find(|r| r.path == "period").unwrap();
+        assert_eq!(period.check, Some("editor-check-period"));
+        assert!(analysis.error_count >= 1);
+    }
+
+    #[test]
+    fn a_declared_profile_roots_the_form_and_its_constraints() {
+        let mut profiles = helios_fhir_validator::SchemaRegistry::new();
+        profiles.insert(
+            serde_json::from_value(serde_json::json!({
+                "url": "http://example.org/StructureDefinition/ms-patient",
+                "name": "MsPatient",
+                "base": "http://hl7.org/fhir/StructureDefinition/Patient",
+                "derivation": "constraint", "type": "Patient", "kind": "resource",
+                "required": ["birthDate"],
+                "elements": {"gender": {"mustSupport": true}, "birthDate": {"mustSupport": true}}
+            }))
+            .unwrap(),
+        );
+        let overlay: Arc<dyn helios_fhir_validator::SchemaResolver> = Arc::new(profiles);
+        let document = serde_json::json!({"resourceType": "Patient",
+            "meta": {"profile": ["http://example.org/StructureDefinition/ms-patient|1.0"]}});
+        let schemas = Schemas::for_document(
+            packs::core_registry(helios_fhir::FhirVersion::R4),
+            Some(overlay),
+            "Patient",
+            &document,
+        );
+        assert_eq!(
+            schemas.root,
+            "http://example.org/StructureDefinition/ms-patient"
+        );
+        let lexemes = Lexemes::default();
+        let analysis = super::analyze(
+            &schemas,
+            helios_fhir::FhirVersion::R4,
+            "Patient",
+            &document,
+            None,
+            &RenderOptions {
+                hidden: &[],
+                legend: "",
+                show_all: false,
+                lexemes: &lexemes,
+            },
+        );
+        let ghost = |path: &str| analysis.rows.iter().find(|r| r.path == path && r.ghost);
+        let birth = ghost("birthDate").expect("required by the profile");
+        assert!(birth.required && birth.must_support);
+        assert_eq!(birth.control.as_ref().unwrap().kind, "date");
+        assert!(ghost("gender").unwrap().must_support);
+        // Must-support ghosts come before the plain ones; the profile's
+        // `required` makes the editor report the missing birthDate.
+        assert!(analysis.error_count >= 1);
+
+        // An unknown or other-type profile falls back to the base resource.
+        let document = serde_json::json!({"resourceType": "Patient",
+            "meta": {"profile": ["http://example.org/nope"]}});
+        let schemas = Schemas::for_document(
+            packs::core_registry(helios_fhir::FhirVersion::R4),
+            None,
+            "Patient",
+            &document,
+        );
+        assert_eq!(schemas.root, "Patient");
     }
 }

@@ -1769,6 +1769,54 @@ activity-running = { $count ->
 }
 activity-detail = Importaciones de terminología en curso: { $imports } · Sincronizaciones: { $syncs } · Análisis de validación: { $scans }
 
+## Progreso de aprovisionamiento de un endpoint duplicado (src/manager/provisioning.rs)
+activity-detail-provisioning = Endpoints en aprovisionamiento: { $count }
+activity-provisioning-one = Aprovisionando { $endpoint } · { $percent } %
+prov-title = Aprovisionamiento
+prov-queued = Esperando a un proceso de trabajo
+prov-running = Copiando
+prov-complete = Listo
+prov-failed = El aprovisionamiento falló
+prov-cancelled = Aprovisionamiento cancelado
+prov-resuming = Reanudado (intento { $attempt }) ·
+prov-phase-preparing = Preparando
+prov-phase-settings = Copiando la configuración
+prov-phase-resources = Copiando recursos
+prov-phase-history = Copiando el historial
+prov-phase-search-index = Copiando el índice de búsqueda
+prov-phase-full-text = Copiando el índice de texto completo
+prov-phase-packages = Copiando paquetes
+prov-phase-finalizing = Confirmando la copia
+prov-phase-validation = Registrando perfiles
+prov-phase-catch-up = Incorporando cambios nuevos
+prov-phase-enabling = Habilitando
+prov-state-pending = Pendiente
+prov-state-running = En curso
+prov-state-done = Hecho
+prov-state-skipped = Omitido
+prov-state-failed = Falló
+prov-unit-resources = recursos
+prov-unit-rows = filas
+prov-eta-sec = { $n ->
+    [one] Queda aproximadamente 1 segundo
+   *[other] Quedan aproximadamente { $n } segundos
+}
+prov-eta-min = { $n ->
+    [one] Queda aproximadamente 1 minuto
+   *[other] Quedan aproximadamente { $n } minutos
+}
+prov-eta-unknown = Calculando el tiempo restante…
+prov-started = Iniciado { $at }
+prov-retry = Reintentar
+prov-delete = Eliminar endpoint
+prov-cancel = Cancelar la copia
+prov-cancel-confirm = ¿Cancelar la copia? No se conserva nada de lo copiado; el endpoint sigue en aprovisionamiento hasta que lo reintente o lo elimine.
+prov-phases = Fases del aprovisionamiento
+prov-types = { $count ->
+    [one] 1 tipo de recurso
+   *[other] { $count } tipos de recurso
+}
+
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Contraer la lista
 ws-rail-expand = Mostrar la lista
@@ -1903,3 +1951,131 @@ vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent omitido
    *[other] { $count } AuditEvent omitidos
 }
+
+## Shared typed FHIR inputs (assets/fhir-inputs.js)
+fhir-input-invalid-integer = Introduzca un número entero.
+fhir-input-invalid-decimal = Introduzca un número, p. ej. 1.50.
+fhir-input-invalid-date = Use AAAA, AAAA-MM o AAAA-MM-DD.
+fhir-input-invalid-datetime = Use AAAA, AAAA-MM, AAAA-MM-DD o AAAA-MM-DDThh:mm:ss con zona horaria.
+fhir-input-invalid-instant = Use AAAA-MM-DDThh:mm:ss.sss con zona horaria.
+fhir-input-invalid-time = Use hh:mm:ss.
+fhir-input-invalid-uri = Un URI no puede contener espacios.
+fhir-input-invalid-url = Introduzca una URL absoluta, p. ej. https://example.org/x.
+fhir-input-invalid-canonical = Introduzca una URL canónica, opcionalmente con |versión.
+fhir-input-invalid-reference = Use Tipo/id, una URL absoluta o #id-contenido.
+fhir-input-blank = Introduzca un valor o elimine el campo.
+fhir-input-too-long = Como máximo { $max } caracteres.
+fhir-input-below-min = Debe ser al menos { $min }.
+fhir-input-above-max = Debe ser como máximo { $max }.
+fhir-input-below-min-exclusive = Debe ser mayor que { $min }.
+fhir-input-above-max-exclusive = Debe ser menor que { $max }.
+fhir-input-not-in-list = Elija un valor de la lista.
+fhir-input-no-matches = Sin resultados.
+fhir-input-type-to-search = Escriba para buscar…
+fhir-input-searching = Buscando…
+fhir-input-unavailable = Conjunto de valores no disponible: escriba un código.
+fhir-input-too-many = Mostrando { $shown } de { $total }: escriba para acotar.
+fhir-input-max-items = Como máximo { $max } seleccionados.
+fhir-input-use-typed = Usar «{ $text }»
+fhir-input-remove-chip = Quitar { $label }
+
+## Resource editor typed controls (hm/editor-smart-inputs)
+editor-switch-unset = sin valor
+editor-date-pick = Elegir fecha
+editor-date-day = Fecha
+editor-date-precision = Precisión
+editor-date-precision-day = Día (AAAA-MM-DD)
+editor-date-precision-month = Mes (AAAA-MM)
+editor-date-precision-year = Año (AAAA)
+editor-date-time = Hora
+editor-date-datetime = Fecha y hora
+editor-date-zone = Zona horaria
+editor-date-apply = Usar
+editor-choose-code = Elegir…
+editor-code-not-listed = no está en el conjunto de valores
+editor-search-or-type = Buscar o escribir…
+editor-quantity-value = valor
+editor-quantity-unit = unidad
+editor-multi-add = Añadir un código…
+editor-max-chars = ≤ { $max } caracteres
+editor-profile = Perfil
+editor-show-all = Mostrar todos los elementos
+editor-server-checking = Comprobando con el servidor…
+editor-server-ok = Comprobación del servidor correcta
+editor-server-issues = Servidor: { $count } problemas
+editor-server-title = Validación del servidor (lo que comprobará Guardar)
+editor-server-unavailable = Comprobación del servidor no disponible
+editor-confirm-switch-type = ¿Cambiar a otro tipo? Se eliminará el valor actual.
+editor-show-fields = Mostrar campos
+editor-hide-fields = Ocultar campos
+editor-invalid-fields = Corrija los campos marcados antes de guardar.
+editor-required-hint = Obligatorio (mín. 1)
+editor-help = Acerca de este campo
+editor-help-cardinality = Cardinalidad
+editor-help-required = obligatorio
+editor-help-binding = Vinculación
+editor-help-range = Rango
+editor-help-max-length = Longitud máxima
+editor-help-targets = Destinos
+editor-help-path = Ruta
+editor-switch-type = cambiar tipo
+editor-move-up = Subir
+editor-move-down = Bajar
+editor-check-period = El inicio es posterior al fin.
+editor-check-range = El mínimo es mayor que el máximo.
+
+## Search builder: typed value controls (search_value.rs)
+sv-choose-codes = Elegir códigos…
+sv-or-hint = Varios códigos coinciden con cualquiera de ellos (O).
+sv-system = Sistema
+sv-code = Código
+sv-code-placeholder = Busque un código o escriba sistema|código
+sv-date = Fecha
+sv-range = Rango de fechas (desde – hasta)
+sv-from = Desde
+sv-to = Hasta
+sv-number = Número
+sv-unit = Unidad (UCUM)
+sv-reference = Recurso
+sv-reference-placeholder = Busque o escriba Tipo/id
+sv-chain = O busque por un campo del recurso referenciado
+sv-chain-type = Tipo referenciado
+sv-chain-none = — sin encadenar —
+sv-chain-leaf = Su parámetro
+sv-chain-hint = Búsqueda encadenada: el valor de arriba se compara con este parámetro del recurso referenciado.
+sv-text = Valor
+sv-composite-hint = Las partes se comparan juntas (unidas con $).
+sv-missing = Presencia
+sv-missing-off = Coincidir con el valor
+sv-missing-true = Ausente (:missing=true)
+sv-missing-false = Presente (:missing=false)
+sv-apply = Aplicar
+sv-prefix = Comparación
+sv-prefix-eq = igual a
+sv-prefix-ne = distinto de
+sv-prefix-gt = mayor que
+sv-prefix-lt = menor que
+sv-prefix-ge = mayor o igual
+sv-prefix-le = menor o igual
+sv-prefix-sa = empieza después
+sv-prefix-eb = termina antes
+sv-prefix-ap = aproximadamente
+sv-match = Coincidencia
+sv-match-default = Predeterminado
+sv-error-param = Elija primero un parámetro.
+sv-error-empty = Introduzca un valor.
+sv-error-number = Introduzca un número, p. ej. 5.4.
+sv-error-chain = Elija el tipo referenciado y su parámetro.
+sv-value-control = Asistente de valor
+sv-param-info = Acerca de este parámetro
+sv-info-type = Tipo
+sv-info-modifiers = Modificadores
+sv-info-binding = Conjunto de valores
+sv-info-targets = Destinos
+
+## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
+## switch that could not keep the page exactly.
+switch-notice-page = Esa página no está disponible en este endpoint: se muestra la más cercana que sí lo está.
+switch-notice-unsupported = { $endpoint } no admite { $type }: se muestra Recursos en su lugar.
+switch-notice-missing = { $type }/{ $id } no existe en { $endpoint }: se muestra la lista de { $type } en su lugar.
+switch-notice-empty = Todavía no hay recursos { $type } en { $endpoint }.

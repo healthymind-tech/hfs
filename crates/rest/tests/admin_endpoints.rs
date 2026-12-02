@@ -166,6 +166,18 @@ async fn duplicate_hands_off_to_the_sync_service() {
 }
 
 #[tokio::test]
+async fn provisioning_progress_through_the_sync_service() {
+    suite::provisioning(&harness(Options::default()).await, false).await;
+    let fake = Arc::new(FakeDuplicate::default());
+    let h = harness(Options {
+        duplicate: Some(fake),
+        ..Options::default()
+    })
+    .await;
+    suite::provisioning(&h, true).await;
+}
+
+#[tokio::test]
 async fn test_auth_without_probe_is_501() {
     suite::test_auth_unavailable(&harness(Options::default()).await).await;
 }

@@ -456,12 +456,19 @@
           lines.push(lineHighlightMark.range(doc.line(n).from));
         }
         hitKey = "r:" + path;
-        view.dispatch({
-          effects: [
-            HighlightEffect.of(CM.Decoration.set(lines)),
-            CM.EditorView.scrollIntoView(doc.line(firstLine).from, { y: "nearest" }),
-          ],
-        });
+        view.dispatch({ effects: HighlightEffect.of(CM.Decoration.set(lines)) });
+        // Reveal inside the editor's own scroller only. CodeMirror's
+        // `scrollIntoView` effect also scrolls every scrollable ancestor —
+        // the page itself where the editor is laid out full height (a
+        // phone) — so hovering or clicking a form row (its help button, a
+        // picker) used to yank the page up to the JSON pane.
+        var scroller = view.scrollDOM;
+        if (scroller.scrollHeight > scroller.clientHeight + 1) {
+          var block = view.lineBlockAt(doc.line(firstLine).from);
+          if (block.top < scroller.scrollTop || block.bottom > scroller.scrollTop + scroller.clientHeight) {
+            scroller.scrollTop = Math.max(0, block.top - scroller.clientHeight / 3);
+          }
+        }
       };
 
       var handleRowEnter = function (event) {

@@ -1,0 +1,32 @@
+<!--
+  Localized messages for the shared typed FHIR inputs (`assets/fhir-inputs.js`,
+  window.HfsFhirInputs): one inert carrier per page, outside #main so in-place
+  navigation keeps it. `{min}`, `{max}`, `{text}`, `{shown}`, `{total}` and
+  `{label}` are filled in by the script.
+-->
+<div id="hfs-fhir-input-msgs" hidden
+     data-msg-invalid-integer="{{ i18n.t("fhir-input-invalid-integer") }}"
+     data-msg-invalid-decimal="{{ i18n.t("fhir-input-invalid-decimal") }}"
+     data-msg-invalid-date="{{ i18n.t("fhir-input-invalid-date") }}"
+     data-msg-invalid-datetime="{{ i18n.t("fhir-input-invalid-datetime") }}"
+     data-msg-invalid-instant="{{ i18n.t("fhir-input-invalid-instant") }}"
+     data-msg-invalid-time="{{ i18n.t("fhir-input-invalid-time") }}"
+     data-msg-invalid-uri="{{ i18n.t("fhir-input-invalid-uri") }}"
+     data-msg-invalid-url="{{ i18n.t("fhir-input-invalid-url") }}"
+     data-msg-invalid-canonical="{{ i18n.t("fhir-input-invalid-canonical") }}"
+     data-msg-invalid-reference="{{ i18n.t("fhir-input-invalid-reference") }}"
+     data-msg-blank="{{ i18n.t("fhir-input-blank") }}"
+     data-msg-too-long="{{ i18n.t_arg("fhir-input-too-long", "max", "{max}".to_string()) }}"
+     data-msg-below-min="{{ i18n.t_arg("fhir-input-below-min", "min", "{min}".to_string()) }}"
+     data-msg-above-max="{{ i18n.t_arg("fhir-input-above-max", "max", "{max}".to_string()) }}"
+     data-msg-below-min-exclusive="{{ i18n.t_arg("fhir-input-below-min-exclusive", "min", "{min}".to_string()) }}"
+     data-msg-above-max-exclusive="{{ i18n.t_arg("fhir-input-above-max-exclusive", "max", "{max}".to_string()) }}"
+     data-msg-not-in-list="{{ i18n.t("fhir-input-not-in-list") }}"
+     data-msg-no-matches="{{ i18n.t("fhir-input-no-matches") }}"
+     data-msg-type-to-search="{{ i18n.t("fhir-input-type-to-search") }}"
+     data-msg-searching="{{ i18n.t("fhir-input-searching") }}"
+     data-msg-unavailable="{{ i18n.t("fhir-input-unavailable") }}"
+     data-msg-too-many="{{ i18n.t_arg2("fhir-input-too-many", "shown", "{shown}".to_string(), "total", "{total}".to_string()) }}"
+     data-msg-max-items="{{ i18n.t_arg("fhir-input-max-items", "max", "{max}".to_string()) }}"
+     data-msg-use-typed="{{ i18n.t_arg("fhir-input-use-typed", "text", "{text}".to_string()) }}"
+     data-msg-remove-chip="{{ i18n.t_arg("fhir-input-remove-chip", "label", "{label}".to_string()) }}"></div>

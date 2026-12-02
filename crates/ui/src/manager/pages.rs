@@ -395,15 +395,17 @@ pub(crate) async fn overview(
     let mut cards = Vec::with_capacity(endpoints.len());
     for (e, task) in endpoints.iter().zip(tasks) {
         let (counts, stats) = task.await.unwrap_or((None, None));
-        cards.push(EndpointCard::new(
-            e,
-            &c.server_base,
-            &c.env,
-            counts,
-            stats,
-            &jobs,
-            now,
-        ));
+        let mut card = EndpointCard::new(e, &c.server_base, &c.env, counts, stats, &jobs, now);
+        if e.spec.status == EndpointStatus::Provisioning {
+            card.provisioning = super::provisioning::view_of(e.name(), "card", c.can_admin())
+                .await
+                .map(|(_, v)| v);
+            if card.provisioning.is_some() {
+                // The bar says it; the copy job's "sync running" badge would repeat it.
+                card.sync = None;
+            }
+        }
+        cards.push(card);
     }
     let total = cards.len();
     let enabled = cards.iter().filter(|c| c.status_slug == "enabled").count();
@@ -507,6 +509,7 @@ struct HomePage {
     sync_available: bool,
     warnings: Vec<&'static str>,
     data_href: String,
+    provisioning: Option<super::provisioning::ProvView>,
 }
 
 fn summary(e: &Endpoint, env: &EnvDefaults) -> Vec<SummaryRow> {
@@ -692,6 +695,34 @@ async fn fhir_get(
     scope: &EndpointScope,
     path_and_query: &str,
 ) -> Result<serde_json::Value, String> {
+    let response = fhir_send(state, scope, path_and_query).await?;
+    if !response.status().is_success() {
+        return Err(format!("HTTP {}", response.status().as_u16()));
+    }
+    response.json().await.map_err(|e| e.to_string())
+}
+
+/// The status of one FHIR read through the loopback self-call (as
+/// [`fhir_get`]), with the body when it succeeded; `Err` when the call
+/// itself failed (no answer, no credential).
+pub(crate) async fn fhir_status(
+    state: &WebState,
+    scope: &EndpointScope,
+    path_and_query: &str,
+) -> Result<(u16, Option<serde_json::Value>), String> {
+    let response = fhir_send(state, scope, path_and_query).await?;
+    let status = response.status().as_u16();
+    if !response.status().is_success() {
+        return Ok((status, None));
+    }
+    Ok((status, response.json().await.ok()))
+}
+
+async fn fhir_send(
+    state: &WebState,
+    scope: &EndpointScope,
+    path_and_query: &str,
+) -> Result<reqwest::Response, String> {
     let url = format!(
         "{}{}{}",
         state.self_base_url,
@@ -719,11 +750,7 @@ async fn fhir_get(
             .await
             .map_err(|e| e.to_string())?,
     };
-    let response = request.send().await.map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-        return Err(format!("HTTP {}", response.status().as_u16()));
-    }
-    response.json().await.map_err(|e| e.to_string())
+    request.send().await.map_err(|e| e.to_string())
 }
 
 fn scope_for(rt: &RequestTenant, runtime: &ManagerRuntime, e: &Endpoint) -> EndpointScope {
@@ -829,7 +856,12 @@ pub(crate) async fn home(
         Err(_) => (Vec::new(), true),
     };
     let can_admin = c.can_admin();
+    let provisioning = super::provisioning::view_of(&ep, "page", can_admin)
+        .await
+        .filter(|(s, _)| super::provisioning::ProvView::worth_showing(s, Utc::now()))
+        .map(|(_, v)| v);
     render(HomePage {
+        provisioning,
         head: EpHeader::new(&e, &c.server_base, &c.env),
         resources: total_resources,
         types: known.map(|s| s.distinct_types),

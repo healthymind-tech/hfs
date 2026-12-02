@@ -47,6 +47,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/admin/endpoints/$verify-auth"),
     ("POST", "/admin/endpoints/$verify-terminology"),
     ("GET", "/admin/endpoints/{name}/stats"),
+    ("GET", "/admin/endpoints/{name}/provisioning"),
     ("GET", "/admin/endpoints/{name}/audit"),
     ("GET", "/admin/endpoints/{name}/packages"),
     ("POST", "/admin/endpoints/{name}/packages"),
@@ -182,6 +183,10 @@ pub fn routes(state: AdminEndpointsState) -> Router {
             post(h::verify_terminology_handler),
         )
         .route("/admin/endpoints/{name}/stats", get(h::stats_handler))
+        .route(
+            "/admin/endpoints/{name}/provisioning",
+            get(h::provisioning_handler),
+        )
         .route("/admin/endpoints/{name}/audit", get(h::audit_handler))
         .route(
             "/admin/endpoints/{name}/packages",

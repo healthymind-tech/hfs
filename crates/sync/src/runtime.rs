@@ -119,10 +119,12 @@ impl SyncRuntime {
         endpoints: Option<Arc<dyn EndpointStore>>,
         audit: Option<Arc<dyn SyncAuditor>>,
     ) -> Self {
+        let instance = instance.into();
+        crate::provision::set_instance(&instance);
         Self {
             env,
             cluster,
-            instance: instance.into(),
+            instance,
             settings,
             endpoints,
             audit,
@@ -412,7 +414,12 @@ impl SyncRuntime {
             )
             .await;
         }
-        if run.reason == RunReason::Duplicate && ok {
+        // A retried duplication finishes provisioning too (before, only the
+        // first run did, and a successful Retry left the endpoint
+        // `provisioning`).
+        let duplication = run.reason == RunReason::Duplicate
+            || (run.reason == RunReason::Retry && crate::provision::is_duplication(job));
+        if duplication && ok {
             self.finish_duplicate(job).await;
         }
     }

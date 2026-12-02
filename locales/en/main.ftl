@@ -1890,6 +1890,54 @@ activity-running = { $count ->
 }
 activity-detail = Terminology imports running: { $imports } · Sync runs: { $syncs } · Validation scans: { $scans }
 
+## Provisioning progress of a duplicated endpoint (src/manager/provisioning.rs)
+activity-detail-provisioning = Endpoints provisioning: { $count }
+activity-provisioning-one = Provisioning { $endpoint } · { $percent }%
+prov-title = Provisioning
+prov-queued = Waiting for a worker
+prov-running = Copying
+prov-complete = Ready
+prov-failed = Provisioning failed
+prov-cancelled = Provisioning cancelled
+prov-resuming = Resumed (attempt { $attempt }) ·
+prov-phase-preparing = Preparing
+prov-phase-settings = Copying settings
+prov-phase-resources = Copying resources
+prov-phase-history = Copying history
+prov-phase-search-index = Copying the search index
+prov-phase-full-text = Copying the full-text index
+prov-phase-packages = Copying packages
+prov-phase-finalizing = Committing the copy
+prov-phase-validation = Registering profiles
+prov-phase-catch-up = Catching up on new changes
+prov-phase-enabling = Enabling
+prov-state-pending = Pending
+prov-state-running = In progress
+prov-state-done = Done
+prov-state-skipped = Skipped
+prov-state-failed = Failed
+prov-unit-resources = resources
+prov-unit-rows = rows
+prov-eta-sec = { $n ->
+    [one] About 1 second left
+   *[other] About { $n } seconds left
+}
+prov-eta-min = { $n ->
+    [one] About 1 minute left
+   *[other] About { $n } minutes left
+}
+prov-eta-unknown = Estimating time left…
+prov-started = Started { $at }
+prov-retry = Retry
+prov-delete = Delete endpoint
+prov-cancel = Cancel copy
+prov-cancel-confirm = Cancel the copy? Nothing copied so far is kept; the endpoint stays in provisioning until you retry or delete it.
+prov-phases = Provisioning phases
+prov-types = { $count ->
+    [one] 1 resource type
+   *[other] { $count } resource types
+}
+
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Collapse list
 ws-rail-expand = Show list
@@ -2024,3 +2072,131 @@ vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent skipped
    *[other] { $count } AuditEvents skipped
 }
+
+## Shared typed FHIR inputs (assets/fhir-inputs.js)
+fhir-input-invalid-integer = Enter a whole number.
+fhir-input-invalid-decimal = Enter a number, e.g. 1.50.
+fhir-input-invalid-date = Use YYYY, YYYY-MM or YYYY-MM-DD.
+fhir-input-invalid-datetime = Use YYYY, YYYY-MM, YYYY-MM-DD or YYYY-MM-DDThh:mm:ss with a time zone.
+fhir-input-invalid-instant = Use YYYY-MM-DDThh:mm:ss.sss with a time zone.
+fhir-input-invalid-time = Use hh:mm:ss.
+fhir-input-invalid-uri = A URI cannot contain spaces.
+fhir-input-invalid-url = Enter an absolute URL, e.g. https://example.org/x.
+fhir-input-invalid-canonical = Enter a canonical URL, optionally with |version.
+fhir-input-invalid-reference = Use Type/id, an absolute URL or #contained-id.
+fhir-input-blank = Enter a value or remove the field.
+fhir-input-too-long = At most { $max } characters.
+fhir-input-below-min = Must be at least { $min }.
+fhir-input-above-max = Must be at most { $max }.
+fhir-input-below-min-exclusive = Must be greater than { $min }.
+fhir-input-above-max-exclusive = Must be less than { $max }.
+fhir-input-not-in-list = Choose a value from the list.
+fhir-input-no-matches = No matches.
+fhir-input-type-to-search = Type to search…
+fhir-input-searching = Searching…
+fhir-input-unavailable = Value set not available — type a code.
+fhir-input-too-many = Showing { $shown } of { $total } — type to narrow.
+fhir-input-max-items = At most { $max } selected.
+fhir-input-use-typed = Use “{ $text }”
+fhir-input-remove-chip = Remove { $label }
+
+## Resource editor typed controls (hm/editor-smart-inputs)
+editor-switch-unset = not set
+editor-date-pick = Pick a date
+editor-date-day = Date
+editor-date-precision = Precision
+editor-date-precision-day = Day (YYYY-MM-DD)
+editor-date-precision-month = Month (YYYY-MM)
+editor-date-precision-year = Year (YYYY)
+editor-date-time = Time
+editor-date-datetime = Date and time
+editor-date-zone = Time zone
+editor-date-apply = Use
+editor-choose-code = Choose…
+editor-code-not-listed = not in the value set
+editor-search-or-type = Search or type…
+editor-quantity-value = value
+editor-quantity-unit = unit
+editor-multi-add = Add a code…
+editor-max-chars = ≤ { $max } characters
+editor-profile = Profile
+editor-show-all = Show all elements
+editor-server-checking = Checking with the server…
+editor-server-ok = Server check passed
+editor-server-issues = Server: { $count } issues
+editor-server-title = Server validation (what Save will check)
+editor-server-unavailable = Server check unavailable
+editor-confirm-switch-type = Switch to another type? The current value is removed.
+editor-show-fields = Show fields
+editor-hide-fields = Hide fields
+editor-invalid-fields = Fix the highlighted fields before saving.
+editor-required-hint = Required (min 1)
+editor-help = About this field
+editor-help-cardinality = Cardinality
+editor-help-required = required
+editor-help-binding = Binding
+editor-help-range = Range
+editor-help-max-length = Max length
+editor-help-targets = Targets
+editor-help-path = Path
+editor-switch-type = switch type
+editor-move-up = Move up
+editor-move-down = Move down
+editor-check-period = The start is after the end.
+editor-check-range = Low is greater than high.
+
+## Search builder: typed value controls (search_value.rs)
+sv-choose-codes = Choose codes…
+sv-or-hint = Several codes match any of them (OR).
+sv-system = System
+sv-code = Code
+sv-code-placeholder = Search a code, or type system|code
+sv-date = Date
+sv-range = Date range (from – to)
+sv-from = From
+sv-to = To
+sv-number = Number
+sv-unit = Unit (UCUM)
+sv-reference = Resource
+sv-reference-placeholder = Search, or type Type/id
+sv-chain = Or search by a field of the referenced resource
+sv-chain-type = Referenced type
+sv-chain-none = — no chaining —
+sv-chain-leaf = Its parameter
+sv-chain-hint = Chained search: the value above is matched against this parameter of the referenced resource.
+sv-text = Value
+sv-composite-hint = Each part is matched together (joined with $).
+sv-missing = Presence
+sv-missing-off = Match the value
+sv-missing-true = Missing (:missing=true)
+sv-missing-false = Present (:missing=false)
+sv-apply = Apply
+sv-prefix = Comparison
+sv-prefix-eq = equals
+sv-prefix-ne = not equal
+sv-prefix-gt = greater than
+sv-prefix-lt = less than
+sv-prefix-ge = greater or equal
+sv-prefix-le = less or equal
+sv-prefix-sa = starts after
+sv-prefix-eb = ends before
+sv-prefix-ap = approximately
+sv-match = Match
+sv-match-default = Default
+sv-error-param = Choose a parameter first.
+sv-error-empty = Enter a value.
+sv-error-number = Enter a number, e.g. 5.4.
+sv-error-chain = Choose the referenced type and its parameter.
+sv-value-control = Value helper
+sv-param-info = About this parameter
+sv-info-type = Type
+sv-info-modifiers = Modifiers
+sv-info-binding = Value set
+sv-info-targets = Targets
+
+## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
+## switch that could not keep the page exactly.
+switch-notice-page = That page isn't available on this endpoint — showing the nearest one that is.
+switch-notice-unsupported = { $endpoint } doesn't serve { $type } — showing Resources instead.
+switch-notice-missing = { $type }/{ $id } isn't on { $endpoint } — showing the { $type } list instead.
+switch-notice-empty = No { $type } resources on { $endpoint } yet.

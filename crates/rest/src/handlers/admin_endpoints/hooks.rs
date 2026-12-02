@@ -56,6 +56,16 @@ pub trait DuplicateService: Send + Sync {
         request: DuplicateRequest,
         actor: &Actor,
     ) -> Result<DuplicateStarted, ApiError>;
+
+    /// Provisioning progress of `endpoint` (its newest duplication's copy
+    /// run: phases, totals, percent, ETA), as the JSON
+    /// `GET /admin/endpoints/{name}/provisioning` answers; `None` when the
+    /// endpoint was never duplicated into.
+    async fn provisioning(&self, _endpoint: &str) -> Result<Option<Value>, ApiError> {
+        Err(ApiError::not_implemented(
+            "provisioning progress needs the sync service, which is not installed in this server",
+        ))
+    }
 }
 
 /// Placeholder until the sync package is installed.

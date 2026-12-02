@@ -19,6 +19,29 @@
   <div class="card-head">
     <h3><span class="icon">{% include "icons/sliders.svg" %}</span> {{ i18n.t("editor-view-form") }}</h3>
     <!--
+      hm/editor-smart-inputs: which profile the form follows (meta.profile,
+      resolved against the stored StructureDefinitions and packages), the
+      "Show all elements" toggle (optional elements not in the document
+      become ghost rows), and the server-side `$validate` status that
+      `editor-form.js` fills in, debounced, after every settled edit.
+    -->
+    <div class="editor-form__tools">
+      {% if !profile.is_empty() %}
+      <span class="tag editor-form__profile" title="{{ profile }}">{{ i18n.t("editor-profile") }}: {{ profile.rsplit('/').next().unwrap_or(profile.as_str()) }}</span>
+      {% endif %}
+      <button type="button" class="btn btn--small editor-form__show-all" data-show-all aria-pressed="{% if show_all %}true{% else %}false{% endif %}">{{ i18n.t("editor-show-all") }}</button>
+      <span class="editor-form__server" data-server-check role="status"
+            data-msg-checking="{{ i18n.t("editor-server-checking") }}"
+            data-msg-ok="{{ i18n.t("editor-server-ok") }}"
+            data-msg-issues="{{ i18n.t_arg("editor-server-issues", "count", "{count}".to_string()) }}"
+            data-msg-title="{{ i18n.t("editor-server-title") }}"
+            data-msg-unavailable="{{ i18n.t("editor-server-unavailable") }}"
+            data-msg-confirm-switch="{{ i18n.t("editor-confirm-switch-type") }}"
+            data-msg-show-fields="{{ i18n.t("editor-show-fields") }}"
+            data-msg-hide-fields="{{ i18n.t("editor-hide-fields") }}"
+            data-msg-invalid-fields="{{ i18n.t("editor-invalid-fields") }}"></span>
+    </div>
+    <!--
       `data-msg-invalid-json` (#843): the short chip text `vd-editor.js`
       switches to, client-side only, while the editor's text does not parse
       as JSON at all — nothing here ever renders that state itself, since a
@@ -107,14 +130,22 @@
 
   <div class="editor-tree">
     {% for row in rows %}
-    <div class="editor-row{% if row.collection.is_some() %} editor-row--collection{% endif %}{% if row.is_extension %} editor-row--extension{% endif %}{% if row.must_support %} editor-row--must-support{% endif %}{% if row.is_modifier %} editor-row--modifier{% endif %}{% if row.is_unknown %} editor-row--unknown{% endif %}{% if !row.errors.is_empty() %} editor-row--error{% endif %}"
+    <div class="editor-row{% if row.collection.is_some() %} editor-row--collection{% endif %}{% if row.is_extension %} editor-row--extension{% endif %}{% if row.must_support %} editor-row--must-support{% endif %}{% if row.is_modifier %} editor-row--modifier{% endif %}{% if row.is_unknown %} editor-row--unknown{% endif %}{% if !row.errors.is_empty() || row.check.is_some() %} editor-row--error{% endif %}{% if row.ghost %} editor-row--ghost{% endif %}{% if row.required %} editor-row--required{% endif %}"
          style="padding-left: {{ row.indent }}px"
          {% if row.collection.is_some() %}data-collection{% endif %}
+         {% if row.ghost %}data-ghost{% endif %}
+         {% if row.collapsible %}data-collapsible data-collapsed="{% if row.collapsed %}true{% else %}false{% endif %}"{% endif %}
          {% if !row.is_primitive %}role="group" tabindex="-1" aria-label="{{ row.accessible_label }}"{% endif %}
          data-path="{{ row.path }}">
 
       <div class="editor-row__head">
-        <span class="editor-row__label">{{ row.label }}</span>
+        {% if row.collapsible %}
+        <button type="button" class="editor-row__fold" data-fold="{{ row.path }}"
+                aria-expanded="{% if row.collapsed %}false{% else %}true{% endif %}"
+                aria-label="{% if row.collapsed %}{{ i18n.t("editor-show-fields") }}{% else %}{{ i18n.t("editor-hide-fields") }}{% endif %} — {{ row.path }}"
+                title="{% if row.collapsed %}{{ i18n.t("editor-show-fields") }}{% else %}{{ i18n.t("editor-hide-fields") }}{% endif %}">{% include "icons/chevron-down.svg" %}</button>
+        {% endif %}
+        <span class="editor-row__label">{{ row.label }}</span>{% if row.required %}<span class="editor-row__req" title="{{ i18n.t("editor-required-hint") }}" aria-hidden="true">*</span>{% endif %}
 
         {% if !row.type_label.is_empty() %}
         <span class="editor-row__type">{{ row.type_label }}</span>
@@ -148,10 +179,42 @@
 
         {% if !row.binding_strength.is_empty() %}
         <span class="editor-row__bind" title="{{ i18n.t("editor-binding-hint") }}">{{ row.binding_strength }}</span>
+        {% if row.control.is_none() %}
         <span class="editor-row__deferred" title="{{ i18n.t("editor-deferred-hint") }}">{{ i18n.t("editor-deferred-badge") }}</span>
         {% endif %}
+        {% endif %}
 
-        {% if row.is_primitive %}
+        {% if !row.path.is_empty() && !row.is_unknown %}
+        <details class="editor-help">
+          <summary class="editor-help__btn" aria-label="{{ i18n.t("editor-help") }} — {{ row.path }}" title="{{ i18n.t("editor-help") }}">{% include "icons/info.svg" %}</summary>
+          <div class="editor-help__panel" role="note">
+            <button type="button" class="editor-help__close" data-help-close aria-label="{{ i18n.t("editor-add-close") }}" title="{{ i18n.t("editor-add-close") }}">×</button>
+            <p class="editor-help__name"><code class="editor-help__code">{{ row.label }}</code>{% if !row.fhir_type.is_empty() %} <span class="editor-help__type">{{ row.fhir_type }}</span>{% endif %}</p>
+            {% if !row.short.is_empty() %}<p class="editor-help__short">{{ row.short }}</p>{% endif %}
+            <dl class="editor-help__facts">
+              {% if !row.cardinality.is_empty() %}<dt>{{ i18n.t("editor-help-cardinality") }}</dt><dd>{{ row.cardinality }}{% if row.required %} ({{ i18n.t("editor-help-required") }}){% endif %}</dd>{% endif %}
+              {% if row.must_support %}<dt>{{ i18n.t("editor-must-support-badge") }}</dt><dd>{{ i18n.t("editor-must-support-hint") }}</dd>{% endif %}
+              {% if !row.binding_strength.is_empty() %}<dt>{{ i18n.t("editor-help-binding") }}</dt><dd>{{ row.binding_strength }}<br><code class="editor-help__code">{{ row.binding_url }}</code></dd>{% endif %}
+              {% if let Some(c) = row.control %}{% if c.has_range() %}<dt>{{ i18n.t("editor-help-range") }}</dt><dd>{% if !c.hint_min().is_empty() %}{% if c.min_exclusive %}&gt;{% else %}≥{% endif %} {{ c.hint_min() }}{% endif %}{% if !c.hint_min().is_empty() && !c.hint_max().is_empty() %}, {% endif %}{% if !c.hint_max().is_empty() %}{% if c.max_exclusive %}&lt;{% else %}≤{% endif %} {{ c.hint_max() }}{% endif %}</dd>{% endif %}{% if c.max_length > 0 %}<dt>{{ i18n.t("editor-help-max-length") }}</dt><dd>{{ c.max_length }}</dd>{% endif %}{% if !c.targets.is_empty() %}<dt>{{ i18n.t("editor-help-targets") }}</dt><dd>{{ c.targets_csv }}</dd>{% endif %}{% endif %}
+              {% if row.is_modifier %}<dt>{{ i18n.t("editor-modifier-badge") }}</dt><dd>{{ i18n.t("editor-modifier-warning") }}</dd>{% endif %}
+              <dt>{{ i18n.t("editor-help-path") }}</dt><dd><code class="editor-help__code">{{ row.path }}</code></dd>
+            </dl>
+          </div>
+        </details>
+        {% endif %}
+
+        {% if let Some(c) = row.control %}
+        {% include "partials/editor-control.html" %}
+        {% else if row.ghost && !row.ghost_arms.is_empty() %}
+        <select data-combobox-select data-choose="{{ row.choice_parent }}" data-declarer="{{ row.choice_declarer }}"
+                aria-label="{{ row.label }} — {{ i18n.t("editor-pick-type") }}">
+          <option value="">{{ i18n.t("editor-pick-type") }}</option>
+          {% for arm in row.ghost_arms %}<option value="{{ arm }}">{{ arm }}</option>{% endfor %}
+        </select>
+        {% else if row.ghost_add %}
+        <button type="button" class="btn btn--small editor-row__ghost-add" data-add="{{ row.choice_parent }}" data-name="{{ row.choice_declarer }}"{% if !row.ghost_slice.is_empty() %} data-slice="{{ row.ghost_slice }}"{% endif %}
+                aria-label="{{ i18n.t("editor-add") }} — {{ row.path }}">+ {{ i18n.t("editor-add") }}{% if !row.ghost_slice.is_empty() %} · {{ row.ghost_slice }}{% endif %}</button>
+        {% else if row.is_primitive %}
         <!--
           `aria-label` (#843, closing a gap open since #264): the field's own
           `.editor-row__label` span above is not a `<label for>` — one row can
@@ -183,8 +246,23 @@
                pattern="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+\-]\d{2}:\d{2})"
                title="{{ i18n.t("editor-hint-instant") }}"
                {% endif %}
-               {% if !row.binding_url.is_empty() %}data-vs-url="{{ row.binding_url }}"{% endif %}
-               {% if let Some(vs) = row.binding %}list="vs-{{ vs }}" placeholder="{{ vs }}"{% endif %}>
+               >
+        {% endif %}
+
+        {% if !row.choice_arms.is_empty() %}
+        <select class="editor-row__arm" data-choose="{{ row.choice_parent }}" data-declarer="{{ row.choice_declarer }}" data-confirm-switch
+                aria-label="{{ row.choice_declarer }}[x] — {{ i18n.t("editor-switch-type") }} — {{ row.path }}">
+          {% for arm in row.choice_arms %}<option value="{{ arm }}"{% if arm.as_str() == row.label.as_str() %} selected{% endif %}>{{ arm.trim_start_matches(row.choice_declarer.as_str()) }}</option>{% endfor %}
+        </select>
+        {% endif %}
+
+        {% if row.move_up || row.move_down %}
+        <span class="editor-row__order">
+          <button type="button" class="editor-row__move" data-move="{{ row.path }}" data-to="{% if row.item_index > 0 %}{{ row.item_index - 1 }}{% else %}0{% endif %}"{% if !row.move_up %} disabled{% endif %}
+                  aria-label="{{ i18n.t("editor-move-up") }} — {{ row.path }}" title="{{ i18n.t("editor-move-up") }}">↑</button>
+          <button type="button" class="editor-row__move" data-move="{{ row.path }}" data-to="{{ row.item_index + 1 }}"{% if !row.move_down %} disabled{% endif %}
+                  aria-label="{{ i18n.t("editor-move-down") }} — {{ row.path }}" title="{{ i18n.t("editor-move-down") }}">↓</button>
+        </span>
         {% endif %}
 
         {% if row.can_remove %}
@@ -236,6 +314,9 @@
       {% for message in row.errors %}
       <p class="editor-row__error">{{ message }}</p>
       {% endfor %}
+      {% if let Some(key) = row.check %}
+      <p class="editor-row__error">{{ i18n.t(key) }}</p>
+      {% endif %}
 
       {% if !row.addable.is_empty() %}
       <details class="editor-add editor-add--picker"{% if row.path.is_empty() && auto_open_add %} open{% endif %}>

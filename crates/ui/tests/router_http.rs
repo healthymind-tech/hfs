@@ -2260,6 +2260,221 @@ async fn resources_param_catalog_is_a_registry_fed_fragment() {
     assert!(gp.contains("Practitioner"), "targets in data-targets: {gp}");
 }
 
+/// A named endpoint's tenant stores no SearchParameter (startup seeding only
+/// writes the default tenant), yet the endpoint searches everything its
+/// CapabilityStatement lists. The builder's catalog must come from that
+/// statement, enriched from the spec bundle — before this it was empty and
+/// the parameter field offered no suggestions on any non-default endpoint.
+#[tokio::test]
+async fn resources_param_catalog_lists_an_endpoint_without_stored_parameters() {
+    let spec = helios_fhir::search::SearchParameterLoader::new(helios_fhir::FhirVersion::R4)
+        .load_spec_resources(std::path::Path::new("../../data"))
+        .expect("spec bundle");
+    let source = helios_ui::StaticConformanceSource::empty()
+        .with("SearchParameter", helios_fhir::FhirVersion::R4, Vec::new())
+        .with_spec_search_parameters(helios_fhir::FhirVersion::R4, spec)
+        .with_metadata(serde_json::json!({
+            "resourceType": "CapabilityStatement",
+            "rest": [{"mode": "server", "resource": [{"type": "Patient", "searchParam": [
+                {"name": "gender", "type": "token",
+                 "definition": "http://hl7.org/fhir/SearchParameter/individual-gender",
+                 "documentation": "Gender of the patient"},
+                {"name": "general-practitioner", "type": "reference",
+                 "definition": "http://hl7.org/fhir/SearchParameter/Patient-general-practitioner"},
+                {"name": "birthdate", "type": "date"}
+            ]}]}]
+        }));
+    let router = helios_ui::mount_with_conformance_source(
+        Router::new(),
+        "9.9.9",
+        Some(std::path::PathBuf::from("../../data")),
+        nl(true, true),
+        None,
+        None,
+        "default".to_string(),
+        Arc::new(source),
+        helios_fhir::FhirVersion::R4,
+        None,
+        "http://localhost:8080".to_string(),
+        None,
+    );
+    let response = router
+        .oneshot(
+            Request::get("/ui/resources/params?type=Patient")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    let line = |code: &str| {
+        html.lines()
+            .find(|l| l.contains(&format!(r#"value="{code}""#)))
+            .unwrap_or_else(|| panic!("{code} offered: {html}"))
+            .to_string()
+    };
+    let gender = line("gender");
+    assert!(gender.contains(r#"data-type="token""#), "{gender}");
+    assert!(
+        gender.contains(r#"data-description="Gender of the patient""#),
+        "{gender}"
+    );
+    assert!(
+        gender.contains(r#"data-binding="http://hl7.org/fhir/ValueSet/administrative-gender""#),
+        "{gender}"
+    );
+    assert!(
+        gender.contains(r#"data-binding-strength="required""#),
+        "{gender}"
+    );
+    assert!(line("general-practitioner").contains("Practitioner"));
+    assert!(line("birthdate").contains(r#"data-type="date""#));
+    for common in ["_id", "_lastUpdated", "_tag", "_profile", "_has"] {
+        line(common);
+    }
+    // Only what the endpoint searches: no spec-only parameter.
+    assert!(!html.contains(r#"value="family""#), "{html}");
+}
+
+async fn get_html(router: Router, uri: &str) -> String {
+    let response = router
+        .oneshot(Request::get(uri).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "{uri}");
+    body_text(response).await
+}
+
+/// The typed value control follows the parameter's search type: a token
+/// bound to a small ValueSet gets chips over the embedded expansion, a date
+/// the prefix select and range, a quantity the UCUM unit box, a reference the
+/// picker over its targets plus the guided chain.
+#[tokio::test]
+async fn value_control_fits_the_search_parameter_type() {
+    let gender = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=gender&value=female,male",
+    )
+    .await;
+    assert!(gender.contains(r#"data-kind="valueset""#), "{gender}");
+    assert!(gender.contains(r#"data-fhir-input="multi""#));
+    assert!(gender.contains(r#"data-code="female""#) && gender.contains(r#"data-code="male""#));
+    assert!(gender.contains("administrative-gender"));
+    assert!(!gender.contains("<html"), "fragment, not a page");
+
+    let birth = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=birthdate&value=ge1980-01-01",
+    )
+    .await;
+    assert!(birth.contains(r#"data-kind="date""#), "{birth}");
+    assert!(birth.contains(r#"<option value="ge" selected>"#), "{birth}");
+    assert!(birth.contains(r#"value="1980-01-01""#));
+    assert!(birth.contains(r#"name="range""#));
+    assert!(birth.contains(r#"data-fhir-input="date""#));
+
+    let qty = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=value-quantity",
+    )
+    .await;
+    assert!(
+        qty.contains(r#"data-kind="quantity""#) && qty.contains(r#"data-fhir-input="unit""#),
+        "{qty}"
+    );
+
+    let subject = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=subject",
+    )
+    .await;
+    assert!(subject.contains(r#"data-kind="reference""#), "{subject}");
+    assert!(subject.contains(r#"data-fhir-input="reference""#));
+    assert!(
+        subject.contains(r#"<option value="Patient">Patient</option>"#),
+        "chain targets: {subject}"
+    );
+    assert!(subject.contains(r#"data-sv-leaves="Patient""#));
+
+    let code = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=code",
+    )
+    .await;
+    assert!(
+        code.contains(r#"data-kind="token""#) && code.contains(r#"name="system""#),
+        "{code}"
+    );
+    assert!(code.contains("http://loinc.org"));
+
+    let name = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=name&modifier=exact&value=Smith",
+    )
+    .await;
+    assert!(name.contains(r#"data-kind="string""#), "{name}");
+    assert!(name.contains(r#"value="exact" checked"#), "{name}");
+
+    let cvq = get_html(
+        app(),
+        "/ui/resources/value-control?type=Observation&param=code-value-quantity",
+    )
+    .await;
+    assert!(cvq.contains(r#"data-kind="composite""#), "{cvq}");
+    assert_eq!(cvq.matches(r#"name="comp""#).count(), 2, "{cvq}");
+
+    let missing = get_html(
+        app(),
+        "/ui/resources/value-control?type=Patient&param=birthdate&modifier=missing&value=true",
+    )
+    .await;
+    assert!(
+        missing.contains(r#"name="missing" value="true" checked"#),
+        "{missing}"
+    );
+}
+
+/// `/ui/resources/condition` turns a submitted control into query pairs.
+#[tokio::test]
+async fn condition_builds_query_pairs_per_type() {
+    let cases = [
+        (
+            "param=gender&kind=valueset&value=female&value=male",
+            "gender=female,male",
+        ),
+        (
+            "param=birthdate&kind=date&range=on&from=1970-01-01&to=1989-12-31",
+            "birthdate=ge1970-01-01&#38;birthdate=le1989-12-31",
+        ),
+        (
+            "param=subject&kind=reference&value=Patient%2F1&value=Patient%2F2",
+            "subject=Patient%2F1,Patient%2F2",
+        ),
+        (
+            "param=subject&kind=reference&chain_type=Patient&chain_leaf=name&text=peter",
+            "subject:Patient.name=peter",
+        ),
+        (
+            "param=birthdate&kind=date&missing=true&text=1980",
+            "birthdate:missing=true",
+        ),
+        (
+            "param=value-quantity&kind=quantity&prefix=gt&number=5&unit=mg",
+            "value-quantity=gt5%7Chttp%3A%2F%2Funitsofmeasure.org%7Cmg",
+        ),
+    ];
+    for (query, parts) in cases {
+        let html = get_html(app(), &format!("/ui/resources/condition?{query}")).await;
+        assert!(
+            html.contains(&format!(r#"data-parts="{parts}""#)),
+            "{query}: {html}"
+        );
+    }
+    let empty = get_html(app(), "/ui/resources/condition?param=name&kind=string").await;
+    assert!(empty.contains(r#"data-error="true""#), "{empty}");
+}
+
 /// The column hint names JSON elements, not the generated structs' Rust
 /// fields: Claim's `type` and `use` are raw identifiers (`r#type`, `r#use`)
 /// in Rust, and the browser indexes `resource[col]` with the hinted string
@@ -2460,7 +2675,11 @@ async fn editor_choice_selects_keep_their_native_contract_in_both_response_shape
         for pane in ["", "form"] {
             let response = edit(&form_pane_body(&document, &[("pane", pane)])).await;
             let dom = Dom::fragment(&response);
-            let selector = format!("select[data-choose=''][data-declarer='{name}']");
+            // The add picker's type pick; a present arm's own switch select
+            // (`data-confirm-switch`) is a different control.
+            let selector = format!(
+                "select[data-choose=''][data-declarer='{name}']:not([data-confirm-switch])"
+            );
             let select = dom.one(&selector);
             assert!(select.has_attr("data-combobox-select"));
             assert!(!select.has_attr("hidden"));
@@ -2542,7 +2761,8 @@ async fn editor_collection_add_groups_the_created_primitive_in_both_response_sha
         assert_eq!(item.one(".editor-row__label").text(), "[0]");
         assert_eq!(group.attr("style"), Some("padding-left: 18px"));
         assert_eq!(item.attr("style"), Some("padding-left: 36px"));
-        let input = item.one("[data-set='base.0']");
+        // `base` is bound (required, resource-types): the value-set combobox.
+        let input = item.one("[data-code-path='base.0']");
         assert_eq!(input.attr("aria-label"), Some("base[0] — base.0"));
         assert_eq!(
             item.one("[data-remove]").attr("data-remove"),
@@ -2661,13 +2881,18 @@ async fn editor_collection_direct_append_retains_existing_target_and_focuses_the
     .await;
     let dom = Dom::fragment(&response);
     dom.one(".editor-row[data-path='target'][data-collection]");
+    // `target` is bound (required, resource-types): each item is the
+    // value-set combobox, keyed by its path.
     assert_eq!(
-        dom.one("[data-set='target.0']").attr("value"),
+        dom.one("[data-code-path='target.0']").attr("value"),
         Some("Observation")
     );
-    assert_eq!(dom.one("[data-set='target.1']").attr("value"), Some(""));
     assert_eq!(
-        dom.one("[data-set='target.1']").attr("aria-label"),
+        dom.one("[data-code-path='target.1']").attr("value"),
+        Some("")
+    );
+    assert_eq!(
+        dom.one("[data-code-path='target.1']").attr("aria-label"),
         Some("target[1] — target.1")
     );
     assert_eq!(dom.one("#editor-form").attr("data-focus"), Some("target.1"));
@@ -4061,8 +4286,12 @@ async fn editor_orphan_issues_are_deduped_and_titled() {
     // A brand-new Claim: several required elements, none present, no rows.
     let html = edit("doc=%7B%22resourceType%22%3A%22Claim%22%7D&op=").await;
 
-    // Styled panel with a heading, not bare lines.
-    assert!(html.contains("editor__orphans-title"), "titled panel");
+    // Each missing required element is a ghost row carrying its own issue
+    // (hm/editor-smart-inputs) — anchored, not an orphan line.
+    assert!(
+        html.contains(r#"data-path="priority""#) && html.contains("editor-row--ghost"),
+        "anchored on a ghost row"
+    );
     // The old "priority: priority is required" duplication is gone.
     assert!(
         !html.contains("priority: priority"),
@@ -4084,10 +4313,10 @@ async fn editor_temporal_primitives_carry_format_assistance() {
         html.contains(r#"placeholder="2024-05-17""#),
         "date placeholder"
     );
-    assert!(
-        html.contains(r#"pattern="\d{4}(-\d{2}(-\d{2})?)?""#),
-        "date pattern"
-    );
+    // The FHIR date grammar (partial dates allowed) is checked live by the
+    // shared typed inputs, and a picker panel is offered.
+    assert!(html.contains(r#"data-fhir-check="date""#), "date check");
+    assert!(html.contains("fhir-date__picker"), "date picker");
     // Non-temporal primitives stay bare.
     let html = edit(
         "doc=%7B%22resourceType%22%3A%22Patient%22%2C%22name%22%3A%5B%7B%22family%22%3A%22X%22%7D%5D%7D&op=",
@@ -5809,7 +6038,8 @@ async fn view_definitions_page_renders_the_stretch_grid_and_the_guided_form_inli
     // The starter document's `resource: "Patient"` row, flattened by the
     // same engine the `pane=form` tests above exercise directly.
     let row = row_html(&html, "resource");
-    assert!(row.contains(r#"data-set="resource""#), "row: {row}");
+    // `resource` is bound (required, resource-types): the value-set combobox.
+    assert!(row.contains(r#"data-code-path="resource""#), "row: {row}");
     assert!(row.contains(r#"value="Patient""#), "row: {row}");
     // The JSON editor's own textarea, unchanged (same form, same name).
     assert!(html.contains(r#"<textarea class="json-editor" name="json""#));

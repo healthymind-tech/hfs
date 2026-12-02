@@ -596,6 +596,29 @@ allowed (writes are validated like any write; failures become `failed` items).
    the data), then `enabled`. On failure the endpoint stays `provisioning`
    with the error; "Retry" resumes; "Discard" deletes + purges.
 3. `keepInSync`: create a continuous job src → copy.
+4. **Provisioning progress** (`hm/provision-progress`): the copy run keeps a
+   phase-by-phase progress in its `progress` JSONB (`progress.provision`,
+   `helios_endpoints::provision`): preparing → settings → resources →
+   history → search index → full-text index → packages → finalizing
+   (commit, SearchParameter cache reload) → validation (profiles
+   registered) → catch-up → enabling, each with total (exact
+   counts; the search-index weight and a paged copy's total are estimates,
+   flagged `exact: false`), done, per-type counts and a weight in work units
+   (≈ relative copy cost per row, measured warm and cold: resource 10,
+   history 9, index row 9, full-text 20, package row 1, profile 20;
+   finalizing 5 %, validation and catch-up 2 % each of the data work).
+   The overall percent is the
+   weighted sum; the ETA comes from the last 90 s of samples. To report
+   inside its single transaction, the in-database copy runs per type in
+   resource-id ranges (`copy_tenant_observed`; same rows, same
+   transaction) and the engine persists the progress about once a second,
+   fenced by the lease token. After a takeover the copy restarts as
+   attempt n+1 and is persisted *merged over* the last progress, so no
+   count, phase or the percent ever goes back (`resuming: true` until the
+   redo passes). A cancel stops the copy between chunks (it rolls back).
+   `GET /admin/endpoints/{name}/provisioning` serves it; the console polls
+   `/ui/e/{name}/provisioning` every 2 s on the endpoint card and the
+   endpoint home, and the activity chip counts live provisionings.
 
 ---
 

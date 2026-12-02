@@ -526,6 +526,25 @@ impl AdminEndpointsState {
         Ok((e, revisions))
     }
 
+    /// Provisioning progress of endpoint `name` (`404` when the endpoint is
+    /// unknown or was never duplicated into).
+    pub async fn endpoint_provisioning(&self, name: &str) -> ApiResult<serde_json::Value> {
+        let e = self.get_endpoint(name).await?;
+        self.inner()
+            .duplicate
+            .provisioning(e.name())
+            .await?
+            .ok_or_else(|| {
+                ApiError::new(
+                    axum::http::StatusCode::NOT_FOUND,
+                    "not-found",
+                    format!(
+                        "endpoint {name} has no provisioning (it was not created by $duplicate)"
+                    ),
+                )
+            })
+    }
+
     /// Validates a duplicate request and hands it to the sync service.
     pub async fn duplicate_endpoint(
         &self,
