@@ -2460,7 +2460,10 @@ async fn editor_choice_selects_keep_their_native_contract_in_both_response_shape
         for pane in ["", "form"] {
             let response = edit(&form_pane_body(&document, &[("pane", pane)])).await;
             let dom = Dom::fragment(&response);
-            let selector = format!("select[data-choose=''][data-declarer='{name}']");
+            // The add picker's type pick; a present arm's own switch select
+            // (`data-confirm-switch`) is a different control.
+            let selector =
+                format!("select[data-choose=''][data-declarer='{name}']:not([data-confirm-switch])");
             let select = dom.one(&selector);
             assert!(select.has_attr("data-combobox-select"));
             assert!(!select.has_attr("hidden"));
@@ -2542,7 +2545,8 @@ async fn editor_collection_add_groups_the_created_primitive_in_both_response_sha
         assert_eq!(item.one(".editor-row__label").text(), "[0]");
         assert_eq!(group.attr("style"), Some("padding-left: 18px"));
         assert_eq!(item.attr("style"), Some("padding-left: 36px"));
-        let input = item.one("[data-set='base.0']");
+        // `base` is bound (required, resource-types): the value-set combobox.
+        let input = item.one("[data-code-path='base.0']");
         assert_eq!(input.attr("aria-label"), Some("base[0] — base.0"));
         assert_eq!(
             item.one("[data-remove]").attr("data-remove"),
@@ -2661,13 +2665,15 @@ async fn editor_collection_direct_append_retains_existing_target_and_focuses_the
     .await;
     let dom = Dom::fragment(&response);
     dom.one(".editor-row[data-path='target'][data-collection]");
+    // `target` is bound (required, resource-types): each item is the
+    // value-set combobox, keyed by its path.
     assert_eq!(
-        dom.one("[data-set='target.0']").attr("value"),
+        dom.one("[data-code-path='target.0']").attr("value"),
         Some("Observation")
     );
-    assert_eq!(dom.one("[data-set='target.1']").attr("value"), Some(""));
+    assert_eq!(dom.one("[data-code-path='target.1']").attr("value"), Some(""));
     assert_eq!(
-        dom.one("[data-set='target.1']").attr("aria-label"),
+        dom.one("[data-code-path='target.1']").attr("aria-label"),
         Some("target[1] — target.1")
     );
     assert_eq!(dom.one("#editor-form").attr("data-focus"), Some("target.1"));
@@ -4061,8 +4067,12 @@ async fn editor_orphan_issues_are_deduped_and_titled() {
     // A brand-new Claim: several required elements, none present, no rows.
     let html = edit("doc=%7B%22resourceType%22%3A%22Claim%22%7D&op=").await;
 
-    // Styled panel with a heading, not bare lines.
-    assert!(html.contains("editor__orphans-title"), "titled panel");
+    // Each missing required element is a ghost row carrying its own issue
+    // (hm/editor-smart-inputs) — anchored, not an orphan line.
+    assert!(
+        html.contains(r#"data-path="priority""#) && html.contains("editor-row--ghost"),
+        "anchored on a ghost row"
+    );
     // The old "priority: priority is required" duplication is gone.
     assert!(
         !html.contains("priority: priority"),
@@ -4084,10 +4094,10 @@ async fn editor_temporal_primitives_carry_format_assistance() {
         html.contains(r#"placeholder="2024-05-17""#),
         "date placeholder"
     );
-    assert!(
-        html.contains(r#"pattern="\d{4}(-\d{2}(-\d{2})?)?""#),
-        "date pattern"
-    );
+    // The FHIR date grammar (partial dates allowed) is checked live by the
+    // shared typed inputs, and a picker panel is offered.
+    assert!(html.contains(r#"data-fhir-check="date""#), "date check");
+    assert!(html.contains("fhir-date__picker"), "date picker");
     // Non-temporal primitives stay bare.
     let html = edit(
         "doc=%7B%22resourceType%22%3A%22Patient%22%2C%22name%22%3A%5B%7B%22family%22%3A%22X%22%7D%5D%7D&op=",
@@ -5809,7 +5819,8 @@ async fn view_definitions_page_renders_the_stretch_grid_and_the_guided_form_inli
     // The starter document's `resource: "Patient"` row, flattened by the
     // same engine the `pane=form` tests above exercise directly.
     let row = row_html(&html, "resource");
-    assert!(row.contains(r#"data-set="resource""#), "row: {row}");
+    // `resource` is bound (required, resource-types): the value-set combobox.
+    assert!(row.contains(r#"data-code-path="resource""#), "row: {row}");
     assert!(row.contains(r#"value="Patient""#), "row: {row}");
     // The JSON editor's own textarea, unchanged (same form, same name).
     assert!(html.contains(r#"<textarea class="json-editor" name="json""#));

@@ -18468,6 +18468,12 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     font-size: var(--fs-xs);
   }
 
+  .editor-help__code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+  }
+
   .editor-help__short {
     margin: 0 0 6px;
   }
