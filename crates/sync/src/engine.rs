@@ -635,6 +635,11 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
             t.abort();
             let _ = t.await;
         }
+        if copied.is_ok()
+            && let Some(t) = &st.prov
+        {
+            t.finish(PhaseKey::Finalizing, Utc::now());
+        }
         // Stopped (cancel / lease lost) mid-copy: the copy rolled back.
         st.handle.check()?;
         let report = copied.map_err(|e| EngineError::Failed(format!("storage copy failed: {e}")))?;

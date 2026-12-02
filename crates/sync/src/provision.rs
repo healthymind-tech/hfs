@@ -12,8 +12,13 @@
 //! `helios_endpoints::provision`).
 //!
 //! Weights are work units ≈ relative copy cost per row, measured on the
-//! PostgreSQL in-database copy (see the constants); the overall percent is
-//! the weighted sum of each phase's done/total.
+//! PostgreSQL in-database copy of a 51k-resource tenant (557k index rows,
+//! 45 indexes on `search_index`), per row warm / cold cache: `resources`
+//! 113 / 164 µs, history 114 / 105 µs, search index 82 / 188 µs, full
+//! text 153 / 400 µs. Commit + cache reload, profile registration and the
+//! catch-up pass took under a second each warm and 8–37 s cold; they get
+//! a few percent. The overall percent is the weighted sum of each phase's
+//! done/total.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,11 +41,13 @@ pub const DUPLICATION_PREFIX: &str = "Endpoint duplication ";
 /// Work units per `resources` row (JSONB copy plus primary-key insert).
 pub const W_RESOURCE_ROW: u64 = 10;
 /// Work units per `resource_history` row.
-pub const W_HISTORY_ROW: u64 = 8;
+pub const W_HISTORY_ROW: u64 = 9;
 /// Work units per (estimated) `search_index` row.
-pub const W_SEARCH_INDEX_ROW: u64 = 1;
+pub const W_SEARCH_INDEX_ROW: u64 = 9;
 /// Work units per `resource_fts` row (one per resource; two GIN indexes).
-pub const W_FULL_TEXT_ROW: u64 = 6;
+pub const W_FULL_TEXT_ROW: u64 = 20;
+/// Commit + cache reload, percent of the data work.
+pub const FINALIZING_PERCENT: u64 = 5;
 /// Work units per package registry row.
 pub const W_PACKAGE_ROW: u64 = 1;
 /// Work units per StructureDefinition handed to the validation registry.
@@ -214,6 +221,10 @@ impl ProvisionTracker {
             } else {
                 ft.skip();
             }
+            let fin = p.phase_mut(PhaseKey::Finalizing);
+            fin.unit = PhaseUnit::Steps;
+            fin.total = Some(1);
+            fin.weight = (data * FINALIZING_PERCENT / 100).max(5);
             let pk = p.phase_mut(PhaseKey::Packages);
             if plan.steps.contains(&CopyStep::Packages) {
                 pk.unit = PhaseUnit::Rows;
@@ -227,10 +238,14 @@ impl ProvisionTracker {
             v.unit = PhaseUnit::Resources;
             v.total = Some(profiles);
             v.exact = true;
-            v.weight = (profiles * W_PROFILE).max(1);
+            // Reading the copied profiles back costs a pass even when there
+            // are few (≈ 0–4 % of the data work, warm / cold).
+            v.weight = profiles * W_PROFILE + data / 50 + 1;
             let c = p.phase_mut(PhaseKey::CatchUp);
             c.unit = PhaseUnit::Resources;
-            c.weight = small;
+            // One incremental pass over the source's history since the
+            // copy started (≈ 0–3.5 %, warm / cold).
+            c.weight = (data / 50).max(10);
             let e = p.phase_mut(PhaseKey::Enabling);
             e.unit = PhaseUnit::Steps;
             e.total = Some(1);
@@ -263,6 +278,7 @@ impl ProvisionTracker {
                 PhaseKey::SearchIndex,
                 PhaseKey::FullText,
                 PhaseKey::Packages,
+                PhaseKey::Finalizing,
                 PhaseKey::Validation,
             ] {
                 p.phase_mut(k).skip();
@@ -359,6 +375,7 @@ impl CopyObserver for ProvisionTracker {
                 }
                 ph.finish(now);
             }
+            CopyEvent::Finalizing => p.phase_mut(PhaseKey::Finalizing).start(now),
         });
         !self.stop.load(Ordering::Relaxed)
     }
@@ -652,7 +669,7 @@ mod tests {
         assert_eq!(s0.phase(PhaseKey::Preparing).unwrap().state, PhaseState::Done);
         assert_eq!(s0.phase(PhaseKey::Packages).unwrap().state, PhaseState::Skipped);
         let p0 = s0.percent_bp;
-        assert!(p0 > 0 && p0 < 500, "{p0}");
+        assert!(p0 > 0 && p0 < 300, "{p0}");
 
         assert!(tr.event(CopyEvent::StepStarted(CopyStep::Resources)));
         assert!(tr.event(CopyEvent::Chunk {
@@ -685,8 +702,9 @@ mod tests {
         let res = s3.phase(PhaseKey::Resources).unwrap();
         assert_eq!((res.state, res.done), (PhaseState::Done, 1000));
         assert!(s3.percent_bp > s2.percent_bp);
-        // Resources are ~10 / (10+8+30+6) of the data work.
-        assert!((1_500..2_500).contains(&s3.percent_bp), "{}", s3.percent_bp);
+        // Resources: 10 of 10 + 9 + 30 × 9 + 20 = 309 units per resource
+        // (≈ 3.2 % of the data work), plus preparing and settings.
+        assert!((250..700).contains(&s3.percent_bp), "{}", s3.percent_bp);
     }
 
     #[test]

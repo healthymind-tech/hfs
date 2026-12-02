@@ -1907,6 +1907,7 @@ prov-phase-history = Copying history
 prov-phase-search-index = Copying the search index
 prov-phase-full-text = Copying the full-text index
 prov-phase-packages = Copying packages
+prov-phase-finalizing = Committing the copy
 prov-phase-validation = Registering profiles
 prov-phase-catch-up = Catching up on new changes
 prov-phase-enabling = Enabling

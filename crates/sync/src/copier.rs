@@ -83,6 +83,8 @@ pub enum CopyEvent<'a> {
         /// Rows inserted.
         rows: u64,
     },
+    /// Every row is in; commit and cache reload follow.
+    Finalizing,
 }
 
 /// Receives a copy's progress; `false` stops the copy (it rolls back).
@@ -169,6 +171,7 @@ mod pg {
                 TenantCopyEvent::StepFinished { step: s, rows } => {
                     observer.event(CopyEvent::StepFinished { step: step(s), rows })
                 }
+                TenantCopyEvent::Finalizing => observer.event(CopyEvent::Finalizing),
             };
             let r = self
                 .copy_tenant_observed(&req.source_tenant, &req.target_tenant, &opts, &observe)

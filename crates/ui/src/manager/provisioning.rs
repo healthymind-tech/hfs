@@ -133,6 +133,7 @@ pub(crate) fn phase_key(k: PhaseKey) -> &'static str {
         PhaseKey::SearchIndex => "prov-phase-search-index",
         PhaseKey::FullText => "prov-phase-full-text",
         PhaseKey::Packages => "prov-phase-packages",
+        PhaseKey::Finalizing => "prov-phase-finalizing",
         PhaseKey::Validation => "prov-phase-validation",
         PhaseKey::CatchUp => "prov-phase-catch-up",
         PhaseKey::Enabling => "prov-phase-enabling",

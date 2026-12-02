@@ -1790,6 +1790,7 @@ prov-phase-history = Historie wird kopiert
 prov-phase-search-index = Suchindex wird kopiert
 prov-phase-full-text = Volltextindex wird kopiert
 prov-phase-packages = Pakete werden kopiert
+prov-phase-finalizing = Kopie wird abgeschlossen
 prov-phase-validation = Profile werden registriert
 prov-phase-catch-up = Neue Änderungen werden nachgezogen
 prov-phase-enabling = Wird aktiviert

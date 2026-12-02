@@ -52,6 +52,8 @@ pub enum PhaseKey {
     FullText,
     /// IG package registry rows.
     Packages,
+    /// Commit of the copy and the SearchParameter cache reload.
+    Finalizing,
     /// Copied profiles handed to this instance's validation registry.
     Validation,
     /// Changes made at the source while the copy ran.
@@ -62,7 +64,7 @@ pub enum PhaseKey {
 
 impl PhaseKey {
     /// Every phase, in order.
-    pub const ALL: [PhaseKey; 10] = [
+    pub const ALL: [PhaseKey; 11] = [
         PhaseKey::Preparing,
         PhaseKey::Settings,
         PhaseKey::Resources,
@@ -70,6 +72,7 @@ impl PhaseKey {
         PhaseKey::SearchIndex,
         PhaseKey::FullText,
         PhaseKey::Packages,
+        PhaseKey::Finalizing,
         PhaseKey::Validation,
         PhaseKey::CatchUp,
         PhaseKey::Enabling,
@@ -85,6 +88,7 @@ impl PhaseKey {
             PhaseKey::SearchIndex => "search-index",
             PhaseKey::FullText => "full-text",
             PhaseKey::Packages => "packages",
+            PhaseKey::Finalizing => "finalizing",
             PhaseKey::Validation => "validation",
             PhaseKey::CatchUp => "catch-up",
             PhaseKey::Enabling => "enabling",
@@ -555,6 +559,7 @@ mod tests {
         for k in [
             PhaseKey::FullText,
             PhaseKey::Packages,
+            PhaseKey::Finalizing,
             PhaseKey::Validation,
             PhaseKey::CatchUp,
         ] {

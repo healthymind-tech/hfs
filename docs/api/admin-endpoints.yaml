@@ -1084,7 +1084,7 @@ components:
       properties:
         key:
           type: string
-          enum: [preparing, settings, resources, history, search-index, full-text, packages, validation, catch-up, enabling]
+          enum: [preparing, settings, resources, history, search-index, full-text, packages, finalizing, validation, catch-up, enabling]
         state: {type: string, enum: [pending, running, failed, done, skipped]}
         unit: {type: string, enum: [resources, rows, steps]}
         total: {type: [integer, "null"]}

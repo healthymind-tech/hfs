@@ -144,6 +144,9 @@ pub enum TenantCopyEvent<'a> {
         /// Rows.
         rows: u64,
     },
+    /// Every row is in: commit and the SearchParameter cache reload follow
+    /// (the copy returns once both are done).
+    Finalizing,
 }
 
 fn err(message: String) -> StorageError {
@@ -548,6 +551,10 @@ impl PostgresBackend {
             return Err(err(COPY_STOPPED.into()));
         }
 
+        if !observe(TenantCopyEvent::Finalizing) {
+            return Err(err(COPY_STOPPED.into()));
+        }
+        let finalizing = std::time::Instant::now();
         // hm-0040: the copied index rows have not been checked against the
         // target's resources, so the target's "verified" markers go; its
         // counts use the resources join until the next verification.
@@ -589,12 +596,21 @@ impl PostgresBackend {
         tx.commit()
             .await
             .map_err(|e| err(format!("tenant copy: commit: {e}")))?;
+        let committed_ms = finalizing.elapsed().as_millis() as u64;
         drop(client);
         self.forget_search_index_liveness(target);
+        let reload = std::time::Instant::now();
         if let Err(e) = self.reload_stored_cache().await {
             tracing::warn!("SearchParameter cache reload after tenant copy failed: {e}");
         }
-        tracing::info!(source, target, rows = ?report.rows, "tenant copied");
+        tracing::info!(
+            source,
+            target,
+            rows = ?report.rows,
+            commit_ms = committed_ms,
+            cache_reload_ms = reload.elapsed().as_millis() as u64,
+            "tenant copied"
+        );
         Ok(report)
     }
 }

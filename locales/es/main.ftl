@@ -1786,6 +1786,7 @@ prov-phase-history = Copiando el historial
 prov-phase-search-index = Copiando el índice de búsqueda
 prov-phase-full-text = Copiando el índice de texto completo
 prov-phase-packages = Copiando paquetes
+prov-phase-finalizing = Confirmando la copia
 prov-phase-validation = Registrando perfiles
 prov-phase-catch-up = Incorporando cambios nuevos
 prov-phase-enabling = Habilitando

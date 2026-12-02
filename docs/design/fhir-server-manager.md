@@ -599,12 +599,15 @@ allowed (writes are validated like any write; failures become `failed` items).
 4. **Provisioning progress** (`hm/provision-progress`): the copy run keeps a
    phase-by-phase progress in its `progress` JSONB (`progress.provision`,
    `helios_endpoints::provision`): preparing → settings → resources →
-   history → search index → full-text index → packages → validation
-   (profiles registered) → catch-up → enabling, each with total (exact
+   history → search index → full-text index → packages → finalizing
+   (commit, SearchParameter cache reload) → validation (profiles
+   registered) → catch-up → enabling, each with total (exact
    counts; the search-index weight and a paged copy's total are estimates,
    flagged `exact: false`), done, per-type counts and a weight in work units
-   (≈ relative copy cost per row: resource 10, history 8, index row 1,
-   full-text 6, package row 1, profile 20). The overall percent is the
+   (≈ relative copy cost per row, measured warm and cold: resource 10,
+   history 9, index row 9, full-text 20, package row 1, profile 20;
+   finalizing 5 %, validation and catch-up 2 % each of the data work).
+   The overall percent is the
    weighted sum; the ETA comes from the last 90 s of samples. To report
    inside its single transaction, the in-database copy runs per type in
    resource-id ranges (`copy_tenant_observed`; same rows, same

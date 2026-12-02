@@ -1890,6 +1890,7 @@ prov-phase-history = 正在複製歷史版本
 prov-phase-search-index = 正在複製搜尋索引
 prov-phase-full-text = 正在複製全文索引
 prov-phase-packages = 正在複製套件
+prov-phase-finalizing = 正在提交複製內容
 prov-phase-validation = 正在註冊 Profile
 prov-phase-catch-up = 正在同步新變更
 prov-phase-enabling = 正在啟用
