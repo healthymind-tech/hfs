@@ -751,7 +751,7 @@ async fn jobs_touching_an_endpoint_are_found_and_removed_with_their_runs() {
     f.put("a", "Patient", "p1", json!({})).await;
     let ab = f.create_job(local_job("a to b", "a", "b")).await;
     let ca = f.create_job(local_job("c to a", "c", "a")).await;
-    let bc = f.create_job(local_job("b to c", "b", "c")).await;
+    let bc = f.create_job(local_job("c to b", "c", "b")).await;
     // A queued run on one of them is cancelled by the removal.
     f.svc.run_now(&ab, "t").await.unwrap();
 
