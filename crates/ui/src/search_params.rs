@@ -37,8 +37,11 @@ pub(crate) struct SpCatalog {
     spec: Mutex<HashMap<FhirVersion, Arc<Vec<Arc<SearchParameterDefinition>>>>>,
     /// The CapabilityStatement per (endpoint prefix, tenant, version), kept
     /// for [`CAPABILITY_TTL`] so an IG installed on an endpoint shows up.
-    capabilities: Mutex<HashMap<(String, String, FhirVersion), (std::time::Instant, Arc<Value>)>>,
+    capabilities: Mutex<HashMap<CapabilityKey, (std::time::Instant, Arc<Value>)>>,
 }
+
+/// (endpoint prefix, tenant, version) of a cached CapabilityStatement.
+type CapabilityKey = (String, String, FhirVersion);
 
 /// How long the search builder trusts a fetched CapabilityStatement.
 const CAPABILITY_TTL: std::time::Duration = std::time::Duration::from_secs(60);
