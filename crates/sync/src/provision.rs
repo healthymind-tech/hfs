@@ -365,7 +365,8 @@ impl CopyObserver for ProvisionTracker {
                 let t = ph.type_mut(resource_type);
                 let before = t.done;
                 t.done = t.done.max(done);
-                ph.done += t.done.saturating_sub(before).min(u64::MAX);
+                let grown = t.done - before;
+                ph.done += grown;
                 let _ = rows;
             }
             CopyEvent::StepFinished { step, rows } => {

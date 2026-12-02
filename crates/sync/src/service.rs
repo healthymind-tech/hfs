@@ -742,7 +742,7 @@ impl SyncService {
             .into_iter()
             .filter(crate::provision::is_duplication)
             .collect();
-        jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        jobs.sort_by_key(|j| std::cmp::Reverse(j.created_at));
         for job in jobs {
             let Some(name) = crate::provision::duplication_target(&job).map(str::to_string) else {
                 continue;
