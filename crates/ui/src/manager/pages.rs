@@ -397,7 +397,7 @@ pub(crate) async fn overview(
         Ok(list) => list,
         Err(e) => return unavailable(c, &e),
     };
-    let jobs = sync_jobs_of(&backend).await.unwrap_or_default();
+    let jobs = view::actionable_jobs(sync_jobs_of(&backend).await.unwrap_or_default(), &endpoints);
     let health = backend.health().await;
     // Counts and stats for every endpoint concurrently: one slow tenant must
     // not serialize the page.
@@ -887,7 +887,7 @@ pub(crate) async fn home(
         .unwrap_or_default();
     let others: Vec<Endpoint> = backend.list().await.unwrap_or_default();
     let other_specs: Vec<&EndpointSpec> = others.iter().map(|o| &o.spec).collect();
-    let jobs = jobs.unwrap_or_default();
+    let jobs = view::actionable_jobs(jobs.unwrap_or_default(), &others);
     let mut revisions = revision_rows(revs.unwrap_or_default());
     revisions.truncate(5);
     let (audit, audit_error) = match audit {
@@ -1599,7 +1599,11 @@ pub(crate) async fn sync_page(
         Ok(x) => x,
         Err(r) => return r,
     };
-    let jobs = sync_jobs_of(&c.runtime.backend).await.unwrap_or_default();
+    let live = c.runtime.backend.list().await.unwrap_or_default();
+    let jobs = view::actionable_jobs(
+        sync_jobs_of(&c.runtime.backend).await.unwrap_or_default(),
+        &live,
+    );
     let can_admin = c.can_admin();
     render(SyncPage {
         head: EpHeader::new(&e, &c.server_base, &c.env),

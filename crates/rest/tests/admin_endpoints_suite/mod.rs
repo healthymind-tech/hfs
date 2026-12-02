@@ -119,9 +119,30 @@ impl HostResolver for FakeResolver {
     }
 }
 
-/// Records duplicate requests and answers with a job.
+/// Records duplicate requests and answers with a job. `.1`: endpoints whose
+/// provisioning copy "failed"; `.2`: endpoints whose copy was retried;
+/// `.3`: endpoints whose jobs were removed.
 #[derive(Default)]
-pub struct FakeDuplicate(pub Mutex<Vec<(String, DuplicateRequest)>>);
+pub struct FakeDuplicate(
+    pub Mutex<Vec<(String, DuplicateRequest)>>,
+    pub Mutex<Vec<String>>,
+    pub Mutex<Vec<String>>,
+    pub Mutex<Vec<String>>,
+);
+
+impl FakeDuplicate {
+    fn job_names(&self, endpoint: &str) -> Vec<String> {
+        let removed = self.3.lock().unwrap().clone();
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(src, r)| src == endpoint || r.name == endpoint)
+            .filter(|(src, r)| !removed.contains(src) && !removed.contains(&r.name))
+            .map(|(src, r)| format!("duplicate {src} -> {}", r.name))
+            .collect()
+    }
+}
 
 #[async_trait]
 impl DuplicateService for FakeDuplicate {
@@ -142,7 +163,29 @@ impl DuplicateService for FakeDuplicate {
         })
     }
 
+    async fn jobs_touching(&self, endpoint: &str) -> Result<Vec<String>, ApiError> {
+        Ok(self.job_names(endpoint))
+    }
+
+    async fn remove_jobs_touching(
+        &self,
+        endpoint: &str,
+        _actor: &Actor,
+    ) -> Result<Vec<String>, ApiError> {
+        let names = self.job_names(endpoint);
+        self.3.lock().unwrap().push(endpoint.to_string());
+        Ok(names)
+    }
+
+    async fn retry_provisioning(&self, endpoint: &str, _actor: &Actor) -> Result<(), ApiError> {
+        self.2.lock().unwrap().push(endpoint.to_string());
+        Ok(())
+    }
+
     async fn provisioning(&self, endpoint: &str) -> Result<Option<Value>, ApiError> {
+        if self.1.lock().unwrap().iter().any(|e| e == endpoint) {
+            return Ok(Some(json!({"endpoint": endpoint, "state": "failed"})));
+        }
         Ok((endpoint == "default").then(|| {
             json!({
                 "endpoint": endpoint,
@@ -2044,4 +2087,74 @@ pub async fn duplicate_preflight(h: &Harness, fake: &FakeDuplicate) {
     );
     assert!(h.holds("legacy").await);
     assert_eq!(fake.0.lock().unwrap().len(), 3);
+}
+
+/// Deleting an endpoint removes the sync / duplication jobs naming it; the
+/// usage view announces them.
+pub async fn delete_removes_sync_jobs(h: &Harness, fake: &FakeDuplicate) {
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate",
+            json!({"name": "dupx"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+    // The fake does not create the endpoint; the real service does.
+    let (s, b, _) = h.create(json!({"name": "dupx"})).await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    let (_, u) = scan(&h.get("/admin/endpoints/dupx/tenant").await);
+    assert_eq!(u["syncJobs"], json!(["duplicate default -> dupx"]), "{u}");
+    let (s, d) = scan(
+        &h.delete("/admin/endpoints/dupx?confirm=dupx&purge=true")
+            .await,
+    );
+    assert_eq!(s, StatusCode::OK, "{d}");
+    assert_eq!(d["syncJobsRemoved"], json!(["duplicate default -> dupx"]));
+    assert_eq!(*fake.3.lock().unwrap(), vec!["dupx".to_string()]);
+    let (_, u) = scan(&h.get("/admin/endpoints/default/tenant").await);
+    assert_eq!(
+        u["syncJobs"],
+        json!([]),
+        "the source no longer lists it: {u}"
+    );
+    assert!(h.audited("sync-jobs-removed"));
+}
+
+/// A duplicate whose copy failed on leftover data in its tenant: purge and
+/// retry, only while provisioning and failed.
+pub async fn purge_and_retry_provisioning(h: &Harness, fake: &FakeDuplicate) {
+    let mut spec = EndpointSpec::named(
+        helios_endpoints::EndpointName::parse("stuck").unwrap(),
+        "Stuck",
+    );
+    spec.status = EndpointStatus::Provisioning;
+    h.store.create(spec, &Actor::bootstrap()).await.unwrap();
+    h.seed("stuck", "StructureDefinition", 5).await;
+    let path = "/admin/endpoints/stuck/provisioning/$purge-and-retry";
+
+    // The copy has not failed: refused, nothing purged.
+    let (s, o) = scan(&h.post_empty(path).await);
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert!(h.holds("stuck").await);
+
+    fake.1.lock().unwrap().push("stuck".into());
+    let (s, o) = scan(&h.post_empty(path).await);
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+    assert_eq!(o["resourcesRemoved"], 5);
+    assert!(!h.holds("stuck").await);
+    assert_eq!(*fake.2.lock().unwrap(), vec!["stuck".to_string()]);
+    assert_eq!(h.destroyed("to retry the copy into stuck"), 1);
+
+    // A live (enabled) endpoint is never purged this way.
+    let (s, _, _) = h.create(json!({"name": "live"})).await;
+    assert_eq!(s, StatusCode::CREATED);
+    h.seed("live", "Patient", 1).await;
+    fake.1.lock().unwrap().push("live".into());
+    let (s, o) = scan(
+        &h.post_empty("/admin/endpoints/live/provisioning/$purge-and-retry")
+            .await,
+    );
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert!(h.holds("live").await);
 }

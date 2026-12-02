@@ -66,6 +66,29 @@ pub trait DuplicateService: Send + Sync {
             "provisioning progress needs the sync service, which is not installed in this server",
         ))
     }
+
+    /// Names of the sync jobs (duplication jobs included) with `endpoint`
+    /// as source or target. Empty without a sync service.
+    async fn jobs_touching(&self, _endpoint: &str) -> Result<Vec<String>, ApiError> {
+        Ok(Vec::new())
+    }
+
+    /// Deletes those jobs (cancelling active runs) for an endpoint being
+    /// deleted; returns the names removed.
+    async fn remove_jobs_touching(
+        &self,
+        _endpoint: &str,
+        _actor: &Actor,
+    ) -> Result<Vec<String>, ApiError> {
+        Ok(Vec::new())
+    }
+
+    /// Retries the failed copy of `endpoint`'s provisioning.
+    async fn retry_provisioning(&self, _endpoint: &str, _actor: &Actor) -> Result<(), ApiError> {
+        Err(ApiError::not_implemented(
+            "provisioning needs the sync service, which is not installed in this server",
+        ))
+    }
 }
 
 /// Placeholder until the sync package is installed.

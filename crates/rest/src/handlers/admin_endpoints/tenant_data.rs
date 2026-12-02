@@ -43,6 +43,9 @@ pub struct TenantUsage {
     /// Other live endpoints bound to the same tenant. Non-empty: the data
     /// cannot be purged with this endpoint.
     pub shared_with: Vec<String>,
+    /// Sync / duplication jobs with this endpoint as source or target:
+    /// deleting the endpoint removes them.
+    pub sync_jobs: Vec<String>,
 }
 
 impl TenantUsage {
@@ -124,8 +127,15 @@ impl AdminEndpointsState {
         let e = self.get_endpoint(name).await?;
         let all = self.inner().store.list(false).await?;
         let tenant = e.tenant_id().to_string();
+        let sync_jobs = self
+            .inner()
+            .duplicate
+            .jobs_touching(e.name())
+            .await
+            .unwrap_or_default();
         Ok(TenantUsage {
             endpoint: e.name().to_string(),
+            sync_jobs,
             shared_with: sharers(&all, &tenant, e.name()),
             stats: self.tenant_counts(&tenant).await?,
             tenant,
@@ -195,6 +205,85 @@ impl AdminEndpointsState {
             });
         }
         Ok(out)
+    }
+
+    /// The copy of a duplicated endpoint failed because its tenant already
+    /// held data (leftover of a deleted endpoint): purge that tenant and
+    /// retry the copy. Only while the endpoint is still `provisioning`, its
+    /// copy failed or was cancelled, and no other live endpoint uses the
+    /// tenant. Audited as a `destroy` event. Returns the resources removed.
+    pub async fn purge_and_retry_provisioning(&self, name: &str, actor: &Actor) -> ApiResult<u64> {
+        let e = self.get_endpoint(name).await?;
+        let refuse = |m: String| ApiError::new(StatusCode::CONFLICT, "business-rule", m);
+        if e.spec.status != EndpointStatus::Provisioning {
+            return Err(refuse(format!(
+                "endpoint {name} is not provisioning; its data is purged by deleting it"
+            )));
+        }
+        let state = self
+            .inner()
+            .duplicate
+            .provisioning(name)
+            .await?
+            .and_then(|v| v.get("state").and_then(|s| s.as_str()).map(str::to_string))
+            .unwrap_or_default();
+        if state != "failed" && state != "cancelled" {
+            return Err(refuse(format!(
+                "the copy into endpoint {name} has not failed (state {state:?}); nothing to retry"
+            )));
+        }
+        let all = self.inner().store.list(false).await?;
+        if let Some(by) = sharers(&all, e.tenant_id(), name).into_iter().next() {
+            return Err(refuse(format!(
+                "tenant {} is also used by endpoint {by}; it is not purged",
+                e.tenant_id()
+            )));
+        }
+        let ops = self.inner().tenant_ops.clone().ok_or_else(|| {
+            ApiError::not_implemented("tenant purge is not available in this server")
+        })?;
+        let tenant = e.tenant_id().to_string();
+        let n = match ops.purge(&tenant).await {
+            Ok(n) => n,
+            Err(err) => {
+                self.inner()
+                    .audit
+                    .record_purge(
+                        actor,
+                        PurgeEvent {
+                            outcome: "8",
+                            endpoint: Some(name),
+                            tenant: &tenant,
+                            removed: 0,
+                            description: format!(
+                                "purge of the leftover data in tenant {tenant} before retrying the copy into {name} failed: {err}"
+                            ),
+                        },
+                    )
+                    .await;
+                return Err(err);
+            }
+        };
+        self.inner()
+            .audit
+            .record_purge(
+                actor,
+                PurgeEvent {
+                    outcome: "0",
+                    endpoint: Some(name),
+                    tenant: &tenant,
+                    removed: n,
+                    description: format!(
+                        "purged leftover data in tenant {tenant} ({n} resources) to retry the copy into {name}"
+                    ),
+                },
+            )
+            .await;
+        self.inner()
+            .duplicate
+            .retry_provisioning(name, actor)
+            .await?;
+        Ok(n)
     }
 
     /// Purges the leftover data of a deleted endpoint in `tenant`. Refused
@@ -306,6 +395,7 @@ mod tests {
             tenant: "t".into(),
             stats: None,
             shared_with: sharers(&all, "t", "a"),
+            sync_jobs: vec![],
         };
         assert!(!usage.purge_allowed());
     }

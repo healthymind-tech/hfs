@@ -257,6 +257,8 @@ pub struct TenantUsage {
     pub last_write: Option<DateTime<Utc>>,
     /// Other live endpoints bound to the same tenant: purge is refused.
     pub shared_with: Vec<String>,
+    /// Sync / duplication jobs naming the endpoint: removed with it.
+    pub sync_jobs: Vec<String>,
 }
 
 impl TenantUsage {
@@ -289,6 +291,8 @@ pub struct DeleteOutcome {
     pub tenant: String,
     /// Resources purged; `None` when the data was kept.
     pub removed: Option<u64>,
+    /// Sync / duplication jobs removed with the endpoint.
+    pub sync_jobs_removed: usize,
 }
 
 /// Counts by type, largest first, then by name.
@@ -409,7 +413,19 @@ pub trait ManagerBackend: Send + Sync {
         Ok(DeleteOutcome {
             tenant: e.tenant_id().to_string(),
             removed: None,
+            sync_jobs_removed: 0,
         })
+    }
+
+    /// `POST /admin/endpoints/{name}/provisioning/$purge-and-retry`: the
+    /// duplicate's copy failed on leftover data in its tenant; purge it and
+    /// retry. Resources removed.
+    async fn purge_and_retry_provisioning(
+        &self,
+        _name: &str,
+        _actor: &Actor,
+    ) -> Result<u64, BackendError> {
+        Err(BackendError::NotImplemented)
     }
 
     /// Whether a new endpoint named `name` would get an empty tenant no

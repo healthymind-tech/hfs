@@ -63,6 +63,8 @@ pub(crate) struct DeleteView {
     pub purge_supported: bool,
     /// `"purge"` or `"keep"`.
     pub choice: String,
+    /// Sync / duplication jobs naming the endpoint, removed with it.
+    pub sync_jobs: Vec<String>,
 }
 
 impl DeleteView {
@@ -101,6 +103,7 @@ impl DeleteView {
             shared_with: usage.shared_with.join(", "),
             purge_supported: supported,
             choice: choice.to_string(),
+            sync_jobs: usage.sync_jobs.clone(),
         }
     }
 

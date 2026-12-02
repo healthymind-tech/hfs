@@ -233,7 +233,11 @@ paths:
         `purge=true` is refused (`409 business-rule`) while another live
         endpoint is bound to the same tenant (`GET …/{name}/tenant` tells in
         advance). A purge writes an ISO 21089 `destroy` AuditEvent besides
-        the delete event.
+        the delete event. Sync and duplication jobs with the endpoint as
+        source or target are deleted with it (their active runs cancelled):
+        a job names its peers by endpoint name, so one left behind could
+        never run again, or would silently start syncing a later endpoint
+        created under the same name.
       parameters:
         - name: confirm
           in: query
@@ -258,6 +262,10 @@ paths:
                   endpoint: {$ref: "#/components/schemas/Endpoint"}
                   purged: {type: boolean}
                   resourcesRemoved: {type: [integer, "null"]}
+                  syncJobsRemoved:
+                    type: array
+                    description: Names of the sync / duplication jobs that had this endpoint as source or target; they are deleted with it.
+                    items: {type: string}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -574,8 +582,40 @@ paths:
                     description: Other live endpoints bound to the same tenant.
                     items: {type: string}
                   purgeAllowed: {type: boolean}
+                  syncJobs:
+                    type: array
+                    description: Sync / duplication jobs a delete removes.
+                    items: {type: string}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
+
+  /admin/endpoints/{name}/provisioning/$purge-and-retry:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    post:
+      tags: [endpoints]
+      operationId: purgeAndRetryProvisioning
+      summary: Purge leftover data in a duplicate's tenant and retry the copy
+      description: |
+        For a duplicated endpoint still `provisioning` whose copy failed (or
+        was cancelled) because its tenant already held data: purges the
+        tenant (ISO 21089 `destroy` AuditEvent) and retries the copy.
+        `409` when the endpoint is not provisioning, the copy has not
+        failed, or another live endpoint uses the tenant.
+      responses:
+        "202":
+          description: Purged; the copy restarted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint: {type: string}
+                  resourcesRemoved: {type: integer}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "501": {$ref: "#/components/responses/NotImplemented"}
 
   /admin/endpoints/$leftover-data:
     get:

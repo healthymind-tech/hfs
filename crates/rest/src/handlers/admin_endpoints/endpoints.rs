@@ -309,6 +309,7 @@ pub async fn delete_handler(
         "endpoint": view(&state, &d.endpoint),
         "purged": d.resources_removed.is_some(),
         "resourcesRemoved": d.resources_removed,
+        "syncJobsRemoved": d.sync_jobs_removed,
     }))
     .into_response())
 }
@@ -391,6 +392,22 @@ pub async fn tenant_usage_handler(
     let mut body = json!(usage);
     body["purgeAllowed"] = json!(allowed);
     Ok(Json(body).into_response())
+}
+
+/// `POST /admin/endpoints/{name}/provisioning/$purge-and-retry`: the copy
+/// failed because the new endpoint's tenant already held data; purge it and
+/// retry the copy.
+pub async fn purge_and_retry_handler(
+    State(state): State<AdminEndpointsState>,
+    Extension(actor): Extension<Actor>,
+    Path(name): Path<String>,
+) -> ApiResult<Response> {
+    let removed = state.purge_and_retry_provisioning(&name, &actor).await?;
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({ "endpoint": name, "resourcesRemoved": removed })),
+    )
+        .into_response())
 }
 
 /// `GET /admin/endpoints/$leftover-data`: tenants of deleted endpoints that

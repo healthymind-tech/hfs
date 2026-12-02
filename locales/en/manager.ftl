@@ -573,3 +573,7 @@ mgr-dup-tenant-in-use = Tenant { $tenant } is in use by endpoint { $endpoint }. 
 mgr-dup-purge-continue = Purge leftover data and continue
 mgr-dup-use-name = Use { $name }
 mgr-dup-other-name = Or type another name below; the new endpoint's tenant is its name.
+mgr-delete-sync-jobs = { $count ->
+    [one] 1 sync job that uses this endpoint will be removed: { $jobs }
+   *[other] { $count } sync jobs that use this endpoint will be removed: { $jobs }
+}

@@ -110,9 +110,19 @@ pub fn not_empty_text(tenant: &str, total: Option<u64>) -> String {
         None => "resources".to_string(),
     };
     format!(
-        "Tenant {tenant} already holds {held} (leftover data of a deleted endpoint?). \
-         Nothing was copied. Delete this endpoint, purge the leftover data, and duplicate again."
+        "Tenant {tenant} already holds {held} ({TARGET_HOLDS_DATA}, probably of a deleted endpoint). \
+         Nothing was copied. Purge the leftover data and retry."
     )
+}
+
+/// The phrase that marks a copy refused because its target tenant holds
+/// data (see [`not_empty_text`]); [`target_holds_data`] looks for it.
+pub const TARGET_HOLDS_DATA: &str = "leftover data in the target tenant";
+
+/// Whether a copy failure (run error text) was a non-empty target tenant,
+/// which "purge leftover and retry" fixes.
+pub fn target_holds_data(error: &str) -> bool {
+    error.contains(TARGET_HOLDS_DATA)
 }
 
 /// A backend that can copy a tenant inside the database.
@@ -249,5 +259,9 @@ mod tests {
         );
         assert!(not_empty_text("t", Some(1)).contains("holds 1 resource "));
         assert!(not_empty_text("t", None).contains("holds resources"));
+        assert!(super::target_holds_data(&format!(
+            "storage copy failed: {m}"
+        )));
+        assert!(!super::target_holds_data("storage copy failed: disk full"));
     }
 }

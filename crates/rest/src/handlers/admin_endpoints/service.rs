@@ -80,6 +80,8 @@ pub struct Deleted {
     pub endpoint: Endpoint,
     /// Current resources purged, when a purge was asked for.
     pub resources_removed: Option<u64>,
+    /// Sync / duplication jobs that referenced the endpoint, removed.
+    pub sync_jobs_removed: Vec<String>,
 }
 
 /// Traffic of an endpoint on this instance.
@@ -434,6 +436,10 @@ impl AdminEndpointsState {
             )
             .into());
         }
+        // Jobs naming this endpoint as source or target can never run again
+        // (and would start syncing a later endpoint of the same name): they
+        // go first, which also stops a copy still writing into the tenant.
+        let sync_jobs_removed = i.duplicate.remove_jobs_touching(name, actor).await?;
         let mut removed: Option<u64> = None;
         if purge {
             let ops = i.tenant_ops.as_ref().ok_or_else(|| {
@@ -539,6 +545,7 @@ impl AdminEndpointsState {
                     ("revision", gone.revision.to_string()),
                     ("change", "delete".into()),
                     ("purged", removed.is_some().to_string()),
+                    ("sync-jobs-removed", sync_jobs_removed.len().to_string()),
                 ],
             },
         )
@@ -546,6 +553,7 @@ impl AdminEndpointsState {
         Ok(Deleted {
             endpoint: gone,
             resources_removed: removed,
+            sync_jobs_removed,
         })
     }
 

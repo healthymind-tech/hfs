@@ -196,3 +196,25 @@ async fn postgres_integration_admin_endpoints_duplicate_checks_the_target_tenant
     .await;
     suite::duplicate_preflight(&h, &fake).await;
 }
+
+#[tokio::test]
+async fn postgres_integration_admin_endpoints_delete_removes_sync_jobs() {
+    let fake = Arc::new(FakeDuplicate::default());
+    let h = harness(Options {
+        duplicate: Some(fake.clone()),
+        ..Options::default()
+    })
+    .await;
+    suite::delete_removes_sync_jobs(&h, &fake).await;
+}
+
+#[tokio::test]
+async fn postgres_integration_admin_endpoints_purge_and_retry_a_failed_copy() {
+    let fake = Arc::new(FakeDuplicate::default());
+    let h = harness(Options {
+        duplicate: Some(fake.clone()),
+        ..Options::default()
+    })
+    .await;
+    suite::purge_and_retry_provisioning(&h, &fake).await;
+}

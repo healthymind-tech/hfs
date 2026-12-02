@@ -319,6 +319,7 @@ impl ManagerBackend for AdminApiBackend {
             .map(|d| DeleteOutcome {
                 tenant: d.endpoint.tenant_id().to_string(),
                 removed: d.resources_removed,
+                sync_jobs_removed: d.sync_jobs_removed.len(),
             })
             .map_err(map)
     }
@@ -335,7 +336,19 @@ impl ManagerBackend for AdminApiBackend {
                 .unwrap_or_default(),
             last_write: u.stats.and_then(|s| s.last_write),
             shared_with: u.shared_with,
+            sync_jobs: u.sync_jobs,
         })
+    }
+
+    async fn purge_and_retry_provisioning(
+        &self,
+        name: &str,
+        actor: &Actor,
+    ) -> Result<u64, BackendError> {
+        self.admin()
+            .purge_and_retry_provisioning(name, actor)
+            .await
+            .map_err(map)
     }
 
     async fn tenant_free(&self, name: &str) -> bool {

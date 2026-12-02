@@ -507,6 +507,19 @@ tenant and count) besides the delete event. The console's delete dialog
 name; the duplicate dialog offers "Purge leftover data and continue" or a
 free name, and its suggested name skips tenants that hold data.
 
+Sync and duplication jobs naming a deleted endpoint (source or target) are
+**deleted with it**, active runs cancelled (the dialog says "N sync jobs will
+be removed"; `DELETE` answers `syncJobsRemoved`). Detaching them instead was
+rejected: a job names its peers by endpoint *name*, so a kept job could never
+run again — or would silently start syncing a later endpoint created under
+the same name. A duplicate whose copy still fails on data in its tenant
+(a race past the preflight) shows the same leftover message on its
+provisioning card with "Purge leftover and retry"
+(`POST /admin/endpoints/{name}/provisioning/$purge-and-retry`). Card and
+status badges count only actionable jobs: every endpoint peer live, the
+latest run only (a later success supersedes a failure), and a duplication
+job never on its source — its progress and failure belong to the copy.
+
 Example create:
 
 ```json

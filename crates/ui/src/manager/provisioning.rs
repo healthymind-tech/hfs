@@ -108,6 +108,9 @@ pub(crate) struct ProvView {
     pub started: String,
     pub can_cancel: bool,
     pub can_retry: bool,
+    /// The copy failed because the tenant already held data: "purge
+    /// leftover and retry" is the way out.
+    pub target_holds_data: bool,
     /// Console administrator (actions shown).
     pub can_admin: bool,
     pub phases: Vec<PhaseRow>,
@@ -243,6 +246,13 @@ impl ProvView {
             started: s.started_at.format("%Y-%m-%d %H:%M UTC").to_string(),
             can_cancel: s.actions.cancel.is_some(),
             can_retry: s.actions.retry.is_some(),
+            target_holds_data: matches!(
+                s.state,
+                ProvisioningState::Failed | ProvisioningState::Cancelled
+            ) && s
+                .error
+                .as_deref()
+                .is_some_and(helios_sync::copier::target_holds_data),
             can_admin,
             phases: s
                 .phases
@@ -355,6 +365,25 @@ async fn action(
         (None, Some(a)) => format!("admin:{}", a.0.0),
         _ => "console".to_string(),
     };
+    if action == "purge-retry" {
+        // Purging is the admin service's (tenant hook, sharing rule, audit).
+        let Some(m) = state.manager.as_ref() else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        let who = helios_endpoints::Actor {
+            subject: actor,
+            display: None,
+            via: "console-session".into(),
+        };
+        return match m.backend.purge_and_retry_provisioning(&ep, &who).await {
+            Ok(_) => {
+                let back = crate::navigation::safe_ui_return(Some(&form.back))
+                    .unwrap_or_else(|| format!("/ui/e/{ep}"));
+                Redirect::to(&back).into_response()
+            }
+            Err(e) => (StatusCode::CONFLICT, format!("{e:?}")).into_response(),
+        };
+    }
     let r = match action.as_str() {
         "cancel" if s.actions.cancel.is_some() => svc.cancel(&s.job_id, &actor).await.map(|_| ()),
         "retry" if s.actions.retry.is_some() => svc.retry(&s.job_id, &actor).await.map(|_| ()),
@@ -562,6 +591,34 @@ mod tests {
         assert!(h.contains("Waiting for a worker"));
         assert!(h.contains("provision__bar--waiting"));
         assert!(h.contains("hx-trigger"));
+    }
+
+    #[test]
+    fn a_copy_refused_on_leftover_data_offers_purge_and_retry() {
+        let mut f = status(ProvisioningState::Failed);
+        f.error = Some(format!(
+            "storage copy failed: {}",
+            helios_sync::copier::not_empty_text("copy", Some(5555))
+        ));
+        f.actions = ProvisioningActions {
+            cancel: None,
+            retry: Some("x".into()),
+        };
+        let v = ProvView::new(&f, "page", true);
+        assert!(v.target_holds_data);
+        let h = html(&f, "page", true, "en");
+        assert!(h.contains("data-target-holds-data"), "{h}");
+        assert!(h.contains("Tenant copy still holds leftover data"), "{h}");
+        assert!(h.contains(r#"action="/ui/e/copy/provisioning/purge-retry""#));
+        assert!(!h.contains(r#"action="/ui/e/copy/provisioning/retry""#));
+        assert!(!h.contains("storage copy failed"), "no raw text: {h}");
+        // Another failure keeps the plain retry.
+        let mut g = f.clone();
+        g.error = Some("storage copy failed: disk full".into());
+        assert!(!ProvView::new(&g, "page", true).target_holds_data);
+        // zh-Hant.
+        let z = html(&f, "page", true, "zh-Hant");
+        assert!(z.contains("清除殘留資料並重試"), "{z}");
     }
 
     #[test]

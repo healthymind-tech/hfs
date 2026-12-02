@@ -27,6 +27,10 @@
     {% endif %}
   </section>
 
+  {% if !d.sync_jobs.is_empty() %}
+  <div class="notice notice--info ep-delete__jobs" data-sync-jobs="{{ d.sync_jobs.len() }}">{% call ui::icon("sync") %}{% endcall %}<span>{{ i18n.t_arg2("mgr-delete-sync-jobs", "count", d.sync_jobs.len(), "jobs", d.sync_jobs.join(", ")) }}</span></div>
+  {% endif %}
+
   <form method="post" action="/ui/e/{{ head.name }}/delete" class="ep-delete__form" data-typed-confirm="{{ head.name }}" data-busy-submit>
     {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
     <input type="hidden" name="revision" value="{{ head.revision }}">

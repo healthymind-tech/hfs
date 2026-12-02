@@ -40,6 +40,8 @@ struct DataBackend {
     /// Endpoints (name) treated as also living on a tenant (tenant → names).
     sharers: StdMutex<BTreeMap<String, Vec<String>>>,
     purges: StdMutex<Vec<String>>,
+    /// Sync job names touching each endpoint.
+    jobs: StdMutex<BTreeMap<String, Vec<String>>>,
     duplicates: StdMutex<Vec<DuplicateRequest>>,
 }
 
@@ -155,10 +157,18 @@ impl ManagerBackend for DataBackend {
             .get(&tenant)
             .cloned()
             .unwrap_or_default();
+        let sync_jobs = self
+            .jobs
+            .lock()
+            .unwrap()
+            .get(name)
+            .cloned()
+            .unwrap_or_default();
         Ok(TenantUsage {
             total: Some(counts.values().sum()),
             by_type: sorted_counts(&counts),
             last_write: None,
+            sync_jobs,
             shared_with: self
                 .live_on(&tenant)
                 .await
@@ -184,9 +194,16 @@ impl ManagerBackend for DataBackend {
         self.inner
             .set_status(name, expected_revision, EndpointStatus::Deleted, actor)
             .await?;
+        let sync_jobs_removed = self
+            .jobs
+            .lock()
+            .unwrap()
+            .remove(name)
+            .map_or(0, |v| v.len());
         Ok(DeleteOutcome {
             tenant: u.tenant,
             removed,
+            sync_jobs_removed,
         })
     }
 
@@ -288,6 +305,7 @@ async fn fixture() -> Fixture {
         data: Default::default(),
         sharers: Default::default(),
         purges: Default::default(),
+        jobs: Default::default(),
         duplicates: Default::default(),
     });
     backend.put("twcore", "StructureDefinition", 3021);
@@ -605,4 +623,30 @@ async fn the_suggested_name_skips_tenants_that_hold_data() {
     f.backend.put("default-copy", "ValueSet", 9);
     let (_, html) = get(&f.app, "/ui/e/default/duplicate").await;
     assert!(input(&html, "f-name").contains(r#"value="default-copy-2""#));
+}
+
+#[tokio::test]
+async fn the_dialog_says_which_sync_jobs_go_with_the_endpoint() {
+    let f = fixture().await;
+    let (_, html) = get(&f.app, "/ui/e/twcore/delete").await;
+    assert!(!html.contains("data-sync-jobs"), "none: no notice");
+    f.backend.jobs.lock().unwrap().insert(
+        "twcore".into(),
+        vec!["duplicate default -> twcore".into(), "twcore to lab".into()],
+    );
+    let (_, html) = get(&f.app, "/ui/e/twcore/delete").await;
+    assert!(html.contains(r#"data-sync-jobs="2""#), "{html}");
+    assert!(
+        html.contains(
+            "2 sync jobs that use this endpoint will be removed: duplicate default -&#62; twcore, twcore to lab"
+        ),
+        "{html}"
+    );
+    post(
+        &f.app,
+        "/ui/e/twcore/delete",
+        "revision=1&data=keep&confirm=twcore",
+    )
+    .await;
+    assert!(f.backend.jobs.lock().unwrap().get("twcore").is_none());
 }
