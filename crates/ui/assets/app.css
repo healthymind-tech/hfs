@@ -18164,6 +18164,14 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
 /* ---- Resource editor: typed controls (hm/editor-smart-inputs) ----------- */
 @layer pages {
+  /* The card head carries the title, the tools and the validity chip; in
+     a narrow column the tools take their own line instead of squeezing the
+     title into two. */
+  .editor-form > .card-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
   .editor-form__tools {
     display: flex;
     flex-wrap: wrap;
