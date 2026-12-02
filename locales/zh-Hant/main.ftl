@@ -2116,7 +2116,6 @@ sv-info-type = 型別
 sv-info-modifiers = 修飾詞
 sv-info-binding = 值集
 sv-info-targets = 可參照型別
-||||||| 66eb982dc
 
 ## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
 ## switch that could not keep the page exactly.

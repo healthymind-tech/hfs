@@ -2024,7 +2024,6 @@ sv-info-type = Tipo
 sv-info-modifiers = Modificadores
 sv-info-binding = Conjunto de valores
 sv-info-targets = Destinos
-||||||| 66eb982dc
 
 ## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
 ## switch that could not keep the page exactly.
