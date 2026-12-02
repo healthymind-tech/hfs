@@ -316,8 +316,10 @@ impl PostgresBackend {
             // reltuples(search_index) × this tenant's share of `resources`.
             let row = tx
                 .query_one(
-                    "SELECT COALESCE((SELECT reltuples FROM pg_class WHERE oid = to_regclass('search_index')), -1)::float8,
-                            COALESCE((SELECT reltuples FROM pg_class WHERE oid = to_regclass('resources')), -1)::float8",
+                    "SELECT COALESCE((SELECT reltuples FROM pg_class
+                                       WHERE oid = to_regclass(format('%I.%I', current_schema(), 'search_index'))), -1)::float8,
+                            COALESCE((SELECT reltuples FROM pg_class
+                                       WHERE oid = to_regclass(format('%I.%I', current_schema(), 'resources'))), -1)::float8",
                     &[],
                 )
                 .await

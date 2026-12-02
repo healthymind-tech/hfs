@@ -511,6 +511,7 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
                 events.lock().unwrap().push(format!("{step:?} {resource_type} {done}"))
             }
             TenantCopyEvent::StepFinished { step, .. } => events.lock().unwrap().push(format!("end {step:?}")),
+            TenantCopyEvent::Finalizing => events.lock().unwrap().push("finalizing".into()),
         }
         true
     };
@@ -551,6 +552,7 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
     assert!(pos("end Resources") < pos("start History"));
     assert!(pos("end History") < pos("start SearchIndex"));
     assert!(pos("end SearchIndex") < pos("start FullText"));
+    assert_eq!(ev.last().map(String::as_str), Some("finalizing"));
 
     // Current versions only, chunked: the same rows as unchunked.
     let cur_whole = uniq("cx");
