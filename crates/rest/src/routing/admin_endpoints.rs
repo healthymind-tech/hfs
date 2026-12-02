@@ -117,6 +117,7 @@ where
         state.storage_arc(),
         state.validation_shared(),
         state.config().default_fhir_version,
+        Some(packages.package_store()),
     );
     let admin =
         AdminEndpointsState::builder(Arc::clone(&runtime.store), Arc::clone(&runtime.registry))

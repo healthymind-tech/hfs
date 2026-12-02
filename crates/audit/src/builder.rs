@@ -39,8 +39,10 @@ pub struct AuditEventBuilder {
     extra_entities: Vec<AuditEventEntity>,
     event_type_system: Option<String>,
     event_type_code: Option<String>,
-    subtype_override: Option<(String, String)>,
+    event_type_display: Option<String>,
+    subtype_override: Option<(String, String, Option<String>)>,
     agent_display: Option<String>,
+    secondary_agents: Vec<(AuditAgent, Option<String>)>,
     agent_address: Option<String>,
     tenant: Option<String>,
 }
@@ -64,8 +66,10 @@ impl AuditEventBuilder {
             extra_entities: Vec::new(),
             event_type_system: None,
             event_type_code: None,
+            event_type_display: None,
             subtype_override: None,
             agent_display: None,
+            secondary_agents: Vec::new(),
             agent_address: None,
             tenant: None,
         }
@@ -159,13 +163,43 @@ impl AuditEventBuilder {
     pub fn event_type(mut self, system: &str, code: &str) -> Self {
         self.event_type_system = Some(system.to_string());
         self.event_type_code = Some(code.to_string());
+        self.event_type_display = None;
+        self
+    }
+
+    /// Set the event type to one of the [`balp::event_codes`], with its
+    /// display.
+    pub fn event_code(mut self, c: balp::EventCode) -> Self {
+        self.event_type_system = Some(c.system.to_string());
+        self.event_type_code = Some(c.code.to_string());
+        self.event_type_display = Some(c.display.to_string());
+        self
+    }
+
+    /// Set the subtype to one of the [`balp::event_codes`], with its display.
+    pub fn subtype_code(mut self, c: balp::EventCode) -> Self {
+        self.subtype_override = Some((
+            c.system.to_string(),
+            c.code.to_string(),
+            Some(c.display.to_string()),
+        ));
+        self
+    }
+
+    /// Add a participating agent besides the requestor (`requestor =
+    /// false`), such as the server component that carried the action out
+    /// for a user (`Device/hfs-package-manager`). `who` is classified like
+    /// [`Self::agent`]: only a literal reference becomes `who.reference`.
+    pub fn secondary_agent(mut self, who: &str, name: Option<String>) -> Self {
+        self.secondary_agents
+            .push((AuditAgent::from_who(who), name));
         self
     }
 
     /// Override the subtype coding (default: the restful-interaction code of
     /// the action).
     pub fn subtype(mut self, system: &str, code: &str) -> Self {
-        self.subtype_override = Some((system.to_string(), code.to_string()));
+        self.subtype_override = Some((system.to_string(), code.to_string(), None));
         self
     }
 
@@ -182,7 +216,21 @@ impl AuditEventBuilder {
     pub fn build(self) -> AuditEvent {
         let has_patient = self.patient_reference.is_some();
         let audit_action = self.action.unwrap_or(AuditAction::Read);
-        let profile_url = balp::select_profile(audit_action, has_patient);
+        // The BALP REST profiles fix `type` to `audit-event-type#rest`: an
+        // application-activity, export or purge event must not claim one.
+        let is_rest = match (&self.event_type_system, &self.event_type_code) {
+            (None, None) => true,
+            (system, code) => {
+                system.as_deref().unwrap_or(code_systems::AUDIT_EVENT_TYPE)
+                    == code_systems::AUDIT_EVENT_TYPE
+                    && code.as_deref().unwrap_or("rest") == "rest"
+            }
+        };
+        let profile_url = if is_rest {
+            balp::select_profile(audit_action, has_patient)
+        } else {
+            None
+        };
 
         // Build entity details from accumulated (name, value) pairs
         let details = if self.entity_details.is_empty() {
@@ -248,7 +296,10 @@ impl AuditEventBuilder {
             vec![coding(code_systems::RESTFUL_INTERACTION, interaction)]
         });
         let subtype = match subtype_override {
-            Some((system, code)) => Some(vec![coding(&system, &code)]),
+            Some((system, code, None)) => Some(vec![coding(&system, &code)]),
+            Some((system, code, Some(display))) => {
+                Some(vec![coding_display(&system, &code, &display)])
+            }
             None => subtype,
         };
 
@@ -258,6 +309,24 @@ impl AuditEventBuilder {
             .as_deref()
             .unwrap_or(code_systems::AUDIT_EVENT_TYPE);
         let type_code = self.event_type_code.as_deref().unwrap_or("rest");
+        let event_type = match &self.event_type_display {
+            Some(display) => coding_display(type_system, type_code, display),
+            None => coding(type_system, type_code),
+        };
+        // `source.observer` is a Reference too: a configured observer that is
+        // not a literal reference (`HFS_AUDIT_SOURCE_OBSERVER=hfs-prod`) is
+        // recorded as an identifier, never as `observer.reference`.
+        let observer = crate::agent::who_reference(&self.source_observer);
+        let secondary: Vec<AuditEventAgent> = self
+            .secondary_agents
+            .into_iter()
+            .map(|(agent, name)| AuditEventAgent {
+                who: agent.to_reference(),
+                name: name.map(fhir_string),
+                requestor: boolean(false),
+                ..Default::default()
+            })
+            .collect();
 
         AuditEvent {
             // UUIDv7: time-ordered, so the table store can find an event by id
@@ -276,43 +345,47 @@ impl AuditEventBuilder {
                     ..Default::default()
                 })
             },
-            r#type: coding(type_system, type_code),
+            r#type: event_type,
             subtype,
             action: self.action.map(|a| code(a.to_code())),
             recorded: instant_now(),
             outcome: self.outcome.map(code),
             outcome_desc: self.outcome_desc.map(fhir_string),
-            agent: Some(vec![AuditEventAgent {
-                who: match (
-                    self.agent.as_ref().and_then(AuditAgent::to_reference),
-                    self.agent_display.as_deref(),
-                ) {
-                    (Some(mut who), Some(display)) => {
-                        if who.display.is_none() {
-                            who.display = Some(fhir_string(display));
+            agent: Some(
+                std::iter::once(AuditEventAgent {
+                    who: match (
+                        self.agent.as_ref().and_then(AuditAgent::to_reference),
+                        self.agent_display.as_deref(),
+                    ) {
+                        (Some(mut who), Some(display)) => {
+                            if who.display.is_none() {
+                                who.display = Some(fhir_string(display));
+                            }
+                            Some(who)
                         }
-                        Some(who)
-                    }
-                    (Some(who), None) => Some(who),
-                    (None, Some(display)) => Some(crate::fhir_model::Reference {
-                        display: Some(fhir_string(display)),
-                        ..Default::default()
+                        (Some(who), None) => Some(who),
+                        (None, Some(display)) => Some(crate::fhir_model::Reference {
+                            display: Some(fhir_string(display)),
+                            ..Default::default()
+                        }),
+                        (None, None) => None,
+                    },
+                    network: self.agent_address.as_deref().map(|a| {
+                        crate::fhir_model::AuditEventAgentNetwork {
+                            address: Some(fhir_string(a)),
+                            r#type: Some(code("2")),
+                            ..Default::default()
+                        }
                     }),
-                    (None, None) => None,
-                },
-                network: self.agent_address.as_deref().map(|a| {
-                    crate::fhir_model::AuditEventAgentNetwork {
-                        address: Some(fhir_string(a)),
-                        r#type: Some(code("2")),
-                        ..Default::default()
-                    }
-                }),
-                name: self.agent_name.map(fhir_string),
-                requestor: boolean(self.agent_requestor),
-                ..Default::default()
-            }]),
+                    name: self.agent_name.map(fhir_string),
+                    requestor: boolean(self.agent_requestor),
+                    ..Default::default()
+                })
+                .chain(secondary)
+                .collect(),
+            ),
             source: AuditEventSource {
-                observer: reference(&self.source_observer),
+                observer,
                 ..Default::default()
             },
             entity: if entities.is_empty() {
@@ -658,14 +731,85 @@ mod tests {
     #[test]
     fn test_event_type_override() {
         let event = AuditEventBuilder::new("Device/hfs")
-            .event_type(
-                "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                "object",
-            )
+            .event_type(code_systems::DICOM, "110100")
             .build();
         assert_eq!(
             event.r#type.code.as_ref().and_then(|c| c.value.as_deref()),
-            Some("object")
+            Some("110100")
+        );
+        assert!(event.r#type.display.is_none());
+    }
+
+    #[test]
+    fn test_event_code_and_subtype_code_carry_display() {
+        use crate::balp::event_codes;
+        let v = serde_json::to_value(
+            AuditEventBuilder::new("Device/hfs")
+                .action(AuditAction::Execute)
+                .event_code(event_codes::APPLICATION_ACTIVITY)
+                .subtype_code(event_codes::APPLICATION_START)
+                .build(),
+        )
+        .unwrap();
+        assert_eq!(
+            v["type"],
+            serde_json::json!({"system": code_systems::DICOM, "code": "110100", "display": "Application Activity"})
+        );
+        assert_eq!(
+            v["subtype"],
+            serde_json::json!([{"system": code_systems::DICOM, "code": "110120", "display": "Application Start"}])
+        );
+    }
+
+    #[test]
+    fn test_non_rest_event_claims_no_balp_profile() {
+        // BALP Create fixes type = rest; a package install (DCM 110100,
+        // action C) must not claim it.
+        let event = AuditEventBuilder::new("Device/hfs")
+            .action(AuditAction::Create)
+            .event_code(crate::balp::event_codes::APPLICATION_ACTIVITY)
+            .build();
+        assert!(event.meta.is_none());
+        let rest = AuditEventBuilder::new("Device/hfs")
+            .action(AuditAction::Create)
+            .event_type(code_systems::AUDIT_EVENT_TYPE, "rest")
+            .build();
+        assert!(rest.meta.is_some());
+    }
+
+    #[test]
+    fn test_secondary_agent_is_appended_not_requestor() {
+        let v = serde_json::to_value(
+            AuditEventBuilder::new("Device/hfs")
+                .agent("admin", None, true)
+                .secondary_agent(
+                    "Device/hfs-package-manager",
+                    Some("HFS package manager".into()),
+                )
+                .build(),
+        )
+        .unwrap();
+        let agents = v["agent"].as_array().unwrap();
+        assert_eq!(agents.len(), 2);
+        assert_eq!(
+            agents[0]["who"],
+            serde_json::json!({"identifier": {"value": "admin"}})
+        );
+        assert_eq!(agents[0]["requestor"], true);
+        assert_eq!(
+            agents[1]["who"],
+            serde_json::json!({"reference": "Device/hfs-package-manager"})
+        );
+        assert_eq!(agents[1]["name"], "HFS package manager");
+        assert_eq!(agents[1]["requestor"], false);
+    }
+
+    #[test]
+    fn test_bare_source_observer_is_not_a_reference() {
+        let v = serde_json::to_value(AuditEventBuilder::new("hfs-prod").build()).unwrap();
+        assert_eq!(
+            v["source"]["observer"],
+            serde_json::json!({"identifier": {"value": "hfs-prod"}})
         );
     }
 

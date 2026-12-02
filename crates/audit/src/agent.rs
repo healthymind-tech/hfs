@@ -78,6 +78,14 @@ impl AuditAgent {
     }
 }
 
+/// A `Reference` naming `who`: `reference` when it is a literal reference,
+/// else `identifier.value` — never a bare string in `reference`, which the
+/// validator rejects ("is not a valid reference"). Used for agents and the
+/// source observer alike.
+pub fn who_reference(who: &str) -> Reference {
+    AuditAgent::from_who(who).to_reference().unwrap_or_default()
+}
+
 /// Whether `value` is usable as `Reference.reference`: a relative
 /// `Type/id` reference, an absolute URL, or a URN.
 fn looks_like_reference(value: &str) -> bool {
@@ -158,6 +166,19 @@ mod tests {
             Some("https://idp.example.org/realms/fhir")
         );
         assert_eq!(value(&identifier.value), Some("937f5c4f"));
+    }
+
+    #[test]
+    fn who_reference_never_puts_a_bare_string_in_reference() {
+        for bare in ["hfs-package-manager", "admin", "admin:root", "hfs prod"] {
+            let r = who_reference(bare);
+            assert!(r.reference.is_none(), "{bare}");
+            assert_eq!(value(&r.identifier.unwrap().value), Some(bare));
+        }
+        assert_eq!(
+            value(&who_reference("Device/hfs").reference),
+            Some("Device/hfs")
+        );
     }
 
     #[test]

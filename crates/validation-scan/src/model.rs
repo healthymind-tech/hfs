@@ -121,7 +121,7 @@ impl ScanRequest {
 
 /// What to scan and how fast; every field has a server default
 /// ([`crate::ScanConfig`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ScanSpec {
     /// Resource types to scan; empty = every type the endpoint holds.
@@ -136,6 +136,32 @@ pub struct ScanSpec {
     pub issues_per_resource: Option<u32>,
     /// Failing resources kept in the list (the counts are always complete).
     pub max_failures: Option<u32>,
+    /// Skip resources the IG package manager installed (its
+    /// `hfs_package_resources` rows, excluding pre-existing ones): package
+    /// conformance resources and examples are not the endpoint's data, and
+    /// their own defects would drown the verdict. Default `true`; counted in
+    /// [`ScanCounters::skipped_package`].
+    pub exclude_package_resources: bool,
+    /// Skip `AuditEvent`: server-written, immutable, never updated by a
+    /// client, so enforce cannot affect them. Default `true`; counted in
+    /// [`ScanCounters::skipped_audit_events`]. A request naming `AuditEvent`
+    /// in `resourceTypes` scans them regardless.
+    pub exclude_audit_events: bool,
+}
+
+impl Default for ScanSpec {
+    fn default() -> Self {
+        Self {
+            resource_types: Vec::new(),
+            concurrency: None,
+            page_size: None,
+            max_per_second: None,
+            issues_per_resource: None,
+            max_failures: None,
+            exclude_package_resources: true,
+            exclude_audit_events: true,
+        }
+    }
 }
 
 /// [`ScanSpec`] with every default applied and every bound enforced.
@@ -193,6 +219,8 @@ pub struct TypeCounts {
     pub invalid: u64,
     /// Resources with warnings but no error.
     pub warnings_only: u64,
+    /// Resources skipped as package-installed.
+    pub skipped: u64,
 }
 
 /// How often one `(severity, code, path)` issue occurred.
@@ -237,6 +265,12 @@ pub struct ScanCounters {
     pub warnings_only: u64,
     /// Resources that could not be validated (unparseable rows).
     pub unreadable: u64,
+    /// Package-installed resources skipped
+    /// ([`ScanSpec::exclude_package_resources`]); part of `planned`.
+    pub skipped_package: u64,
+    /// `AuditEvent`s left out of the plan
+    /// ([`ScanSpec::exclude_audit_events`]); not part of `planned`.
+    pub skipped_audit_events: u64,
     /// Per resource type.
     pub by_type: BTreeMap<String, TypeCounts>,
     /// Per `(severity, code, path)`, keyed by [`IssueCount::key`].
@@ -250,10 +284,22 @@ pub struct ScanCounters {
 }
 
 impl ScanCounters {
-    /// Whole-number progress, when the plan is known.
+    /// Whole-number progress, when the plan is known (skipped package
+    /// resources count as done).
     pub fn percent(&self) -> Option<u8> {
-        (self.planned > 0)
-            .then(|| ((self.scanned.min(self.planned) * 100) / self.planned).min(100) as u8)
+        (self.planned > 0).then(|| {
+            let done = (self.scanned + self.skipped_package).min(self.planned);
+            ((done * 100) / self.planned).min(100) as u8
+        })
+    }
+
+    /// Adds one resource skipped as package-installed.
+    pub fn add_skipped_package(&mut self, resource_type: &str) {
+        self.by_type
+            .entry(resource_type.to_string())
+            .or_default()
+            .skipped += 1;
+        self.skipped_package += 1;
     }
 
     /// The issue rows, most frequent first.
@@ -573,6 +619,38 @@ mod tests {
         assert_eq!(c.issues[&k].count, 2);
         assert_eq!(c.issues[&k].resources, 1);
         assert_eq!(c.issues_sorted()[0].severity, "error");
+    }
+
+    #[test]
+    fn spec_defaults_exclude_packages_and_audit_events() {
+        let d = ScanSpec::default();
+        assert!(d.exclude_package_resources && d.exclude_audit_events);
+        // A stored or posted spec without the fields gets the defaults.
+        let old: ScanSpec = serde_json::from_str(r#"{"resourceTypes":["Patient"]}"#).unwrap();
+        assert!(old.exclude_package_resources && old.exclude_audit_events);
+        let off: ScanSpec =
+            serde_json::from_str(r#"{"excludePackageResources":false,"excludeAuditEvents":false}"#)
+                .unwrap();
+        assert!(!off.exclude_package_resources && !off.exclude_audit_events);
+        let v = serde_json::to_value(&d).unwrap();
+        assert_eq!(v["excludePackageResources"], true);
+        assert_eq!(v["excludeAuditEvents"], true);
+    }
+
+    #[test]
+    fn skipped_package_resources_count_toward_progress() {
+        let mut c = ScanCounters {
+            planned: 4,
+            ..Default::default()
+        };
+        c.add("Patient", &[]);
+        c.add_skipped_package("StructureDefinition");
+        c.add_skipped_package("StructureDefinition");
+        assert_eq!(c.percent(), Some(75));
+        assert_eq!(c.skipped_package, 2);
+        assert_eq!(c.scanned, 1);
+        assert_eq!(c.by_type["StructureDefinition"].skipped, 2);
+        assert_eq!(c.by_type["StructureDefinition"].scanned, 0);
     }
 
     #[test]

@@ -801,8 +801,9 @@ paths:
                 properties:
                   verdict: {type: object}
                   settings: {type: object}
-                  totals: {type: object}
-                  byType: {type: array, items: {type: object}}
+                  totals: {type: object, description: "Includes `skippedPackageResources` and `skippedAuditEvents`."}
+                  skipped: {$ref: "#/components/schemas/ScanSkipped"}
+                  byType: {type: array, items: {type: object}, description: "Each with `skipped` (package resources of that type)."}
                   issues: {type: array, items: {type: object}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -1029,6 +1030,32 @@ components:
         maxPerSecond: {type: integer, minimum: 0, maximum: 100000}
         issuesPerResource: {type: integer, minimum: 1, maximum: 50}
         maxFailures: {type: integer, minimum: 1, maximum: 100000}
+        excludePackageResources:
+          type: boolean
+          default: true
+          description: >-
+            Skip resources the IG package manager installed into the endpoint
+            (its `hfs_package_resources` rows of target `hfs`, not the
+            pre-existing ones). Counted in `counters.skippedPackage` and
+            `skipped.packageResources`.
+        excludeAuditEvents:
+          type: boolean
+          default: true
+          description: >-
+            Leave `AuditEvent` out of the plan: server-written and immutable,
+            enforce cannot affect them. Counted in
+            `counters.skippedAuditEvents`. Naming `AuditEvent` in
+            `resourceTypes` scans them anyway (the stored spec then shows
+            `false`).
+    ScanSkipped:
+      type: object
+      description: What the scan left out.
+      properties:
+        packageResources: {type: integer}
+        auditEvents: {type: integer}
+        excludePackageResources: {type: boolean}
+        excludeAuditEvents: {type: boolean}
+        text: {type: string, description: "e.g. `12 package resources skipped, 400 AuditEvents skipped`"}
     ValidationScan:
       type: object
       properties:
@@ -1053,6 +1080,7 @@ components:
             invalid: {type: integer}
             scanned: {type: integer}
             text: {type: string}
+        skipped: {$ref: "#/components/schemas/ScanSkipped"}
         links: {type: object}
         createdAt: {type: string, format: date-time}
         finishedAt: {type: [string, "null"], format: date-time}

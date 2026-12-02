@@ -13,6 +13,10 @@
 //!
 //! The scan validates as `enforce` whatever the endpoint's mode, with the
 //! endpoint's own required profiles.
+//!
+//! A fourth endpoint, `pkgep`, also holds an invalid `AuditEvent` and two
+//! invalid resources a package "installed" (`hfs_package_resources` rows):
+//! the default scan skips all three and counts them separately.
 #![allow(dead_code)]
 
 use std::sync::Arc;
@@ -86,7 +90,12 @@ pub async fn harness<S>(
     cluster: Arc<dyn ClusterJobStore>,
 ) -> Harness
 where
-    S: ResourceStorage + ExportDataProvider + Send + Sync + 'static,
+    S: ResourceStorage
+        + ExportDataProvider
+        + helios_persistence::core::package_registry::PackageStore
+        + Send
+        + Sync
+        + 'static,
 {
     let endpoints: Arc<dyn EndpointStore> = Arc::new(MemoryEndpointStore::new());
     ensure_default_endpoint(
@@ -96,7 +105,7 @@ where
     )
     .await
     .unwrap();
-    for (n, req) in [("logep", false), ("strict", true)] {
+    for (n, req) in [("logep", false), ("strict", true), ("pkgep", false)] {
         endpoints
             .create(named(n, req), &Actor::bootstrap())
             .await
@@ -124,6 +133,46 @@ where
             .unwrap();
         storage.delete(&tenant(t), "Patient", "gone").await.unwrap();
     }
+    // pkgep: an invalid AuditEvent, and two invalid package resources.
+    let extra = [
+        json!({"resourceType": "AuditEvent", "id": "ae1", "foo": 1}),
+        json!({"resourceType": "StructureDefinition", "id": "pkg-sd", "foo": 1}),
+        json!({"resourceType": "Patient", "id": "pkg-example", "foo": 1}),
+    ];
+    for r in fixtures().into_iter().chain(extra) {
+        let rt = r["resourceType"].as_str().unwrap().to_string();
+        let id = r["id"].as_str().unwrap().to_string();
+        storage
+            .create_or_update(&tenant("pkgep"), &rt, &id, r, FhirVersion::R4)
+            .await
+            .unwrap();
+    }
+    {
+        use helios_persistence::core::package_registry::{PackageResourceRecord, TARGET_HFS};
+        let row = |rt: &str, id: &str, preexisting: bool| PackageResourceRecord {
+            target: TARGET_HFS.into(),
+            resource_type: rt.into(),
+            resource_id: id.into(),
+            url: None,
+            version: None,
+            preexisting,
+        };
+        storage
+            .add_package_resources(
+                "pkgep",
+                "test.pkg",
+                "1.0.0",
+                &[
+                    row("StructureDefinition", "pkg-sd", false),
+                    row("Patient", "pkg-example", false),
+                    // The operator's own resource a package also shipped:
+                    // still scanned.
+                    row("Patient", "bad1", true),
+                ],
+            )
+            .await
+            .unwrap();
+    }
     let registry = Arc::new(EndpointRegistry::load(endpoints.as_ref()).await.unwrap());
     let mut cfg = ScanConfig::from_lookup(&|_| None);
     cfg.enabled = false;
@@ -140,10 +189,13 @@ where
         helios_validation_scan::install_global(service.clone()),
         "one harness per test binary"
     );
+    let packages: Arc<dyn helios_persistence::core::package_registry::PackageStore> =
+        storage.clone();
     assert!(helios_rest::validation_scan::install(
         storage,
         Arc::new(ValidationService::new()),
         FhirVersion::R4,
+        Some(packages),
     ));
     let state = AdminEndpointsState::builder(endpoints, registry)
         .authorizer(Arc::new(
@@ -567,4 +619,88 @@ pub async fn run(h: Harness) {
     )
     .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    exclusions(&h).await;
+}
+
+/// `excludePackageResources` / `excludeAuditEvents`: on by default, counted
+/// separately in the scan, its summary and verdict; off-able.
+async fn exclusions(h: &Harness) {
+    let app = &h.app;
+    let id = scan(h, "pkgep").await;
+    let (_, v) = json_call(
+        app,
+        "GET",
+        &format!("/admin/endpoints/pkgep/validation-scans/{id}"),
+        None,
+    )
+    .await;
+    assert_eq!(v["state"], "completed", "{v}");
+    assert_eq!(v["spec"]["excludePackageResources"], true);
+    assert_eq!(v["spec"]["excludeAuditEvents"], true);
+    // 6 fixtures + 2 package resources planned, AuditEvent left out.
+    assert_eq!(v["counters"]["planned"], 8, "{}", v["counters"]);
+    assert_eq!(v["counters"]["scanned"], 6);
+    assert_eq!(v["counters"]["invalid"], 3);
+    assert_eq!(v["percent"], 100);
+    assert_eq!(v["skipped"]["packageResources"], 2);
+    assert_eq!(v["skipped"]["auditEvents"], 1);
+    assert_eq!(
+        v["skipped"]["text"],
+        "2 package resources skipped, 1 AuditEvent skipped"
+    );
+    let (_, sum) = json_call(
+        app,
+        "GET",
+        &format!("/admin/endpoints/pkgep/validation-scans/{id}/summary"),
+        None,
+    )
+    .await;
+    assert_eq!(sum["totals"]["skippedPackageResources"], 2);
+    assert_eq!(sum["totals"]["skippedAuditEvents"], 1);
+    assert_eq!(sum["skipped"]["packageResources"], 2);
+    let sd = sum["byType"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["resourceType"] == "StructureDefinition")
+        .unwrap();
+    assert_eq!(
+        (sd["skipped"].as_u64(), sd["scanned"].as_u64()),
+        (Some(1), Some(0))
+    );
+    let (_, f) = json_call(
+        app,
+        "GET",
+        &format!("/admin/endpoints/pkgep/validation-scans/{id}/failures"),
+        None,
+    )
+    .await;
+    assert_eq!(
+        failing_ids(&f),
+        vec!["Observation/o2", "Patient/bad1", "Patient/bad2"]
+    );
+
+    // Both off: everything is validated.
+    let (s, v) = json_call(
+        app,
+        "POST",
+        "/admin/endpoints/pkgep/validation-scans",
+        Some(json!({"excludePackageResources": false, "excludeAuditEvents": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    drain(h).await;
+    let (_, v) = json_call(
+        app,
+        "GET",
+        &format!("/admin/endpoints/pkgep/validation-scans/{id}"),
+        None,
+    )
+    .await;
+    assert_eq!(v["counters"]["scanned"], 9, "{}", v["counters"]);
+    assert_eq!(v["counters"]["invalid"], 6);
+    assert_eq!(v["skipped"]["packageResources"], 0);
+    assert_eq!(v["skipped"]["auditEvents"], 0);
 }

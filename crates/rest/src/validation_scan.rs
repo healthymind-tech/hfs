@@ -8,16 +8,21 @@
 //!   endpoint's scope, by [`ValidationService::validate_as_enforce`] — the
 //!   same code path, terminology provider, stored profiles and required
 //!   profiles an `enforce` write to that endpoint uses.
+//! * Package-installed resources (`excludePackageResources`) are the
+//!   endpoint tenant's `hfs_package_resources` rows of target `hfs` that the
+//!   package wrote (not pre-existing ones), from the package registry.
 //!
 //! [`install`] hands the engine to the process-global scan service (the
 //! server installs one with `HFS_MANAGER=on`), which starts its workers.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use helios_endpoints::{Endpoint, ResolvedEndpoint};
 use helios_fhir::FhirVersion;
+use helios_persistence::core::package_registry::{PackageStore, TARGET_HFS};
 use helios_persistence::core::{ExportDataProvider, ExportRequest};
 use helios_persistence::tenant::{TenantContext, TenantId, TenantPermissions};
 use helios_validation_scan::{ScanEngine, ScanIssue, ScanItem, ScanPage};
@@ -30,6 +35,7 @@ pub struct RestScanEngine<S> {
     storage: Arc<S>,
     validation: Arc<ValidationService>,
     default_version: FhirVersion,
+    packages: Option<Arc<dyn PackageStore>>,
 }
 
 impl<S> RestScanEngine<S> {
@@ -43,28 +49,47 @@ impl<S> RestScanEngine<S> {
             storage,
             validation,
             default_version,
+            packages: None,
         }
+    }
+
+    /// The installed-package registry, for `excludePackageResources`
+    /// (without one no resource counts as package-installed).
+    pub fn with_packages(mut self, packages: Option<Arc<dyn PackageStore>>) -> Self {
+        self.packages = packages;
+        self
     }
 }
 
 /// Installs the engine into the process-global scan service, if the server
 /// installed one; `false` otherwise (or when one was installed already).
+/// `packages` is the package manager's registry (`excludePackageResources`).
 pub fn install<S>(
     storage: Arc<S>,
     validation: Arc<ValidationService>,
     default_version: FhirVersion,
+    packages: Option<Arc<dyn PackageStore>>,
 ) -> bool
 where
     S: ExportDataProvider + Send + Sync + 'static,
 {
     match helios_validation_scan::global() {
-        Some(service) => service.set_engine(Arc::new(RestScanEngine::new(
-            storage,
-            validation,
-            default_version,
-        ))),
+        Some(service) => service.set_engine(Arc::new(
+            RestScanEngine::new(storage, validation, default_version).with_packages(packages),
+        )),
         None => false,
     }
+}
+
+/// The `(type, id)` keys a package wrote into storage.
+fn installed_keys(
+    rows: Vec<helios_persistence::core::package_registry::OwnedPackageResource>,
+) -> HashSet<(String, String)> {
+    rows.into_iter()
+        .map(|r| r.resource)
+        .filter(|r| r.target == TARGET_HFS && !r.preexisting)
+        .map(|r| (r.resource_type, r.resource_id))
+        .collect()
 }
 
 fn tenant(endpoint: &Endpoint) -> TenantContext {
@@ -174,6 +199,20 @@ where
         })
     }
 
+    async fn package_resources(
+        &self,
+        endpoint: &Endpoint,
+    ) -> Result<HashSet<(String, String)>, String> {
+        match &self.packages {
+            Some(store) => store
+                .package_resources(endpoint.tenant_id(), None)
+                .await
+                .map(installed_keys)
+                .map_err(|e| e.to_string()),
+            None => Ok(HashSet::new()),
+        }
+    }
+
     async fn validate(
         &self,
         endpoint: Arc<Endpoint>,
@@ -226,6 +265,34 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn installed_keys_skip_preexisting_and_terminology_rows() {
+        use helios_persistence::core::package_registry::{
+            OwnedPackageResource, PackageResourceRecord, TARGET_HTS,
+        };
+        let row = |target: &str, rt: &str, id: &str, preexisting: bool| OwnedPackageResource {
+            package_name: "p".into(),
+            package_version: "1".into(),
+            resource: PackageResourceRecord {
+                target: target.into(),
+                resource_type: rt.into(),
+                resource_id: id.into(),
+                url: None,
+                version: None,
+                preexisting,
+            },
+        };
+        let keys = installed_keys(vec![
+            row(TARGET_HFS, "StructureDefinition", "sd1", false),
+            row(TARGET_HFS, "Patient", "mine", true),
+            row(TARGET_HTS, "CodeSystem", "cs1", false),
+        ]);
+        assert_eq!(
+            keys,
+            HashSet::from([("StructureDefinition".to_string(), "sd1".to_string())])
+        );
+    }
 
     #[test]
     fn items_from_lines() {

@@ -28,6 +28,25 @@ stored resources would enforce refuse to update, why, and which are they?*
   codes, the first N issues; at most `maxFailures` resources — the counts are
   always complete).
 
+* Skips by default, and counts separately (`counters.skippedPackage`,
+  `counters.skippedAuditEvents`, the summary's `skipped`, the console's
+  "N package resources skipped" line):
+  * **package-installed resources** (`excludePackageResources`, default
+    `true`): every resource the IG package manager wrote into the endpoint's
+    tenant (`hfs_package_resources`, target `hfs`, not `preexisting`). IG
+    conformance resources and examples are not the endpoint's data, and their
+    own defects (version skew between IG and core value sets, R5 content in
+    R4 packages, example data) made the verdict meaningless. They stay in the
+    plan and count toward progress; per type the console shows a *Skipped
+    (package)* column.
+  * **`AuditEvent`** (`excludeAuditEvents`, default `true`): written by the
+    server, immutable, never updated by a client, so enforce cannot affect
+    them. Left out of the plan. Naming `AuditEvent` in `resourceTypes` (or
+    ticking it in the console) scans them anyway.
+
+  Both are off-able per scan (`{"excludePackageResources": false,
+  "excludeAuditEvents": false}`, or the console's *What to skip* boxes).
+
 ## Running a scan
 
 Console: **endpoint → Data → Validation scan** (`/ui/e/{endpoint}/data/validation-scan`).

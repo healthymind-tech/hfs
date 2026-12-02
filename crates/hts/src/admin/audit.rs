@@ -119,7 +119,7 @@ impl AuditLog {
             _ => AuditAction::Execute,
         };
         let mut b = AuditEventBuilder::new(observer)
-            .event_type("http://dicom.nema.org/resources/ontology/DCM", "110100")
+            .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
             .subtype("urn:helios:hts:admin-action", action)
             .action(fhir_action)
             .outcome(outcome.code())

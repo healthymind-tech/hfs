@@ -2008,3 +2008,19 @@ vscan-hint-last = Last validation scan ({ $date }): { $invalid } invalid of { $t
 vscan-hint-none = No validation scan yet: stored resources that fail validation will be refused on update once enforce is on.
 vscan-hint-run = Check what is already stored before you enable enforce.
 vscan-hint-open = Open validation scan
+vscan-exclude-legend = What to skip
+vscan-exclude-packages = Skip resources installed by IG packages
+vscan-exclude-packages-hint = Conformance resources and examples an installed package wrote are not this endpoint's data; their own defects would drown the verdict.
+vscan-exclude-audit = Skip AuditEvent
+vscan-exclude-audit-hint = The server writes audit events and never changes them, so enforce cannot affect them. Selecting AuditEvent above scans them anyway.
+vscan-exclude-packages-short = Skip package resources
+vscan-exclude-audit-short = Skip AuditEvent
+vscan-col-skipped = Skipped (package)
+vscan-skipped-packages = { $n ->
+    [one] { $count } package resource skipped
+   *[other] { $count } package resources skipped
+}
+vscan-skipped-audit = { $n ->
+    [one] { $count } AuditEvent skipped
+   *[other] { $count } AuditEvents skipped
+}

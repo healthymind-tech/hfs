@@ -1887,3 +1887,19 @@ vscan-hint-last = Último análisis de validación ({ $date }): { $invalid } no 
 vscan-hint-none = Aún no hay análisis: los recursos almacenados que no superen la validación se rechazarán al actualizarlos con el modo forzado.
 vscan-hint-run = Compruebe lo que ya está almacenado antes de activar el modo forzado.
 vscan-hint-open = Abrir análisis de validación
+vscan-exclude-legend = Qué omitir
+vscan-exclude-packages = Omitir recursos instalados por paquetes de IG
+vscan-exclude-packages-hint = Los recursos de conformidad y ejemplos que escribió un paquete instalado no son datos de este endpoint; sus propios defectos ocultarían el resultado.
+vscan-exclude-audit = Omitir AuditEvent
+vscan-exclude-audit-hint = El servidor escribe los eventos de auditoría y nunca los modifica, así que enforce no puede afectarlos. Si selecciona AuditEvent arriba, se analizan igualmente.
+vscan-exclude-packages-short = Omitir recursos de paquetes
+vscan-exclude-audit-short = Omitir AuditEvent
+vscan-col-skipped = Omitidos (paquete)
+vscan-skipped-packages = { $n ->
+    [one] { $count } recurso de paquete omitido
+   *[other] { $count } recursos de paquete omitidos
+}
+vscan-skipped-audit = { $n ->
+    [one] { $count } AuditEvent omitido
+   *[other] { $count } AuditEvent omitidos
+}

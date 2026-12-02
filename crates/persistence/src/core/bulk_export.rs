@@ -78,10 +78,7 @@ pub mod audit {
         outcome_desc: Option<&str>,
     ) {
         let mut builder = AuditEventBuilder::new(source_observer)
-            .event_type(
-                "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                "object",
-            )
+            .event_code(helios_audit::balp::event_codes::EXPORT)
             .action(AuditAction::Execute)
             .outcome(outcome)
             .detail("audit-operation", "bulk-export")
@@ -134,7 +131,8 @@ pub mod audit {
                     .code
                     .as_ref()
                     .and_then(|c| c.value.as_deref()),
-                Some("object")
+                Some("110106"),
+                "DCM Export, not the invented audit-event-type#object"
             );
             let details = detail_map(&events[0]);
             assert_eq!(details.get("job-id").map(String::as_str), Some("job-abc"));

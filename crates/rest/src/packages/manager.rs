@@ -311,6 +311,11 @@ fn package_terminology(config: &ServerConfig) -> Option<HtsClient> {
 }
 
 impl PackageManager {
+    /// The installed-package registry (which resources each package wrote).
+    pub fn package_store(&self) -> Arc<dyn PackageStore> {
+        Arc::clone(&self.deps.store)
+    }
+
     /// Builds the manager for a server configuration.
     pub fn new(config: &ServerConfig, deps: ManagerDeps) -> Self {
         let limits = Limits {
@@ -1769,15 +1774,15 @@ impl PackageManager {
         package: &str,
         who: Option<&str>,
     ) {
-        let mut builder = AuditEventBuilder::new(self.deps.audit_source.clone())
-            .action(action)
-            .outcome(outcome)
-            .outcome_desc(description)
-            .event_type("http://dicom.nema.org/resources/ontology/DCM", "110100")
-            .detail("package", package.to_string())
-            .detail("tenant", tenant.to_string());
-        builder = builder.agent(who.unwrap_or("hfs-package-manager"), None, who.is_some());
-        let event = builder.build();
+        let event = package_audit_event(
+            &self.deps.audit_source,
+            tenant,
+            action,
+            outcome,
+            description,
+            package,
+            who,
+        );
         match &self.deps.audit {
             Some(sink) => sink.record(event).await,
             None => {
@@ -2314,6 +2319,41 @@ fn resource_label(resource: &Value) -> String {
         Some(url) => format!("{resource_type} '{url}'"),
         None => resource_type.to_string(),
     }
+}
+
+/// The package manager's own agent identity: a Device, as the other system
+/// actors (`Device/hfs`, `Device/hfs-sync`) are.
+pub const PACKAGE_MANAGER_DEVICE: &str = "Device/hfs-package-manager";
+
+/// The `AuditEvent` of a package install / upgrade / uninstall
+/// (DCM 110100 Application Activity). `who` — the console user or token
+/// subject who asked — is the requestor, recorded as `who.identifier`
+/// unless it is a literal reference; the package manager itself is a
+/// Device agent beside it, or the only agent of a server-initiated job.
+pub fn package_audit_event(
+    observer: &str,
+    tenant: &str,
+    action: AuditAction,
+    outcome: &str,
+    description: String,
+    package: &str,
+    who: Option<&str>,
+) -> helios_audit::AuditEvent {
+    let builder = AuditEventBuilder::new(observer)
+        .action(action)
+        .outcome(outcome)
+        .outcome_desc(description)
+        .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
+        .detail("package", package.to_string())
+        .detail("tenant", tenant.to_string());
+    let name = Some("HFS package manager".to_string());
+    match who.filter(|w| !w.trim().is_empty()) {
+        Some(user) => builder
+            .agent(user, None, true)
+            .secondary_agent(PACKAGE_MANAGER_DEVICE, name),
+        None => builder.agent(PACKAGE_MANAGER_DEVICE, name, false),
+    }
+    .build()
 }
 
 #[cfg(test)]
