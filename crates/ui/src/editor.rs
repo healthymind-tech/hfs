@@ -1285,6 +1285,9 @@ pub struct ExpandQuery {
     pub url: String,
     #[serde(default)]
     pub filter: String,
+    /// Page size, 1–200 (default 25).
+    #[serde(default)]
+    pub count: Option<u32>,
 }
 
 /// Shared client for the `$expand` proxy below, for the reason spelled out on
@@ -1382,9 +1385,10 @@ pub async fn expand(State(state): State<WebState>, Query(query): Query<ExpandQue
     if !has_terminology(state.terminology.as_deref()) {
         return StatusCode::NO_CONTENT.into_response();
     }
+    let count = query.count.unwrap_or(25).clamp(1, 200).to_string();
     let mut request = helios_terminology::TxRequest::get("ValueSet/$expand")
         .with_query_param("url", &query.url)
-        .with_query_param("count", "25");
+        .with_query_param("count", &count);
     if !query.filter.is_empty() {
         request = request.with_query_param("filter", &query.filter);
     }
@@ -1398,6 +1402,7 @@ pub async fn expand(State(state): State<WebState>, Query(query): Query<ExpandQue
                 .iter()
                 .map(|item| {
                     serde_json::json!({
+                        "system": item["system"].as_str().unwrap_or_default(),
                         "code": item["code"].as_str().unwrap_or_default(),
                         "display": item["display"].as_str().unwrap_or_default(),
                     })
@@ -1405,7 +1410,12 @@ pub async fn expand(State(state): State<WebState>, Query(query): Query<ExpandQue
                 .collect()
         })
         .unwrap_or_default();
-    axum::Json(serde_json::json!({ "codes": codes })).into_response()
+    // `total` lets a picker say "showing 50 of 1,200 — type to narrow";
+    // absent from the expansion, it is the page itself.
+    let total = body["expansion"]["total"]
+        .as_u64()
+        .unwrap_or(codes.len() as u64);
+    axum::Json(serde_json::json!({ "codes": codes, "total": total })).into_response()
 }
 
 fn to_option(addable: Addable) -> AddOption {

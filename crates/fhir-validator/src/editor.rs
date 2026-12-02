@@ -181,11 +181,64 @@ fn merged_elements(
 
     if let Some(elements) = &schema.elements {
         for (name, element) in elements {
-            out.insert(name.clone(), Arc::clone(element));
+            // A profile's element carries only what it constrains (`min`,
+            // `mustSupport`, a narrower binding ...); the type, the children
+            // and everything else still come from the layer below. Layer the
+            // two the way the engine's cooperative sets do, instead of
+            // letting the profile's thin entry replace the base element.
+            let layered = match out.get(name) {
+                Some(base) if !Arc::ptr_eq(base, element) => Arc::new(overlay(base, element)),
+                _ => Arc::clone(element),
+            };
+            out.insert(name.clone(), layered);
         }
     }
 
     out
+}
+
+/// `top` layered over `base`: every field `top` sets wins, `elements` and
+/// `extensions` merge per name (recursively), `required`/`excluded` union.
+/// Editor-only — the engine keeps its own cooperative schema sets.
+pub fn overlay(base: &FhirSchema, top: &FhirSchema) -> FhirSchema {
+    fn merge(base: Value, top: Value) -> Value {
+        let (Value::Object(mut base), Value::Object(top)) = (base, top) else {
+            return Value::Null;
+        };
+        for (key, value) in top {
+            let merged = match (key.as_str(), base.remove(&key)) {
+                ("elements" | "extensions", Some(Value::Object(mut lower))) => {
+                    if let Value::Object(upper) = value {
+                        for (name, element) in upper {
+                            let layered = match lower.remove(&name) {
+                                Some(below) => merge(below, element),
+                                None => element,
+                            };
+                            lower.insert(name, layered);
+                        }
+                    }
+                    Value::Object(lower)
+                }
+                ("required" | "excluded", Some(Value::Array(mut lower))) => {
+                    if let Value::Array(upper) = value {
+                        for item in upper {
+                            if !lower.contains(&item) {
+                                lower.push(item);
+                            }
+                        }
+                    }
+                    Value::Array(lower)
+                }
+                _ => value,
+            };
+            base.insert(key, merged);
+        }
+        Value::Object(base)
+    }
+    let (Ok(lower), Ok(upper)) = (serde_json::to_value(base), serde_json::to_value(top)) else {
+        return top.clone();
+    };
+    serde_json::from_value(merge(lower, upper)).unwrap_or_else(|_| top.clone())
 }
 
 /// The element schema an `elementReference` points at, if it resolves and
@@ -1038,6 +1091,52 @@ mod tests {
 
     fn registry() -> Arc<crate::SchemaRegistry> {
         core_registry(FhirVersion::R4)
+    }
+
+    /// A profile's thin element entries layer over the base element: the
+    /// type, binding and children survive, the profile's flags are added.
+    #[test]
+    fn a_profile_element_keeps_the_base_type_and_adds_its_constraints() {
+        let mut profiles = crate::SchemaRegistry::new();
+        profiles.insert(
+            serde_json::from_value(json!({
+                "url": "http://example.org/StructureDefinition/ms-patient",
+                "name": "MsPatient",
+                "base": "http://hl7.org/fhir/StructureDefinition/Patient",
+                "derivation": "constraint",
+                "type": "Patient",
+                "kind": "resource",
+                "required": ["gender"],
+                "elements": {
+                    "gender": {"mustSupport": true},
+                    "name": {"mustSupport": true, "elements": {"family": {"mustSupport": true}}}
+                }
+            }))
+            .unwrap(),
+        );
+        let resolver = crate::CompositeResolver::new(vec![
+            Arc::new(profiles) as Arc<dyn SchemaResolver>,
+            registry() as Arc<dyn SchemaResolver>,
+        ]);
+        let root = "http://example.org/StructureDefinition/ms-patient";
+        let document = json!({"resourceType": "Patient", "name": [{"family": "X"}]});
+
+        let gender = schema_at_in(&resolver, root, Some(&document), &path_from_string("gender"))
+            .expect("gender resolves");
+        assert_eq!(gender.type_.as_deref(), Some("code"));
+        assert_eq!(gender.must_support, Some(true));
+        assert!(gender.binding.is_some(), "the base binding survives");
+
+        let family =
+            schema_at_in(&resolver, root, Some(&document), &path_from_string("name.0.family"))
+                .expect("family resolves");
+        assert_eq!(family.type_.as_deref(), Some("string"));
+        assert_eq!(family.must_support, Some(true));
+
+        let offered = addable(&resolver, root, &document, &[]);
+        let gender = offered.iter().find(|a| a.name == "gender").unwrap();
+        assert!(gender.required && gender.must_support);
+        assert!(offered.iter().any(|a| a.name == "birthDate"), "base elements stay offered");
     }
 
     /// #606: an extension item whose url names a known profile is governed by

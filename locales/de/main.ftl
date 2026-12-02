@@ -1907,3 +1907,30 @@ vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent übersprungen
    *[other] { $count } AuditEvents übersprungen
 }
+
+## Shared typed FHIR inputs (assets/fhir-inputs.js)
+fhir-input-invalid-integer = Geben Sie eine ganze Zahl ein.
+fhir-input-invalid-decimal = Geben Sie eine Zahl ein, z. B. 1.50.
+fhir-input-invalid-date = Verwenden Sie JJJJ, JJJJ-MM oder JJJJ-MM-TT.
+fhir-input-invalid-datetime = Verwenden Sie JJJJ, JJJJ-MM, JJJJ-MM-TT oder JJJJ-MM-TTThh:mm:ss mit Zeitzone.
+fhir-input-invalid-instant = Verwenden Sie JJJJ-MM-TTThh:mm:ss.sss mit Zeitzone.
+fhir-input-invalid-time = Verwenden Sie hh:mm:ss.
+fhir-input-invalid-uri = Ein URI darf keine Leerzeichen enthalten.
+fhir-input-invalid-url = Geben Sie eine absolute URL ein, z. B. https://example.org/x.
+fhir-input-invalid-canonical = Geben Sie eine kanonische URL ein, optional mit |Version.
+fhir-input-invalid-reference = Verwenden Sie Typ/id, eine absolute URL oder #enthaltene-id.
+fhir-input-blank = Geben Sie einen Wert ein oder entfernen Sie das Feld.
+fhir-input-too-long = Höchstens { $max } Zeichen.
+fhir-input-below-min = Muss mindestens { $min } sein.
+fhir-input-above-max = Darf höchstens { $max } sein.
+fhir-input-below-min-exclusive = Muss größer als { $min } sein.
+fhir-input-above-max-exclusive = Muss kleiner als { $max } sein.
+fhir-input-not-in-list = Wählen Sie einen Wert aus der Liste.
+fhir-input-no-matches = Keine Treffer.
+fhir-input-type-to-search = Zum Suchen tippen …
+fhir-input-searching = Suche …
+fhir-input-unavailable = Werteliste nicht verfügbar – geben Sie einen Code ein.
+fhir-input-too-many = { $shown } von { $total } angezeigt – zum Eingrenzen tippen.
+fhir-input-max-items = Höchstens { $max } ausgewählt.
+fhir-input-use-typed = „{ $text }“ verwenden
+fhir-input-remove-chip = { $label } entfernen
