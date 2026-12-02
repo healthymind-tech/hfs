@@ -250,9 +250,7 @@ pub fn primitive_control(
         && type_name == "code"
     {
         bind(site, binding, &mut control);
-        if control.closed()
-            && !control.options.is_empty()
-            && control.options.len() <= SELECT_LIMIT
+        if control.closed() && !control.options.is_empty() && control.options.len() <= SELECT_LIMIT
         {
             control.kind = "code-select";
         }
@@ -337,11 +335,9 @@ pub fn complex_control(
             numeric_bound(schema.max_value.as_ref(), &mut control.max, true);
             invariant_bounds(schema, "value", &mut control);
             control.value = match object.get("value") {
-                Some(Value::Number(n)) => editor_json::number_text(
-                    n,
-                    &editor::path_to_string(&value_path),
-                    site.lexemes,
-                ),
+                Some(Value::Number(n)) => {
+                    editor_json::number_text(n, &editor::path_to_string(&value_path), site.lexemes)
+                }
                 Some(Value::String(s)) => s.clone(),
                 _ => String::new(),
             };
@@ -495,7 +491,10 @@ fn apply_bounds(site: &Site<'_>, path: &[Step], schema: &FhirSchema, control: &m
 fn numeric_bound(bound: Option<&Value>, current: &mut String, upper: bool) {
     let number = match bound {
         Some(Value::Number(n)) => Some(n.to_string()),
-        Some(Value::Object(q)) => q.get("value").and_then(Value::as_number).map(|n| n.to_string()),
+        Some(Value::Object(q)) => q
+            .get("value")
+            .and_then(Value::as_number)
+            .map(|n| n.to_string()),
         Some(Value::String(s)) if s.parse::<f64>().is_ok() => Some(s.clone()),
         _ => None,
     };
@@ -586,7 +585,11 @@ pub fn parse_bound_invariant(expression: &str, subject: &str) -> Vec<Bound> {
     }
     let mut bounds = Vec::new();
     for part in text.split(" and ") {
-        let part = part.trim().trim_start_matches('(').trim_end_matches(')').trim();
+        let part = part
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .trim();
         let Some(bound) = comparison(part, subject) else {
             return Vec::new();
         };
@@ -641,7 +644,8 @@ fn identifier_systems(document: &Value) -> Vec<String> {
     fn walk(value: &Value, out: &mut Vec<String>) {
         match value {
             Value::Object(map) => {
-                if let (Some(Value::String(system)), Some(_)) = (map.get("system"), map.get("value"))
+                if let (Some(Value::String(system)), Some(_)) =
+                    (map.get("system"), map.get("value"))
                     && !out.contains(system)
                     && !map.contains_key("unit")
                 {
@@ -740,7 +744,11 @@ pub fn compare_instants(a: &str, b: &str) -> Option<std::cmp::Ordering> {
         let mut t = time.split(':');
         let (h, mi): (i64, i64) = (t.next()?.parse().ok()?, t.next()?.parse().ok()?);
         let secs = t.next().unwrap_or("00").to_string();
-        let (yy, mm) = if mo <= 2 { (y - 1, mo + 9) } else { (y, mo - 3) };
+        let (yy, mm) = if mo <= 2 {
+            (y - 1, mo + 9)
+        } else {
+            (y, mo - 3)
+        };
         let days = 365 * yy + yy / 4 - yy / 100 + yy / 400 + (153 * mm + 2) / 5 + da;
         Some((days * 1440 + h * 60 + mi - offset, secs))
     }
@@ -816,7 +824,9 @@ mod tests {
         let schema = site.schema(&path).expect("schema");
         let node = editor::node_at(document, &path);
         match node {
-            Some(Value::Object(_)) => complex_control(&site, &path, &schema, node).expect("complex"),
+            Some(Value::Object(_)) => {
+                complex_control(&site, &path, &schema, node).expect("complex")
+            }
             Some(Value::Array(items)) => multi_control(&site, &schema, items).expect("multi"),
             _ => primitive_control(&site, &path, &schema, node),
         }
@@ -828,7 +838,10 @@ mod tests {
         let control = control_at("Patient", &doc, "gender");
         assert_eq!(control.kind, "code-select");
         assert_eq!(control.strength, "required");
-        assert_eq!(control.vs_url, "http://hl7.org/fhir/ValueSet/administrative-gender");
+        assert_eq!(
+            control.vs_url,
+            "http://hl7.org/fhir/ValueSet/administrative-gender"
+        );
         let codes: Vec<&str> = control.options.iter().map(|o| o.code.as_str()).collect();
         assert_eq!(codes, ["female", "male", "other", "unknown"]);
         assert_eq!(control.display, "Female");
@@ -866,15 +879,28 @@ mod tests {
 
         let doc = json!({"resourceType": "Observation", "status": "final", "code": {"text": "x"},
             "referenceRange": [{"low": {"value": 1}}], "valueInteger": 3});
-        assert_eq!(control_at("Observation", &doc, "valueInteger").kind, "integer");
+        assert_eq!(
+            control_at("Observation", &doc, "valueInteger").kind,
+            "integer"
+        );
 
         let doc = json!({"resourceType": "Patient", "multipleBirthInteger": 2});
-        assert_eq!(control_at("Patient", &doc, "multipleBirthInteger").kind, "integer");
+        assert_eq!(
+            control_at("Patient", &doc, "multipleBirthInteger").kind,
+            "integer"
+        );
 
         let doc = json!({"resourceType": "ImmunizationRecommendation", "patient": {"reference": "Patient/1"}, "date": "2024",
             "recommendation": [{"forecastStatus": {"text": "x"}, "doseNumberPositiveInt": 1}]});
-        let positive = control_at("ImmunizationRecommendation", &doc, "recommendation.0.doseNumberPositiveInt");
-        assert_eq!((positive.min.as_str(), positive.max.as_str()), ("1", "2147483647"));
+        let positive = control_at(
+            "ImmunizationRecommendation",
+            &doc,
+            "recommendation.0.doseNumberPositiveInt",
+        );
+        assert_eq!(
+            (positive.min.as_str(), positive.max.as_str()),
+            ("1", "2147483647")
+        );
     }
 
     #[test]
@@ -883,11 +909,17 @@ mod tests {
             "deceasedDateTime": "2020-01-01T10:00:00+08:00", "photo": [{"url": "http://x"}]});
         assert_eq!(control_at("Patient", &doc, "active").kind, "switch");
         assert_eq!(control_at("Patient", &doc, "birthDate").kind, "date");
-        assert_eq!(control_at("Patient", &doc, "deceasedDateTime").kind, "datetime");
+        assert_eq!(
+            control_at("Patient", &doc, "deceasedDateTime").kind,
+            "datetime"
+        );
         assert_eq!(control_at("Patient", &doc, "photo.0.url").kind, "url");
         let doc = json!({"resourceType": "Questionnaire", "status": "draft", "description": "**x**",
             "derivedFrom": ["http://x"], "url": "http://y"});
-        assert_eq!(control_at("Questionnaire", &doc, "description").kind, "textarea");
+        assert_eq!(
+            control_at("Questionnaire", &doc, "description").kind,
+            "textarea"
+        );
         let canonical = control_at("Questionnaire", &doc, "derivedFrom.0");
         assert_eq!(canonical.kind, "canonical");
         assert_eq!(canonical.targets, ["Questionnaire"]);
@@ -921,7 +953,11 @@ mod tests {
         let schema = site.schema(&path).unwrap();
         let s = primitive_control(&site, &path, &schema, editor::node_at(&doc, &path));
         assert_eq!(s.suggestions[0], "http://example.org/mrn");
-        assert!(s.suggestions.iter().any(|x| x == "http://hl7.org/fhir/sid/us-npi"));
+        assert!(
+            s.suggestions
+                .iter()
+                .any(|x| x == "http://hl7.org/fhir/sid/us-npi")
+        );
     }
 
     #[test]
@@ -958,11 +994,17 @@ mod tests {
         let path = editor::path_from_string("valueInteger");
         let schema = site.schema(&path).unwrap();
         let c = primitive_control(&site, &path, &schema, editor::node_at(&doc, &path));
-        assert_eq!((c.kind, c.min.as_str(), c.max.as_str()), ("integer", "1", "100"));
+        assert_eq!(
+            (c.kind, c.min.as_str(), c.max.as_str()),
+            ("integer", "1", "100")
+        );
 
         let path = editor::path_from_string("valueString");
         let schema = site.schema(&path).unwrap();
-        assert_eq!(primitive_control(&site, &path, &schema, None).max_length, 20);
+        assert_eq!(
+            primitive_control(&site, &path, &schema, None).max_length,
+            20
+        );
 
         let path = editor::path_from_string("valueQuantity");
         let schema = site.schema(&path).unwrap();
@@ -974,25 +1016,62 @@ mod tests {
     fn bound_invariants_are_read_only_when_simple() {
         let b = parse_bound_invariant("value >= 1 and value <= 100", "value");
         assert_eq!(b.len(), 2);
-        assert_eq!(b[0], Bound { value: "1".into(), upper: false, exclusive: false });
-        assert_eq!(b[1], Bound { value: "100".into(), upper: true, exclusive: false });
+        assert_eq!(
+            b[0],
+            Bound {
+                value: "1".into(),
+                upper: false,
+                exclusive: false
+            }
+        );
+        assert_eq!(
+            b[1],
+            Bound {
+                value: "100".into(),
+                upper: true,
+                exclusive: false
+            }
+        );
         let b = parse_bound_invariant("$this > 0", "$this");
-        assert_eq!(b, vec![Bound { value: "0".into(), upper: false, exclusive: true }]);
+        assert_eq!(
+            b,
+            vec![Bound {
+                value: "0".into(),
+                upper: false,
+                exclusive: true
+            }]
+        );
         let b = parse_bound_invariant("100 >= value", "value");
-        assert_eq!(b, vec![Bound { value: "100".into(), upper: true, exclusive: false }]);
+        assert_eq!(
+            b,
+            vec![Bound {
+                value: "100".into(),
+                upper: true,
+                exclusive: false
+            }]
+        );
         assert!(parse_bound_invariant("value >= 1 or value <= 3", "value").is_empty());
         assert!(parse_bound_invariant("value.count() >= 1", "value").is_empty());
-        assert!(parse_bound_invariant("low.empty() or high.empty() or (low <= high)", "value").is_empty());
+        assert!(
+            parse_bound_invariant("low.empty() or high.empty() or (low <= high)", "value")
+                .is_empty()
+        );
         assert!(parse_bound_invariant("code.empty() or system.exists()", "value").is_empty());
     }
 
     #[test]
     fn period_and_range_order_is_checked_when_comparable() {
         assert_eq!(
-            compound_issue("Period", &json!({"start": "2024-05-02", "end": "2024-05-01"})),
+            compound_issue(
+                "Period",
+                &json!({"start": "2024-05-02", "end": "2024-05-01"})
+            ),
             Some("editor-check-period")
         );
-        assert_eq!(compound_issue("Period", &json!({"start": "2024", "end": "2024-05-01"})), None);
+        assert_eq!(
+            compound_issue("Period", &json!({"start": "2024", "end": "2024-05-01"})),
+            None
+        );
         assert_eq!(
             compound_issue(
                 "Period",
@@ -1013,7 +1092,10 @@ mod tests {
             Some("editor-check-range")
         );
         assert_eq!(
-            compound_issue("Range", &json!({"low": {"value": 5, "code": "kg"}, "high": {"value": 2, "code": "g"}})),
+            compound_issue(
+                "Range",
+                &json!({"low": {"value": 5, "code": "kg"}, "high": {"value": 2, "code": "g"}})
+            ),
             None
         );
     }

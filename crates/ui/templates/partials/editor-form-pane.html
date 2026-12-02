@@ -145,7 +145,7 @@
                 aria-label="{% if row.collapsed %}{{ i18n.t("editor-show-fields") }}{% else %}{{ i18n.t("editor-hide-fields") }}{% endif %} — {{ row.path }}"
                 title="{% if row.collapsed %}{{ i18n.t("editor-show-fields") }}{% else %}{{ i18n.t("editor-hide-fields") }}{% endif %}">{% include "icons/chevron-down.svg" %}</button>
         {% endif %}
-        <span class="editor-row__label">{{ row.label }}{% if row.required %}<span class="editor-row__req" title="{{ i18n.t("editor-required-hint") }}"> *</span>{% endif %}</span>
+        <span class="editor-row__label">{{ row.label }}</span>{% if row.required %}<span class="editor-row__req" title="{{ i18n.t("editor-required-hint") }}" aria-label="{{ i18n.t("editor-required-hint") }}">*</span>{% endif %}
 
         {% if !row.type_label.is_empty() %}
         <span class="editor-row__type">{{ row.type_label }}</span>
@@ -188,15 +188,16 @@
         <details class="editor-help">
           <summary class="editor-help__btn" aria-label="{{ i18n.t("editor-help") }} — {{ row.path }}" title="{{ i18n.t("editor-help") }}">{% include "icons/info.svg" %}</summary>
           <div class="editor-help__panel" role="note">
-            <p class="editor-help__name"><code>{{ row.label }}</code>{% if !row.fhir_type.is_empty() %} <span class="editor-help__type">{{ row.fhir_type }}</span>{% endif %}</p>
+            <button type="button" class="editor-help__close" data-help-close aria-label="{{ i18n.t("editor-add-close") }}" title="{{ i18n.t("editor-add-close") }}">×</button>
+            <p class="editor-help__name"><code class="editor-help__code">{{ row.label }}</code>{% if !row.fhir_type.is_empty() %} <span class="editor-help__type">{{ row.fhir_type }}</span>{% endif %}</p>
             {% if !row.short.is_empty() %}<p class="editor-help__short">{{ row.short }}</p>{% endif %}
             <dl class="editor-help__facts">
-              {% if !row.cardinality.is_empty() %}<dt>{{ i18n.t("editor-help-cardinality") }}</dt><dd>{{ row.cardinality }}{% if row.required %} · {{ i18n.t("editor-help-required") }}{% endif %}</dd>{% endif %}
+              {% if !row.cardinality.is_empty() %}<dt>{{ i18n.t("editor-help-cardinality") }}</dt><dd>{{ row.cardinality }}{% if row.required %} ({{ i18n.t("editor-help-required") }}){% endif %}</dd>{% endif %}
               {% if row.must_support %}<dt>{{ i18n.t("editor-must-support-badge") }}</dt><dd>{{ i18n.t("editor-must-support-hint") }}</dd>{% endif %}
-              {% if !row.binding_strength.is_empty() %}<dt>{{ i18n.t("editor-help-binding") }}</dt><dd>{{ row.binding_strength }} · <code>{{ row.binding_url }}</code></dd>{% endif %}
+              {% if !row.binding_strength.is_empty() %}<dt>{{ i18n.t("editor-help-binding") }}</dt><dd>{{ row.binding_strength }}<br><code class="editor-help__code">{{ row.binding_url }}</code></dd>{% endif %}
               {% if let Some(c) = row.control %}{% if c.has_range() %}<dt>{{ i18n.t("editor-help-range") }}</dt><dd>{% if !c.hint_min().is_empty() %}{% if c.min_exclusive %}&gt;{% else %}≥{% endif %} {{ c.hint_min() }}{% endif %}{% if !c.hint_min().is_empty() && !c.hint_max().is_empty() %}, {% endif %}{% if !c.hint_max().is_empty() %}{% if c.max_exclusive %}&lt;{% else %}≤{% endif %} {{ c.hint_max() }}{% endif %}</dd>{% endif %}{% if c.max_length > 0 %}<dt>{{ i18n.t("editor-help-max-length") }}</dt><dd>{{ c.max_length }}</dd>{% endif %}{% if !c.targets.is_empty() %}<dt>{{ i18n.t("editor-help-targets") }}</dt><dd>{{ c.targets_csv }}</dd>{% endif %}{% endif %}
               {% if row.is_modifier %}<dt>{{ i18n.t("editor-modifier-badge") }}</dt><dd>{{ i18n.t("editor-modifier-warning") }}</dd>{% endif %}
-              <dt>{{ i18n.t("editor-help-path") }}</dt><dd><code>{{ row.path }}</code></dd>
+              <dt>{{ i18n.t("editor-help-path") }}</dt><dd><code class="editor-help__code">{{ row.path }}</code></dd>
             </dl>
           </div>
         </details>

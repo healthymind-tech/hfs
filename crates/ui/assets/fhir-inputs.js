@@ -462,6 +462,11 @@
 
   Popup.prototype.position = function () {
     var rect = this.input.getBoundingClientRect();
+    // The field scrolled out of view: a list hanging from nothing is noise.
+    if (rect.bottom < 0 || rect.top > window.innerHeight || (!rect.width && !rect.height)) {
+      this.close();
+      return;
+    }
     var p = placement(rect, 0);
     this.list.style.width = p.width + "px";
     this.list.style.maxHeight = "300px";
@@ -517,6 +522,7 @@
       label.className = "fhir-input__label";
       label.textContent = item.label;
       option.appendChild(label);
+      if (item.title) option.title = item.title;
       if (item.detail) {
         var detail = document.createElement("span");
         detail.className = "fhir-input__detail";
@@ -628,9 +634,10 @@
   }
 
   function codeLabel(o) { return o.display || o.code; }
+  /* The code under its display; the system (usually one per value set,
+     and long) is the option's tooltip rather than another wrapped line. */
   function codeDetail(o) {
-    var system = o.system ? o.system.replace(/^https?:\/\//, "") : "";
-    return o.display ? o.code + (system ? " · " + system : "") : system;
+    return o.display ? o.code : "";
   }
 
   /* ---- code combobox ------------------------------------------------------ */
@@ -702,6 +709,7 @@
           return {
             label: codeLabel(o),
             detail: codeDetail(o),
+            title: o.system,
             selected: o.code === current.code && (!current.system || o.system === current.system),
             option: o,
           };
@@ -752,7 +760,7 @@
       });
       popup.open();
       popup.render(hits.slice(0, 60).map(function (u) {
-        return { label: u.u, detail: u.d + " · " + u.c, selected: u.u === input.value, unit: u };
+        return { label: u.u, detail: u.d + " (" + u.c + ")", selected: u.u === input.value, unit: u };
       }), hits.length ? "" : msg("noMatches"));
     }
     function commit() {
@@ -821,14 +829,26 @@
         popup.render(items, items.length ? "" : msg("noMatches"));
       });
     }
+    /* Search text is not a reference, so the format is judged only when
+       the field is committed (Enter, leaving it), never while typing. */
+    var kind = mode === "canonical" ? "canonical" : "reference";
+    function mark(problem) {
+      var slot = messageSlot(input);
+      if (problem) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+      if (slot) { slot.textContent = problem || ""; slot.hidden = !problem; }
+    }
     function commit(force) {
       var text = input.value.trim();
       if (!force && text === shown.trim()) return;
+      if (!text) { shown = text; mark(null); emit(input, "fhir-input:clear", {}); return; }
+      var problem = validate(kind, text);
+      mark(problem);
+      if (problem) return;
       shown = text;
-      if (!text) { emit(input, "fhir-input:clear", {}); return; }
-      if (!check(input)) return;
       emit(input, "fhir-input:free", { text: text });
     }
+    input.addEventListener("input", function () { mark(null); });
     var search = debounce(function () { refresh(input.value.trim() === shown.trim() ? "" : input.value.trim()); }, 300);
     input.addEventListener("input", search);
     input.addEventListener("keydown", function (event) {
@@ -957,7 +977,7 @@
         var full = max && selection.length >= max;
         var items = found.codes.map(function (o) {
           var on = selectedIndex(o) >= 0;
-          return { label: codeLabel(o), detail: codeDetail(o), selected: on, disabled: full && !on, option: o };
+          return { label: codeLabel(o), detail: codeDetail(o), title: o.system, selected: on, disabled: full && !on, option: o };
         });
         var typed = search.value.trim();
         if (!closed && typed && !found.codes.some(function (o) { return o.code === typed; })) {

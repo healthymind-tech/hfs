@@ -1121,22 +1121,34 @@ mod tests {
         let root = "http://example.org/StructureDefinition/ms-patient";
         let document = json!({"resourceType": "Patient", "name": [{"family": "X"}]});
 
-        let gender = schema_at_in(&resolver, root, Some(&document), &path_from_string("gender"))
-            .expect("gender resolves");
+        let gender = schema_at_in(
+            &resolver,
+            root,
+            Some(&document),
+            &path_from_string("gender"),
+        )
+        .expect("gender resolves");
         assert_eq!(gender.type_.as_deref(), Some("code"));
         assert_eq!(gender.must_support, Some(true));
         assert!(gender.binding.is_some(), "the base binding survives");
 
-        let family =
-            schema_at_in(&resolver, root, Some(&document), &path_from_string("name.0.family"))
-                .expect("family resolves");
+        let family = schema_at_in(
+            &resolver,
+            root,
+            Some(&document),
+            &path_from_string("name.0.family"),
+        )
+        .expect("family resolves");
         assert_eq!(family.type_.as_deref(), Some("string"));
         assert_eq!(family.must_support, Some(true));
 
         let offered = addable(&resolver, root, &document, &[]);
         let gender = offered.iter().find(|a| a.name == "gender").unwrap();
         assert!(gender.required && gender.must_support);
-        assert!(offered.iter().any(|a| a.name == "birthDate"), "base elements stay offered");
+        assert!(
+            offered.iter().any(|a| a.name == "birthDate"),
+            "base elements stay offered"
+        );
     }
 
     /// #606: an extension item whose url names a known profile is governed by

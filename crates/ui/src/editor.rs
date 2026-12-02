@@ -481,12 +481,14 @@ pub async fn page(
 /// installs the validator's own per-tenant profile registry (stored
 /// StructureDefinitions and loaded packages) with [`set_profile_source`], so
 /// the editor follows exactly the profiles writes are validated against.
-pub type ProfileSource = dyn Fn(Option<&str>, helios_fhir::FhirVersion) -> Option<Arc<dyn helios_fhir_validator::SchemaResolver>>
+pub type ProfileSource = dyn Fn(
+        Option<&str>,
+        helios_fhir::FhirVersion,
+    ) -> Option<Arc<dyn helios_fhir_validator::SchemaResolver>>
     + Send
     + Sync;
 
-static PROFILE_SOURCE: std::sync::RwLock<Option<Arc<ProfileSource>>> =
-    std::sync::RwLock::new(None);
+static PROFILE_SOURCE: std::sync::RwLock<Option<Arc<ProfileSource>>> = std::sync::RwLock::new(None);
 
 /// Installs (or, with `None`, removes) the editor's profile source.
 pub fn set_profile_source(source: Option<Arc<ProfileSource>>) {
@@ -553,7 +555,9 @@ impl Schemas {
             .filter_map(Value::as_str);
         for canonical in declared {
             let url = canonical.split('|').next().unwrap_or(canonical);
-            let resolved = resolver.resolve(canonical).or_else(|| resolver.resolve(url));
+            let resolved = resolver
+                .resolve(canonical)
+                .or_else(|| resolver.resolve(url));
             if let Some(schema) = resolved
                 && schema.type_.as_deref() == Some(resource_type)
                 && schema.derivation.as_deref() == Some("constraint")
@@ -801,7 +805,14 @@ fn apply(
             editor_ops::remove(document, &path, lexemes);
         }
         "set" => {
-            editor_ops::set(resolver, resource_type, document, &path, &form.value, lexemes);
+            editor_ops::set(
+                resolver,
+                resource_type,
+                document,
+                &path,
+                &form.value,
+                lexemes,
+            );
         }
         "code" => {
             editor_ops::set_code(
@@ -1096,7 +1107,14 @@ fn build_body(
     created: Option<editor::Path>,
     options: &RenderOptions<'_>,
 ) -> EditorBody {
-    let analysis = analyze(schemas, version, &resource_type, &document, created, options);
+    let analysis = analyze(
+        schemas,
+        version,
+        &resource_type,
+        &document,
+        created,
+        options,
+    );
     EditorBody {
         i18n,
         document: analysis.document,
@@ -1174,7 +1192,14 @@ pub(crate) fn build_form_pane_with(
     needs_js: bool,
     options: &RenderOptions<'_>,
 ) -> EditorFormPane {
-    let analysis = analyze(schemas, version, &resource_type, &document, created, options);
+    let analysis = analyze(
+        schemas,
+        version,
+        &resource_type,
+        &document,
+        created,
+        options,
+    );
     EditorFormPane {
         i18n,
         document: analysis.document,
@@ -1287,12 +1312,8 @@ fn collection_row(
         }) {
             return collection;
         }
-        let parent_schema = editor::schema_at_in(
-            ctx.resolver,
-            ctx.root,
-            Some(ctx.document),
-            parent_path,
-        );
+        let parent_schema =
+            editor::schema_at_in(ctx.resolver, ctx.root, Some(ctx.document), parent_path);
         if parent_schema
             .as_ref()
             .and_then(|parent| parent.excluded.as_ref())
@@ -1302,12 +1323,8 @@ fn collection_row(
         }
         let mut declarer_path = parent_path.to_vec();
         declarer_path.push(Step::Field(declarer.clone()));
-        let declarer_schema = editor::schema_at_in(
-            ctx.resolver,
-            ctx.root,
-            Some(ctx.document),
-            &declarer_path,
-        );
+        let declarer_schema =
+            editor::schema_at_in(ctx.resolver, ctx.root, Some(ctx.document), &declarer_path);
         if declarer_schema
             .as_ref()
             .and_then(|schema| schema.choices.as_ref())
@@ -1540,7 +1557,9 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
     let control = match (&schema, node) {
         (Some(_), _) if path.is_empty() => None,
         (Some(schema), Value::Array(items)) => controls::multi_control(&site, schema, items),
-        (Some(schema), Value::Object(_)) if !(in_extension && matches!(last, Some(Step::Index(_)))) => {
+        (Some(schema), Value::Object(_))
+            if !(in_extension && matches!(last, Some(Step::Index(_)))) =>
+        {
             controls::complex_control(&site, path, schema, Some(node))
         }
         (Some(schema), _) if is_primitive => {
@@ -1548,9 +1567,12 @@ fn build_rows(ctx: &RowCtx<'_>, path: &[Step], depth: usize, out: &mut Vec<Row>)
         }
         _ => None,
     };
-    let collapsible = control
-        .as_ref()
-        .is_some_and(|c| matches!(c.kind, "coding" | "concept" | "quantity" | "reference" | "multi"));
+    let collapsible = control.as_ref().is_some_and(|c| {
+        matches!(
+            c.kind,
+            "coding" | "concept" | "quantity" | "reference" | "multi"
+        )
+    });
 
     // A present `value[x]` arm can switch to another arm.
     let (choice_arms, choice_declarer, choice_parent) = match (&schema, path.split_last()) {
@@ -2715,16 +2737,46 @@ mod tests {
         let registry = packs::core_registry(helios_fhir::FhirVersion::R4);
         // Remove the first component: the second's 60.0 moves to index 0.
         let form = mutation_form(&document, "remove", "component.0", "", "");
-        super::apply(&*registry, "Observation", &mut document, &form, &[], &mut lexemes);
+        super::apply(
+            &*registry,
+            "Observation",
+            &mut document,
+            &form,
+            &[],
+            &mut lexemes,
+        );
         let form = mutation_form(&document, "set", "status", "", "amended");
-        super::apply(&*registry, "Observation", &mut document, &form, &[], &mut lexemes);
+        super::apply(
+            &*registry,
+            "Observation",
+            &mut document,
+            &form,
+            &[],
+            &mut lexemes,
+        );
         let text = crate::editor_json::to_string(&document, &lexemes);
         assert!(text.contains(r#""value":60.0"#), "{text}");
-        assert!(text.contains(r#""low":{"value":1.0},"high":{"value":2.50}"#), "{text}");
+        assert!(
+            text.contains(r#""low":{"value":1.0},"high":{"value":2.50}"#),
+            "{text}"
+        );
         assert!(text.contains(r#""status":"amended""#));
         // A typed decimal keeps its precision too.
-        let form = mutation_form(&document, "set", "component.0.valueQuantity.value", "", "61.250");
-        super::apply(&*registry, "Observation", &mut document, &form, &[], &mut lexemes);
+        let form = mutation_form(
+            &document,
+            "set",
+            "component.0.valueQuantity.value",
+            "",
+            "61.250",
+        );
+        super::apply(
+            &*registry,
+            "Observation",
+            &mut document,
+            &form,
+            &[],
+            &mut lexemes,
+        );
         assert!(crate::editor_json::to_string(&document, &lexemes).contains(r#""value":61.250"#));
     }
 
@@ -2746,11 +2798,19 @@ mod tests {
         assert_eq!(kind("identifier.0.type"), Some("concept"));
         assert_eq!(kind("name.0.family"), Some("text"));
         // A complex control collapses its children; the root has no control.
-        let concept = analysis.rows.iter().find(|r| r.path == "identifier.0.type").unwrap();
+        let concept = analysis
+            .rows
+            .iter()
+            .find(|r| r.path == "identifier.0.type")
+            .unwrap();
         assert!(concept.collapsible && concept.collapsed);
         assert_eq!(kind(""), None);
         // Reorder: the second given name can move up, not down.
-        let given = analysis.rows.iter().find(|r| r.path == "name.0.given.1").unwrap();
+        let given = analysis
+            .rows
+            .iter()
+            .find(|r| r.path == "name.0.given.1")
+            .unwrap();
         assert!(given.move_up && !given.move_down);
 
         let (_, _, obs) = open_unchanged(OBSERVATION_COMPONENTS, false);
@@ -2774,8 +2834,14 @@ mod tests {
             .filter(|r| r.ghost)
             .map(|r| r.path.as_str())
             .collect();
-        assert!(ghosts.contains(&"status") && ghosts.contains(&"code"), "{ghosts:?}");
-        assert!(!ghosts.contains(&"issued"), "optional elements wait for Show all");
+        assert!(
+            ghosts.contains(&"status") && ghosts.contains(&"code"),
+            "{ghosts:?}"
+        );
+        assert!(
+            !ghosts.contains(&"issued"),
+            "optional elements wait for Show all"
+        );
         let status = empty.rows.iter().find(|r| r.path == "status").unwrap();
         assert!(status.required);
         assert_eq!(status.control.as_ref().unwrap().kind, "code-select");
@@ -2785,9 +2851,18 @@ mod tests {
         let (_, _, all) = open_unchanged(r#"{"resourceType":"Observation"}"#, true);
         let row = |path: &str| all.rows.iter().find(|r| r.path == path && r.ghost);
         assert!(row("issued").is_some());
-        assert_eq!(row("category").unwrap().control.as_ref().unwrap().kind, "multi");
-        assert_eq!(row("subject").unwrap().control.as_ref().unwrap().kind, "reference");
-        assert!(!row("value").unwrap().ghost_arms.is_empty(), "value[x] picks a type");
+        assert_eq!(
+            row("category").unwrap().control.as_ref().unwrap().kind,
+            "multi"
+        );
+        assert_eq!(
+            row("subject").unwrap().control.as_ref().unwrap().kind,
+            "reference"
+        );
+        assert!(
+            !row("value").unwrap().ghost_arms.is_empty(),
+            "value[x] picks a type"
+        );
         assert!(row("referenceRange").unwrap().ghost_add);
         // The ghost's control creates the element.
         let registry = packs::core_registry(helios_fhir::FhirVersion::R4);
@@ -2831,7 +2906,10 @@ mod tests {
             "Patient",
             &document,
         );
-        assert_eq!(schemas.root, "http://example.org/StructureDefinition/ms-patient");
+        assert_eq!(
+            schemas.root,
+            "http://example.org/StructureDefinition/ms-patient"
+        );
         let lexemes = Lexemes::default();
         let analysis = super::analyze(
             &schemas,
@@ -2839,7 +2917,12 @@ mod tests {
             "Patient",
             &document,
             None,
-            &RenderOptions { hidden: &[], legend: "", show_all: false, lexemes: &lexemes },
+            &RenderOptions {
+                hidden: &[],
+                legend: "",
+                show_all: false,
+                lexemes: &lexemes,
+            },
         );
         let ghost = |path: &str| analysis.rows.iter().find(|r| r.path == path && r.ghost);
         let birth = ghost("birthDate").expect("required by the profile");
@@ -2861,5 +2944,4 @@ mod tests {
         );
         assert_eq!(schemas.root, "Patient");
     }
-
 }
