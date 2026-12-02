@@ -308,7 +308,7 @@ mgr-danger-title = Danger zone
 mgr-danger-desc = These actions affect every client of this endpoint.
 mgr-danger-disable-desc = Requests answer 503 until it is enabled again. Data and configuration are kept.
 mgr-danger-enable-desc = The endpoint starts serving requests again.
-mgr-danger-delete-desc = The endpoint stops being routed and its name and path become free. Its data stays in storage until it is purged.
+mgr-danger-delete-desc = The endpoint stops being routed and its name and path become free. You choose whether its stored data is deleted with it or kept.
 mgr-danger-type-name = Type { $endpoint } to confirm
 mgr-danger-confirm-mismatch = The name does not match.
 mgr-confirm-disable = Disable endpoint { $endpoint }? Its clients will get 503 until it is enabled again.
@@ -514,7 +514,7 @@ mgr-errors-fix-in-step = Fix in step { $step }
 mgr-errors-go = Go to field
 
 ## Endpoint status outcomes (UX-14)
-mgr-flash-deleted = Endpoint { $endpoint } was deleted. Its URL now answers 404; its stored FHIR data stays in tenant { $tenant } until you purge it on the Tenants page.
+mgr-flash-deleted = Endpoint { $endpoint } was deleted. Its URL now answers 404; its stored FHIR data was kept in tenant { $tenant } (listed under Leftover data until you purge it).
 mgr-flash-disabled = Endpoint { $endpoint } was disabled: its URL answers 503 until you enable it again.
 mgr-flash-enabled = Endpoint { $endpoint } was enabled and serves requests again.
 verify-block-title = This configuration fails verification:
@@ -536,3 +536,45 @@ mgr-nav-group-conformance = Conformance
 mgr-nav-group-activity = Activity
 mgr-nav-group-settings = Settings
 mgr-nav-group-console = Console settings
+
+# Endpoint delete dialog and leftover data (lifecycle.rs)
+mgr-delete-title = Delete endpoint { $endpoint }
+mgr-delete-holds-title = Data in tenant { $tenant }
+mgr-delete-holds-unknown = Resource counts are not available on this server.
+mgr-delete-holds-none = Tenant { $tenant } holds no resources.
+mgr-delete-holds-total = { $count } resources in { $types } resource types
+mgr-delete-more-types = { $count } more types
+mgr-delete-choice-legend = What happens to the data?
+mgr-delete-choice-purge = Delete endpoint and its data
+mgr-delete-choice-purge-hint = Permanently removes the { $count } resources of tenant { $tenant } (with their history and search index). This cannot be undone.
+mgr-delete-choice-purge-hint-empty = Also removes tenant { $tenant } (empty) and its registration.
+mgr-delete-choice-purge-hint-unknown = Permanently removes everything stored in tenant { $tenant }. This cannot be undone.
+mgr-delete-choice-keep = Delete endpoint, keep data
+mgr-delete-choice-keep-hint = The data stays in tenant { $tenant } for a later re-attach. It is listed under Leftover data on the overview, where it can be purged later.
+mgr-delete-purge-shared = Not available: tenant is also used by endpoint { $endpoints }. Its data can only be kept.
+mgr-delete-purge-unsupported = Not available: this server cannot purge tenant data.
+mgr-delete-choose = Choose what happens to the data.
+mgr-delete-failed = The endpoint could not be deleted: { $detail }
+mgr-delete-conflict = Someone changed this endpoint meanwhile (now revision { $revision }). Review and confirm again.
+mgr-delete-submit = Delete endpoint
+mgr-delete-busy = Deleting…
+mgr-flash-deleted-purged = Endpoint { $endpoint } was deleted together with its data: { $count } resources removed from tenant { $tenant }.
+mgr-leftover-title = Leftover data
+mgr-leftover-lede = Deleted endpoints whose data was kept. Purge it when it is no longer needed, or reuse the name to re-attach it.
+mgr-leftover-row = Tenant { $tenant } still holds { $count } resources from deleted endpoint { $endpoint }.
+mgr-leftover-purge = Purge
+mgr-leftover-busy = Purging…
+mgr-leftover-confirm = Permanently delete the { $count } resources left in tenant { $tenant }? This cannot be undone.
+mgr-flash-leftover-purged = Leftover data of tenant { $endpoint } purged: { $count } resources removed.
+mgr-leftover-purge-failed = The leftover data of tenant { $tenant } could not be purged. It may be in use by an endpoint again.
+mgr-dup-leftover = Tenant { $tenant } still holds { $count } resources from deleted endpoint { $endpoint }. Purge that leftover data and continue, or pick another name.
+mgr-dup-unbound-data = Tenant { $tenant } already holds { $count } resources that belong to no endpoint. Pick another name.
+mgr-dup-tenant-holds-short = Tenant { $tenant } still holds { $count } resources.
+mgr-dup-tenant-in-use = Tenant { $tenant } is in use by endpoint { $endpoint }. Pick another name.
+mgr-dup-purge-continue = Purge leftover data and continue
+mgr-dup-use-name = Use { $name }
+mgr-dup-other-name = Or type another name below; the new endpoint's tenant is its name.
+mgr-delete-sync-jobs = { $count ->
+    [one] 1 sync job that uses this endpoint will be removed: { $jobs }
+   *[other] { $count } sync jobs that use this endpoint will be removed: { $jobs }
+}

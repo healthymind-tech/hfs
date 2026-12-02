@@ -10,6 +10,10 @@
  *  - [data-slug-from]        endpoint name suggested from the display name
  *  - [data-wizard]           the new-endpoint stepper
  *  - [data-autofocus]        error summaries take focus after a failed save
+ *  - [data-dialog-href]      a link whose page opens in a modal <dialog> instead
+ *                            (its HX-Request fragment); [data-dialog-close] closes it
+ *  - [data-busy-submit]      forms whose submit button shows its busy label
+ *  - [data-fill-input]       buttons that put a suggested value into an input
  */
 (function () {
   "use strict";
@@ -110,6 +114,78 @@
         btn.removeAttribute("data-confirmed");
       }
     });
+  });
+
+  // Link → modal dialog (the endpoint delete dialog). Without <dialog> or on
+  // any failure the link simply navigates to the full page.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-dialog-href]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (typeof HTMLDialogElement !== "function") return;
+    e.preventDefault();
+    fetch(a.href, { headers: { "HX-Request": "true" }, credentials: "same-origin" })
+      .then(function (r) {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.text();
+      })
+      .then(function (html) {
+        var d = document.getElementById("mgr-dialog");
+        if (!d) {
+          d = document.createElement("dialog");
+          d.id = "mgr-dialog";
+          d.className = "ep-delete-dialog";
+          d.setAttribute("aria-labelledby", "ep-delete-title");
+          document.body.appendChild(d);
+          d.addEventListener("close", function () {
+            d.innerHTML = "";
+            a.focus();
+          });
+        }
+        d.innerHTML = html;
+        d.showModal();
+        init();
+        var input = d.querySelector("input[name=confirm]");
+        if (input) input.focus();
+      })
+      .catch(function () {
+        window.location.href = a.href;
+      });
+  });
+  document.addEventListener("click", function (e) {
+    var close = e.target.closest && e.target.closest("[data-dialog-close]");
+    var d = close && close.closest("dialog");
+    if (!d) return;
+    e.preventDefault();
+    d.close();
+  });
+
+  // Busy state of a submitting form: its submit button says what is going on.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.matches || !form.matches("form[data-busy-submit]") || e.defaultPrevented) return;
+    var btn = e.submitter || form.querySelector("[data-busy-label]");
+    if (!btn) return;
+    var label = btn.getAttribute("data-busy-label");
+    if (label) btn.textContent = label;
+    btn.setAttribute("aria-busy", "true");
+    btn.classList.add("is-busy");
+    var status = form.querySelector("[data-busy-status]");
+    if (status && label) status.textContent = label;
+    // Disabled after this tick, so the click still submits the form.
+    setTimeout(function () {
+      btn.disabled = true;
+    }, 0);
+  });
+
+  // Suggested values ("Use default1-2").
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-fill-input]");
+    if (!b) return;
+    var input = document.getElementById(b.getAttribute("data-fill-input"));
+    if (!input) return;
+    input.value = b.getAttribute("data-fill-value") || "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
   });
 
   // Typed-name confirmations.

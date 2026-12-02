@@ -1,4 +1,5 @@
-{#- The General page's danger zone: disable, delete (type the name to confirm). -#}
+{#- The General page's danger zone: disable, and delete — which opens the
+    delete dialog (purge or keep the data, type the name; lifecycle.rs). -#}
 <section class="card danger-zone" aria-labelledby="danger-title">
   <header class="form-section__head">
     <h2 class="form-section__title" id="danger-title">{{ i18n.t("mgr-danger-title") }}</h2>
@@ -27,14 +28,6 @@
       <h3 class="danger-zone__heading">{{ i18n.t("mgr-action-delete") }}</h3>
       <p class="muted">{{ i18n.t("mgr-danger-delete-desc") }}</p>
     </div>
-    <form method="post" action="/ui/e/{{ head.name }}/status" class="danger-zone__confirm" data-typed-confirm="{{ head.name }}">
-      {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
-      <input type="hidden" name="revision" value="{{ head.revision }}">
-      <input type="hidden" name="action" value="delete">
-      <label class="mfield__label" for="f-confirm">{{ i18n.t_arg("mgr-danger-type-name", "endpoint", head.name.clone()) }}</label>
-      <input class="mfield__input mfield__input--mono" id="f-confirm" name="confirm" autocomplete="off"{% if self.bad("confirm") %} aria-invalid="true" aria-describedby="f-confirm-err"{% endif %}>
-      {% if self.bad("confirm") %}<p class="mfield__error" id="f-confirm-err">{{ self.err("confirm") }}</p>{% endif %}
-      <button type="submit" class="btn btn--danger" data-typed-confirm-submit>{{ i18n.t("mgr-action-delete") }}</button>
-    </form>
+    <a class="btn btn--danger" href="/ui/e/{{ head.name }}/delete" hx-boost="false" data-dialog-href aria-haspopup="dialog">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-action-delete") }}…</a>
   </div>
 </section>

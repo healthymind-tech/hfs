@@ -16,7 +16,35 @@
 {% endcall %}
 
 {% if !flash_key.is_empty() %}
-<div class="notice notice--ok" role="status">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t_arg2(flash_key, "endpoint", flash_arg.clone(), "tenant", flash_tenant.clone()) }}</span></div>
+<div class="notice notice--ok" role="status">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t_arg3(flash_key, "endpoint", flash_arg.clone(), "tenant", flash_tenant.clone(), "count", flash_count.clone()) }}</span></div>
+{% endif %}
+{% if !flash_error.is_empty() %}
+<div class="notice notice--danger" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ flash_error }}</span></div>
+{% endif %}
+
+{#- Data that deleted endpoints left behind ("keep data"), with Purge. -#}
+{% if !leftovers.is_empty() %}
+<section class="card leftover-note" aria-labelledby="leftover-title">
+  <h2 class="leftover-note__title" id="leftover-title">{% call ui::icon("alert") %}{% endcall %}{{ i18n.t("mgr-leftover-title") }}</h2>
+  <p class="leftover-note__lede muted">{{ i18n.t("mgr-leftover-lede") }}</p>
+  <ul class="leftover-note__list" role="list">
+    {% for l in leftovers %}
+    <li class="leftover-note__row" data-leftover-tenant="{{ l.tenant }}">
+      <div class="leftover-note__text">
+        <span>{{ i18n.t_arg3("mgr-leftover-row", "tenant", l.tenant.clone(), "count", i18n.num(l.total), "endpoint", l.endpoint.clone()) }}</span>
+        {% if !l.types.is_empty() %}<span class="leftover-note__types muted">{{ l.types }}</span>{% endif %}
+      </div>
+      {% if can_admin %}
+      <form method="post" action="/ui/leftover/{{ l.tenant }}/purge" class="leftover-note__form" data-busy-submit>
+        {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
+        <input type="hidden" name="confirm" value="{{ l.tenant }}">
+        <button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg2("mgr-leftover-confirm", "tenant", l.tenant.clone(), "count", i18n.num(l.total)) }}" data-busy-label="{{ i18n.t("mgr-leftover-busy") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-leftover-purge") }}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 {% endif %}
 
 {#- Server health as ONE quiet line (console redesign §6): a state dot, the

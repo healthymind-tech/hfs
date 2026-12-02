@@ -61,6 +61,16 @@ pub enum BackendError {
     /// The operation is not available in this deployment yet (e.g.
     /// duplicate before package P6 lands).
     NotImplemented,
+    /// The tenant a new endpoint would use already holds data (`409`).
+    TenantHoldsData {
+        /// The tenant.
+        tenant: String,
+        /// Current resources it holds.
+        resources: u64,
+        /// Deleted endpoints that were bound to it, newest first; empty when
+        /// the data belongs to no endpoint (and must not be purged here).
+        deleted_endpoints: Vec<String>,
+    },
 }
 
 impl From<StoreError> for BackendError {
@@ -117,6 +127,14 @@ impl BackendError {
             }
             BackendError::NotImplemented => {
                 out.insert(String::new(), "not available in this deployment".into());
+            }
+            BackendError::TenantHoldsData {
+                tenant, resources, ..
+            } => {
+                out.insert(
+                    "name".into(),
+                    format!("tenant {tenant} already holds {resources} resources"),
+                );
             }
         }
         out
@@ -225,6 +243,71 @@ pub struct DuplicateOutcome {
     pub job_id: Option<String>,
 }
 
+/// What an endpoint's tenant holds and who else uses it
+/// (`GET /admin/endpoints/{name}/tenant`): the delete dialog's facts.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TenantUsage {
+    /// The tenant.
+    pub tenant: String,
+    /// Current resources; `None` when the deployment cannot count.
+    pub total: Option<u64>,
+    /// Current resources by type (non-zero only), largest first.
+    pub by_type: Vec<(String, u64)>,
+    /// Newest write, when known.
+    pub last_write: Option<DateTime<Utc>>,
+    /// Other live endpoints bound to the same tenant: purge is refused.
+    pub shared_with: Vec<String>,
+    /// Sync / duplication jobs naming the endpoint: removed with it.
+    pub sync_jobs: Vec<String>,
+}
+
+impl TenantUsage {
+    /// Whether deleting may purge the data.
+    pub fn purge_allowed(&self) -> bool {
+        self.shared_with.is_empty()
+    }
+}
+
+/// Data a deleted endpoint left in its tenant
+/// (`GET /admin/endpoints/$leftover-data`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeftoverData {
+    /// The tenant.
+    pub tenant: String,
+    /// Deleted endpoints that were bound to it, newest first.
+    pub endpoints: Vec<String>,
+    /// When the newest of them was deleted.
+    pub deleted_at: DateTime<Utc>,
+    /// Current resources.
+    pub total: u64,
+    /// By type, largest first.
+    pub by_type: Vec<(String, u64)>,
+}
+
+/// Outcome of an endpoint delete.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteOutcome {
+    /// The tenant the endpoint was bound to.
+    pub tenant: String,
+    /// Resources purged; `None` when the data was kept.
+    pub removed: Option<u64>,
+    /// Sync / duplication jobs removed with the endpoint.
+    pub sync_jobs_removed: usize,
+}
+
+/// Counts by type, largest first, then by name.
+pub fn sorted_counts<'a>(
+    counts: impl IntoIterator<Item = (&'a String, &'a u64)>,
+) -> Vec<(String, u64)> {
+    let mut v: Vec<(String, u64)> = counts
+        .into_iter()
+        .filter(|(_, n)| **n > 0)
+        .map(|(t, n)| (t.clone(), *n))
+        .collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    v
+}
+
 /// One line of a `$test-auth` probe report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProbeLine {
@@ -289,6 +372,76 @@ pub trait ManagerBackend: Send + Sync {
         _request: DuplicateRequest,
         _actor: &Actor,
     ) -> Result<DuplicateOutcome, BackendError> {
+        Err(BackendError::NotImplemented)
+    }
+
+    /// `POST /admin/endpoints/{name}/$duplicate?purgeLeftover=…`: with
+    /// `purge_leftover`, leftover data of a deleted endpoint in the target
+    /// tenant is purged first.
+    async fn duplicate_with(
+        &self,
+        source: &str,
+        request: DuplicateRequest,
+        purge_leftover: bool,
+        actor: &Actor,
+    ) -> Result<DuplicateOutcome, BackendError> {
+        if purge_leftover {
+            return Err(BackendError::NotImplemented);
+        }
+        self.duplicate(source, request, actor).await
+    }
+
+    /// `GET /admin/endpoints/{name}/tenant`.
+    async fn tenant_usage(&self, _name: &str) -> Result<TenantUsage, BackendError> {
+        Err(BackendError::NotImplemented)
+    }
+
+    /// `DELETE /admin/endpoints/{name}?confirm={name}&purge={purge}`.
+    async fn delete(
+        &self,
+        name: &str,
+        expected_revision: u64,
+        purge: bool,
+        actor: &Actor,
+    ) -> Result<DeleteOutcome, BackendError> {
+        if purge {
+            return Err(BackendError::NotImplemented);
+        }
+        let e = self
+            .set_status(name, expected_revision, EndpointStatus::Deleted, actor)
+            .await?;
+        Ok(DeleteOutcome {
+            tenant: e.tenant_id().to_string(),
+            removed: None,
+            sync_jobs_removed: 0,
+        })
+    }
+
+    /// `POST /admin/endpoints/{name}/provisioning/$purge-and-retry`: the
+    /// duplicate's copy failed on leftover data in its tenant; purge it and
+    /// retry. Resources removed.
+    async fn purge_and_retry_provisioning(
+        &self,
+        _name: &str,
+        _actor: &Actor,
+    ) -> Result<u64, BackendError> {
+        Err(BackendError::NotImplemented)
+    }
+
+    /// Whether a new endpoint named `name` would get an empty tenant no
+    /// live endpoint uses (the duplicate dialog's name suggestion). `true`
+    /// when the deployment cannot tell.
+    async fn tenant_free(&self, _name: &str) -> bool {
+        true
+    }
+
+    /// `GET /admin/endpoints/$leftover-data`. Empty when not reported.
+    async fn leftover_data(&self) -> Vec<LeftoverData> {
+        Vec::new()
+    }
+
+    /// `DELETE /admin/endpoints/$leftover-data/{tenant}`: resources removed.
+    async fn purge_leftover(&self, _tenant: &str, _actor: &Actor) -> Result<u64, BackendError> {
         Err(BackendError::NotImplemented)
     }
 

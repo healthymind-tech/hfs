@@ -143,6 +143,7 @@ const PAGES: &[&str] = &[
     "/ui/e/twcore/audit",
     "/ui/e/twcore/history",
     "/ui/e/twcore/duplicate",
+    "/ui/e/twcore/delete",
     "/ui/e/default",
     "/ui/e/default/config",
     "/ui/about",
@@ -399,7 +400,9 @@ async fn disabling_and_deleting_with_typed_confirmation() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(html.contains(r#"id="f-confirm-err""#));
+    // The page itself deletes through the dialog now (`/ui/e/{ep}/delete`);
+    // this older form post still works and still checks the typed name.
+    assert!(html.contains("danger-zone"));
     let (status, headers, _) = post(
         &f.app,
         "/ui/e/twcore/status",

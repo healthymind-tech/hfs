@@ -370,17 +370,40 @@ pub fn trigger_key(t: &SyncTrigger) -> &'static str {
     }
 }
 
+/// Jobs whose state can still be acted on: every endpoint peer is a live
+/// endpoint. A job left over from a deleted endpoint (deletes remove them
+/// now; older ones may remain) can never run again and says nothing about
+/// the endpoints still here.
+pub fn actionable_jobs(jobs: Vec<SyncJobView>, live: &[Endpoint]) -> Vec<SyncJobView> {
+    let alive = |p: &SyncPeer| match p {
+        SyncPeer::Endpoint { name } => live.iter().any(|e| e.name() == name),
+        SyncPeer::External(_) => true,
+    };
+    jobs.into_iter()
+        .filter(|j| alive(&j.job.spec.source) && alive(&j.job.spec.target))
+        .collect()
+}
+
+/// Whether job `j` belongs to endpoint `name`'s status: it is its source or
+/// target — except a duplication job on its source, whose progress and
+/// failure belong to the copy being provisioned (its own card), never to
+/// the endpoint that was copied.
+fn concerns(j: &SyncJobView, name: &str) -> bool {
+    peer_is(&j.job.spec.target, name)
+        || (peer_is(&j.job.spec.source, name) && !helios_sync::provision::is_duplication(&j.job))
+}
+
 /// Aggregated sync state of the jobs touching `name`: failed beats running
-/// beats succeeded; `None` without jobs.
+/// beats succeeded; `None` without jobs. Only the latest run of each job
+/// counts, so a failure superseded by a later successful run is gone; pass
+/// [`actionable_jobs`] so jobs of deleted endpoints do not count either.
 pub fn sync_badge(name: &str, jobs: &[SyncJobView]) -> Option<Badge> {
     let states: Vec<SyncRunState> = jobs
         .iter()
-        .filter(|j| peer_is(&j.job.spec.source, name) || peer_is(&j.job.spec.target, name))
+        .filter(|j| concerns(j, name))
         .filter_map(|j| j.last_run.as_ref().map(|r| r.state))
         .collect();
-    let touching = jobs
-        .iter()
-        .any(|j| peer_is(&j.job.spec.source, name) || peer_is(&j.job.spec.target, name));
+    let touching = jobs.iter().any(|j| concerns(j, name));
     if !touching {
         return None;
     }
@@ -424,7 +447,7 @@ pub struct SyncRow {
 /// Rows for the jobs touching `name`.
 pub fn sync_rows(name: &str, jobs: &[SyncJobView]) -> Vec<SyncRow> {
     jobs.iter()
-        .filter(|j| peer_is(&j.job.spec.source, name) || peer_is(&j.job.spec.target, name))
+        .filter(|j| concerns(j, name))
         .map(|j| {
             let p = j.last_run.as_ref().map(|r| &r.progress);
             let written = p.map(|p| p.created + p.updated + p.deleted).unwrap_or(0);
@@ -603,6 +626,92 @@ mod tests {
         );
         assert_eq!(default.base_url, "https://h.example/fhir");
         assert!(!default.can_toggle && default.resources.is_none());
+    }
+
+    fn job(name: &str, src: &str, dst: &str, dup: bool, last: Option<SyncRunState>) -> SyncJobView {
+        use helios_endpoints::sync::{RunReason, SyncJob, SyncJobSpec, SyncRun};
+        let mut spec: SyncJobSpec = serde_json::from_value(serde_json::json!({
+            "name": name,
+            "source": {"kind": "endpoint", "name": src},
+            "target": {"kind": "endpoint", "name": dst},
+        }))
+        .unwrap();
+        if dup {
+            spec.description = Some(format!(
+                "{}{src} -> {dst}",
+                helios_sync::provision::DUPLICATION_PREFIX
+            ));
+        }
+        let now = Utc::now();
+        SyncJobView {
+            job: SyncJob {
+                id: format!("id-{name}"),
+                revision: 1,
+                spec,
+                next_run_at: None,
+                created_at: now,
+                updated_at: now,
+                created_by: None,
+            },
+            last_run: last.map(|state| SyncRun {
+                id: format!("run-{name}"),
+                job_id: format!("id-{name}"),
+                state,
+                reason: RunReason::Manual,
+                cursor: Default::default(),
+                progress: Default::default(),
+                error: None,
+                cluster_job_id: None,
+                created_at: now,
+                started_at: None,
+                finished_at: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn only_actionable_sync_failures_turn_a_card_red() {
+        let live: Vec<Endpoint> = ["default", "lab"]
+            .iter()
+            .map(|n| endpoint(EndpointSpec::named(EndpointName::parse(n).unwrap(), *n)))
+            .collect();
+        let failed = Some(SyncRunState::Failed);
+        // A failed duplicate default -> default1 whose target was deleted.
+        let jobs = vec![job("dup", "default", "default1", true, failed)];
+        let jobs = actionable_jobs(jobs, &live);
+        assert!(jobs.is_empty(), "target gone: not actionable");
+        assert_eq!(sync_badge("default", &jobs), None);
+
+        // Target live and provisioning: the failure is the copy's, not the
+        // source's.
+        let live2: Vec<Endpoint> = ["default", "lab", "copy"]
+            .iter()
+            .map(|n| endpoint(EndpointSpec::named(EndpointName::parse(n).unwrap(), *n)))
+            .collect();
+        let jobs = actionable_jobs(vec![job("dup", "default", "copy", true, failed)], &live2);
+        assert_eq!(sync_badge("default", &jobs), None);
+        assert!(sync_rows("default", &jobs).is_empty());
+        assert_eq!(sync_badge("copy", &jobs).unwrap().key, "mgr-run-failed");
+
+        // A regular job between live endpoints: its latest run decides; a
+        // later success supersedes an older failure.
+        let jobs = actionable_jobs(
+            vec![job(
+                "sync",
+                "default",
+                "lab",
+                false,
+                Some(SyncRunState::Succeeded),
+            )],
+            &live,
+        );
+        assert_eq!(
+            sync_badge("default", &jobs).unwrap().key,
+            "mgr-run-succeeded"
+        );
+        let jobs = actionable_jobs(vec![job("sync", "default", "lab", false, failed)], &live);
+        assert_eq!(sync_badge("default", &jobs).unwrap().key, "mgr-run-failed");
+        assert_eq!(sync_badge("lab", &jobs).unwrap().key, "mgr-run-failed");
     }
 
     #[test]

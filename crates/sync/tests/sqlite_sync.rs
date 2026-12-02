@@ -744,3 +744,51 @@ async fn interval_change_reschedules_the_next_run() {
         "next run still a day away: {after}"
     );
 }
+
+#[tokio::test]
+async fn jobs_touching_an_endpoint_are_found_and_removed_with_their_runs() {
+    let f = fixture(config(&[])).await;
+    f.put("a", "Patient", "p1", json!({})).await;
+    let ab = f.create_job(local_job("a to b", "a", "b")).await;
+    let ca = f.create_job(local_job("c to a", "c", "a")).await;
+    let bc = f.create_job(local_job("c to b", "c", "b")).await;
+    // A queued run on one of them is cancelled by the removal.
+    f.svc.run_now(&ab, "t").await.unwrap();
+
+    let mut names: Vec<String> = f
+        .svc
+        .jobs_touching("a")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|j| j.spec.name)
+        .collect();
+    names.sort();
+    assert_eq!(names, vec!["a to b".to_string(), "c to a".into()]);
+
+    let mut removed = f.svc.delete_jobs_touching("a", "admin:test").await.unwrap();
+    removed.sort();
+    assert_eq!(removed, vec!["a to b".to_string(), "c to a".into()]);
+    assert!(f.svc.job(&ab).await.is_err());
+    assert!(f.svc.job(&ca).await.is_err());
+    assert!(f.svc.job(&bc).await.is_ok(), "other jobs stay");
+    assert_eq!(
+        f.drain().await,
+        0,
+        "the removed job's queued run never runs"
+    );
+    assert!(f.get("b", "Patient", "p1").await.is_none());
+    assert!(f.svc.jobs_touching("a").await.unwrap().is_empty());
+    assert!(
+        f.svc
+            .delete_jobs_touching("a", "t")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    // No duplication job: nothing to retry.
+    assert!(matches!(
+        f.svc.retry_provisioning("b", "t").await,
+        Err(helios_sync::SyncError::NotFound(_))
+    ));
+}

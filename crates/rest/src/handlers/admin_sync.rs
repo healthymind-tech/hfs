@@ -828,6 +828,42 @@ impl DuplicateService for SyncDuplicate {
         let status = svc.provisioning(endpoint).await.map_err(api_error)?;
         Ok(status.map(|s| serde_json::to_value(s).unwrap_or(Value::Null)))
     }
+
+    async fn jobs_touching(&self, endpoint: &str) -> Result<Vec<String>, ApiError> {
+        let Some(svc) = helios_sync::global() else {
+            return Ok(Vec::new());
+        };
+        Ok(svc
+            .jobs_touching(endpoint)
+            .await
+            .map_err(api_error)?
+            .into_iter()
+            .map(|j| j.spec.name)
+            .collect())
+    }
+
+    async fn remove_jobs_touching(
+        &self,
+        endpoint: &str,
+        actor: &Actor,
+    ) -> Result<Vec<String>, ApiError> {
+        let Some(svc) = helios_sync::global() else {
+            return Ok(Vec::new());
+        };
+        svc.delete_jobs_touching(endpoint, &actor.subject)
+            .await
+            .map_err(api_error)
+    }
+
+    async fn retry_provisioning(&self, endpoint: &str, actor: &Actor) -> Result<(), ApiError> {
+        let svc = helios_sync::global().ok_or_else(|| {
+            ApiError::not_implemented("provisioning needs the sync service (HFS_MANAGER=on)")
+        })?;
+        svc.retry_provisioning(endpoint, &actor.subject)
+            .await
+            .map(|_| ())
+            .map_err(api_error)
+    }
 }
 
 /// Sync job credentials in `POST /admin/secrets/$rewrap` (P4).

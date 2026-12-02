@@ -26,12 +26,21 @@
     {% endif %}
     {% if prov.mode == "page" %}<span>{{ i18n.t_arg("prov-started", "at", prov.started.clone()) }}</span>{% endif %}
   </p>
-  {% if !prov.error.is_empty() %}
+  {% if prov.target_holds_data %}
+  <p class="provision__error" role="alert" data-target-holds-data>{% call ui::icon("alert") %}{% endcall %}<span>{{ i18n.t_arg("prov-target-holds-data", "tenant", prov.endpoint.clone()) }}</span></p>
+  {% else if !prov.error.is_empty() %}
   <p class="provision__error" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ prov.error }}</span></p>
   {% endif %}
   {% if prov.can_admin && (prov.can_retry || prov.can_cancel) %}
   <div class="provision__actions">
-    {% if prov.can_retry %}
+    {% if prov.can_retry && prov.target_holds_data %}
+    <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/purge-retry">
+      {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
+      <input type="hidden" name="back" value="{% if prov.mode == "card" %}/ui{% else %}/ui/e/{{ prov.endpoint }}{% endif %}">
+      <button type="submit" class="btn btn--small btn--danger" data-confirm="{{ i18n.t_arg("prov-purge-retry-confirm", "tenant", prov.endpoint.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-purge-retry") }}</button>
+    </form>
+    <a class="btn btn--small btn--ghost" href="/ui/e/{{ prov.endpoint }}/delete">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
+    {% else if prov.can_retry %}
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/retry">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="{% if prov.mode == "card" %}/ui{% else %}/ui/e/{{ prov.endpoint }}{% endif %}">

@@ -93,6 +93,56 @@ impl AdminAudit {
     }
 }
 
+/// A purge of an endpoint's tenant data (endpoint delete with data, or
+/// leftover data of a deleted endpoint).
+#[derive(Debug, Clone)]
+pub struct PurgeEvent<'a> {
+    /// `0` success, `8` failed.
+    pub outcome: &'static str,
+    /// The endpoint the data belonged to.
+    pub endpoint: Option<&'a str>,
+    /// The tenant purged.
+    pub tenant: &'a str,
+    /// Current resources removed (`0` when the purge failed).
+    pub removed: u64,
+    /// Description (`outcomeDesc`).
+    pub description: String,
+}
+
+impl AdminAudit {
+    /// Records a tenant purge by `actor`: ISO 21089 `destroy` (the code the
+    /// storage purge events use), action `D`, entity `Endpoint/{name}`, the
+    /// tenant and count as details. In the default tenant like every admin
+    /// event: the purged tenant's own audit trail is gone with it.
+    pub async fn record_purge(&self, actor: &Actor, event: PurgeEvent<'_>) {
+        let mut b = AuditEventBuilder::new(self.source.clone())
+            .event_code(helios_audit::balp::event_codes::DESTROY)
+            .action(AuditAction::Delete)
+            .outcome(event.outcome)
+            .outcome_desc(event.description.clone())
+            .agent(&actor.subject, actor.display.clone(), true)
+            .detail("via", actor.via.clone())
+            .detail("audit-operation", "purge")
+            .detail("tenant", event.tenant.to_string())
+            .detail("count", event.removed.to_string());
+        if let Some(name) = event.endpoint {
+            b = b.resource("Endpoint", name);
+        }
+        let built = b.tenant(self.default_tenant.clone()).build();
+        match &self.sink {
+            Some(sink) => sink.record_in(Some(&self.default_tenant), built).await,
+            None => tracing::info!(
+                actor = %actor.subject,
+                endpoint = event.endpoint.unwrap_or(""),
+                tenant = event.tenant,
+                outcome = event.outcome,
+                "endpoint admin: {}",
+                event.description
+            ),
+        }
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;

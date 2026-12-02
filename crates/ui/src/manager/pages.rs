@@ -45,6 +45,7 @@ pub(crate) fn routes() -> Router<WebState> {
         .route("/ui/e/{ep}/{section}/preview", post(preview_section))
         .route("/ui/e/{ep}/{section}", get(section_page).post(save_section))
         .route("/ui/about", get(about))
+        .merge(super::lifecycle::routes())
 }
 
 // ---------------------------------------------------------------------------
@@ -63,7 +64,7 @@ fn env_defaults() -> EnvDefaults {
 }
 
 /// Who is acting, for revisions and audit.
-fn actor(rt: &RequestTenant, principal: Option<&ConsolePrincipal>) -> Actor {
+pub(super) fn actor(rt: &RequestTenant, principal: Option<&ConsolePrincipal>) -> Actor {
     if let Some(p) = principal {
         return Actor {
             subject: p.subject.clone(),
@@ -113,7 +114,7 @@ pub(crate) struct EpHeader {
 }
 
 impl EpHeader {
-    fn new(e: &Endpoint, server_base: &str, env: &EnvDefaults) -> Self {
+    pub(super) fn new(e: &Endpoint, server_base: &str, env: &EnvDefaults) -> Self {
         Self {
             name: e.name().to_string(),
             display_name: e.spec.display_name.clone(),
@@ -135,16 +136,21 @@ impl EpHeader {
 }
 
 /// Per-request bits every manager page needs.
-struct Ctx {
-    status: Status,
-    i18n: I18n,
-    role: ConsoleRole,
-    runtime: Arc<ManagerRuntime>,
-    env: EnvDefaults,
-    server_base: String,
+pub(super) struct Ctx {
+    pub(super) status: Status,
+    pub(super) i18n: I18n,
+    pub(super) role: ConsoleRole,
+    pub(super) runtime: Arc<ManagerRuntime>,
+    pub(super) env: EnvDefaults,
+    pub(super) server_base: String,
 }
 
-fn ctx(state: &WebState, locale: RequestLocale, rv: RequestVersion, rt: &RequestTenant) -> Ctx {
+pub(super) fn ctx(
+    state: &WebState,
+    locale: RequestLocale,
+    rv: RequestVersion,
+    rt: &RequestTenant,
+) -> Ctx {
     Ctx {
         status: current_status(state, rv.0, rt),
         i18n: I18n::new(locale),
@@ -156,7 +162,7 @@ fn ctx(state: &WebState, locale: RequestLocale, rv: RequestVersion, rt: &Request
 }
 
 impl Ctx {
-    fn can_admin(&self) -> bool {
+    pub(super) fn can_admin(&self) -> bool {
         self.role >= ConsoleRole::Admin && self.runtime.backend.writable()
     }
 }
@@ -198,7 +204,7 @@ fn error_page(
     response
 }
 
-fn forbidden(c: Ctx) -> Response {
+pub(super) fn forbidden(c: Ctx) -> Response {
     error_page(
         c,
         StatusCode::FORBIDDEN,
@@ -208,7 +214,7 @@ fn forbidden(c: Ctx) -> Response {
     )
 }
 
-fn unavailable(c: Ctx, e: &BackendError) -> Response {
+pub(super) fn unavailable(c: Ctx, e: &BackendError) -> Response {
     error_page(
         c,
         StatusCode::SERVICE_UNAVAILABLE,
@@ -230,7 +236,7 @@ fn not_found(c: Ctx) -> Response {
 
 /// Loads the endpoint of `/ui/e/{ep}`, or the error response.
 #[allow(clippy::result_large_err)]
-async fn load(c: Ctx, name: &str) -> Result<(Ctx, Endpoint), Response> {
+pub(super) async fn load(c: Ctx, name: &str) -> Result<(Ctx, Endpoint), Response> {
     match c.runtime.backend.get(name).await {
         Ok(Some(e)) => Ok((c, e)),
         Ok(None) => Err(not_found(c)),
@@ -260,6 +266,17 @@ pub(crate) struct OverviewQuery {
     disabled: Option<String>,
     #[serde(default)]
     tenant: Option<String>,
+    /// Resources purged with the deleted endpoint.
+    #[serde(default)]
+    purged: Option<u64>,
+    /// Leftover data of this tenant was purged (`count` resources).
+    #[serde(default)]
+    leftover_purged: Option<String>,
+    #[serde(default)]
+    count: Option<u64>,
+    /// Purging this tenant's leftover data failed.
+    #[serde(default)]
+    leftover_failed: Option<String>,
 }
 
 /// One tile of the health strip.
@@ -348,6 +365,9 @@ struct OverviewPage {
     flash_key: &'static str,
     flash_arg: String,
     flash_tenant: String,
+    flash_count: String,
+    flash_error: String,
+    leftovers: Vec<super::lifecycle::LeftoverRow>,
 }
 
 /// Resource totals of a tenant from the dashboard provider, when known.
@@ -377,7 +397,7 @@ pub(crate) async fn overview(
         Ok(list) => list,
         Err(e) => return unavailable(c, &e),
     };
-    let jobs = sync_jobs_of(&backend).await.unwrap_or_default();
+    let jobs = view::actionable_jobs(sync_jobs_of(&backend).await.unwrap_or_default(), &endpoints);
     let health = backend.health().await;
     // Counts and stats for every endpoint concurrently: one slow tenant must
     // not serialize the page.
@@ -414,8 +434,14 @@ pub(crate) async fn overview(
     // Each outcome says what happened (UX-14).
     let (flash_key, flash_arg) = if let Some(n) = &q.created {
         ("mgr-flash-created", n.clone())
+    } else if let Some(n) = &q.deleted
+        && q.purged.is_some()
+    {
+        ("mgr-flash-deleted-purged", n.clone())
     } else if let Some(n) = &q.deleted {
         ("mgr-flash-deleted", n.clone())
+    } else if let Some(t) = &q.leftover_purged {
+        ("mgr-flash-leftover-purged", t.clone())
     } else if let Some(n) = &q.disabled {
         ("mgr-flash-disabled", n.clone())
     } else if let Some(n) = &q.enabled {
@@ -426,6 +452,16 @@ pub(crate) async fn overview(
         ("", String::new())
     };
     let flash_tenant = q.tenant.clone().unwrap_or_default();
+    let flash_count = c.i18n.num(q.purged.or(q.count).unwrap_or(0));
+    let flash_error = q
+        .leftover_failed
+        .as_ref()
+        .map(|t| {
+            c.i18n
+                .t_arg("mgr-leftover-purge-failed", "tenant", t.clone())
+        })
+        .unwrap_or_default();
+    let leftovers = super::lifecycle::leftover_rows(backend.as_ref(), &c.i18n).await;
     let can_admin = c.can_admin();
     render(OverviewPage {
         status: c.status,
@@ -443,6 +479,9 @@ pub(crate) async fn overview(
         flash_key,
         flash_arg,
         flash_tenant,
+        flash_count,
+        flash_error,
+        leftovers,
     })
 }
 
@@ -848,7 +887,7 @@ pub(crate) async fn home(
         .unwrap_or_default();
     let others: Vec<Endpoint> = backend.list().await.unwrap_or_default();
     let other_specs: Vec<&EndpointSpec> = others.iter().map(|o| &o.spec).collect();
-    let jobs = jobs.unwrap_or_default();
+    let jobs = view::actionable_jobs(jobs.unwrap_or_default(), &others);
     let mut revisions = revision_rows(revs.unwrap_or_default());
     revisions.truncate(5);
     let (audit, audit_error) = match audit {
@@ -1133,7 +1172,7 @@ pub(crate) struct SavedQuery {
     saved: Option<String>,
 }
 
-fn locked_key(c: &Ctx, e: &Endpoint) -> &'static str {
+pub(super) fn locked_key(c: &Ctx, e: &Endpoint) -> &'static str {
     if e.spec.managed_by == ManagedBy::Env {
         "mgr-locked-env"
     } else if !c.runtime.backend.writable() {
@@ -1560,7 +1599,11 @@ pub(crate) async fn sync_page(
         Ok(x) => x,
         Err(r) => return r,
     };
-    let jobs = sync_jobs_of(&c.runtime.backend).await.unwrap_or_default();
+    let live = c.runtime.backend.list().await.unwrap_or_default();
+    let jobs = view::actionable_jobs(
+        sync_jobs_of(&c.runtime.backend).await.unwrap_or_default(),
+        &live,
+    );
     let can_admin = c.can_admin();
     render(SyncPage {
         head: EpHeader::new(&e, &c.server_base, &c.env),
@@ -2190,6 +2233,25 @@ struct DuplicatePage {
     suggested_display: String,
     errors: FieldErrors,
     can_admin: bool,
+    /// The form as sent (kept across a refused submit).
+    data_choice: String,
+    packages: bool,
+    auth: bool,
+    keep_in_sync: bool,
+    /// The target tenant still holds data.
+    leftover: Option<LeftoverNotice>,
+}
+
+/// The duplicate dialog's "target tenant holds data" notice.
+pub(crate) struct LeftoverNotice {
+    pub tenant: String,
+    pub resources: String,
+    /// The deleted endpoint the data came from; empty: from no endpoint.
+    pub endpoint: String,
+    /// Whether "purge and continue" is offered.
+    pub purgeable: bool,
+    /// A free name to pick instead.
+    pub alternative: String,
 }
 
 impl DuplicatePage {
@@ -2214,12 +2276,21 @@ pub(crate) async fn duplicate_page(
         Err(r) => return r,
     };
     let can_admin = c.can_admin();
-    let suggested = if e.spec.is_default() {
+    let base = if e.spec.is_default() {
         "default-copy".to_string()
     } else {
         format!("{}-copy", e.name())
     };
+    // Skip names whose tenant is taken or still holds data.
+    let live = c.runtime.backend.list().await.unwrap_or_default();
+    let suggested =
+        super::lifecycle::free_name(c.runtime.backend.as_ref(), &live, &base, false).await;
     render(DuplicatePage {
+        data_choice: "none".into(),
+        packages: true,
+        auth: true,
+        keep_in_sync: false,
+        leftover: None,
         head: EpHeader::new(&e, &c.server_base, &c.env),
         suggested_display: c
             .i18n
@@ -2261,9 +2332,16 @@ pub(crate) async fn duplicate(
         .extend_pairs(pairs)
         .finish();
     let actor = actor(&rt, principal.as_ref().map(|p| &p.0));
+    let purge_leftover = form.get("purge_leftover") == "1";
+    let mut leftover = None;
     let errors = match forms::parse_new(&Form::parse(encoded.as_bytes())) {
         Ok(NewEndpoint::Duplicate { source, request }) => {
-            match c.runtime.backend.duplicate(&source, request, &actor).await {
+            match c
+                .runtime
+                .backend
+                .duplicate_with(&source, request, purge_leftover, &actor)
+                .await
+            {
                 Ok(o) => {
                     return Redirect::to(&format!("/ui/e/{}?created=1", o.endpoint))
                         .into_response();
@@ -2273,6 +2351,52 @@ pub(crate) async fn duplicate(
                     m.insert(String::new(), c.i18n.t("mgr-duplicate-unavailable"));
                     m
                 }
+                Err(BackendError::TenantHoldsData {
+                    tenant,
+                    resources,
+                    deleted_endpoints,
+                }) => {
+                    let live = c.runtime.backend.list().await.unwrap_or_default();
+                    let alternative = super::lifecycle::free_name(
+                        c.runtime.backend.as_ref(),
+                        &live,
+                        &tenant,
+                        true,
+                    )
+                    .await;
+                    let endpoint = deleted_endpoints.first().cloned().unwrap_or_default();
+                    let mut m = FieldErrors::new();
+                    m.insert(
+                        "name".into(),
+                        c.i18n.t_arg2(
+                            "mgr-dup-tenant-holds-short",
+                            "tenant",
+                            tenant.clone(),
+                            "count",
+                            c.i18n.num(resources),
+                        ),
+                    );
+                    leftover = Some(LeftoverNotice {
+                        purgeable: !endpoint.is_empty(),
+                        resources: c.i18n.num(resources),
+                        tenant,
+                        endpoint,
+                        alternative,
+                    });
+                    m
+                }
+                Err(BackendError::Duplicate { field, value, by })
+                    if field == "storage.tenantId" || field == "path" =>
+                {
+                    // The form has one name field: name = path = tenant.
+                    let mut m = FieldErrors::new();
+                    m.insert(
+                        "name".into(),
+                        c.i18n
+                            .t_arg2("mgr-dup-tenant-in-use", "tenant", value, "endpoint", by),
+                    );
+                    m
+                }
                 Err(err) => err.field_errors(),
             }
         }
@@ -2280,7 +2404,16 @@ pub(crate) async fn duplicate(
         Err(errs) => errs,
     };
     let can_admin = c.can_admin();
+    let data_choice = match form.get("duplicate_data") {
+        v @ ("current" | "history") => v.to_string(),
+        _ => "none".to_string(),
+    };
     let mut response = render(DuplicatePage {
+        data_choice,
+        packages: form.checked("duplicate_packages"),
+        auth: form.checked("duplicate_auth"),
+        keep_in_sync: form.checked("duplicate_keep_in_sync"),
+        leftover,
         head: EpHeader::new(&e, &c.server_base, &c.env),
         suggested: form.get("name").to_string(),
         suggested_display: form.get("display_name").to_string(),

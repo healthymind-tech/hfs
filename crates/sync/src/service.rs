@@ -402,6 +402,52 @@ impl SyncService {
         Ok(())
     }
 
+    /// Jobs with endpoint `name` as source or target (duplication jobs
+    /// included).
+    pub async fn jobs_touching(&self, name: &str) -> Result<Vec<SyncJob>, SyncError> {
+        let is = |p: &SyncPeer| matches!(p, SyncPeer::Endpoint { name: n } if n == name);
+        Ok(self
+            .store()
+            .jobs()
+            .await?
+            .into_iter()
+            .filter(|j| is(&j.spec.source) || is(&j.spec.target))
+            .collect())
+    }
+
+    /// Deletes every job touching endpoint `name` (cancelling active runs),
+    /// for an endpoint being deleted: a job names its peers by endpoint
+    /// name, so a job left behind could never run again — or, worse, would
+    /// silently start syncing a later endpoint created under the same name.
+    /// Returns the names of the jobs removed.
+    pub async fn delete_jobs_touching(
+        &self,
+        name: &str,
+        actor: &str,
+    ) -> Result<Vec<String>, SyncError> {
+        let mut removed = Vec::new();
+        for job in self.jobs_touching(name).await? {
+            match self.delete(&job.id, actor).await {
+                Ok(()) | Err(SyncError::NotFound(_)) => removed.push(job.spec.name.clone()),
+                Err(e) => return Err(e),
+            }
+        }
+        if !removed.is_empty() {
+            self.runtime.refresh_wake_index().await;
+        }
+        Ok(removed)
+    }
+
+    /// Restarts the failed copy of endpoint `name`'s provisioning (after
+    /// its target tenant was emptied): `$retry` of its duplication job.
+    pub async fn retry_provisioning(&self, name: &str, actor: &str) -> Result<SyncRun, SyncError> {
+        let job = self
+            .duplication_job(name)
+            .await?
+            .ok_or_else(|| SyncError::NotFound(format!("provisioning of endpoint {name}")))?;
+        self.retry(&job.id, actor).await
+    }
+
     async fn active_run(&self, job_id: &str) -> Result<Option<SyncRun>, SyncError> {
         Ok(self
             .store()

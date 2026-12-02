@@ -119,9 +119,30 @@ impl HostResolver for FakeResolver {
     }
 }
 
-/// Records duplicate requests and answers with a job.
+/// Records duplicate requests and answers with a job. `.1`: endpoints whose
+/// provisioning copy "failed"; `.2`: endpoints whose copy was retried;
+/// `.3`: endpoints whose jobs were removed.
 #[derive(Default)]
-pub struct FakeDuplicate(pub Mutex<Vec<(String, DuplicateRequest)>>);
+pub struct FakeDuplicate(
+    pub Mutex<Vec<(String, DuplicateRequest)>>,
+    pub Mutex<Vec<String>>,
+    pub Mutex<Vec<String>>,
+    pub Mutex<Vec<String>>,
+);
+
+impl FakeDuplicate {
+    fn job_names(&self, endpoint: &str) -> Vec<String> {
+        let removed = self.3.lock().unwrap().clone();
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(src, r)| src == endpoint || r.name == endpoint)
+            .filter(|(src, r)| !removed.contains(src) && !removed.contains(&r.name))
+            .map(|(src, r)| format!("duplicate {src} -> {}", r.name))
+            .collect()
+    }
+}
 
 #[async_trait]
 impl DuplicateService for FakeDuplicate {
@@ -142,7 +163,29 @@ impl DuplicateService for FakeDuplicate {
         })
     }
 
+    async fn jobs_touching(&self, endpoint: &str) -> Result<Vec<String>, ApiError> {
+        Ok(self.job_names(endpoint))
+    }
+
+    async fn remove_jobs_touching(
+        &self,
+        endpoint: &str,
+        _actor: &Actor,
+    ) -> Result<Vec<String>, ApiError> {
+        let names = self.job_names(endpoint);
+        self.3.lock().unwrap().push(endpoint.to_string());
+        Ok(names)
+    }
+
+    async fn retry_provisioning(&self, endpoint: &str, _actor: &Actor) -> Result<(), ApiError> {
+        self.2.lock().unwrap().push(endpoint.to_string());
+        Ok(())
+    }
+
     async fn provisioning(&self, endpoint: &str) -> Result<Option<Value>, ApiError> {
+        if self.1.lock().unwrap().iter().any(|e| e == endpoint) {
+            return Ok(Some(json!({"endpoint": endpoint, "state": "failed"})));
+        }
         Ok((endpoint == "default").then(|| {
             json!({
                 "endpoint": endpoint,
@@ -197,6 +240,69 @@ impl EndpointStore for RacyStore {
                 .await
                 .ok();
         }
+        self.inner.update(name, expected, spec, actor).await
+    }
+    async fn set_status(
+        &self,
+        name: &str,
+        expected: u64,
+        status: EndpointStatus,
+        actor: &Actor,
+    ) -> Result<Endpoint, StoreError> {
+        self.inner.set_status(name, expected, status, actor).await
+    }
+    async fn history(&self, id: &str, limit: usize) -> Result<Vec<EndpointRevision>, StoreError> {
+        self.inner.history(id, limit).await
+    }
+}
+
+/// A store that also lists one live endpoint bound to `tenant` (see
+/// [`Options::phantom_sharer`]).
+pub struct PhantomSharerStore {
+    pub inner: Arc<dyn EndpointStore>,
+    pub name: &'static str,
+    pub tenant: &'static str,
+}
+
+#[async_trait]
+impl EndpointStore for PhantomSharerStore {
+    async fn epoch(&self) -> Result<u64, StoreError> {
+        self.inner.epoch().await
+    }
+    async fn list(&self, d: bool) -> Result<Vec<Endpoint>, StoreError> {
+        let mut all = self.inner.list(d).await?;
+        let mut spec = EndpointSpec::named(
+            helios_endpoints::EndpointName::parse(self.name).unwrap(),
+            self.name,
+        );
+        spec.storage = helios_endpoints::StorageBinding::Tenant {
+            tenant_id: self.tenant.into(),
+        };
+        let now = chrono::Utc::now();
+        all.push(Endpoint {
+            id: format!("phantom-{}", self.name),
+            revision: 1,
+            spec,
+            created_at: now,
+            updated_at: now,
+            created_by: None,
+            updated_by: None,
+        });
+        Ok(all)
+    }
+    async fn get(&self, name: &str) -> Result<Option<Endpoint>, StoreError> {
+        self.inner.get(name).await
+    }
+    async fn create(&self, spec: EndpointSpec, actor: &Actor) -> Result<Endpoint, StoreError> {
+        self.inner.create(spec, actor).await
+    }
+    async fn update(
+        &self,
+        name: &str,
+        expected: u64,
+        spec: EndpointSpec,
+        actor: &Actor,
+    ) -> Result<Endpoint, StoreError> {
         self.inner.update(name, expected, spec, actor).await
     }
     async fn set_status(
@@ -286,6 +392,10 @@ pub struct Options {
     /// Console sign-in runtime: put on every request (as the hfs wiring
     /// does) and decided by `ConsoleAdminAuthorizer`.
     pub console: Option<Arc<helios_admin_auth::console::ConsoleAuth>>,
+    /// `(name, tenant)`: the endpoint store also lists a live endpoint of
+    /// that name bound to that tenant (v1 stores refuse two live endpoints
+    /// on one tenant, so a shared tenant can only be staged this way).
+    pub phantom_sharer: Option<(&'static str, &'static str)>,
 }
 
 impl Default for Options {
@@ -302,6 +412,7 @@ impl Default for Options {
             racy: false,
             token_layer: None,
             console: None,
+            phantom_sharer: None,
         }
     }
 }
@@ -341,10 +452,17 @@ impl Harness {
                 race_next: Mutex::new(false),
             })
         });
-        let api_store: Arc<dyn EndpointStore> = match &racy {
+        let mut api_store: Arc<dyn EndpointStore> = match &racy {
             Some(r) => r.clone(),
             None => store.clone(),
         };
+        if let Some((name, tenant)) = opts.phantom_sharer {
+            api_store = Arc::new(PhantomSharerStore {
+                inner: api_store,
+                name,
+                tenant,
+            });
+        }
         let registry = Arc::new(EndpointRegistry::load(store.as_ref()).await.unwrap());
         let cache = tempfile::tempdir().unwrap();
         let config = ServerConfig {
@@ -1668,4 +1786,375 @@ pub async fn max_endpoints(h: &Harness) {
     let (s, o, _) = h.create(json!({"name": "two"})).await;
     assert_eq!(s, StatusCode::CONFLICT, "{o}");
     assert!(o.to_string().contains("limit 2"));
+}
+
+// ------------------------------------------------------------------ data lifecycle
+
+fn ctx_of(t: &str) -> TenantContext {
+    TenantContext::new(TenantId::new(t), TenantPermissions::full_access())
+}
+
+impl Harness {
+    async fn holds(&self, tenant: &str) -> bool {
+        self.storage
+            .tenant_has_resources(&ctx_of(tenant))
+            .await
+            .unwrap()
+    }
+
+    /// Audit events with the ISO 21089 `destroy` code that mention `needle`.
+    fn destroyed(&self, needle: &str) -> usize {
+        self.sink
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(t, e)| {
+                let text = e.to_string();
+                t.as_deref() == Some("default")
+                    && text.contains("\"destroy\"")
+                    && text.contains(needle)
+            })
+            .count()
+    }
+}
+
+/// Delete keeping the data (the default) and delete with purge; the tenant
+/// usage view; leftover data listed and purged.
+pub async fn delete_keep_and_purge(h: &Harness) {
+    for name in ["keep", "gone"] {
+        let (s, b, _) = h.create(json!({"name": name})).await;
+        assert_eq!(s, StatusCode::CREATED, "{b}");
+    }
+    h.seed("keep", "Patient", 3).await;
+    h.seed("gone", "Patient", 1).await;
+    h.seed("gone", "Observation", 2).await;
+
+    // The dialog's facts.
+    let (s, u) = scan(&h.get("/admin/endpoints/gone/tenant").await);
+    assert_eq!(s, StatusCode::OK, "{u}");
+    assert_eq!(u["tenant"], "gone");
+    assert_eq!(u["stats"]["total"], 3);
+    assert_eq!(u["stats"]["resources"]["Observation"], 2);
+    assert_eq!(u["sharedWith"], json!([]));
+    assert_eq!(u["purgeAllowed"], true);
+
+    // Without purge (backward compatible default): the data stays.
+    let (s, gone) = scan(&h.delete("/admin/endpoints/keep?confirm=keep").await);
+    assert_eq!(s, StatusCode::OK, "{gone}");
+    assert_eq!(gone["purged"], false);
+    assert!(gone["resourcesRemoved"].is_null());
+    assert!(h.holds("keep").await, "keep data must survive");
+    assert!(h.audited("deleted endpoint keep (tenant keep data kept)"));
+    assert_eq!(h.destroyed("keep"), 0);
+
+    // With purge: gone, and a destroy event besides the delete event.
+    let (s, b) = scan(
+        &h.delete("/admin/endpoints/gone?confirm=gone&purge=true")
+            .await,
+    );
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(b["purged"], true);
+    assert_eq!(b["resourcesRemoved"], 3);
+    assert!(!h.holds("gone").await);
+    assert_eq!(
+        h.destroyed("purged tenant gone of endpoint gone (3 resources)"),
+        1
+    );
+
+    // Leftover data: only the kept tenant.
+    let (s, l) = scan(&h.get("/admin/endpoints/$leftover-data").await);
+    assert_eq!(s, StatusCode::OK, "{l}");
+    let tenants = l["tenants"].as_array().unwrap();
+    assert_eq!(tenants.len(), 1, "{l}");
+    assert_eq!(tenants[0]["tenant"], "keep");
+    assert_eq!(tenants[0]["endpoints"], json!(["keep"]));
+    assert_eq!(tenants[0]["total"], 3);
+
+    // Purge it: confirm required, then removed and audited.
+    let (s, _) = scan(&h.delete("/admin/endpoints/$leftover-data/keep").await);
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, b) = scan(
+        &h.delete("/admin/endpoints/$leftover-data/keep?confirm=keep")
+            .await,
+    );
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(b["resourcesRemoved"], 3);
+    assert!(!h.holds("keep").await);
+    assert_eq!(
+        h.destroyed("purged leftover data of deleted endpoint keep in tenant keep (3 resources)"),
+        1
+    );
+    let (_, l) = scan(&h.get("/admin/endpoints/$leftover-data").await);
+    assert_eq!(l["tenants"], json!([]));
+    // Data no endpoint ever owned is not this route's to purge.
+    h.seed("legacy", "Patient", 1).await;
+    let (s, o) = scan(
+        &h.delete("/admin/endpoints/$leftover-data/legacy?confirm=legacy")
+            .await,
+    );
+    assert_eq!(s, StatusCode::NOT_FOUND, "{o}");
+    assert!(h.holds("legacy").await);
+}
+
+/// A tenant another live endpoint uses is never purged: not by a delete,
+/// not as leftover data, and the usage view says so in advance.
+pub async fn shared_tenant_guard(h: &Harness) {
+    // `Options::phantom_sharer = ("twin", "shared")`.
+    let (s, b, _) = h
+        .create(json!({"name": "shared", "storage": {"kind": "tenant", "tenantId": "shared"}}))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    h.seed("shared", "Patient", 2).await;
+
+    let (s, u) = scan(&h.get("/admin/endpoints/shared/tenant").await);
+    assert_eq!(s, StatusCode::OK, "{u}");
+    assert_eq!(u["sharedWith"], json!(["twin"]));
+    assert_eq!(u["purgeAllowed"], false);
+
+    let (s, o) = scan(
+        &h.delete("/admin/endpoints/shared?confirm=shared&purge=true")
+            .await,
+    );
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert_eq!(o["resourceType"], "OperationOutcome");
+    assert_eq!(o["issue"][0]["code"], "business-rule");
+    assert!(
+        o["issue"][0]["diagnostics"]
+            .as_str()
+            .unwrap()
+            .contains("also used by endpoint twin"),
+        "{o}"
+    );
+    assert!(h.holds("shared").await, "nothing purged");
+    let (s, e) = scan(&h.get("/admin/endpoints/shared").await);
+    assert_eq!(s, StatusCode::OK, "still live: {e}");
+
+    // Keeping the data is still possible.
+    let (s, b) = scan(&h.delete("/admin/endpoints/shared?confirm=shared").await);
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert!(h.holds("shared").await);
+    // The tenant is in use by `twin`: not leftover, not purgeable.
+    let (_, l) = scan(&h.get("/admin/endpoints/$leftover-data").await);
+    assert_eq!(l["tenants"], json!([]), "{l}");
+    let (s, o) = scan(
+        &h.delete("/admin/endpoints/$leftover-data/shared?confirm=shared")
+            .await,
+    );
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert!(o.to_string().contains("in use by endpoint twin"), "{o}");
+    assert!(h.holds("shared").await);
+    assert_eq!(h.destroyed("shared"), 0);
+}
+
+/// `$duplicate` checks the target tenant first: clean → started; leftover
+/// data of a deleted endpoint → `409` OperationOutcome with a human message
+/// (never storage error text), purged with `purgeLeftover`; a live endpoint
+/// on it → `409 duplicate`; data of no endpoint → `409`, never purged.
+pub async fn duplicate_preflight(h: &Harness, fake: &FakeDuplicate) {
+    // Clean.
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate",
+            json!({"name": "fresh"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+
+    // Leftover of a deleted endpoint.
+    let (s, b, _) = h.create(json!({"name": "default1"})).await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    h.seed("default1", "StructureDefinition", 4).await;
+    let (s, _) = scan(&h.delete("/admin/endpoints/default1?confirm=default1").await);
+    assert_eq!(s, StatusCode::OK);
+    let r = h
+        .post(
+            "/admin/endpoints/default/$duplicate",
+            json!({"name": "default1", "data": "current"}),
+        )
+        .await;
+    assert_eq!(
+        r.header(header::CONTENT_TYPE).to_str().unwrap(),
+        "application/fhir+json"
+    );
+    let (s, o) = scan(&r);
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert_eq!(o["resourceType"], "OperationOutcome");
+    assert_eq!(o["issue"][0]["code"], "conflict");
+    assert_eq!(fields(&o), vec!["name"]);
+    let msg = o["issue"][0]["diagnostics"].as_str().unwrap();
+    assert!(
+        msg.starts_with("Tenant default1 still holds 4 resources from deleted endpoint default1."),
+        "{msg}"
+    );
+    for raw in [
+        "postgres",
+        "internal error",
+        "sqlite",
+        "already holds resources",
+    ] {
+        assert!(!msg.to_lowercase().contains(raw), "raw storage text: {msg}");
+    }
+    let ext = o["extension"].as_array().unwrap();
+    assert!(ext.iter().any(|e| e["valueString"] == "default1"));
+    assert!(ext.iter().any(|e| e["valueInteger"] == 4));
+    assert!(ext.iter().any(|e| e["valueBoolean"] == true));
+    assert_eq!(fake.0.lock().unwrap().len(), 1, "not started");
+    assert!(h.holds("default1").await);
+
+    // Purge and continue (query parameter).
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate?purgeLeftover=true",
+            json!({"name": "default1", "data": "current"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+    assert!(!h.holds("default1").await, "leftover purged first");
+    assert_eq!(fake.0.lock().unwrap().len(), 2);
+    assert_eq!(
+        h.destroyed("deleted endpoint default1 in tenant default1 (4 resources)"),
+        1
+    );
+
+    // The body member works too.
+    let (s, _, _) = h.create(json!({"name": "old2"})).await;
+    assert_eq!(s, StatusCode::CREATED);
+    h.seed("old2", "Patient", 1).await;
+    scan(&h.delete("/admin/endpoints/old2?confirm=old2").await);
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate",
+            json!({"name": "old2", "purgeLeftover": true}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+    assert_eq!(fake.0.lock().unwrap()[2].1.name, "old2");
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate",
+            json!({"name": "x1", "purgeLeftover": "yes"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{o}");
+
+    // In use by a live endpoint (under another name).
+    let (s, b, _) = h
+        .create(json!({"name": "holder", "storage": {"kind": "tenant", "tenantId": "busy"}}))
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate?purgeLeftover=true",
+            json!({"name": "busy"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert_eq!(o["issue"][0]["code"], "duplicate");
+    assert!(
+        o.to_string().contains("already used by endpoint holder"),
+        "{o}"
+    );
+
+    // Data that belongs to no endpoint: refused, even with purgeLeftover.
+    h.seed("legacy", "Patient", 2).await;
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate?purgeLeftover=true",
+            json!({"name": "legacy"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert!(
+        o["issue"][0]["diagnostics"]
+            .as_str()
+            .unwrap()
+            .contains("belong to no endpoint"),
+        "{o}"
+    );
+    assert!(
+        o["extension"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["valueBoolean"] == false)
+    );
+    assert!(h.holds("legacy").await);
+    assert_eq!(fake.0.lock().unwrap().len(), 3);
+}
+
+/// Deleting an endpoint removes the sync / duplication jobs naming it; the
+/// usage view announces them.
+pub async fn delete_removes_sync_jobs(h: &Harness, fake: &FakeDuplicate) {
+    let (s, o) = scan(
+        &h.post(
+            "/admin/endpoints/default/$duplicate",
+            json!({"name": "dupx"}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+    // The fake does not create the endpoint; the real service does.
+    let (s, b, _) = h.create(json!({"name": "dupx"})).await;
+    assert_eq!(s, StatusCode::CREATED, "{b}");
+    let (_, u) = scan(&h.get("/admin/endpoints/dupx/tenant").await);
+    assert_eq!(u["syncJobs"], json!(["duplicate default -> dupx"]), "{u}");
+    let (s, d) = scan(
+        &h.delete("/admin/endpoints/dupx?confirm=dupx&purge=true")
+            .await,
+    );
+    assert_eq!(s, StatusCode::OK, "{d}");
+    assert_eq!(d["syncJobsRemoved"], json!(["duplicate default -> dupx"]));
+    assert_eq!(*fake.3.lock().unwrap(), vec!["dupx".to_string()]);
+    let (_, u) = scan(&h.get("/admin/endpoints/default/tenant").await);
+    assert_eq!(
+        u["syncJobs"],
+        json!([]),
+        "the source no longer lists it: {u}"
+    );
+    assert!(h.audited("sync-jobs-removed"));
+}
+
+/// A duplicate whose copy failed on leftover data in its tenant: purge and
+/// retry, only while provisioning and failed.
+pub async fn purge_and_retry_provisioning(h: &Harness, fake: &FakeDuplicate) {
+    let mut spec = EndpointSpec::named(
+        helios_endpoints::EndpointName::parse("stuck").unwrap(),
+        "Stuck",
+    );
+    spec.status = EndpointStatus::Provisioning;
+    h.store.create(spec, &Actor::bootstrap()).await.unwrap();
+    h.seed("stuck", "StructureDefinition", 5).await;
+    let path = "/admin/endpoints/stuck/provisioning/$purge-and-retry";
+
+    // The copy has not failed: refused, nothing purged.
+    let (s, o) = scan(&h.post_empty(path).await);
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert!(h.holds("stuck").await);
+
+    fake.1.lock().unwrap().push("stuck".into());
+    let (s, o) = scan(&h.post_empty(path).await);
+    assert_eq!(s, StatusCode::ACCEPTED, "{o}");
+    assert_eq!(o["resourcesRemoved"], 5);
+    assert!(!h.holds("stuck").await);
+    assert_eq!(*fake.2.lock().unwrap(), vec!["stuck".to_string()]);
+    assert_eq!(h.destroyed("to retry the copy into stuck"), 1);
+
+    // A live (enabled) endpoint is never purged this way.
+    let (s, _, _) = h.create(json!({"name": "live"})).await;
+    assert_eq!(s, StatusCode::CREATED);
+    h.seed("live", "Patient", 1).await;
+    fake.1.lock().unwrap().push("live".into());
+    let (s, o) = scan(
+        &h.post_empty("/admin/endpoints/live/provisioning/$purge-and-retry")
+            .await,
+    );
+    assert_eq!(s, StatusCode::CONFLICT, "{o}");
+    assert!(h.holds("live").await);
 }

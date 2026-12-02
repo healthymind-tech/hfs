@@ -21,10 +21,11 @@ use helios_rest::endpoint::AdminApiSlot;
 use helios_rest::handlers::admin_endpoints::AdminEndpointsState;
 use helios_rest::handlers::admin_endpoints::error::{ApiError, ErrorKind};
 use helios_rest::handlers::admin_endpoints::spec_input::SecretInputs;
+use helios_rest::handlers::admin_endpoints::tenant_data::DuplicateTarget;
 use helios_ui::manager::{
-    BackendError, DuplicateOutcome, EndpointRouting, EndpointStats, ManagerBackend, ManagerRuntime,
-    ProbeLine, SecretChange, SecretChanges, ServerHealth, StoreBackend, SyncPeerVerifyRequest,
-    VerifyReport, set_manager,
+    BackendError, DeleteOutcome, DuplicateOutcome, EndpointRouting, EndpointStats, LeftoverData,
+    ManagerBackend, ManagerRuntime, ProbeLine, SecretChange, SecretChanges, ServerHealth,
+    StoreBackend, SyncPeerVerifyRequest, TenantUsage, VerifyReport, set_manager, sorted_counts,
 };
 
 use super::ManagerContext;
@@ -192,6 +193,11 @@ fn map(e: ApiError) -> BackendError {
         ErrorKind::NotFound => BackendError::NotFound,
         ErrorKind::Conflict { current } => BackendError::Conflict { current },
         ErrorKind::Duplicate { field, value, by } => BackendError::Duplicate { field, value, by },
+        ErrorKind::TenantHoldsData(d) => BackendError::TenantHoldsData {
+            tenant: d.tenant,
+            resources: d.resources,
+            deleted_endpoints: d.deleted_endpoints,
+        },
         ErrorKind::Invalid => BackendError::Invalid(e.field_errors()),
         ErrorKind::Forbidden | ErrorKind::Unauthorized => BackendError::Forbidden(e.to_string()),
         ErrorKind::NotImplemented => BackendError::NotImplemented,
@@ -269,6 +275,7 @@ impl ManagerBackend for AdminApiBackend {
         actor: &Actor,
     ) -> Result<Endpoint, BackendError> {
         if status == EndpointStatus::Deleted {
+            // Keeps the data; [`ManagerBackend::delete`] chooses.
             return self
                 .admin()
                 .delete_endpoint(name, Some(expected_revision), false, actor)
@@ -296,9 +303,97 @@ impl ManagerBackend for AdminApiBackend {
         request: DuplicateRequest,
         actor: &Actor,
     ) -> Result<DuplicateOutcome, BackendError> {
+        self.duplicate_with(source, request, false, actor).await
+    }
+
+    async fn delete(
+        &self,
+        name: &str,
+        expected_revision: u64,
+        purge: bool,
+        actor: &Actor,
+    ) -> Result<DeleteOutcome, BackendError> {
+        self.admin()
+            .delete_endpoint(name, Some(expected_revision), purge, actor)
+            .await
+            .map(|d| DeleteOutcome {
+                tenant: d.endpoint.tenant_id().to_string(),
+                removed: d.resources_removed,
+                sync_jobs_removed: d.sync_jobs_removed.len(),
+            })
+            .map_err(map)
+    }
+
+    async fn tenant_usage(&self, name: &str) -> Result<TenantUsage, BackendError> {
+        let u = self.admin().tenant_usage(name).await.map_err(map)?;
+        Ok(TenantUsage {
+            tenant: u.tenant,
+            total: u.stats.as_ref().map(|s| s.total),
+            by_type: u
+                .stats
+                .as_ref()
+                .map(|s| sorted_counts(&s.resources))
+                .unwrap_or_default(),
+            last_write: u.stats.and_then(|s| s.last_write),
+            shared_with: u.shared_with,
+            sync_jobs: u.sync_jobs,
+        })
+    }
+
+    async fn purge_and_retry_provisioning(
+        &self,
+        name: &str,
+        actor: &Actor,
+    ) -> Result<u64, BackendError> {
+        self.admin()
+            .purge_and_retry_provisioning(name, actor)
+            .await
+            .map_err(map)
+    }
+
+    async fn tenant_free(&self, name: &str) -> bool {
+        matches!(
+            self.admin().duplicate_target(name).await,
+            Ok(DuplicateTarget::Clean)
+        )
+    }
+
+    async fn leftover_data(&self) -> Vec<LeftoverData> {
+        match self.admin().leftover_tenants().await {
+            Ok(list) => list
+                .into_iter()
+                .map(|l| LeftoverData {
+                    by_type: sorted_counts(&l.resources),
+                    tenant: l.tenant,
+                    endpoints: l.endpoints,
+                    deleted_at: l.deleted_at,
+                    total: l.total,
+                })
+                .collect(),
+            Err(e) => {
+                tracing::warn!(error = %e, "listing leftover endpoint data failed");
+                Vec::new()
+            }
+        }
+    }
+
+    async fn purge_leftover(&self, tenant: &str, actor: &Actor) -> Result<u64, BackendError> {
+        self.admin()
+            .purge_leftover(tenant, actor)
+            .await
+            .map_err(map)
+    }
+
+    async fn duplicate_with(
+        &self,
+        source: &str,
+        request: DuplicateRequest,
+        purge_leftover: bool,
+        actor: &Actor,
+    ) -> Result<DuplicateOutcome, BackendError> {
         let name = request.name.clone();
         self.admin()
-            .duplicate_endpoint(source, request, actor)
+            .duplicate_endpoint_with(source, request, purge_leftover, actor)
             .await
             .map(|started| DuplicateOutcome {
                 endpoint: name,
@@ -500,6 +595,36 @@ mod tests {
             )
             .await
             .unwrap_err(),
+            BackendError::NotImplemented
+        );
+    }
+
+    #[tokio::test]
+    async fn console_delete_chooses_purge_through_the_admin_service() {
+        let b = backend().await;
+        let spec = EndpointSpec::named(EndpointName::parse("lab").unwrap(), "Lab");
+        b.create(spec, SecretChanges::new(), &admin())
+            .await
+            .unwrap();
+        let u = b.tenant_usage("lab").await.unwrap();
+        assert_eq!(u.tenant, "lab");
+        assert_eq!(u.total, None, "no storage hook: not counted");
+        assert!(u.purge_allowed());
+        assert!(b.tenant_free("fresh").await);
+        assert!(!b.tenant_free("lab").await, "bound to lab");
+        assert!(b.leftover_data().await.is_empty());
+        // Purge needs the storage hook; refused before anything changes.
+        assert_eq!(
+            b.delete("lab", 1, true, &admin()).await.unwrap_err(),
+            BackendError::NotImplemented
+        );
+        assert!(b.get("lab").await.unwrap().is_some());
+        let d = b.delete("lab", 1, false, &admin()).await.unwrap();
+        assert_eq!(d.tenant, "lab");
+        assert_eq!(d.removed, None);
+        assert!(b.get("lab").await.unwrap().is_none());
+        assert_eq!(
+            b.purge_leftover("lab", &admin()).await.unwrap_err(),
             BackendError::NotImplemented
         );
     }
