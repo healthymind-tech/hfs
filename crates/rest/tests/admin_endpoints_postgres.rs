@@ -168,3 +168,31 @@ async fn postgres_integration_admin_endpoints_duplicate_handoff() {
     .await;
     suite::duplicate_handoff(&h, &fake).await;
 }
+
+#[tokio::test]
+async fn postgres_integration_admin_endpoints_delete_keep_and_purge_data() {
+    suite::delete_keep_and_purge(&harness(Options::default()).await).await;
+}
+
+#[tokio::test]
+async fn postgres_integration_admin_endpoints_shared_tenant_is_never_purged() {
+    suite::shared_tenant_guard(
+        &harness(Options {
+            phantom_sharer: Some(("twin", "shared")),
+            ..Options::default()
+        })
+        .await,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn postgres_integration_admin_endpoints_duplicate_checks_the_target_tenant() {
+    let fake = Arc::new(FakeDuplicate::default());
+    let h = harness(Options {
+        duplicate: Some(fake.clone()),
+        ..Options::default()
+    })
+    .await;
+    suite::duplicate_preflight(&h, &fake).await;
+}

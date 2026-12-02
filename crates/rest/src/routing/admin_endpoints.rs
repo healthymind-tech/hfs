@@ -47,6 +47,9 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/admin/endpoints/$verify-auth"),
     ("POST", "/admin/endpoints/$verify-terminology"),
     ("GET", "/admin/endpoints/{name}/stats"),
+    ("GET", "/admin/endpoints/{name}/tenant"),
+    ("GET", "/admin/endpoints/$leftover-data"),
+    ("DELETE", "/admin/endpoints/$leftover-data/{tenant}"),
     ("GET", "/admin/endpoints/{name}/provisioning"),
     ("GET", "/admin/endpoints/{name}/audit"),
     ("GET", "/admin/endpoints/{name}/packages"),
@@ -183,6 +186,15 @@ pub fn routes(state: AdminEndpointsState) -> Router {
             post(h::verify_terminology_handler),
         )
         .route("/admin/endpoints/{name}/stats", get(h::stats_handler))
+        .route(
+            "/admin/endpoints/{name}/tenant",
+            get(h::tenant_usage_handler),
+        )
+        .route("/admin/endpoints/$leftover-data", get(h::leftover_handler))
+        .route(
+            "/admin/endpoints/$leftover-data/{tenant}",
+            axum::routing::delete(h::purge_leftover_handler),
+        )
         .route(
             "/admin/endpoints/{name}/provisioning",
             get(h::provisioning_handler),

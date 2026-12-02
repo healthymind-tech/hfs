@@ -226,6 +226,14 @@ paths:
         endpoint is disabled, its tenant's data is purged (resources, history,
         search index; irreversible), then it is tombstoned; a failed purge
         leaves it disabled and the DELETE can be retried.
+
+        Without `purge` (the default, unchanged) the data stays in the tenant
+        for a later re-attach; `GET /admin/endpoints/$leftover-data` lists it
+        and `DELETE /admin/endpoints/$leftover-data/{tenant}` purges it.
+        `purge=true` is refused (`409 business-rule`) while another live
+        endpoint is bound to the same tenant (`GET …/{name}/tenant` tells in
+        advance). A purge writes an ISO 21089 `destroy` AuditEvent besides
+        the delete event.
       parameters:
         - name: confirm
           in: query
@@ -234,6 +242,9 @@ paths:
           schema: {type: string}
         - name: purge
           in: query
+          description: |
+            `true`: also permanently remove the tenant's data (resources,
+            history, search index). `false` (default): keep the data.
           schema: {type: boolean, default: false}
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -325,6 +336,19 @@ paths:
         name/path/tenant, key ring when secrets are copied) and hands it to
         the sync service, which creates the copy (`provisioning`) and the job
         that fills it. `501` while the sync service is not installed.
+
+        The new tenant (= the new name) is checked first: bound to a live
+        endpoint → `409 duplicate`; holding data → `409 conflict` with a
+        human message and the extensions `hfs-tenant`, `hfs-tenant-resources`
+        and `hfs-tenant-purgeable` (leftover data of a deleted endpoint).
+        With `purgeLeftover=true` such leftover data is purged first
+        (audited) and the duplicate goes on; data that belongs to no endpoint
+        is never purged here.
+      parameters:
+        - name: purgeLeftover
+          in: query
+          description: Purge leftover data of a deleted endpoint in the target tenant first (also accepted as a boolean body member).
+          schema: {type: boolean, default: false}
       requestBody:
         required: true
         content:
@@ -519,6 +543,104 @@ paths:
                       errorRate: {type: number}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "501": {$ref: "#/components/responses/NotImplemented"}
+
+  /admin/endpoints/{name}/tenant:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      tags: [endpoints]
+      operationId: endpointTenantUsage
+      summary: What the endpoint's tenant holds and whether a delete may purge it
+      responses:
+        "200":
+          description: Tenant usage.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint: {type: string}
+                  tenant: {type: string}
+                  stats:
+                    type: [object, "null"]
+                    description: Null when this server cannot count.
+                    properties:
+                      resources: {type: object, additionalProperties: {type: integer}}
+                      total: {type: integer}
+                      lastWrite: {type: [string, "null"], format: date-time}
+                  sharedWith:
+                    type: array
+                    description: Other live endpoints bound to the same tenant.
+                    items: {type: string}
+                  purgeAllowed: {type: boolean}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /admin/endpoints/$leftover-data:
+    get:
+      tags: [endpoints]
+      operationId: listLeftoverData
+      summary: Tenants of deleted endpoints that still hold data
+      description: |
+        Deleted endpoints whose tenant no live endpoint uses and still holds
+        resources, newest deletion first (at most 25 tenants are counted).
+        Empty when this server cannot count.
+      responses:
+        "200":
+          description: Leftover tenants.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenants:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tenant: {type: string}
+                        endpoints: {type: array, items: {type: string}}
+                        deletedAt: {type: string, format: date-time}
+                        resources: {type: object, additionalProperties: {type: integer}}
+                        total: {type: integer}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /admin/endpoints/$leftover-data/{tenant}:
+    parameters:
+      - name: tenant
+        in: path
+        required: true
+        schema: {type: string}
+    delete:
+      tags: [endpoints]
+      operationId: purgeLeftoverData
+      summary: Purge the leftover data of a deleted endpoint
+      description: |
+        Irreversible. `409` while a live endpoint is bound to the tenant,
+        `404` when no deleted endpoint was ever bound to it (legacy
+        `X-Tenant-ID` data: use `DELETE /admin/tenants/{id}?purge=true`).
+        Audited as an ISO 21089 `destroy` event.
+      parameters:
+        - name: confirm
+          in: query
+          required: true
+          description: Must repeat the tenant id.
+          schema: {type: string}
+      responses:
+        "200":
+          description: Purged.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenant: {type: string}
+                  resourcesRemoved: {type: integer}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "501": {$ref: "#/components/responses/NotImplemented"}
 
   /admin/endpoints/{name}/provisioning:

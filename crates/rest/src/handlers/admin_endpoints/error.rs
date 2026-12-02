@@ -66,6 +66,39 @@ pub struct ApiError {
     pub retry_after: Option<u64>,
     /// `(field, value, held by)` of a uniqueness conflict.
     pub duplicate: Option<Box<(String, String, String)>>,
+    /// The target tenant of a duplicate already holds data.
+    pub tenant_data: Option<Box<TenantHoldsData>>,
+}
+
+/// Extension on a `409` OperationOutcome naming the tenant that holds data.
+pub const TENANT_URL: &str = "https://healthymind.tech/fhir/StructureDefinition/hfs-tenant";
+/// Extension on that OperationOutcome: how many current resources it holds.
+pub const TENANT_RESOURCES_URL: &str =
+    "https://healthymind.tech/fhir/StructureDefinition/hfs-tenant-resources";
+/// Extension on that OperationOutcome: whether it is leftover data of a
+/// deleted endpoint that `purgeLeftover=true` may remove.
+pub const TENANT_PURGEABLE_URL: &str =
+    "https://healthymind.tech/fhir/StructureDefinition/hfs-tenant-purgeable";
+
+/// A tenant that already holds resources (`409`, see
+/// [`ApiError::tenant_holds_data`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TenantHoldsData {
+    /// The tenant.
+    pub tenant: String,
+    /// Current resources it holds.
+    pub resources: u64,
+    /// Deleted endpoints that were bound to it, newest first. Empty: the
+    /// data never belonged to an endpoint (legacy `X-Tenant-ID` tenant).
+    pub deleted_endpoints: Vec<String>,
+}
+
+impl TenantHoldsData {
+    /// Leftover data of a deleted endpoint, which may be purged to reuse
+    /// the tenant. Data of no endpoint is never purged implicitly.
+    pub fn purgeable(&self) -> bool {
+        !self.deleted_endpoints.is_empty()
+    }
 }
 
 /// What kind of failure an [`ApiError`] is, for callers that do not speak
@@ -93,6 +126,8 @@ pub enum ErrorKind {
     /// `409` business rule (immutable field, env-managed, default endpoint,
     /// limit, no key ring), `403`.
     Forbidden,
+    /// `409`: the tenant a new endpoint would use already holds data.
+    TenantHoldsData(TenantHoldsData),
     /// `401`/`428`: credential or precondition missing.
     Unauthorized,
     /// `429`/`503`.
@@ -119,6 +154,7 @@ impl ApiError {
             current_revision: None,
             retry_after: None,
             duplicate: None,
+            tenant_data: None,
         }
     }
 
@@ -131,6 +167,9 @@ impl ApiError {
                 value: value.clone(),
                 by: by.clone(),
             };
+        }
+        if let Some(d) = &self.tenant_data {
+            return ErrorKind::TenantHoldsData((**d).clone());
         }
         if let Some(current) = self.current_revision {
             return ErrorKind::Conflict { current };
@@ -179,6 +218,7 @@ impl ApiError {
             current_revision: None,
             retry_after: None,
             duplicate: None,
+            tenant_data: None,
         }
     }
 
@@ -222,6 +262,38 @@ impl ApiError {
         )
     }
 
+    /// `409 conflict`: `tenant`, which a new endpoint would be bound to,
+    /// already holds `resources` current resources. The message says where
+    /// they come from and what to do; the extensions [`TENANT_URL`],
+    /// [`TENANT_RESOURCES_URL`] and [`TENANT_PURGEABLE_URL`] carry the same
+    /// facts for programs. Never storage error text.
+    pub fn tenant_holds_data(data: TenantHoldsData) -> Self {
+        let n = data.resources;
+        let noun = if n == 1 { "resource" } else { "resources" };
+        let message = match data.deleted_endpoints.first() {
+            Some(ep) => format!(
+                "Tenant {t} still holds {n} {noun} from deleted endpoint {ep}. Purge that leftover data and continue \
+                 (repeat the request with purgeLeftover=true), or choose another name.",
+                t = data.tenant
+            ),
+            None => format!(
+                "Tenant {t} already holds {n} {noun} that belong to no endpoint (stored through the X-Tenant-ID header). \
+                 Choose another name, or remove that data on the Tenants page first.",
+                t = data.tenant
+            ),
+        };
+        Self {
+            tenant_data: Some(Box::new(data)),
+            ..Self::new(StatusCode::CONFLICT, "conflict", "")
+        }
+        .with_field_message("name", message)
+    }
+
+    fn with_field_message(mut self, field: &str, message: String) -> Self {
+        self.issues = vec![Issue::field("conflict", field, message)];
+        self
+    }
+
     /// `501` for a hook another package provides.
     pub fn not_implemented(message: impl Into<String>) -> Self {
         Self::new(StatusCode::NOT_IMPLEMENTED, "not-supported", message)
@@ -252,6 +324,13 @@ impl ApiError {
         let mut body = json!({"resourceType": "OperationOutcome", "issue": issues});
         if let Some(rev) = self.current_revision {
             body["extension"] = json!([{"url": CURRENT_REVISION_URL, "valueInteger": rev}]);
+        }
+        if let Some(d) = &self.tenant_data {
+            body["extension"] = json!([
+                {"url": TENANT_URL, "valueString": d.tenant},
+                {"url": TENANT_RESOURCES_URL, "valueInteger": d.resources},
+                {"url": TENANT_PURGEABLE_URL, "valueBoolean": d.purgeable()},
+            ]);
         }
         body
     }

@@ -23,7 +23,7 @@ use helios_fhir::FhirVersion;
 use helios_persistence::audit_store::retention::{RetentionReport, retention_event};
 use helios_persistence::core::bulk_export::ExportLevel;
 use helios_rest::config::ValidationConfig;
-use helios_rest::handlers::admin_endpoints::audit::{AdminAudit, AdminEvent};
+use helios_rest::handlers::admin_endpoints::audit::{AdminAudit, AdminEvent, PurgeEvent};
 use helios_rest::packages::manager::package_audit_event;
 use helios_rest::validation::ValidationService;
 use serde_json::Value;
@@ -235,6 +235,25 @@ async fn every_kind() -> Vec<(String, Value)> {
                     endpoint: Some("default"),
                     description: "endpoint updated".into(),
                     details: vec![("field", "validation".into())],
+                },
+            )
+            .await;
+    }
+    // Endpoint data purge (delete with data, leftover purge): ISO destroy.
+    for (outcome, endpoint) in [("0", Some("default1")), ("8", None)] {
+        admin
+            .record_purge(
+                &helios_endpoints::Actor {
+                    subject: "oidc:https://idp.example|937f5c4f".into(),
+                    display: Some("Alice".into()),
+                    via: "console-session".into(),
+                },
+                PurgeEvent {
+                    outcome,
+                    endpoint,
+                    tenant: "default1",
+                    removed: 5555,
+                    description: "purged leftover data of deleted endpoint default1".into(),
                 },
             )
             .await;

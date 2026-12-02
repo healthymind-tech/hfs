@@ -25,10 +25,11 @@ use helios_endpoints::{Actor, Endpoint, ManagedBy, SecretInput, StoreError};
 use serde::Serialize;
 use std::sync::Arc;
 
-use super::audit::AdminEvent;
+use super::audit::{AdminEvent, PurgeEvent};
 use super::error::{ApiError, ApiResult, Issue};
 use super::hooks::{AuditPage, AuthTestReport, DuplicateStarted, TenantStats};
 use super::spec_input::SecretInputs;
+use super::tenant_data::DuplicateTarget;
 use super::{AdminEndpointsState, RewrapReport, outbound, secrets};
 
 /// Whether this binary serves `release`.
@@ -438,6 +439,20 @@ impl AdminEndpointsState {
             let ops = i.tenant_ops.as_ref().ok_or_else(|| {
                 ApiError::not_implemented("tenant purge is not available in this server")
             })?;
+            // Never purge data another live endpoint serves.
+            let live = i.store.list(false).await?;
+            let shared = super::tenant_data::sharers(&live, current.tenant_id(), name);
+            if !shared.is_empty() {
+                return Err(ApiError::new(
+                    axum::http::StatusCode::CONFLICT,
+                    "business-rule",
+                    format!(
+                        "tenant {} is also used by endpoint {}; delete {name} without purge=true to keep the data",
+                        current.tenant_id(),
+                        shared.join(", ")
+                    ),
+                ));
+            }
             if current.spec.status != EndpointStatus::Disabled {
                 let disabled = i
                     .store
@@ -447,8 +462,40 @@ impl AdminEndpointsState {
                 self.reload().await;
             }
             match ops.purge(current.tenant_id()).await {
-                Ok(n) => removed = Some(n),
+                Ok(n) => {
+                    removed = Some(n);
+                    i.audit
+                        .record_purge(
+                            actor,
+                            PurgeEvent {
+                                outcome: "0",
+                                endpoint: Some(name),
+                                tenant: current.tenant_id(),
+                                removed: n,
+                                description: format!(
+                                    "purged tenant {} of endpoint {name} ({n} resources)",
+                                    current.tenant_id()
+                                ),
+                            },
+                        )
+                        .await;
+                }
                 Err(e) => {
+                    i.audit
+                        .record_purge(
+                            actor,
+                            PurgeEvent {
+                                outcome: "8",
+                                endpoint: Some(name),
+                                tenant: current.tenant_id(),
+                                removed: 0,
+                                description: format!(
+                                    "purge of tenant {} of endpoint {name} failed: {e}",
+                                    current.tenant_id()
+                                ),
+                            },
+                        )
+                        .await;
                     self.record(
                         actor,
                         AdminEvent {
@@ -546,10 +593,29 @@ impl AdminEndpointsState {
     }
 
     /// Validates a duplicate request and hands it to the sync service.
+    ///
+    /// The new endpoint's tenant (its name) must be free: bound to no live
+    /// endpoint (`409 duplicate`) and empty. A tenant that still holds data
+    /// answers `409 conflict` ([`ApiError::tenant_holds_data`]) — unless it
+    /// is leftover data of a deleted endpoint and `purge_leftover` is set,
+    /// in which case it is purged first (audited) and the duplicate goes on.
     pub async fn duplicate_endpoint(
         &self,
         source: &str,
         request: DuplicateRequest,
+        actor: &Actor,
+    ) -> ApiResult<DuplicateStarted> {
+        self.duplicate_endpoint_with(source, request, false, actor)
+            .await
+    }
+
+    /// [`Self::duplicate_endpoint`], optionally purging leftover data of a
+    /// deleted endpoint in the target tenant first.
+    pub async fn duplicate_endpoint_with(
+        &self,
+        source: &str,
+        request: DuplicateRequest,
+        purge_leftover: bool,
         actor: &Actor,
     ) -> ApiResult<DuplicateStarted> {
         let i = self.inner();
@@ -596,6 +662,21 @@ impl AdminEndpointsState {
         if request.secrets && i.key_ring.is_none() && !secrets::sealed_fields(&src.spec).is_empty()
         {
             return Err(secrets::no_key_ring());
+        }
+        match self.duplicate_target(&request.name).await? {
+            DuplicateTarget::Clean => {}
+            DuplicateTarget::InUse { tenant, by } => {
+                return Err(StoreError::Duplicate {
+                    field: "storage.tenantId",
+                    value: tenant,
+                    by,
+                }
+                .into());
+            }
+            DuplicateTarget::HoldsData(d) if purge_leftover && d.purgeable() => {
+                self.purge_leftover(&d.tenant, actor).await?;
+            }
+            DuplicateTarget::HoldsData(d) => return Err(ApiError::tenant_holds_data(d)),
         }
         let started = i.duplicate.start(&src, request.clone(), actor).await?;
         self.reload().await;

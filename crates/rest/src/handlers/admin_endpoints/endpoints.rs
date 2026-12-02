@@ -342,16 +342,88 @@ pub async fn duplicate_handler(
     State(state): State<AdminEndpointsState>,
     Extension(actor): Extension<Actor>,
     Path(name): Path<String>,
+    Query(q): Query<DuplicateQuery>,
     body: Bytes,
 ) -> ApiResult<Response> {
     load(&state, &name).await?;
+    // `purgeLeftover` (query or body member) is not part of the request
+    // the sync job keeps.
+    let mut purge_leftover = q.purge_leftover;
+    let body = match serde_json::from_slice::<Value>(&body) {
+        Ok(Value::Object(mut obj)) => {
+            if let Some(v) = obj.remove("purgeLeftover") {
+                purge_leftover |= v
+                    .as_bool()
+                    .ok_or_else(|| ApiError::bad_request("purgeLeftover must be a boolean"))?;
+            }
+            Bytes::from(serde_json::to_vec(&obj).unwrap_or_default())
+        }
+        _ => body,
+    };
     let request: DuplicateRequest = json_body(&body, "duplicate request")?;
-    let started = state.duplicate_endpoint(&name, request, &actor).await?;
+    let started = state
+        .duplicate_endpoint_with(&name, request, purge_leftover, &actor)
+        .await?;
     let mut r = (StatusCode::ACCEPTED, Json(json!(started))).into_response();
     if let Ok(v) = HeaderValue::from_str(&started.status_url) {
         r.headers_mut().insert(header::LOCATION, v);
     }
     Ok(r)
+}
+
+/// Query of `POST /admin/endpoints/{name}/$duplicate`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateQuery {
+    /// Purge leftover data of a deleted endpoint in the target tenant first.
+    #[serde(default)]
+    purge_leftover: bool,
+}
+
+/// `GET /admin/endpoints/{name}/tenant`: what the endpoint's tenant holds and
+/// which other live endpoints use it (whether a delete may purge it).
+pub async fn tenant_usage_handler(
+    State(state): State<AdminEndpointsState>,
+    Path(name): Path<String>,
+) -> ApiResult<Response> {
+    let usage = state.tenant_usage(&name).await?;
+    let allowed = usage.purge_allowed();
+    let mut body = json!(usage);
+    body["purgeAllowed"] = json!(allowed);
+    Ok(Json(body).into_response())
+}
+
+/// `GET /admin/endpoints/$leftover-data`: tenants of deleted endpoints that
+/// still hold data.
+pub async fn leftover_handler(State(state): State<AdminEndpointsState>) -> ApiResult<Response> {
+    let tenants = state.leftover_tenants().await?;
+    Ok(Json(json!({ "tenants": tenants })).into_response())
+}
+
+/// Query of `DELETE /admin/endpoints/$leftover-data/{tenant}`.
+#[derive(Debug, Default, Deserialize)]
+pub struct PurgeLeftoverQuery {
+    /// Must repeat the tenant id.
+    #[serde(default)]
+    confirm: Option<String>,
+}
+
+/// `DELETE /admin/endpoints/$leftover-data/{tenant}?confirm={tenant}`.
+pub async fn purge_leftover_handler(
+    State(state): State<AdminEndpointsState>,
+    Extension(actor): Extension<Actor>,
+    Path(tenant): Path<String>,
+    Query(q): Query<PurgeLeftoverQuery>,
+) -> ApiResult<Response> {
+    if q.confirm.as_deref() != Some(tenant.as_str()) {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "required",
+            format!("purging leftover data needs ?confirm={tenant}"),
+        ));
+    }
+    let removed = state.purge_leftover(&tenant, &actor).await?;
+    Ok(Json(json!({ "tenant": tenant, "resourcesRemoved": removed })).into_response())
 }
 
 /// `POST /admin/endpoints/{name}/$test-auth`. Body: empty (the stored auth

@@ -466,7 +466,10 @@ PATCH  /admin/endpoints/{name}                  JSON merge patch (If-Match)
 POST   /admin/endpoints/{name}/$enable | $disable
 DELETE /admin/endpoints/{name}?confirm={name}[&purge=true]   tombstone (+ async tenant purge job)
 GET    /admin/endpoints/{name}/history          revisions (redacted)
-POST   /admin/endpoints/{name}/$duplicate       DuplicateRequest → 202 + job (Location)
+POST   /admin/endpoints/{name}/$duplicate       DuplicateRequest → 202 + job (Location); [?purgeLeftover=true]
+GET    /admin/endpoints/{name}/tenant           what its tenant holds, sharedWith, purgeAllowed
+GET    /admin/endpoints/$leftover-data          tenants of deleted endpoints that still hold data
+DELETE /admin/endpoints/$leftover-data/{tenant}?confirm={tenant}   purge that leftover data
 POST   /admin/endpoints/{name}/$test-auth       fetch issuer discovery + JWKS through OutboundPolicy; report
 GET    /admin/endpoints/{name}/stats            counts by type, req/min, p95, errors, last write
 GET|POST|DELETE /admin/endpoints/{name}/packages[/{pkg}/{ver}]  package API scoped to the endpoint
@@ -484,6 +487,25 @@ POST    /admin/sync/jobs/{id}/$run | $cancel | $retry
 GET     /admin/sync/jobs/{id}/runs ; /admin/sync/runs/{run}  (+ /log?after=, /conflicts)
 POST    /admin/sync/jobs/{id}/notify             rest-hook receiver (shared-secret header)
 ```
+
+**Endpoint data lifecycle.** Deleting an endpoint either purges its tenant
+(`purge=true`, refused with `409 business-rule` while another live endpoint
+is bound to the tenant) or keeps the data for a later re-attach (the default,
+unchanged). Kept data is *leftover data*: listed by `$leftover-data` and on
+the console overview ("Leftover data", with Purge). `$duplicate` checks the
+target tenant (= the new name) before anything is created: a live endpoint on
+it → `409 duplicate`; data in it → `409 conflict` OperationOutcome with a
+human message ("Tenant default1 still holds 5555 resources from deleted
+endpoint default1 …") and the extensions `hfs-tenant`,
+`hfs-tenant-resources`, `hfs-tenant-purgeable`. `purgeLeftover=true` purges
+leftover data of a deleted endpoint first; data of no endpoint (legacy
+`X-Tenant-ID`) is never purged implicitly. Each purge writes an ISO 21089
+`destroy` AuditEvent (default tenant, entity `Endpoint/{name}`, details
+tenant and count) besides the delete event. The console's delete dialog
+(`/ui/e/{ep}/delete`) shows the tenant's counts by type and the two choices
+(purge preselected only when nothing else uses the tenant) behind a typed
+name; the duplicate dialog offers "Purge leftover data and continue" or a
+free name, and its suggested name skips tenants that hold data.
 
 Example create:
 

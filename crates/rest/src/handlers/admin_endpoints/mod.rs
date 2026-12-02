@@ -13,11 +13,13 @@
 //! | `DELETE /admin/endpoints/{name}?confirm={name}[&purge=true]` | tombstone (+ tenant purge) |
 //! | `POST /admin/endpoints/{name}/$enable`, `$disable` | status (`If-Match` optional) |
 //! | `GET /admin/endpoints/{name}/history` | revisions (redacted) |
-//! | `POST /admin/endpoints/{name}/$duplicate` | hand-off to the sync service → `202` |
+//! | `POST /admin/endpoints/{name}/$duplicate[?purgeLeftover=true]` | target tenant check, hand-off to the sync service → `202` |
 //! | `POST /admin/endpoints/{name}/$test-auth` | issuer discovery + JWKS probe |
 //! | `POST /admin/endpoints/{name}/$verify-auth`, `POST /admin/endpoints/$verify-auth` | step-by-step auth verification (`VerifyReport`) |
 //! | `POST /admin/endpoints/$verify-terminology` | terminology server verification (`VerifyReport`) |
 //! | `GET /admin/endpoints/{name}/stats` | counts by type, last write, traffic |
+//! | `GET /admin/endpoints/{name}/tenant` | what its tenant holds, other endpoints sharing it ([`tenant_data`]) |
+//! | `GET /admin/endpoints/$leftover-data`, `DELETE …/$leftover-data/{tenant}?confirm=` | data left by deleted endpoints, and its purge |
 //! | `GET /admin/endpoints/{name}/provisioning` | duplication copy progress (phases, percent, ETA) |
 //! | `GET\|POST /admin/endpoints/{name}/packages`, `GET\|DELETE …/packages/{pkg}/{ver}` | package API in the endpoint's tenant |
 //! | `GET /admin/endpoints/{name}/audit` | AuditEvents of the endpoint's tenant (Bundle) |
@@ -50,6 +52,7 @@ pub mod packages;
 pub mod secrets;
 pub mod service;
 pub mod spec_input;
+pub mod tenant_data;
 pub mod validation_scans;
 
 use std::sync::Arc;

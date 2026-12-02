@@ -26,6 +26,7 @@
 
 pub mod backend;
 pub(crate) mod forms;
+pub(crate) mod lifecycle;
 pub mod nav;
 pub(crate) mod pages;
 pub(crate) mod provisioning;
@@ -45,9 +46,10 @@ use helios_endpoints::{
 };
 
 pub use backend::{
-    BackendError, DuplicateOutcome, EndpointStats, HealthState, ManagerBackend, PeerAuth, PeerRole,
-    ProbeLine, SecretChange, SecretChanges, ServerHealth, SnapshotBackend, StoreBackend,
-    SyncJobView, SyncPeerVerifyRequest, VerifyReport, VerifyStatus, VerifyStep, probe_terminology,
+    BackendError, DeleteOutcome, DuplicateOutcome, EndpointStats, HealthState, LeftoverData,
+    ManagerBackend, PeerAuth, PeerRole, ProbeLine, SecretChange, SecretChanges, ServerHealth,
+    SnapshotBackend, StoreBackend, SyncJobView, SyncPeerVerifyRequest, TenantUsage, VerifyReport,
+    VerifyStatus, VerifyStep, probe_terminology, sorted_counts,
 };
 pub use scope::EndpointScope;
 
