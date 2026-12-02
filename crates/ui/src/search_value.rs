@@ -339,6 +339,8 @@ pub(crate) struct ConditionForm {
     pub to: String,
     pub chain_type: String,
     pub chain_leaf: String,
+    /// The value a chained search matches (falls back to `text`).
+    pub chain_value: String,
     pub comps: Vec<String>,
 }
 
@@ -365,6 +367,7 @@ impl ConditionForm {
                 "to" => form.to = value,
                 "chain_type" => form.chain_type = value,
                 "chain_leaf" => form.chain_leaf = value,
+                "chain_value" => form.chain_value = value,
                 "comp" => form.comps.push(value),
                 _ => {}
             }
@@ -498,10 +501,8 @@ pub(crate) fn build_parts(form: &ConditionForm) -> Result<Vec<String>, BuildErro
                 {
                     return Err(BuildError::IncompleteChain);
                 }
-                return pair(
-                    &format!("{param}:{chain_type}.{leaf}"),
-                    vec![escape(&form.text)],
-                );
+                let value = first_non_empty(&[&form.chain_value, &form.text]);
+                return pair(&format!("{param}:{chain_type}.{leaf}"), vec![escape(value)]);
             }
             let mut alternatives: Vec<String> = form.values.iter().map(|v| escape(v)).collect();
             if alternatives.is_empty() {
@@ -885,6 +886,8 @@ mod tests {
         chain.chain_leaf = "name".into();
         chain.text = "peter".into();
         assert_eq!(build_parts(&chain).unwrap(), ["subject:Patient.name=peter"]);
+        chain.chain_value = "paul".into();
+        assert_eq!(build_parts(&chain).unwrap(), ["subject:Patient.name=paul"]);
         chain.chain_leaf.clear();
         assert_eq!(build_parts(&chain), Err(BuildError::IncompleteChain));
     }

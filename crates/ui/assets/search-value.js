@@ -120,7 +120,9 @@
       build(form).then(function (result) {
         if (mine !== seq || !preview) return;
         preview.textContent = "";
-        if (result.node) {
+        /* The live preview only shows a built query; why nothing builds
+           yet is said on Apply, not while the person is still choosing. */
+        if (result.node && result.parts.length) {
           Array.prototype.slice.call(result.node.childNodes).forEach(function (n) {
             preview.appendChild(n);
           });
@@ -182,6 +184,13 @@
         if (list) chainLeaf.setAttribute("list", list.id);
         else chainLeaf.removeAttribute("list");
         chainLeaf.disabled = !chainType.value;
+        /* Chaining matches a field of the target, not a reference: the
+           picker steps aside for the chained value. */
+        var refGroup = form.querySelector("[data-sv-ref-group]");
+        var chainValue = form.querySelector("[data-sv-chain-value]");
+        if (refGroup) refGroup.hidden = !!chainType.value;
+        if (chainValue) chainValue.hidden = !chainType.value;
+        schedule();
       };
       chainType.addEventListener("change", syncLeaves);
       syncLeaves();
