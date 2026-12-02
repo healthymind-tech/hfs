@@ -86,9 +86,7 @@ pub fn verdict(s: &ScanRecord) -> Value {
 /// was on.
 pub fn skipped(s: &ScanRecord) -> Value {
     let c = &s.counters;
-    let plural = |n: u64, one: &str, many: &str| {
-        format!("{n} {}", if n == 1 { one } else { many })
-    };
+    let plural = |n: u64, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
     json!({
         "packageResources": c.skipped_package,
         "auditEvents": c.skipped_audit_events,

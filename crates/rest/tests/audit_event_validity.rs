@@ -303,9 +303,7 @@ async fn every_kind() -> Vec<(String, Value)> {
         }
     }
 
-    out.into_iter()
-        .map(|(l, e)| (l, stored(&e)))
-        .collect()
+    out.into_iter().map(|(l, e)| (l, stored(&e))).collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]

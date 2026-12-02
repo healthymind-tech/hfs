@@ -148,9 +148,7 @@ where
             .unwrap();
     }
     {
-        use helios_persistence::core::package_registry::{
-            PackageResourceRecord, TARGET_HFS,
-        };
+        use helios_persistence::core::package_registry::{PackageResourceRecord, TARGET_HFS};
         let row = |rt: &str, id: &str, preexisting: bool| PackageResourceRecord {
             target: TARGET_HFS.into(),
             resource_type: rt.into(),
@@ -667,7 +665,10 @@ async fn exclusions(h: &Harness) {
         .iter()
         .find(|t| t["resourceType"] == "StructureDefinition")
         .unwrap();
-    assert_eq!((sd["skipped"].as_u64(), sd["scanned"].as_u64()), (Some(1), Some(0)));
+    assert_eq!(
+        (sd["skipped"].as_u64(), sd["scanned"].as_u64()),
+        (Some(1), Some(0))
+    );
     let (_, f) = json_call(
         app,
         "GET",

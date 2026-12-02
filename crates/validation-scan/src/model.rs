@@ -628,10 +628,9 @@ mod tests {
         // A stored or posted spec without the fields gets the defaults.
         let old: ScanSpec = serde_json::from_str(r#"{"resourceTypes":["Patient"]}"#).unwrap();
         assert!(old.exclude_package_resources && old.exclude_audit_events);
-        let off: ScanSpec = serde_json::from_str(
-            r#"{"excludePackageResources":false,"excludeAuditEvents":false}"#,
-        )
-        .unwrap();
+        let off: ScanSpec =
+            serde_json::from_str(r#"{"excludePackageResources":false,"excludeAuditEvents":false}"#)
+                .unwrap();
         assert!(!off.exclude_package_resources && !off.exclude_audit_events);
         let v = serde_json::to_value(&d).unwrap();
         assert_eq!(v["excludePackageResources"], true);

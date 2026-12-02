@@ -447,11 +447,7 @@ async fn validation_scan_page_end_to_end() {
     let run = select(&html, ".vscan-run__settings dd").join(" | ");
     assert!(run.contains("4.0.1 | Yes | Yes"), "{run}");
     // Both unchecked: everything is scanned, nothing skipped.
-    let (_, h, _) = send(
-        &app,
-        post_form("/ui/validation-scan/start", "excludes=1"),
-    )
-    .await;
+    let (_, h, _) = send(&app, post_form("/ui/validation-scan/start", "excludes=1")).await;
     let loc4 = h[header::LOCATION].to_str().unwrap().to_string();
     drain(&svc).await;
     let (_, _, html) = send(&app, get(&loc4)).await;
