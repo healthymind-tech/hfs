@@ -16,6 +16,7 @@
 //!
 //! The view model is plain data (no markup, no Fluent lookups).
 
+use askama::Template;
 use axum::{
     Extension, Router,
     extract::{Path, Query, State},
@@ -23,7 +24,6 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
-use askama::Template;
 use axum_htmx::HxRequest;
 use chrono::{DateTime, Utc};
 use helios_endpoints::ConsoleRole;
@@ -209,7 +209,9 @@ impl ProvView {
             ProvisioningState::Enabling => "prov-phase-enabling",
             ProvisioningState::Running => s.current_phase.map_or("prov-running", phase_key),
         };
-        let current = s.current_phase.and_then(|k| s.phases.iter().find(|p| p.key == k));
+        let current = s
+            .current_phase
+            .and_then(|k| s.phases.iter().find(|p| p.key == k));
         let cur_type = current.and_then(|p| p.current());
         let (eta_value, eta_key) = match s.eta_seconds {
             Some(n) if n >= 120 => (n.div_ceil(60), "prov-eta-min"),
@@ -287,11 +289,7 @@ pub(crate) struct ViewQuery {
 }
 
 fn admin_role(state: &WebState, rt: &RequestTenant) -> bool {
-    rt.role >= ConsoleRole::Admin
-        && state
-            .manager
-            .as_ref()
-            .is_some_and(|m| m.backend.writable())
+    rt.role >= ConsoleRole::Admin && state.manager.as_ref().is_some_and(|m| m.backend.writable())
 }
 
 async fn fragment(
@@ -552,7 +550,10 @@ mod tests {
         assert!(h.contains(r#"role="alert""#));
         assert!(h.contains("boom") && !h.contains("<boom>"), "escaped: {h}");
         assert!(h.contains(r#"action="/ui/e/copy/provisioning/retry""#));
-        assert!(h.contains(r#"value="/ui""#), "card retry returns to the overview");
+        assert!(
+            h.contains(r#"value="/ui""#),
+            "card retry returns to the overview"
+        );
         assert!(h.contains("/ui/e/copy/config#danger-title"));
 
         let mut q = status(ProvisioningState::Queued);

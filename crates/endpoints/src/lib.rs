@@ -26,13 +26,13 @@ pub mod http_guard;
 pub mod model;
 pub mod name;
 pub mod outbound;
-pub mod provision;
 #[cfg(feature = "postgres")]
 pub mod pg;
 #[cfg(feature = "postgres")]
 pub mod pg_console;
 #[cfg(feature = "postgres")]
 pub mod pg_sync;
+pub mod provision;
 pub mod registry;
 pub mod secret;
 pub mod snapshot;

@@ -52,7 +52,9 @@ async fn chip(locale: RequestLocale) -> Response {
                         !j.job
                             .pointer("/spec/description")
                             .and_then(|d| d.as_str())
-                            .is_some_and(|d| d.starts_with(helios_sync::provision::DUPLICATION_PREFIX))
+                            .is_some_and(|d| {
+                                d.starts_with(helios_sync::provision::DUPLICATION_PREFIX)
+                            })
                     })
                     .filter(|j| {
                         j.last_run.as_ref().is_some_and(|r| {
@@ -86,8 +88,13 @@ async fn chip(locale: RequestLocale) -> Response {
         syncs,
         scans,
         provisioning: provs.len() as u32,
-        prov_endpoint: provs.first().map(|p| p.endpoint.clone()).unwrap_or_default(),
-        prov_percent: provs.first().map_or(0, |p| (p.percent.floor() as u32).min(99)),
+        prov_endpoint: provs
+            .first()
+            .map(|p| p.endpoint.clone())
+            .unwrap_or_default(),
+        prov_percent: provs
+            .first()
+            .map_or(0, |p| (p.percent.floor() as u32).min(99)),
         href,
     })
 }

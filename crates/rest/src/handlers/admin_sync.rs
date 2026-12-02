@@ -821,7 +821,9 @@ impl DuplicateService for SyncDuplicate {
 
     async fn provisioning(&self, endpoint: &str) -> Result<Option<Value>, ApiError> {
         let svc = helios_sync::global().ok_or_else(|| {
-            ApiError::not_implemented("provisioning progress needs the sync service (HFS_MANAGER=on)")
+            ApiError::not_implemented(
+                "provisioning progress needs the sync service (HFS_MANAGER=on)",
+            )
         })?;
         let status = svc.provisioning(endpoint).await.map_err(api_error)?;
         Ok(status.map(|s| serde_json::to_value(s).unwrap_or(Value::Null)))

@@ -514,7 +514,8 @@ pub fn status(
             p.percent_bp = FULL_BP;
             p.live_bp = FULL_BP;
         } else if state == ProvisioningState::Enabling {
-            p.phase_mut(PhaseKey::Enabling).start(run.finished_at.unwrap_or(now));
+            p.phase_mut(PhaseKey::Enabling)
+                .start(run.finished_at.unwrap_or(now));
         }
     }
     let error = run
@@ -665,9 +666,18 @@ mod tests {
         let tr = tracker(&r);
         tr.plan_copy(&plan(), false, t(4));
         let s0 = tr.snapshot(t(4));
-        assert_eq!(s0.phase(PhaseKey::Settings).unwrap().state, PhaseState::Done);
-        assert_eq!(s0.phase(PhaseKey::Preparing).unwrap().state, PhaseState::Done);
-        assert_eq!(s0.phase(PhaseKey::Packages).unwrap().state, PhaseState::Skipped);
+        assert_eq!(
+            s0.phase(PhaseKey::Settings).unwrap().state,
+            PhaseState::Done
+        );
+        assert_eq!(
+            s0.phase(PhaseKey::Preparing).unwrap().state,
+            PhaseState::Done
+        );
+        assert_eq!(
+            s0.phase(PhaseKey::Packages).unwrap().state,
+            PhaseState::Skipped
+        );
         let p0 = s0.percent_bp;
         assert!(p0 > 0 && p0 < 300, "{p0}");
 
@@ -789,7 +799,10 @@ mod tests {
         let r = s.phase(PhaseKey::Resources).unwrap();
         assert_eq!((r.done, r.total, r.exact), (12, Some(12), false));
         assert!(s.percent_bp < FULL_BP);
-        assert_eq!(s.phase(PhaseKey::History).unwrap().state, PhaseState::Skipped);
+        assert_eq!(
+            s.phase(PhaseKey::History).unwrap().state,
+            PhaseState::Skipped
+        );
     }
 
     #[test]
@@ -805,12 +818,27 @@ mod tests {
         assert_eq!(q.percent, 0.0);
         assert!(q.actions.cancel.is_some() && q.actions.retry.is_none());
 
-        let running = status("b", prov, &job(), &run(SyncRunState::Running, Some(p.clone())), t(5));
+        let running = status(
+            "b",
+            prov,
+            &job(),
+            &run(SyncRunState::Running, Some(p.clone())),
+            t(5),
+        );
         assert_eq!(running.state, ProvisioningState::Running);
-        assert_eq!(running.actions.cancel.as_deref(), Some("/admin/sync/jobs/j1/$cancel"));
+        assert_eq!(
+            running.actions.cancel.as_deref(),
+            Some("/admin/sync/jobs/j1/$cancel")
+        );
         assert_eq!(running.method.as_deref(), Some("storage-copy"));
 
-        let enabling = status("b", prov, &job(), &run(SyncRunState::Succeeded, Some(p.clone())), t(5));
+        let enabling = status(
+            "b",
+            prov,
+            &job(),
+            &run(SyncRunState::Succeeded, Some(p.clone())),
+            t(5),
+        );
         assert_eq!(enabling.state, ProvisioningState::Enabling);
         assert!(enabling.state.is_live());
         assert!(enabling.actions.cancel.is_none());
@@ -832,10 +860,19 @@ mod tests {
         let failed = status("b", prov, &job(), &f, t(5));
         assert_eq!(failed.state, ProvisioningState::Failed);
         assert_eq!(failed.error.as_deref(), Some("storage copy failed: boom"));
-        assert_eq!(failed.actions.retry.as_deref(), Some("/admin/sync/jobs/j1/$retry"));
+        assert_eq!(
+            failed.actions.retry.as_deref(),
+            Some("/admin/sync/jobs/j1/$retry")
+        );
         assert!(failed.actions.cancel.is_none());
 
-        let c = status("b", prov, &job(), &run(SyncRunState::Cancelled, Some(p)), t(5));
+        let c = status(
+            "b",
+            prov,
+            &job(),
+            &run(SyncRunState::Cancelled, Some(p)),
+            t(5),
+        );
         assert_eq!(c.state, ProvisioningState::Cancelled);
         assert!(c.actions.retry.is_some());
 

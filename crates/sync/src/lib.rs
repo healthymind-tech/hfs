@@ -34,9 +34,9 @@ pub mod http;
 pub mod local;
 pub mod memory;
 pub mod peer;
-pub mod provision;
 #[cfg(feature = "postgres")]
 pub mod pg_wake;
+pub mod provision;
 pub mod runtime;
 pub mod secrets;
 pub mod service;

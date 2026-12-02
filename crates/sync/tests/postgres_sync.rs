@@ -15,9 +15,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use helios_endpoints::pg_sync::PgSyncStore;
+use helios_endpoints::provision::{PhaseKey, PhaseState};
 use helios_endpoints::sync::{SyncProgress, SyncRunState, SyncStore, SyncStoreError};
 use helios_fhir::FhirVersion;
-use helios_endpoints::provision::{PhaseKey, PhaseState};
 use helios_persistence::backends::postgres::{
     PostgresBackend, PostgresConfig, TenantCopyEvent, TenantCopyOptions,
 };
@@ -469,15 +469,32 @@ async fn postgres_integration_duplicate_with_history() {
             .any(|l| l.message.contains("storage copy finished"))
     );
     // Provisioning progress: persisted with the run, complete once enabled.
-    let prov = run.progress.provision.as_ref().expect("provisioning progress");
+    let prov = run
+        .progress
+        .provision
+        .as_ref()
+        .expect("provisioning progress");
     assert_eq!(prov.method, "storage-copy");
     let res = prov.phase(PhaseKey::Resources).unwrap();
-    assert_eq!((res.state, res.done, res.total), (PhaseState::Done, 1, Some(1)));
-    assert_eq!(prov.phase(PhaseKey::History).unwrap().state, PhaseState::Done);
+    assert_eq!(
+        (res.state, res.done, res.total),
+        (PhaseState::Done, 1, Some(1))
+    );
+    assert_eq!(
+        prov.phase(PhaseKey::History).unwrap().state,
+        PhaseState::Done
+    );
     let st = svc.provisioning(&copy).await.unwrap().expect("status");
-    assert_eq!(st.state, helios_sync::provision::ProvisioningState::Complete);
+    assert_eq!(
+        st.state,
+        helios_sync::provision::ProvisioningState::Complete
+    );
     assert_eq!(st.percent, 100.0);
-    assert!(st.phases.iter().all(|p| p.state.is_complete() || p.weight == 0));
+    assert!(
+        st.phases
+            .iter()
+            .all(|p| p.state.is_complete() || p.weight == 0)
+    );
     assert!(svc.provisioning(&src).await.unwrap().is_none());
     assert!(svc.provisionings().await.unwrap().is_empty());
 }
@@ -490,16 +507,44 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
     let b = backend().await;
     let src = uniq("cs");
     for i in 0..23 {
-        put(&b, &src, "Patient", &format!("p{i:02}"), json!({"gender": "male", "name": [{"family": format!("F{i}")}]})).await;
+        put(
+            &b,
+            &src,
+            "Patient",
+            &format!("p{i:02}"),
+            json!({"gender": "male", "name": [{"family": format!("F{i}")}]}),
+        )
+        .await;
     }
     for i in 0..9 {
-        put(&b, &src, "Observation", &format!("o{i}"), json!({"status": "final", "code": {"text": "x"}})).await;
-        put(&b, &src, "Observation", &format!("o{i}"), json!({"status": "amended", "code": {"text": "y"}})).await;
+        put(
+            &b,
+            &src,
+            "Observation",
+            &format!("o{i}"),
+            json!({"status": "final", "code": {"text": "x"}}),
+        )
+        .await;
+        put(
+            &b,
+            &src,
+            "Observation",
+            &format!("o{i}"),
+            json!({"status": "amended", "code": {"text": "y"}}),
+        )
+        .await;
     }
     let whole = uniq("cw");
-    b.copy_tenant(&src, &whole, &TenantCopyOptions { include_history: true, ..Default::default() })
-        .await
-        .unwrap();
+    b.copy_tenant(
+        &src,
+        &whole,
+        &TenantCopyOptions {
+            include_history: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     let chunked = uniq("cc");
     let events = std::sync::Mutex::new(Vec::<String>::new());
     let plan = std::sync::Mutex::new(None);
@@ -507,10 +552,18 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
         match e {
             TenantCopyEvent::Planned(p) => *plan.lock().unwrap() = Some(p.clone()),
             TenantCopyEvent::StepStarted(s) => events.lock().unwrap().push(format!("start {s:?}")),
-            TenantCopyEvent::Chunk { step, resource_type, done, .. } => {
-                events.lock().unwrap().push(format!("{step:?} {resource_type} {done}"))
+            TenantCopyEvent::Chunk {
+                step,
+                resource_type,
+                done,
+                ..
+            } => events
+                .lock()
+                .unwrap()
+                .push(format!("{step:?} {resource_type} {done}")),
+            TenantCopyEvent::StepFinished { step, .. } => {
+                events.lock().unwrap().push(format!("end {step:?}"))
             }
-            TenantCopyEvent::StepFinished { step, .. } => events.lock().unwrap().push(format!("end {step:?}")),
             TenantCopyEvent::Finalizing => events.lock().unwrap().push("finalizing".into()),
         }
         true
@@ -518,14 +571,31 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
     b.copy_tenant_observed(
         &src,
         &chunked,
-        &TenantCopyOptions { include_history: true, chunk_size: Some(4), ..Default::default() },
+        &TenantCopyOptions {
+            include_history: true,
+            chunk_size: Some(4),
+            ..Default::default()
+        },
         &observe,
     )
     .await
     .unwrap();
-    for table in ["resources", "resource_history", "search_index", "resource_fts"] {
-        assert_eq!(count(&b, table, &chunked).await, count(&b, table, &whole).await, "{table}");
-        assert_eq!(count(&b, table, &chunked).await, count(&b, table, &src).await, "{table}");
+    for table in [
+        "resources",
+        "resource_history",
+        "search_index",
+        "resource_fts",
+    ] {
+        assert_eq!(
+            count(&b, table, &chunked).await,
+            count(&b, table, &whole).await,
+            "{table}"
+        );
+        assert_eq!(
+            count(&b, table, &chunked).await,
+            count(&b, table, &src).await,
+            "{table}"
+        );
     }
     let plan = plan.lock().unwrap().clone().unwrap();
     assert_eq!(
@@ -557,10 +627,19 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
     // Current versions only, chunked: the same rows as unchunked.
     let cur_whole = uniq("cx");
     let cur_chunked = uniq("cy");
-    b.copy_tenant(&src, &cur_whole, &TenantCopyOptions::default()).await.unwrap();
-    b.copy_tenant(&src, &cur_chunked, &TenantCopyOptions { chunk_size: Some(3), ..Default::default() })
+    b.copy_tenant(&src, &cur_whole, &TenantCopyOptions::default())
         .await
         .unwrap();
+    b.copy_tenant(
+        &src,
+        &cur_chunked,
+        &TenantCopyOptions {
+            chunk_size: Some(3),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!(count(&b, "resource_history", &cur_chunked).await, 32);
     assert_eq!(
         count(&b, "resource_history", &cur_chunked).await,
@@ -575,10 +654,22 @@ async fn postgres_integration_tenant_copy_chunks_and_progress() {
             || n.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 1
     };
     let err = b
-        .copy_tenant_observed(&src, &stopped, &TenantCopyOptions { chunk_size: Some(4), ..Default::default() }, &stop_early)
+        .copy_tenant_observed(
+            &src,
+            &stopped,
+            &TenantCopyOptions {
+                chunk_size: Some(4),
+                ..Default::default()
+            },
+            &stop_early,
+        )
         .await
         .unwrap_err();
-    assert!(err.to_string().contains(helios_persistence::backends::postgres::COPY_STOPPED), "{err}");
+    assert!(
+        err.to_string()
+            .contains(helios_persistence::backends::postgres::COPY_STOPPED),
+        "{err}"
+    );
     assert_eq!(count(&b, "resources", &stopped).await, 0, "rolled back");
 }
 

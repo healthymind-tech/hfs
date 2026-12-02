@@ -755,7 +755,13 @@ impl SyncService {
                 continue;
             }
             if let Some(run) = self.store().runs(&job.id, 1).await?.into_iter().next() {
-                out.push(crate::provision::status(&name, status, &job, &run, Utc::now()));
+                out.push(crate::provision::status(
+                    &name,
+                    status,
+                    &job,
+                    &run,
+                    Utc::now(),
+                ));
             }
         }
         Ok(out)

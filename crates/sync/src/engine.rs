@@ -33,8 +33,8 @@ use crate::http::{FhirClient, GuardedHttp};
 use crate::local::{LocalSource, LocalStore, LocalTarget, LocalWriteHooks, fhir_version_of};
 use crate::peer::{SourceReader, TargetWriter, WriteOp, WriteResult};
 use crate::provision::ProvisionTracker;
-use helios_endpoints::provision::PhaseKey;
 use crate::secrets::open_auth;
+use helios_endpoints::provision::PhaseKey;
 
 /// Engine knobs (env: `HFS_SYNC_*`).
 #[derive(Debug, Clone)]
@@ -283,7 +283,14 @@ impl RunState<'_> {
                 tokio::time::sleep(PROVISION_PERSIST_EVERY).await;
                 let progress = with_provision(&base, Some(&prov));
                 match store
-                    .checkpoint(&run_id, token, SyncRunState::Running, &cursor, &progress, None)
+                    .checkpoint(
+                        &run_id,
+                        token,
+                        SyncRunState::Running,
+                        &cursor,
+                        &progress,
+                        None,
+                    )
                     .await
                 {
                     Ok(()) => {}
@@ -291,7 +298,9 @@ impl RunState<'_> {
                         stop.store(true, Ordering::Relaxed);
                         return;
                     }
-                    Err(e) => tracing::warn!(run = %run_id, error = %e, "provisioning progress write failed"),
+                    Err(e) => {
+                        tracing::warn!(run = %run_id, error = %e, "provisioning progress write failed")
+                    }
                 }
             }
         }))
@@ -642,7 +651,8 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
         }
         // Stopped (cancel / lease lost) mid-copy: the copy rolled back.
         st.handle.check()?;
-        let report = copied.map_err(|e| EngineError::Failed(format!("storage copy failed: {e}")))?;
+        let report =
+            copied.map_err(|e| EngineError::Failed(format!("storage copy failed: {e}")))?;
         // The rows went in behind every per-write counter (dashboard totals,
         // the tenant inventory), which may already have counted the target
         // while it was empty: send the "figures are stale" signal a purge

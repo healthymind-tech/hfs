@@ -1296,7 +1296,12 @@ pub async fn provisioning(h: &Harness, available: bool) {
     assert_eq!(s, StatusCode::CREATED);
     let (s, o) = scan(&h.get("/admin/endpoints/plain/provisioning").await);
     assert_eq!(s, StatusCode::NOT_FOUND, "{o}");
-    assert!(o["issue"][0]["diagnostics"].as_str().unwrap().contains("$duplicate"));
+    assert!(
+        o["issue"][0]["diagnostics"]
+            .as_str()
+            .unwrap()
+            .contains("$duplicate")
+    );
 }
 
 /// `$test-auth`: `501` without the probe; SSRF before probing; inherited auth.

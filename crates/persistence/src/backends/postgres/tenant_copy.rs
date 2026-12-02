@@ -520,8 +520,9 @@ impl PostgresBackend {
                         .filter(|t| types.as_ref().is_none_or(|ts| ts.contains(t)))
                         .collect();
                     for rt in &others {
-                        let sql =
-                            format!("{head} AND s.resource_type = $3{extra} ON CONFLICT DO NOTHING");
+                        let sql = format!(
+                            "{head} AND s.resource_type = $3{extra} ON CONFLICT DO NOTHING"
+                        );
                         table_rows += tx
                             .execute(&sql, &[&source, &target, rt])
                             .await

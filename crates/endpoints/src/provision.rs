@@ -380,7 +380,10 @@ impl ProvisionProgress {
             attempt: 1,
             instance: None,
             resumed_at: None,
-            phases: PhaseKey::ALL.iter().map(|k| ProvisionPhase::new(*k)).collect(),
+            phases: PhaseKey::ALL
+                .iter()
+                .map(|k| ProvisionPhase::new(*k))
+                .collect(),
             percent_bp: 0,
             live_bp: 0,
             samples: Vec::new(),
@@ -479,10 +482,7 @@ impl ProvisionProgress {
         if out.error.is_none() {
             out.error = floor.error.clone();
         }
-        out.percent_bp = floor
-            .percent_bp
-            .max(self.percent_bp)
-            .max(out.computed_bp());
+        out.percent_bp = floor.percent_bp.max(self.percent_bp).max(out.computed_bp());
         out
     }
 

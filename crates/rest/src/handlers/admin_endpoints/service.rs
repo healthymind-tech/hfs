@@ -538,7 +538,9 @@ impl AdminEndpointsState {
                 ApiError::new(
                     axum::http::StatusCode::NOT_FOUND,
                     "not-found",
-                    format!("endpoint {name} has no provisioning (it was not created by $duplicate)"),
+                    format!(
+                        "endpoint {name} has no provisioning (it was not created by $duplicate)"
+                    ),
                 )
             })
     }

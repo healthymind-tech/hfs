@@ -169,7 +169,10 @@ mod pg {
                     rows,
                 }),
                 TenantCopyEvent::StepFinished { step: s, rows } => {
-                    observer.event(CopyEvent::StepFinished { step: step(s), rows })
+                    observer.event(CopyEvent::StepFinished {
+                        step: step(s),
+                        rows,
+                    })
                 }
                 TenantCopyEvent::Finalizing => observer.event(CopyEvent::Finalizing),
             };
