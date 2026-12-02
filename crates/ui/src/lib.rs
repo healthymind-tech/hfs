@@ -51,7 +51,10 @@ mod console_settings;
 mod console_users;
 mod csrf;
 mod editor;
-pub use editor::set_terminology_service;
+mod editor_controls;
+mod editor_json;
+mod editor_ops;
+pub use editor::{ProfileSource, set_profile_source, set_terminology_service};
 mod history;
 mod i18n;
 mod login;
@@ -4546,6 +4549,8 @@ fn invalid_form_pane(
         // faithful to the caller's own host nonetheless.
         legend,
         needs_js: true, // #843: every caller's own inline render, always needs-js
+        show_all: false,
+        profile: String::new(),
     }
 }
 

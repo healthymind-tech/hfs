@@ -248,11 +248,15 @@
       ? fetch(fhirUrl("/" + resourceType + "/" + resourceId), { headers: fhirHeaders() })
           .then(function (response) {
             if (!response.ok) throw new Error(String(response.status));
-            return response.json();
+            // The text, not response.json(): a decimal's spelling (1.50) is
+            // significant in FHIR and JSON.parse would drop it. The server
+            // render keeps it (editor_json.rs).
+            return response.text();
           })
-      : Promise.resolve({ resourceType: resourceType });
-    return resource.then(function (doc) {
-      return renderFull(JSON.stringify(doc)).then(function (rendered) {
+      : Promise.resolve(JSON.stringify({ resourceType: resourceType }));
+    return resource.then(function (text) {
+      var doc = JSON.parse(text);
+      return renderFull(text).then(function (rendered) {
         if (!rendered) throw new Error(messages.msgLoadError);
         if (resourceId) confirmIdentity(doc);
         ready = true;
@@ -426,6 +430,16 @@
       var parsed;
       try { parsed = JSON.parse(doc); }
       catch (error) { say(messages.msgSaveInvalid || String(error), "error"); return; }
+      // A typed field still showing an invalid value (out of range, not a
+      // date) was never written into the document: say so instead of
+      // saving the last valid value silently.
+      var invalid = window.HfsFhirInputs ? window.HfsFhirInputs.invalidFields(body) : [];
+      if (invalid.length) {
+        var box = body.querySelector("[data-server-check]");
+        say((box && box.dataset.msgInvalidFields) || messages.msgSaveBlocked, "error");
+        invalid[0].focus();
+        return;
+      }
       window.HfsEditorAdd.invalidateRefresh(body);
       var rendered = await validateDocument(doc);
       if (!rendered || editRevision !== revision) { say(messages.msgLoadError, "error"); return; }

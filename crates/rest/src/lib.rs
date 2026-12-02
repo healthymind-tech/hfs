@@ -740,6 +740,7 @@ where
     // Stored StructureDefinitions are replayed into the profile registries
     // (the registries are in-memory; without this every restart forgot
     // every uploaded profile until it was re-written).
+    validation::register_shared(&state.validation_shared());
     spawn_profile_rehydration(state.validation_shared(), Arc::clone(&storage_arc), &config);
 
     // Persistence-layer operations. Absent capabilities leave the handler to

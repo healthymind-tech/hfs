@@ -18161,3 +18161,395 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     color-scheme: light dark;
   }
 }
+
+/* ---- Resource editor: typed controls (hm/editor-smart-inputs) ----------- */
+@layer pages {
+  .editor-form__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-left: auto;
+  }
+
+  .editor-form__profile {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .editor-form__show-all[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .editor-form__server {
+    color: var(--muted-text);
+    font-size: var(--fs-xs);
+  }
+
+  .editor-form__server:empty {
+    display: none;
+  }
+
+  .editor-form__server--ok {
+    color: var(--ok-text);
+  }
+
+  .editor-form__server--error {
+    color: var(--danger-text);
+    font-weight: 600;
+  }
+
+  .editor-form__server--muted {
+    color: var(--muted-text);
+  }
+
+  .editor-row__req {
+    color: var(--danger-text);
+    font-weight: 700;
+  }
+
+  /* A ghost: an element the document does not have yet. Dashed, quieter,
+     but its control is live — the first value creates the element. */
+  .editor-row--ghost > .editor-row__head {
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--r-sm);
+    padding: 3px 6px;
+  }
+
+  .editor-row--ghost > .editor-row__head .editor-row__label {
+    color: var(--muted-text);
+    font-style: italic;
+  }
+
+  .editor-row--ghost.editor-row--required > .editor-row__head {
+    border-color: var(--danger);
+  }
+
+  .editor-row__fold {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .editor-row__fold svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 120ms ease;
+  }
+
+  .editor-row__fold[aria-expanded="false"] svg {
+    transform: rotate(-90deg);
+  }
+
+  .editor-row__fold:hover {
+    color: var(--text);
+    border-color: var(--surface-border);
+  }
+
+  .editor-control {
+    display: inline-flex;
+    flex: 1 1 220px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-width: 0;
+    max-width: 560px;
+  }
+
+  .editor-control .editor-row__input {
+    max-width: 420px;
+  }
+
+  .editor-row__input--number {
+    flex: 0 1 160px;
+    min-width: 96px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .editor-row__textarea {
+    height: auto;
+    min-height: 64px;
+    padding: 6px 10px;
+    resize: vertical;
+    line-height: 1.45;
+  }
+
+  .editor-row__select {
+    min-width: 180px;
+    max-width: 420px;
+  }
+
+  .editor-control__display {
+    font-family: inherit;
+  }
+
+  .editor-quantity {
+    display: inline-flex;
+    flex: 1 1 260px;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .editor-quantity .editor-quantity__unit {
+    flex: 0 1 150px;
+    min-width: 110px;
+  }
+
+  /* boolean: a switch, not a "true"/"false" text box. */
+  .editor-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .editor-switch__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .editor-switch__track {
+    position: relative;
+    width: 34px;
+    height: 20px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--input-bg);
+    transition: background 120ms ease;
+  }
+
+  .editor-switch__track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 120ms ease;
+  }
+
+  .editor-switch__input:checked + .editor-switch__track {
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
+  }
+
+  .editor-switch__input:checked + .editor-switch__track::after {
+    background: var(--on-accent-strong);
+    transform: translateX(14px);
+  }
+
+  .editor-switch__input:focus-visible + .editor-switch__track {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .editor-switch__text {
+    color: var(--muted-text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+  }
+
+  .editor-row__order {
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .editor-row__move {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .editor-row__move:hover:not(:disabled) {
+    color: var(--text);
+    border-color: var(--surface-border);
+  }
+
+  .editor-row__move:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .editor-row__arm {
+    height: 26px;
+    padding: 0 6px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r-sm);
+    background: var(--input-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-xs);
+  }
+
+  .editor-row__error--server::before {
+    content: "⟳ ";
+    color: var(--muted);
+  }
+
+  /* Field help: an info button whose panel floats (menu-float.js). */
+  .editor-help {
+    position: relative;
+  }
+
+  .editor-help__btn {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .editor-help__btn::-webkit-details-marker {
+    display: none;
+  }
+
+  .editor-help__btn:hover,
+  .editor-help[open] > .editor-help__btn {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+  }
+
+  .editor-help__btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .editor-help__panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 32px));
+    padding: 10px 12px;
+    border: 1px solid var(--popover-border);
+    border-radius: var(--r-md);
+    background: var(--popover);
+    box-shadow: var(--popover-shadow);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    font-style: normal;
+  }
+
+  .editor-help__name {
+    margin: 0 0 4px;
+  }
+
+  .editor-help__type {
+    color: var(--muted-text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+  }
+
+  .editor-help__short {
+    margin: 0 0 6px;
+  }
+
+  .editor-help__facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3px 10px;
+    margin: 0;
+    font-size: var(--fs-xs);
+  }
+
+  .editor-help__facts dt {
+    color: var(--muted-text);
+  }
+
+  .editor-help__facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 520px) {
+    .editor-control,
+    .editor-quantity,
+    .fhir-multi,
+    .fhir-date {
+      flex-basis: 100%;
+      max-width: 100%;
+    }
+
+    .editor-control .editor-row__input,
+    .editor-row__select {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+}
+
+@layer pages {
+  /* Per-kind hooks for the typed controls (one wrapper, styled above; the
+     modifier names the kind for tests and future per-kind tweaks). */
+  .editor-control--text,
+  .editor-control--textarea,
+  .editor-control--switch,
+  .editor-control--integer,
+  .editor-control--decimal,
+  .editor-control--date,
+  .editor-control--datetime,
+  .editor-control--instant,
+  .editor-control--time,
+  .editor-control--uri,
+  .editor-control--url,
+  .editor-control--canonical,
+  .editor-control--code-select,
+  .editor-control--code-combo,
+  .editor-control--coding,
+  .editor-control--concept,
+  .editor-control--quantity,
+  .editor-control--reference,
+  .editor-control--multi {
+    position: relative;
+  }
+
+  .editor-control--textarea {
+    flex-basis: 100%;
+    max-width: 640px;
+  }
+
+  .editor-control--textarea .editor-row__textarea {
+    width: 100%;
+    max-width: none;
+  }
+
+  .editor-row--folded > .editor-row__head .editor-row__label {
+    font-weight: 600;
+  }
+
+  .editor-row--required > .editor-row__head .editor-row__label {
+    font-weight: 600;
+  }
+
+  .editor__server-orphans {
+    margin-top: 10px;
+  }
+}
