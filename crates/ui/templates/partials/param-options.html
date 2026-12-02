@@ -1,3 +1,3 @@
 <datalist id="param-options" data-columns="{{ columns }}">
-{% for p in params %}  <option value="{{ p.code }}" label="{{ p.type_label }}" data-type="{{ p.type_label }}" data-targets="{{ p.targets }}"></option>
+{% for p in params %}  <option value="{{ p.code }}" label="{{ p.type_label }}" data-type="{{ p.type_label }}" data-targets="{{ p.targets }}" data-description="{{ p.description }}" data-modifiers="{{ p.modifiers }}" data-comparators="{{ p.comparators }}" data-components="{{ p.components }}" data-binding="{{ p.binding }}" data-binding-strength="{{ p.binding_strength }}"></option>
 {% endfor %}</datalist>

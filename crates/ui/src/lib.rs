@@ -59,7 +59,9 @@ mod lookup;
 pub mod manager;
 mod navigation;
 mod rail_state;
+mod search_catalog;
 mod search_params;
+mod search_value;
 mod sql_artifact_duplicate;
 mod sql_export;
 
@@ -1812,12 +1814,26 @@ struct StatusPartial {
 }
 
 /// One `<option>` in the search-builder's parameter datalist.
+#[derive(Default)]
 struct ParamOption {
     code: String,
     type_label: String,
     /// Comma-joined target resource types (reference params only, else empty) â€”
     /// the builder's chaining controls read these as `data-targets`.
     targets: String,
+    /// The parameter's description (the endpoint's documentation, else the
+    /// definition's), shown in the suggestion list and the type tooltip.
+    description: String,
+    /// Comma-joined modifiers the definition declares (may be empty).
+    modifiers: String,
+    /// Comma-joined comparators the definition declares (may be empty).
+    comparators: String,
+    /// Composite components as `code:type` pairs, comma-joined.
+    components: String,
+    /// Canonical of the ValueSet the token's element is bound to.
+    binding: String,
+    /// Strength of that binding.
+    binding_strength: String,
 }
 
 /// Parameter suggestions for the search builder (`/ui/resources/params`),
@@ -2236,6 +2252,8 @@ pub fn mount_with_conformance_source_and_runtime(
         // Resources workspace (#282): the type filter + search + edit modal.
         .route("/ui/resources", get(resources))
         .route("/ui/resources/params", get(resources_params_catalog))
+        .route("/ui/resources/value-control", get(resources_value_control))
+        .route("/ui/resources/condition", get(resources_condition))
         .route("/ui/search-parameters", get(search_parameters))
         .route("/ui/compartments", get(compartments_page))
         // Read-only live CapabilityStatement (#653).
@@ -3845,24 +3863,171 @@ async fn resources_params_catalog(
     rv: RequestVersion,
     Query(raw): Query<ParamsCatalogQuery>,
 ) -> Response {
-    let snapshot = state.sp_catalog.snapshot(&rt.id, rv.0).await;
     let resource_type = raw.resource_type.unwrap_or_default();
-    let mut params: Vec<ParamOption> = snapshot
-        .params
-        .iter()
-        .filter(|p| p.applies_to(&resource_type))
+    let params: Vec<ParamOption> = state
+        .sp_catalog
+        .search_catalog(&rt.id, rv.0, &resource_type)
+        .await
+        .into_iter()
         .map(|p| ParamOption {
-            code: p.code.clone(),
-            type_label: p.param_type.to_string(),
-            targets: p.target.as_deref().unwrap_or_default().join(","),
+            code: p.code,
+            type_label: p.param_type,
+            targets: p.targets.join(","),
+            description: p.description,
+            modifiers: p.modifiers.join(","),
+            comparators: p.comparators.join(","),
+            components: p
+                .components
+                .iter()
+                .map(|c| format!("{}:{}", c.code, c.param_type))
+                .collect::<Vec<_>>()
+                .join(","),
+            binding_strength: p
+                .binding
+                .as_ref()
+                .map(|b| b.strength.clone())
+                .unwrap_or_default(),
+            binding: p.binding.map(|b| b.value_set).unwrap_or_default(),
         })
         .collect();
-    params.sort_by(|a, b| a.code.cmp(&b.code));
-    params.dedup_by(|a, b| a.code == b.code);
     render(ParamOptionsPartial {
         params,
         columns: default_result_columns(rv.0, &resource_type).join(","),
     })
+}
+
+/// Query of the typed value control (`/ui/resources/value-control`): the
+/// row's resource type, parameter, and its current modifier and value.
+#[derive(Deserialize, Default)]
+struct ValueControlQuery {
+    #[serde(rename = "type", default)]
+    resource_type: String,
+    #[serde(default)]
+    param: String,
+    #[serde(default)]
+    modifier: String,
+    #[serde(default)]
+    value: String,
+}
+
+/// The typed value control of one condition row (see [`search_value`]).
+#[derive(Template)]
+#[template(path = "partials/search-value-control.html")]
+struct SearchValueControlPartial {
+    i18n: I18n,
+    c: search_value::ValueControl,
+    /// `(prefix, localized meaning)` for the prefix select.
+    prefixes: Vec<(&'static str, String)>,
+    /// `(modifier, selected)` for the string/uri modifier choice.
+    mod_options: Vec<(String, bool)>,
+}
+
+/// The query pairs a submitted value control builds (`/ui/resources/condition`).
+#[derive(Template)]
+#[template(path = "partials/search-condition.html")]
+struct SearchConditionPartial {
+    /// `key=value` pairs, already encoded; empty with `error` set.
+    parts: Vec<String>,
+    error: String,
+}
+
+/// `GET /ui/resources/value-control` — the value control that fits the
+/// parameter's search type on this endpoint, pre-filled from the row.
+async fn resources_value_control(
+    State(state): State<WebState>,
+    rt: RequestTenant,
+    rv: RequestVersion,
+    locale: RequestLocale,
+    Query(q): Query<ValueControlQuery>,
+) -> Response {
+    let i18n = I18n::new(locale);
+    let catalog = state
+        .sp_catalog
+        .search_catalog(&rt.id, rv.0, &q.resource_type)
+        .await;
+    let param = catalog
+        .iter()
+        .find(|p| p.code == q.param)
+        .cloned()
+        .unwrap_or_else(|| search_catalog::CatalogParam {
+            code: q.param.clone(),
+            param_type: String::new(),
+            description: String::new(),
+            targets: Vec::new(),
+            modifiers: Vec::new(),
+            comparators: Vec::new(),
+            components: Vec::new(),
+            binding: None,
+            expression: String::new(),
+        });
+    let expansion = param.binding.as_ref().and_then(|b| {
+        helios_fhir_validator::core_terminology(rv.0)
+            .expansion(&b.value_set)
+            .map(|codes| {
+                codes
+                    .into_iter()
+                    .map(|(system, code, display)| search_value::CodeOption {
+                        system,
+                        code,
+                        display,
+                    })
+                    .collect()
+            })
+    });
+    let mut c = search_value::control_for(&param, expansion, &q.modifier, &q.value);
+    if c.kind == search_value::Kind::Reference {
+        for target in c.targets.iter().take(6) {
+            let leaves = state
+                .sp_catalog
+                .search_catalog(&rt.id, rv.0, target)
+                .await
+                .into_iter()
+                .filter(|p| p.param_type != "composite" && p.code != "_has")
+                .map(|p| (p.code, p.param_type))
+                .collect();
+            c.chain_targets.push(search_value::ChainTarget {
+                resource_type: target.clone(),
+                leaves,
+            });
+        }
+    }
+    let prefixes = search_value::PREFIXES
+        .iter()
+        .map(|p| (*p, i18n.t(&format!("sv-prefix-{p}"))))
+        .collect();
+    let mod_options = c
+        .kind
+        .modifiers()
+        .iter()
+        .filter(|m| !matches!(**m, "not" | "text"))
+        .map(|m| (m.to_string(), c.modifier == *m))
+        .collect();
+    render(SearchValueControlPartial {
+        i18n,
+        c,
+        prefixes,
+        mod_options,
+    })
+}
+
+/// `GET /ui/resources/condition` — builds the FHIR query pairs of a
+/// submitted value control ([`search_value::build_parts`]).
+async fn resources_condition(locale: RequestLocale, RawQuery(raw): RawQuery) -> Response {
+    let i18n = I18n::new(locale);
+    let form = search_value::ConditionForm::from_query(raw.as_deref().unwrap_or_default());
+    let (parts, error) = match search_value::build_parts(&form) {
+        Ok(parts) => (parts, String::new()),
+        Err(e) => (
+            Vec::new(),
+            i18n.t(match e {
+                search_value::BuildError::NoParam => "sv-error-param",
+                search_value::BuildError::Empty => "sv-error-empty",
+                search_value::BuildError::NotANumber => "sv-error-number",
+                search_value::BuildError::IncompleteChain => "sv-error-chain",
+            }),
+        ),
+    };
+    render(SearchConditionPartial { parts, error })
 }
 
 /// Default result-table columns for a resource type (#958): every summary
@@ -11526,11 +11691,14 @@ mod tests {
                     code: "birthdate".into(),
                     type_label: "date".into(),
                     targets: String::new(),
+                    ..ParamOption::default()
                 },
                 ParamOption {
                     code: "general-practitioner".into(),
                     type_label: "reference".into(),
                     targets: "Organization,Practitioner".into(),
+                    description: "Nominated GP".into(),
+                    ..ParamOption::default()
                 },
             ],
             columns: "name,gender,birthDate".into(),
@@ -11544,6 +11712,7 @@ mod tests {
         assert!(html.contains(r#"value="birthdate""#));
         assert!(html.contains(r#"data-type="date""#));
         assert!(html.contains(r#"data-targets="Organization,Practitioner""#));
+        assert!(html.contains(r#"data-description="Nominated GP""#), "{html}");
         assert!(!html.contains("<html"), "fragment, not a page");
     }
 

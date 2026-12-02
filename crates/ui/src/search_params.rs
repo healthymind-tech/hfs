@@ -33,7 +33,15 @@ type TenantVersion = (String, FhirVersion);
 pub(crate) struct SpCatalog {
     source: Arc<dyn ConformanceSource>,
     versions: Mutex<HashMap<TenantVersion, Arc<VersionSnapshot>>>,
+    /// The spec bundle's definitions per version (search builder catalog).
+    spec: Mutex<HashMap<FhirVersion, Arc<Vec<Arc<SearchParameterDefinition>>>>>,
+    /// The CapabilityStatement per (endpoint prefix, tenant, version), kept
+    /// for [`CAPABILITY_TTL`] so an IG installed on an endpoint shows up.
+    capabilities: Mutex<HashMap<(String, String, FhirVersion), (std::time::Instant, Arc<Value>)>>,
 }
+
+/// How long the search builder trusts a fetched CapabilityStatement.
+const CAPABILITY_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 
 pub(crate) struct VersionSnapshot {
     /// Every parameter, sorted by (code, url) for stable paging.
@@ -55,6 +63,8 @@ impl SpCatalog {
         SpCatalog {
             source,
             versions: Mutex::new(HashMap::new()),
+            spec: Mutex::new(HashMap::new()),
+            capabilities: Mutex::new(HashMap::new()),
         }
     }
 
@@ -83,6 +93,75 @@ impl SpCatalog {
             .clone()
     }
 
+    /// The search builder's parameter catalog of `resource_type` on the
+    /// endpoint this request is scoped to — see [`crate::search_catalog`].
+    /// Composed from the endpoint's CapabilityStatement, its stored
+    /// SearchParameters and the spec bundle, so a named endpoint whose tenant
+    /// stores no SearchParameter still lists everything it can search.
+    pub async fn search_catalog(
+        &self,
+        tenant: &str,
+        version: FhirVersion,
+        resource_type: &str,
+    ) -> Vec<crate::search_catalog::CatalogParam> {
+        let stored = self.snapshot(tenant, version).await;
+        let spec = self.spec_definitions(version).await;
+        let capability = self.capability(tenant, version).await;
+        let resource_type = resource_type.to_string();
+        // Binding resolution walks the schema pack: keep it off the runtime.
+        tokio::task::spawn_blocking(move || {
+            crate::search_catalog::build_catalog(
+                version,
+                &resource_type,
+                capability.as_deref(),
+                &stored.params,
+                &spec,
+            )
+        })
+        .await
+        .unwrap_or_default()
+    }
+
+    async fn spec_definitions(&self, version: FhirVersion) -> Arc<Vec<Arc<SearchParameterDefinition>>> {
+        if let Some(cached) = self.spec.lock().expect("spec lock").get(&version) {
+            return cached.clone();
+        }
+        let Ok(resources) = self.source.spec_search_parameters(version).await else {
+            return Arc::new(Vec::new());
+        };
+        let loader = SearchParameterLoader::new(version);
+        let defs: Vec<Arc<SearchParameterDefinition>> = resources
+            .iter()
+            .filter_map(|r| loader.parse_resource(r).ok())
+            .map(Arc::new)
+            .collect();
+        let defs = Arc::new(defs);
+        if !defs.is_empty() {
+            self.spec
+                .lock()
+                .expect("spec lock")
+                .insert(version, defs.clone());
+        }
+        defs
+    }
+
+    async fn capability(&self, tenant: &str, version: FhirVersion) -> Option<Arc<Value>> {
+        // The endpoint prefix is part of the key: two endpoints may share a
+        // tenant id but not a CapabilityStatement.
+        let key = (crate::conformance::endpoint_prefix(), tenant.to_string(), version);
+        if let Some((at, statement)) = self.capabilities.lock().expect("capability lock").get(&key)
+            && at.elapsed() < CAPABILITY_TTL
+        {
+            return Some(statement.clone());
+        }
+        let statement = Arc::new(self.source.metadata(version, tenant).await.ok()?);
+        self.capabilities
+            .lock()
+            .expect("capability lock")
+            .insert(key, (std::time::Instant::now(), statement.clone()));
+        Some(statement)
+    }
+
     /// Drops the cached snapshot for a tenant + version so the next request
     /// re-fetches. The page calls this on `?refresh=1`, which the CRUD flows
     /// append after a write lands through the FHIR API (#238).
@@ -91,6 +170,10 @@ impl SpCatalog {
             .lock()
             .expect("catalog lock")
             .remove(&(tenant.to_string(), version));
+        self.capabilities
+            .lock()
+            .expect("capability lock")
+            .retain(|(_, t, v), _| !(t == tenant && *v == version));
     }
 }
 

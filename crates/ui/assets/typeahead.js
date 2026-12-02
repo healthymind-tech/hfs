@@ -179,6 +179,15 @@
         hint.textContent = option.hint;
         node.appendChild(hint);
       }
+      /* An optional second line (a search parameter's description); the
+         full text also rides as the option's tooltip. */
+      if (option.detail) {
+        var detail = doc.createElement("span");
+        detail.className = "typeahead__detail";
+        detail.textContent = option.detail;
+        node.appendChild(detail);
+        node.title = option.detail;
+      }
       node.addEventListener("mousedown", function (event) {
         event.preventDefault();
         choose(index);
