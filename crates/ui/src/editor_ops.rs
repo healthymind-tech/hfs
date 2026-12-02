@@ -359,9 +359,7 @@ pub(crate) fn set_codes(
     }
 
     let key = editor::path_to_string(path);
-    lexemes.remap_items(&key, |old| {
-        origin.iter().position(|o| *o == Some(old))
-    });
+    lexemes.remap_items(&key, |old| origin.iter().position(|o| *o == Some(old)));
 
     if rebuilt.is_empty() {
         return remove(document, path, lexemes) || existing.is_empty();
@@ -407,7 +405,14 @@ pub(crate) fn set_quantity(
     if editor::node_at(document, path).is_none() && value_raw.is_empty() && unit.is_empty() {
         return false;
     }
-    set(resolver, root, document, &value_path, value_raw.trim(), lexemes);
+    set(
+        resolver,
+        root,
+        document,
+        &value_path,
+        value_raw.trim(),
+        lexemes,
+    );
     let Some(node) = ensure(document, path) else {
         return false;
     };
@@ -480,9 +485,17 @@ mod tests {
     #[test]
     fn set_creates_a_missing_field_and_keeps_decimal_spelling() {
         let registry = core();
-        let mut doc = json!({"resourceType": "Observation", "status": "final", "code": {"text": "x"}});
+        let mut doc =
+            json!({"resourceType": "Observation", "status": "final", "code": {"text": "x"}});
         let mut lex = Lexemes::default();
-        assert!(set(&*registry, "Observation", &mut doc, &p("valueQuantity.value"), "1.50", &mut lex));
+        assert!(set(
+            &*registry,
+            "Observation",
+            &mut doc,
+            &p("valueQuantity.value"),
+            "1.50",
+            &mut lex
+        ));
         assert_eq!(doc["valueQuantity"]["value"].as_f64(), Some(1.5));
         assert_eq!(
             crate::editor_json::to_string(&doc, &lex),
@@ -490,12 +503,33 @@ mod tests {
         );
         // A repeating primitive's ghost writes its first item.
         let mut doc = json!({"resourceType": "Patient", "name": [{"family": "X"}]});
-        assert!(set(&*registry, "Patient", &mut doc, &p("name.0.given.0"), "Ann", &mut lex));
+        assert!(set(
+            &*registry,
+            "Patient",
+            &mut doc,
+            &p("name.0.given.0"),
+            "Ann",
+            &mut lex
+        ));
         assert_eq!(doc["name"][0]["given"], json!(["Ann"]));
         // Integers become numbers, dates stay strings.
-        assert!(set(&*registry, "Patient", &mut doc, &p("multipleBirthInteger"), "2", &mut lex));
+        assert!(set(
+            &*registry,
+            "Patient",
+            &mut doc,
+            &p("multipleBirthInteger"),
+            "2",
+            &mut lex
+        ));
         assert_eq!(doc["multipleBirthInteger"], json!(2));
-        assert!(set(&*registry, "Patient", &mut doc, &p("birthDate"), "1974", &mut lex));
+        assert!(set(
+            &*registry,
+            "Patient",
+            &mut doc,
+            &p("birthDate"),
+            "1974",
+            &mut lex
+        ));
         assert_eq!(doc["birthDate"], json!("1974"));
     }
 
@@ -506,24 +540,66 @@ mod tests {
         let mut doc = json!({"resourceType": "Observation", "status": "final", "code": {"text": "x"},
             "interpretation": [{"text": "keep", "coding": [{"system": "s", "code": "c", "extension": [{"url": "u", "valueString": "v"}]}, {"system": "other", "code": "o"}]}]});
         let sys = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation";
-        assert!(set_code(&*registry, "Observation", &mut doc, &p("interpretation.0"), sys, "H", "High", &mut lex));
+        assert!(set_code(
+            &*registry,
+            "Observation",
+            &mut doc,
+            &p("interpretation.0"),
+            sys,
+            "H",
+            "High",
+            &mut lex
+        ));
         let concept = &doc["interpretation"][0];
         assert_eq!(concept["text"], "keep");
-        assert_eq!(concept["coding"][0], json!({"system": sys, "code": "H", "extension": [{"url": "u", "valueString": "v"}], "display": "High"}));
+        assert_eq!(
+            concept["coding"][0],
+            json!({"system": sys, "code": "H", "extension": [{"url": "u", "valueString": "v"}], "display": "High"})
+        );
         assert_eq!(concept["coding"][1]["code"], "o");
 
         // A missing CodeableConcept is created.
         let mut doc = json!({"resourceType": "Condition", "subject": {"reference": "Patient/1"}});
         let cs = "http://terminology.hl7.org/CodeSystem/condition-clinical";
-        assert!(set_code(&*registry, "Condition", &mut doc, &p("clinicalStatus"), cs, "active", "Active", &mut lex));
-        assert_eq!(doc["clinicalStatus"], json!({"coding": [{"system": cs, "code": "active", "display": "Active"}]}));
+        assert!(set_code(
+            &*registry,
+            "Condition",
+            &mut doc,
+            &p("clinicalStatus"),
+            cs,
+            "active",
+            "Active",
+            &mut lex
+        ));
+        assert_eq!(
+            doc["clinicalStatus"],
+            json!({"coding": [{"system": cs, "code": "active", "display": "Active"}]})
+        );
         // Clearing it removes the emptied concept entirely.
-        assert!(set_code(&*registry, "Condition", &mut doc, &p("clinicalStatus"), "", "", "", &mut lex));
+        assert!(set_code(
+            &*registry,
+            "Condition",
+            &mut doc,
+            &p("clinicalStatus"),
+            "",
+            "",
+            "",
+            &mut lex
+        ));
         assert!(doc.get("clinicalStatus").is_none());
 
         // A code primitive takes the bare code.
         let mut doc = json!({"resourceType": "Patient"});
-        assert!(set_code(&*registry, "Patient", &mut doc, &p("gender"), "http://hl7.org/fhir/administrative-gender", "female", "Female", &mut lex));
+        assert!(set_code(
+            &*registry,
+            "Patient",
+            &mut doc,
+            &p("gender"),
+            "http://hl7.org/fhir/administrative-gender",
+            "female",
+            "Female",
+            &mut lex
+        ));
         assert_eq!(doc["gender"], "female");
     }
 
@@ -532,15 +608,32 @@ mod tests {
         let registry = core();
         let mut lex = Lexemes::default();
         let mut doc = json!({"resourceType": "Observation", "status": "final", "code": {"text": "x"},
-            "category": [
-                {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}], "text": "lab"},
-                {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "survey"}]}
-            ]});
+        "category": [
+            {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}], "text": "lab"},
+            {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "survey"}]}
+        ]});
         let items = vec![
-            CodesItem { index: Some(1), system: String::new(), code: String::new(), display: String::new() },
-            CodesItem { index: None, system: "http://terminology.hl7.org/CodeSystem/observation-category".into(), code: "vital-signs".into(), display: "Vital Signs".into() },
+            CodesItem {
+                index: Some(1),
+                system: String::new(),
+                code: String::new(),
+                display: String::new(),
+            },
+            CodesItem {
+                index: None,
+                system: "http://terminology.hl7.org/CodeSystem/observation-category".into(),
+                code: "vital-signs".into(),
+                display: "Vital Signs".into(),
+            },
         ];
-        assert!(set_codes(&*registry, "Observation", &mut doc, &p("category"), &items, &mut lex));
+        assert!(set_codes(
+            &*registry,
+            "Observation",
+            &mut doc,
+            &p("category"),
+            &items,
+            &mut lex
+        ));
         let category = doc["category"].as_array().unwrap();
         assert_eq!(category.len(), 2);
         assert_eq!(category[0]["coding"][0]["code"], "survey");
@@ -551,18 +644,57 @@ mod tests {
         let mut doc = json!({"resourceType": "Questionnaire", "status": "draft",
             "subjectType": ["Patient", "Group"], "_subjectType": [null, {"extension": [{"url": "u", "valueString": "g"}]}]});
         let items = vec![
-            CodesItem { index: Some(1), system: String::new(), code: String::new(), display: String::new() },
-            CodesItem { index: None, system: String::new(), code: "Device".into(), display: String::new() },
+            CodesItem {
+                index: Some(1),
+                system: String::new(),
+                code: String::new(),
+                display: String::new(),
+            },
+            CodesItem {
+                index: None,
+                system: String::new(),
+                code: "Device".into(),
+                display: String::new(),
+            },
         ];
-        assert!(set_codes(&*registry, "Questionnaire", &mut doc, &p("subjectType"), &items, &mut lex));
+        assert!(set_codes(
+            &*registry,
+            "Questionnaire",
+            &mut doc,
+            &p("subjectType"),
+            &items,
+            &mut lex
+        ));
         assert_eq!(doc["subjectType"], json!(["Group", "Device"]));
-        assert_eq!(doc["_subjectType"], json!([{"extension": [{"url": "u", "valueString": "g"}]}]));
+        assert_eq!(
+            doc["_subjectType"],
+            json!([{"extension": [{"url": "u", "valueString": "g"}]}])
+        );
 
         // Empty removes the element; a missing one is created.
-        assert!(set_codes(&*registry, "Questionnaire", &mut doc, &p("subjectType"), &[], &mut lex));
+        assert!(set_codes(
+            &*registry,
+            "Questionnaire",
+            &mut doc,
+            &p("subjectType"),
+            &[],
+            &mut lex
+        ));
         assert!(doc.get("subjectType").is_none() && doc.get("_subjectType").is_none());
-        let items = vec![CodesItem { index: None, system: String::new(), code: "Patient".into(), display: String::new() }];
-        assert!(set_codes(&*registry, "Questionnaire", &mut doc, &p("subjectType"), &items, &mut lex));
+        let items = vec![CodesItem {
+            index: None,
+            system: String::new(),
+            code: "Patient".into(),
+            display: String::new(),
+        }];
+        assert!(set_codes(
+            &*registry,
+            "Questionnaire",
+            &mut doc,
+            &p("subjectType"),
+            &items,
+            &mut lex
+        ));
         assert_eq!(doc["subjectType"], json!(["Patient"]));
     }
 
@@ -572,7 +704,17 @@ mod tests {
         let mut lex = Lexemes::default();
         let mut doc = json!({"resourceType": "Observation", "status": "final", "code": {"text": "x"},
             "valueQuantity": {"value": 1, "comparator": "<", "unit": "x", "system": "s", "code": "c"}});
-        assert!(set_quantity(&*registry, "Observation", &mut doc, &p("valueQuantity"), "2.50", "mmHg", "http://unitsofmeasure.org", "mm[Hg]", &mut lex));
+        assert!(set_quantity(
+            &*registry,
+            "Observation",
+            &mut doc,
+            &p("valueQuantity"),
+            "2.50",
+            "mmHg",
+            "http://unitsofmeasure.org",
+            "mm[Hg]",
+            &mut lex
+        ));
         assert_eq!(
             crate::editor_json::to_string(&doc["valueQuantity"], &{
                 let mut l = Lexemes::default();
@@ -581,11 +723,33 @@ mod tests {
             }),
             r#"{"value":2.50,"comparator":"<","unit":"mmHg","system":"http://unitsofmeasure.org","code":"mm[Hg]"}"#
         );
-        assert!(set_quantity(&*registry, "Observation", &mut doc, &p("valueQuantity"), "2.50", "tabs", "", "", &mut lex));
-        assert!(doc["valueQuantity"].get("system").is_none() && doc["valueQuantity"].get("code").is_none());
+        assert!(set_quantity(
+            &*registry,
+            "Observation",
+            &mut doc,
+            &p("valueQuantity"),
+            "2.50",
+            "tabs",
+            "",
+            "",
+            &mut lex
+        ));
+        assert!(
+            doc["valueQuantity"].get("system").is_none()
+                && doc["valueQuantity"].get("code").is_none()
+        );
 
-        assert!(set_reference(&mut doc, &p("subject"), "Patient/7", "Ann", &mut lex));
-        assert_eq!(doc["subject"], json!({"reference": "Patient/7", "display": "Ann"}));
+        assert!(set_reference(
+            &mut doc,
+            &p("subject"),
+            "Patient/7",
+            "Ann",
+            &mut lex
+        ));
+        assert_eq!(
+            doc["subject"],
+            json!({"reference": "Patient/7", "display": "Ann"})
+        );
 
         let mut doc = json!({"resourceType": "Patient", "name": [{"given": ["a", "b", "c"], "_given": [null, {"id": "x"}]}]});
         assert!(move_item(&mut doc, &p("name.0.given.1"), 0, &mut lex));

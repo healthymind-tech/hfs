@@ -765,7 +765,12 @@ impl ConformanceSource for HttpConformanceSource {
         tokio::task::spawn_blocking(move || {
             helios_fhir::search::SearchParameterLoader::new(version)
                 .load_spec_resources(&dir)
-                .map_err(|e| format!("loading the FHIR {} SearchParameter bundle failed: {e}", version.as_str()))
+                .map_err(|e| {
+                    format!(
+                        "loading the FHIR {} SearchParameter bundle failed: {e}",
+                        version.as_str()
+                    )
+                })
         })
         .await
         .map_err(|e| format!("spec bundle load failed: {e}"))?

@@ -215,7 +215,11 @@ impl Scanner<'_> {
             }
             b'"' => self.string().map(|_| ()),
             b't' | b'f' | b'n' => {
-                while self.bytes.get(self.pos).is_some_and(u8::is_ascii_alphabetic) {
+                while self
+                    .bytes
+                    .get(self.pos)
+                    .is_some_and(u8::is_ascii_alphabetic)
+                {
                     self.pos += 1;
                 }
                 Some(())
@@ -427,11 +431,17 @@ mod tests {
             parse(r#"{"c":[{"v":1.10},{"v":2.20},{"v":3.30}]}"#).unwrap();
         value["c"].as_array_mut().unwrap().remove(0);
         lexemes.removed_item("c", 0);
-        assert_eq!(to_string(&value, &lexemes), r#"{"c":[{"v":2.20},{"v":3.30}]}"#);
+        assert_eq!(
+            to_string(&value, &lexemes),
+            r#"{"c":[{"v":2.20},{"v":3.30}]}"#
+        );
         let item = value["c"].as_array_mut().unwrap().remove(1);
         value["c"].as_array_mut().unwrap().insert(0, item);
         lexemes.moved_item("c", 1, 0);
-        assert_eq!(to_string(&value, &lexemes), r#"{"c":[{"v":3.30},{"v":2.20}]}"#);
+        assert_eq!(
+            to_string(&value, &lexemes),
+            r#"{"c":[{"v":3.30},{"v":2.20}]}"#
+        );
     }
 
     #[test]
@@ -439,7 +449,10 @@ mod tests {
         let text = r#"{"a\"b":[[1.0,2.00]]}"#;
         let (value, lexemes) = parse(text).unwrap();
         assert_eq!(to_string(&value, &lexemes), text);
-        assert_eq!(to_string_pretty(&value, &lexemes), "{\n  \"a\\\"b\": [\n    [\n      1.0,\n      2.00\n    ]\n  ]\n}");
+        assert_eq!(
+            to_string_pretty(&value, &lexemes),
+            "{\n  \"a\\\"b\": [\n    [\n      1.0,\n      2.00\n    ]\n  ]\n}"
+        );
     }
 
     /// The re-keying itself, independent of whether this build's

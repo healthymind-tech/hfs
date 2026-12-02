@@ -219,7 +219,10 @@ pub(crate) fn clean_description(text: &str, resource_type: &str) -> String {
     let mut rest = chosen.as_str();
     while let Some(open) = rest.find('[') {
         let after = &rest[open + 1..];
-        match after.find("](").and_then(|mid| after[mid..].find(')').map(|end| (mid, mid + end))) {
+        match after
+            .find("](")
+            .and_then(|mid| after[mid..].find(')').map(|end| (mid, mid + end)))
+        {
             Some((mid, end)) => {
                 out.push_str(&rest[..open]);
                 out.push_str(&after[..mid]);
@@ -565,8 +568,14 @@ mod tests {
     #[test]
     fn descriptions_are_one_plain_line_for_the_type() {
         let shared = "Multiple Resources: \n\n* [Patient](patient.html): Gender of the patient\n* [Person](person.html): The gender of the person\n";
-        assert_eq!(clean_description(shared, "Patient"), "Gender of the patient");
-        assert_eq!(clean_description(shared, "Person"), "The gender of the person");
+        assert_eq!(
+            clean_description(shared, "Patient"),
+            "Gender of the patient"
+        );
+        assert_eq!(
+            clean_description(shared, "Person"),
+            "The gender of the person"
+        );
         assert_eq!(
             clean_description("Who the [Patient](patient.html) is", "Patient"),
             "Who the Patient is"
