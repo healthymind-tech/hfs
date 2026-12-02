@@ -376,7 +376,7 @@ async fn the_danger_zone_opens_the_delete_dialog() {
     let (s, html) = get(&f.app, "/ui/e/twcore/config").await;
     assert_eq!(s, StatusCode::OK);
     assert!(
-        html.contains(r#"href="/ui/e/twcore/delete" data-dialog-href"#),
+        html.contains(r#"href="/ui/e/twcore/delete" hx-boost="false" data-dialog-href"#),
         "danger zone links the dialog"
     );
 }

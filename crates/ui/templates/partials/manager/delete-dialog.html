@@ -56,7 +56,7 @@
     <input class="mfield__input mfield__input--mono" id="f-delete-confirm" name="confirm" autocomplete="off" spellcheck="false"{% if self.bad("confirm") %} aria-invalid="true" aria-describedby="f-delete-confirm-err"{% endif %}>
     {% if self.bad("confirm") %}<p class="mfield__error" id="f-delete-confirm-err">{{ self.err("confirm") }}</p>{% endif %}
     <div class="ep-delete__actions">
-      <a class="btn" href="/ui/e/{{ head.name }}/config" data-dialog-close>{{ i18n.t("action-cancel") }}</a>
+      <a class="btn" href="/ui/e/{{ head.name }}/config" hx-boost="false" data-dialog-close>{{ i18n.t("action-cancel") }}</a>
       <button type="submit" class="btn btn--danger" data-typed-confirm-submit data-busy-label="{{ i18n.t("mgr-delete-busy") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-delete-submit") }}</button>
     </div>
     <p class="ep-delete__status muted" role="status" aria-live="polite" data-busy-status></p>

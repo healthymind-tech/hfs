@@ -28,6 +28,6 @@
       <h3 class="danger-zone__heading">{{ i18n.t("mgr-action-delete") }}</h3>
       <p class="muted">{{ i18n.t("mgr-danger-delete-desc") }}</p>
     </div>
-    <a class="btn btn--danger" href="/ui/e/{{ head.name }}/delete" data-dialog-href aria-haspopup="dialog">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-action-delete") }}…</a>
+    <a class="btn btn--danger" href="/ui/e/{{ head.name }}/delete" hx-boost="false" data-dialog-href aria-haspopup="dialog">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-action-delete") }}…</a>
   </div>
 </section>
