@@ -366,6 +366,17 @@
     /* ---- structural mutations: each is one round trip ------------------ */
 
     root.addEventListener("click", function (event) {
+      var helpClose = event.target.closest("[data-help-close]");
+      if (helpClose) {
+        var help = helpClose.closest("details");
+        if (help) {
+          help.open = false;
+          var summary = help.querySelector("summary");
+          if (summary) summary.focus();
+        }
+        return;
+      }
+
       var fold = event.target.closest("[data-fold]");
       if (fold) {
         var foldPath = fold.dataset.fold;

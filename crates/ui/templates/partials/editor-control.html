@@ -50,7 +50,7 @@
   {% call fhir_date::date_input(c.kind, row.value, label=row.accessible_label, set_path=row.path, describedby=format!("msg-{}", row.path), required=row.required) %}{% endcall %}
 {% when "canonical" %}
   <input class="editor-row__input fhir-input" type="text" value="{{ row.value }}" spellcheck="false"
-         data-fhir-check="canonical" data-focus-key="{{ row.path }}"
+         data-focus-key="{{ row.path }}"
          data-fhir-input="reference" data-mode="canonical" data-targets="{{ c.targets_csv }}"
          data-canonical-path="{{ row.path }}"
          aria-label="{{ row.accessible_label }}"{% if row.required %} aria-required="true"{% endif %}
@@ -105,7 +105,7 @@
 {% when "reference" %}
   <input class="editor-row__input fhir-input" type="text" value="{{ c.reference }}" spellcheck="false"
          data-fhir-input="reference" data-targets="{{ c.targets_csv }}" data-ref-path="{{ row.path }}"
-         data-ref-display="{{ c.display }}" data-focus-key="{{ row.path }}" data-fhir-check="reference"
+         data-ref-display="{{ c.display }}" data-focus-key="{{ row.path }}"
          placeholder="{% if c.targets.is_empty() %}Type/id{% else %}{{ c.targets_csv }}/…{% endif %}"
          aria-label="{{ row.accessible_label }}"{% if row.required %} aria-required="true"{% endif %}
          aria-describedby="hint-{{ row.path }} msg-{{ row.path }}">

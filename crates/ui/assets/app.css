@@ -18259,15 +18259,17 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
   .editor-control {
     display: inline-flex;
-    flex: 1 1 220px;
+    flex: 1 1 180px;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 6px;
     min-width: 0;
-    max-width: 560px;
+    max-width: 460px;
   }
 
   .editor-control .editor-row__input {
+    flex: 1 1 140px;
+    min-width: 0;
     max-width: 420px;
   }
 
@@ -18460,6 +18462,29 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
   .editor-help__name {
     margin: 0 0 4px;
+    padding-right: 24px;
+  }
+
+  .editor-help__close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .editor-help__close:hover,
+  .editor-help__close:focus-visible {
+    background: var(--accent-soft);
+    color: var(--text-strong);
   }
 
   .editor-help__type {
