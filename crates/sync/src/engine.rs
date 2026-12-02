@@ -14,14 +14,14 @@ use helios_endpoints::registry::EndpointRegistry;
 use helios_endpoints::secret::SecretKeyRing;
 use helios_endpoints::sync::{
     InitialLoad, LogLevel, SyncConflict, SyncCursor, SyncItemState, SyncJob, SyncPeer,
-    SyncProgress, SyncRun, SyncRunState, SyncStore, SyncTrigger,
+    SyncProgress, SyncRun, SyncRunState, SyncStore, SyncStoreError, SyncTrigger,
 };
 use helios_persistence::core::WriteObserver;
 use tokio::sync::Notify;
 
 use crate::change::Change;
 use crate::conflict::{Decision, decide, needs_target, unchanged_since_last_apply};
-use crate::copier::{CopyRequest, TenantCopier};
+use crate::copier::{CopyObserver, CopyRequest, NoObserver, TenantCopier};
 use crate::cursor::{
     PHASE_INITIAL, admit, advance, batches, install_plan, needs_plan, next_type, order_and_dedupe,
     plan_types, start_cursor,
@@ -32,6 +32,8 @@ use crate::hash::content_hash;
 use crate::http::{FhirClient, GuardedHttp};
 use crate::local::{LocalSource, LocalStore, LocalTarget, LocalWriteHooks, fhir_version_of};
 use crate::peer::{SourceReader, TargetWriter, WriteOp, WriteResult};
+use crate::provision::ProvisionTracker;
+use helios_endpoints::provision::PhaseKey;
 use crate::secrets::open_auth;
 
 /// Engine knobs (env: `HFS_SYNC_*`).
@@ -227,7 +229,22 @@ pub struct RunState<'a> {
     pub cursor: SyncCursor,
     /// Counters.
     pub progress: SyncProgress,
+    /// Provisioning progress (endpoint duplication runs only).
+    pub prov: Option<Arc<ProvisionTracker>>,
 }
+
+/// The counters to persist: `progress` plus the provisioning snapshot.
+fn with_provision(progress: &SyncProgress, prov: Option<&ProvisionTracker>) -> SyncProgress {
+    let mut p = progress.clone();
+    if let Some(t) = prov {
+        p.provision = Some(t.snapshot(Utc::now()));
+    }
+    p
+}
+
+/// How often provisioning progress is persisted while an in-database copy
+/// (one long transaction, no checkpoints of its own) runs.
+const PROVISION_PERSIST_EVERY: Duration = Duration::from_secs(1);
 
 impl RunState<'_> {
     async fn checkpoint(
@@ -235,6 +252,7 @@ impl RunState<'_> {
         state: SyncRunState,
         error: Option<&str>,
     ) -> Result<(), EngineError> {
+        let progress = with_provision(&self.progress, self.prov.as_deref());
         self.env
             .store
             .checkpoint(
@@ -242,11 +260,41 @@ impl RunState<'_> {
                 self.handle.token,
                 state,
                 &self.cursor,
-                &self.progress,
+                &progress,
                 error,
             )
             .await
             .map_err(EngineError::from)
+    }
+
+    /// Persists the provisioning progress about once a second until the
+    /// returned task is aborted (fenced like every checkpoint: a lost lease
+    /// stops the run).
+    fn persist_provision_in_background(&self) -> Option<tokio::task::JoinHandle<()>> {
+        let prov = self.prov.clone()?;
+        let store = Arc::clone(&self.env.store);
+        let run_id = self.handle.run_id.clone();
+        let token = self.handle.token;
+        let stop = self.handle.stop.clone();
+        let cursor = self.cursor.clone();
+        let base = self.progress.clone();
+        Some(tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(PROVISION_PERSIST_EVERY).await;
+                let progress = with_provision(&base, Some(&prov));
+                match store
+                    .checkpoint(&run_id, token, SyncRunState::Running, &cursor, &progress, None)
+                    .await
+                {
+                    Ok(()) => {}
+                    Err(SyncStoreError::LeaseLost) => {
+                        stop.store(true, Ordering::Relaxed);
+                        return;
+                    }
+                    Err(e) => tracing::warn!(run = %run_id, error = %e, "provisioning progress write failed"),
+                }
+            }
+        }))
     }
 
     async fn log(&self, level: LogLevel, msg: impl Into<String>) {
@@ -558,17 +606,38 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
             format!("storage copy of tenant {src} into {dst} started"),
         )
         .await;
-        let report = copier
-            .copy(CopyRequest {
-                source_tenant: src.clone(),
-                target_tenant: dst.clone(),
-                include_history: spec.include_history,
-                resource_types: (!spec.resource_types.is_empty())
-                    .then(|| spec.resource_types.clone()),
-                copy_packages: true,
-            })
-            .await
-            .map_err(|e| EngineError::Failed(format!("storage copy failed: {e}")))?;
+        // Progress: the copy reports its plan and chunks to the tracker; a
+        // background task persists it, since the copy's one transaction
+        // checkpoints nothing until it commits.
+        let planner = st.prov.clone().map(|t| PlanOnce {
+            tracker: t,
+            include_history: spec.include_history,
+        });
+        let ticker = st.persist_provision_in_background();
+        let observer: &dyn CopyObserver = match &planner {
+            Some(p) => p,
+            None => &NoObserver,
+        };
+        let copied = copier
+            .copy(
+                CopyRequest {
+                    source_tenant: src.clone(),
+                    target_tenant: dst.clone(),
+                    include_history: spec.include_history,
+                    resource_types: (!spec.resource_types.is_empty())
+                        .then(|| spec.resource_types.clone()),
+                    copy_packages: true,
+                },
+                observer,
+            )
+            .await;
+        if let Some(t) = ticker {
+            t.abort();
+            let _ = t.await;
+        }
+        // Stopped (cancel / lease lost) mid-copy: the copy rolled back.
+        st.handle.check()?;
+        let report = copied.map_err(|e| EngineError::Failed(format!("storage copy failed: {e}")))?;
         st.progress.read += report.resources;
         st.progress.created += report.resources;
         st.log(
@@ -579,10 +648,28 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
             ),
         )
         .await;
+        if let Some(t) = &st.prov {
+            t.start(PhaseKey::Validation, Utc::now());
+        }
         register_copied_definitions(st, dst).await?;
+        if let Some(t) = &st.prov {
+            t.finish(PhaseKey::Validation, Utc::now());
+        }
         install_plan(&mut st.cursor, vec![]);
         st.checkpoint(SyncRunState::Running, None).await?;
         return Ok(());
+    }
+    if let Some(t) = &st.prov {
+        // An estimate: the source's current resources (no deleted ones,
+        // no type filter); grows when the copy finds more.
+        let estimate = match (&st.env.local, &peers.source_tenant) {
+            (Some(local), Some(tenant)) => local
+                .count(&crate::local::tenant_context(tenant), None)
+                .await
+                .ok(),
+            _ => None,
+        };
+        t.plan_paged(estimate, Utc::now());
     }
     if needs_plan(&st.cursor) {
         let available = peers
@@ -617,6 +704,13 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
             .filter(|c| spec.includes_type(&c.resource_type))
             .collect();
         st.apply(peers.target.as_ref(), &changes).await?;
+        if let Some(t) = &st.prov {
+            let mut by_type: HashMap<String, u64> = HashMap::new();
+            for c in &changes {
+                *by_type.entry(c.resource_type.clone()).or_default() += 1;
+            }
+            t.paged_applied(&by_type);
+        }
         match page.next {
             Some(n) => st.cursor.page = Some(n),
             None => {
@@ -627,7 +721,25 @@ async fn initial_load(st: &mut RunState<'_>, peers: &Peers) -> Result<(), Engine
         }
         st.checkpoint(SyncRunState::Running, None).await?;
     }
+    if let Some(t) = &st.prov {
+        t.finish(PhaseKey::Resources, Utc::now());
+    }
     Ok(())
+}
+
+/// Feeds a copy's events to the tracker and sets the weights from the plan.
+struct PlanOnce {
+    tracker: Arc<ProvisionTracker>,
+    include_history: bool,
+}
+
+impl CopyObserver for PlanOnce {
+    fn event(&self, e: crate::copier::CopyEvent<'_>) -> bool {
+        if let crate::copier::CopyEvent::Planned(p) = e {
+            self.tracker.plan_copy(p, self.include_history, Utc::now());
+        }
+        self.tracker.event(e)
+    }
 }
 
 /// One incremental pass: every change since the high-water mark.
@@ -708,16 +820,39 @@ pub async fn execute(
         job.created_at,
         env.settings.safety_lag,
     );
+    let prov = crate::provision::is_duplication(job).then(|| {
+        let method = if job.spec.initial_load == InitialLoad::StorageCopy && env.copier.is_some() {
+            "storage-copy"
+        } else {
+            "paged-read"
+        };
+        Arc::new(ProvisionTracker::begin(
+            job,
+            run,
+            method,
+            crate::provision::instance(),
+            handle.stop.clone(),
+            Utc::now(),
+        ))
+    });
     let mut st = RunState {
         env,
         job,
         handle,
         cursor,
         progress: run.progress.clone(),
+        prov,
     };
     let outcome = drive(&mut st, run).await;
     match outcome {
         Ok(()) => {
+            if let Some(t) = &st.prov {
+                let now = Utc::now();
+                t.data_finished(now);
+                // The runtime enables the endpoint right after this
+                // checkpoint; readers see `enabling` until it has.
+                t.start(PhaseKey::Enabling, now);
+            }
             st.log(
                 LogLevel::Info,
                 format!(
@@ -736,6 +871,9 @@ pub async fn execute(
             Ok(SyncRunState::Succeeded)
         }
         Err(EngineError::Failed(msg)) => {
+            if let Some(t) = &st.prov {
+                t.fail(&msg, Utc::now());
+            }
             st.log(LogLevel::Error, format!("run failed: {msg}")).await;
             st.checkpoint(SyncRunState::Failed, Some(&msg)).await?;
             Ok(SyncRunState::Failed)
@@ -774,8 +912,17 @@ async fn drive(st: &mut RunState<'_>, run: &SyncRun) -> Result<(), EngineError> 
     }
     let wake = st.env.wake.get(&st.job.id);
     let mut job = st.job.clone();
+    let mut first_pass = true;
     loop {
+        if first_pass && let Some(t) = &st.prov {
+            t.start(PhaseKey::CatchUp, Utc::now());
+        }
         let n = incremental_pass(st, &peers).await?;
+        if first_pass && let Some(t) = &st.prov {
+            t.with(|p| p.phase_mut(PhaseKey::CatchUp).done = n);
+            t.finish(PhaseKey::CatchUp, Utc::now());
+        }
+        first_pass = false;
         if n > 0 {
             st.log(
                 LogLevel::Info,

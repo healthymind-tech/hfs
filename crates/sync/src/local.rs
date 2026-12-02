@@ -62,6 +62,9 @@ pub trait LocalStore: Send + Sync {
         tenant: &TenantContext,
         params: &HistoryParams,
     ) -> StorageResult<HistoryPage>;
+    /// Current, non-deleted resources (of `rt`, or all): the provisioning
+    /// progress's estimate of a paged copy.
+    async fn count(&self, tenant: &TenantContext, rt: Option<&str>) -> StorageResult<u64>;
 }
 
 #[async_trait]
@@ -109,6 +112,10 @@ where
         params: &HistoryParams,
     ) -> StorageResult<HistoryPage> {
         SystemHistoryProvider::history_system(self, tenant, params).await
+    }
+
+    async fn count(&self, tenant: &TenantContext, rt: Option<&str>) -> StorageResult<u64> {
+        ResourceStorage::count(self, tenant, rt).await
     }
 }
 

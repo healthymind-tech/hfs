@@ -686,6 +686,81 @@ impl SyncService {
             .map_err(engine_err)
     }
 
+    /// The newest duplication job filling `endpoint`, if any.
+    async fn duplication_job(&self, endpoint: &str) -> Result<Option<SyncJob>, SyncError> {
+        let mut best: Option<SyncJob> = None;
+        for j in self.store().jobs().await? {
+            if crate::provision::duplication_target(&j) == Some(endpoint)
+                && best.as_ref().is_none_or(|b| j.created_at > b.created_at)
+            {
+                best = Some(j);
+            }
+        }
+        Ok(best)
+    }
+
+    async fn endpoint_status(&self, name: &str) -> Option<EndpointStatus> {
+        let store = self.runtime.endpoints()?;
+        store.get(name).await.ok().flatten().map(|e| e.spec.status)
+    }
+
+    /// Provisioning progress of `endpoint` (design §9.3): its newest
+    /// duplication job's latest run. `None` when it was never duplicated
+    /// into.
+    pub async fn provisioning(
+        &self,
+        endpoint: &str,
+    ) -> Result<Option<crate::provision::ProvisioningStatus>, SyncError> {
+        let Some(job) = self.duplication_job(endpoint).await? else {
+            return Ok(None);
+        };
+        let Some(run) = self.store().runs(&job.id, 1).await?.into_iter().next() else {
+            return Ok(None);
+        };
+        let status = self.endpoint_status(endpoint).await;
+        Ok(Some(crate::provision::status(
+            endpoint,
+            status,
+            &job,
+            &run,
+            Utc::now(),
+        )))
+    }
+
+    /// Every provisioning still in progress (queued, copying, enabling) or
+    /// stuck (failed / cancelled while the endpoint is still
+    /// `provisioning`), newest first — the console's activity chip.
+    pub async fn provisionings(
+        &self,
+    ) -> Result<Vec<crate::provision::ProvisioningStatus>, SyncError> {
+        let mut out = Vec::new();
+        let mut seen = BTreeSet::new();
+        let mut jobs: Vec<SyncJob> = self
+            .store()
+            .jobs()
+            .await?
+            .into_iter()
+            .filter(crate::provision::is_duplication)
+            .collect();
+        jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        for job in jobs {
+            let Some(name) = crate::provision::duplication_target(&job).map(str::to_string) else {
+                continue;
+            };
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            let status = self.endpoint_status(&name).await;
+            if status != Some(EndpointStatus::Provisioning) {
+                continue;
+            }
+            if let Some(run) = self.store().runs(&job.id, 1).await?.into_iter().next() {
+                out.push(crate::provision::status(&name, status, &job, &run, Utc::now()));
+            }
+        }
+        Ok(out)
+    }
+
     /// Duplicates endpoint `source` (design §9.3).
     pub async fn duplicate(
         &self,
@@ -799,7 +874,10 @@ impl SyncService {
         } else {
             InitialLoad::PagedRead
         };
-        let mut description = format!("Endpoint duplication {source} → {new_name}.");
+        let mut description = format!(
+            "{}{source} → {new_name}.",
+            crate::provision::DUPLICATION_PREFIX
+        );
         if let Some(f) = &follow_up_id {
             description.push_str(&format!(" {FOLLOW_UP}{f}"));
         }

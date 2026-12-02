@@ -141,6 +141,18 @@ impl DuplicateService for FakeDuplicate {
             endpoint: None,
         })
     }
+
+    async fn provisioning(&self, endpoint: &str) -> Result<Option<Value>, ApiError> {
+        Ok((endpoint == "default").then(|| {
+            json!({
+                "endpoint": endpoint,
+                "state": "running",
+                "percent": 42.5,
+                "phases": [{"key": "resources", "state": "running", "unit": "resources",
+                            "total": 100, "done": 50, "exact": true, "weight": 1000}]
+            })
+        }))
+    }
 }
 
 /// The real P2 probe, fetching under `allow` (the mock IdP is on loopback).
@@ -1255,6 +1267,36 @@ pub async fn duplicate_handoff(h: &Harness, fake: &FakeDuplicate) {
     assert!(calls[0].1.keep_in_sync);
     drop(calls);
     assert!(h.audited("duplicate of endpoint default as copy"));
+}
+
+/// `GET …/provisioning`: the sync service's view; `404` for unknown
+/// endpoints and endpoints it has no provisioning for; `501` without it.
+pub async fn provisioning(h: &Harness, available: bool) {
+    let r = h.get("/admin/endpoints/default/provisioning").await;
+    let (s, o) = scan(&r);
+    if !available {
+        assert_eq!(s, StatusCode::NOT_IMPLEMENTED, "{o}");
+        return;
+    }
+    assert_eq!(s, StatusCode::OK, "{o}");
+    assert_eq!(o["state"], "running");
+    assert_eq!(o["phases"][0]["key"], "resources");
+    assert_eq!(r.header(header::CACHE_CONTROL), "no-store");
+    let (s, o) = scan(&h.get("/admin/endpoints/nope/provisioning").await);
+    assert_eq!(s, StatusCode::NOT_FOUND, "{o}");
+    // A known endpoint that was not duplicated into.
+    let (s, _) = scan(
+        &h.post(
+            "/admin/endpoints",
+            json!({"name": "plain", "path": "plain", "displayName": "Plain",
+                   "storage": {"kind": "tenant", "tenantId": "plain"}}),
+        )
+        .await,
+    );
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, o) = scan(&h.get("/admin/endpoints/plain/provisioning").await);
+    assert_eq!(s, StatusCode::NOT_FOUND, "{o}");
+    assert!(o["issue"][0]["diagnostics"].as_str().unwrap().contains("$duplicate"));
 }
 
 /// `$test-auth`: `501` without the probe; SSRF before probing; inherited auth.

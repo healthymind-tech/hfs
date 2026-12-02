@@ -521,6 +521,37 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "501": {$ref: "#/components/responses/NotImplemented"}
 
+  /admin/endpoints/{name}/provisioning:
+    parameters:
+      - $ref: "#/components/parameters/Name"
+    get:
+      tags: [endpoints]
+      operationId: endpointProvisioning
+      summary: Provisioning progress of a duplicated endpoint
+      description: |
+        The progress of the copy that fills an endpoint created by
+        `$duplicate` (its newest duplication job's latest run). Shared by
+        every instance (persisted in the run's progress) and continued after
+        a restart or a lease takeover. `percent` is weighted by work and
+        never decreases within a run; after a takeover the in-database copy
+        (one transaction) starts over, `attempt` grows and `resuming` is
+        true until the redo passes the previous point. Phase totals are
+        exact counts unless `exact` is false (the search index weight and a
+        paged copy's resource total are estimates). Updated about once a
+        second while copying. `404` when the endpoint is unknown or was not
+        created by `$duplicate`.
+      responses:
+        "200":
+          description: Provisioning progress.
+          headers:
+            Cache-Control: {schema: {type: string, const: no-store}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProvisioningStatus"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "501": {$ref: "#/components/responses/NotImplemented"}
+
   /admin/endpoints/{name}/audit:
     parameters:
       - $ref: "#/components/parameters/Name"
@@ -1012,6 +1043,65 @@ components:
           schema: {$ref: "#/components/schemas/OperationOutcome"}
 
   schemas:
+    ProvisioningStatus:
+      type: object
+      required: [endpoint, state, jobId, runId, runState, percent, startedAt, attempt, resuming, phases, actions]
+      properties:
+        endpoint: {type: string}
+        endpointStatus: {type: [string, "null"], enum: [enabled, disabled, provisioning, deleted, null]}
+        state:
+          type: string
+          enum: [queued, running, enabling, complete, failed, cancelled]
+          description: |
+            `enabling` = copied, the endpoint is being switched to enabled;
+            `failed` / `cancelled` leave the endpoint `provisioning` (Retry
+            starts the copy again; the copy is atomic, nothing partial stays).
+        jobId: {type: string}
+        runId: {type: string}
+        runState: {type: string, enum: [queued, running, succeeded, failed, cancelled]}
+        method: {type: [string, "null"], enum: [storage-copy, paged-read, null]}
+        percent: {type: number, minimum: 0, maximum: 100, description: "Weighted by work, one decimal."}
+        startedAt: {type: string, format: date-time}
+        updatedAt: {type: [string, "null"], format: date-time}
+        finishedAt: {type: [string, "null"], format: date-time}
+        etaSeconds: {type: [integer, "null"], description: "From the recent rate of the current attempt; null without enough history."}
+        attempt: {type: integer, minimum: 1}
+        resuming: {type: boolean}
+        currentPhase: {type: [string, "null"]}
+        currentType: {type: [string, "null"]}
+        error: {type: [string, "null"]}
+        phases:
+          type: array
+          items: {$ref: "#/components/schemas/ProvisionPhase"}
+        actions:
+          type: object
+          properties:
+            cancel: {type: string, description: "POST to cancel the copy (sync API)."}
+            retry: {type: string, description: "POST to start the copy again (sync API)."}
+    ProvisionPhase:
+      type: object
+      required: [key, state, unit, done, exact, weight]
+      properties:
+        key:
+          type: string
+          enum: [preparing, settings, resources, history, search-index, full-text, packages, validation, catch-up, enabling]
+        state: {type: string, enum: [pending, running, failed, done, skipped]}
+        unit: {type: string, enum: [resources, rows, steps]}
+        total: {type: [integer, "null"]}
+        done: {type: integer}
+        exact: {type: boolean, description: "total is an exact count (else an estimate)."}
+        weight: {type: integer, description: "Relative work units of the phase in the overall percent."}
+        currentType: {type: string}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        types:
+          type: array
+          items:
+            type: object
+            properties:
+              resourceType: {type: string}
+              total: {type: [integer, "null"]}
+              done: {type: integer}
     ScanLimits:
       type: object
       properties:

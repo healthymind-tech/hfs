@@ -1773,6 +1773,53 @@ activity-running = { $count ->
 }
 activity-detail = Laufende Terminologie-Importe: { $imports } · Synchronisationen: { $syncs } · Validierungsläufe: { $scans }
 
+## Bereitstellungsfortschritt eines duplizierten Endpunkts (src/manager/provisioning.rs)
+activity-detail-provisioning = Endpunkte in Bereitstellung: { $count }
+activity-provisioning-one = { $endpoint } wird bereitgestellt · { $percent } %
+prov-title = Bereitstellung
+prov-queued = Wartet auf einen Worker
+prov-running = Kopiert
+prov-complete = Bereit
+prov-failed = Bereitstellung fehlgeschlagen
+prov-cancelled = Bereitstellung abgebrochen
+prov-resuming = Fortgesetzt (Versuch { $attempt }) ·
+prov-phase-preparing = Vorbereitung
+prov-phase-settings = Einstellungen werden kopiert
+prov-phase-resources = Ressourcen werden kopiert
+prov-phase-history = Historie wird kopiert
+prov-phase-search-index = Suchindex wird kopiert
+prov-phase-full-text = Volltextindex wird kopiert
+prov-phase-packages = Pakete werden kopiert
+prov-phase-validation = Profile werden registriert
+prov-phase-catch-up = Neue Änderungen werden nachgezogen
+prov-phase-enabling = Wird aktiviert
+prov-state-pending = Ausstehend
+prov-state-running = Läuft
+prov-state-done = Fertig
+prov-state-skipped = Übersprungen
+prov-state-failed = Fehlgeschlagen
+prov-unit-resources = Ressourcen
+prov-unit-rows = Zeilen
+prov-eta-sec = { $n ->
+    [one] Noch etwa 1 Sekunde
+   *[other] Noch etwa { $n } Sekunden
+}
+prov-eta-min = { $n ->
+    [one] Noch etwa 1 Minute
+   *[other] Noch etwa { $n } Minuten
+}
+prov-eta-unknown = Restzeit wird geschätzt…
+prov-started = Gestartet { $at }
+prov-retry = Erneut versuchen
+prov-delete = Endpunkt löschen
+prov-cancel = Kopie abbrechen
+prov-cancel-confirm = Kopie abbrechen? Bereits Kopiertes wird verworfen; der Endpunkt bleibt in Bereitstellung, bis Sie es erneut versuchen oder ihn löschen.
+prov-phases = Phasen der Bereitstellung
+prov-types = { $count ->
+    [one] 1 Ressourcentyp
+   *[other] { $count } Ressourcentypen
+}
+
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Liste einklappen
 ws-rail-expand = Liste anzeigen

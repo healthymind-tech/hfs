@@ -14,6 +14,7 @@
 //! | [`local`], [`external`] | source readers / target writers |
 //! | [`engine`] | executes one run: initial load + incremental passes |
 //! | [`runtime`] | `cluster_jobs` workers (lease, heartbeat, fencing) and scheduler |
+//! | [`provision`] | duplication provisioning progress: live tracker + status view |
 //! | [`service`] | the admin API / console logic, duplication |
 //! | [`memory`] | in-memory store + the store conformance suite |
 //!
@@ -33,6 +34,7 @@ pub mod http;
 pub mod local;
 pub mod memory;
 pub mod peer;
+pub mod provision;
 #[cfg(feature = "postgres")]
 pub mod pg_wake;
 pub mod runtime;

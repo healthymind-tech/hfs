@@ -17925,3 +17925,195 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   }
 }
 }
+
+/* Provisioning progress of a duplicated endpoint (partials/manager/
+   provision-progress.html): on the overview's endpoint card and as a card
+   on the endpoint home. The bar only eases to its new width — the live
+   dot stays the one thing that loops; reduced motion drops the easing. */
+@layer components {
+  .provision {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .provision--page {
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .provision__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--fs-sm);
+  }
+
+  .provision__phase {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
+  }
+
+  .provision__type {
+    color: var(--text-2);
+  }
+
+  .provision__count,
+  .provision__pct {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .provision__pct {
+    flex: none;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .provision__resume {
+    color: var(--text-2);
+  }
+
+  .provision__track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--muted-soft);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .provision__bar {
+    height: 100%;
+    min-width: 4px;
+    border-radius: inherit;
+    background: var(--brand-gradient);
+    transition: width var(--dur-4) var(--ease-out);
+  }
+
+  .provision__bar--waiting {
+    opacity: 0.5;
+  }
+
+  .provision[data-provision="failed"] .provision__bar,
+  .provision[data-provision="cancelled"] .provision__bar {
+    background: var(--danger);
+  }
+
+  .provision[data-provision="complete"] .provision__bar {
+    background: var(--ok);
+  }
+
+  .provision__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+  }
+
+  .provision__meta:empty {
+    display: none;
+  }
+
+  .provision__error {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--danger);
+    overflow-wrap: anywhere;
+  }
+
+  .provision__error svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+  }
+
+  .provision__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .provision__actions form {
+    margin: 0;
+  }
+
+  .provision__phases {
+    display: grid;
+    gap: 2px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .provision__phase-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-sm);
+  }
+
+  .provision__phase-row[data-state="pending"] {
+    color: var(--text-2);
+  }
+
+  .provision__phase-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .provision__phase-count {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-2);
+    text-align: end;
+  }
+
+  .provision__phase-state {
+    min-width: 6em;
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+    text-align: end;
+  }
+
+  .provision__types {
+    grid-column: 2 / -1;
+    font-size: var(--fs-xs);
+  }
+
+  .provision__types summary {
+    cursor: pointer;
+    color: var(--text-2);
+  }
+
+  .provision__types .bar-list {
+    margin-top: 6px;
+  }
+
+  @media (max-width: 480px) {
+    .provision__phase-row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .provision__phase-count {
+      grid-column: 2 / -1;
+      grid-row: 2;
+      text-align: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .provision__bar {
+      transition: none;
+    }
+  }
+}

@@ -2512,6 +2512,7 @@ pub fn mount_with_conformance_source_and_runtime(
         // The manager console: overview at `/ui`, endpoint pages, About.
         Some(_) => router
             .merge(manager::pages::routes())
+            .merge(manager::provisioning::routes())
             .merge(manager::switch::routes())
             .merge(manager::verify_pages::routes())
             .route("/ui/find", get(global_search::find)),
@@ -10696,6 +10697,26 @@ fn bucket_floor_utc(ts: DateTime<Utc>, bucket_seconds: i64) -> DateTime<Utc> {
     }
     let floored = ts.timestamp().div_euclid(bucket_seconds) * bucket_seconds;
     DateTime::from_timestamp(floored, 0).unwrap_or(ts)
+}
+
+/// A fixed [`Status`] for template tests outside this module.
+#[cfg(test)]
+pub(crate) fn test_status(csrf: Option<&str>) -> Status {
+    Status {
+        version: "1.2.3",
+        checked_at: 42,
+        fhir_version: helios_fhir::FhirVersion::R4,
+        tenant_id: "default".to_string(),
+        tenant_display: None,
+        show_tenant_picker: false,
+        terminology: TerminologyNavigation::Unconfigured,
+        user: None,
+        bearer_only_auth: false,
+        fhir_base: String::new(),
+        settings_base: String::new(),
+        manager: None,
+        csrf: csrf.map(str::to_string),
+    }
 }
 
 pub(crate) fn current_status(

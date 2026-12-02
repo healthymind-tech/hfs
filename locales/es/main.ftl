@@ -1769,6 +1769,53 @@ activity-running = { $count ->
 }
 activity-detail = Importaciones de terminología en curso: { $imports } · Sincronizaciones: { $syncs } · Análisis de validación: { $scans }
 
+## Progreso de aprovisionamiento de un endpoint duplicado (src/manager/provisioning.rs)
+activity-detail-provisioning = Endpoints en aprovisionamiento: { $count }
+activity-provisioning-one = Aprovisionando { $endpoint } · { $percent } %
+prov-title = Aprovisionamiento
+prov-queued = Esperando a un proceso de trabajo
+prov-running = Copiando
+prov-complete = Listo
+prov-failed = El aprovisionamiento falló
+prov-cancelled = Aprovisionamiento cancelado
+prov-resuming = Reanudado (intento { $attempt }) ·
+prov-phase-preparing = Preparando
+prov-phase-settings = Copiando la configuración
+prov-phase-resources = Copiando recursos
+prov-phase-history = Copiando el historial
+prov-phase-search-index = Copiando el índice de búsqueda
+prov-phase-full-text = Copiando el índice de texto completo
+prov-phase-packages = Copiando paquetes
+prov-phase-validation = Registrando perfiles
+prov-phase-catch-up = Incorporando cambios nuevos
+prov-phase-enabling = Habilitando
+prov-state-pending = Pendiente
+prov-state-running = En curso
+prov-state-done = Hecho
+prov-state-skipped = Omitido
+prov-state-failed = Falló
+prov-unit-resources = recursos
+prov-unit-rows = filas
+prov-eta-sec = { $n ->
+    [one] Queda aproximadamente 1 segundo
+   *[other] Quedan aproximadamente { $n } segundos
+}
+prov-eta-min = { $n ->
+    [one] Queda aproximadamente 1 minuto
+   *[other] Quedan aproximadamente { $n } minutos
+}
+prov-eta-unknown = Calculando el tiempo restante…
+prov-started = Iniciado { $at }
+prov-retry = Reintentar
+prov-delete = Eliminar endpoint
+prov-cancel = Cancelar la copia
+prov-cancel-confirm = ¿Cancelar la copia? No se conserva nada de lo copiado; el endpoint sigue en aprovisionamiento hasta que lo reintente o lo elimine.
+prov-phases = Fases del aprovisionamiento
+prov-types = { $count ->
+    [one] 1 tipo de recurso
+   *[other] { $count } tipos de recurso
+}
+
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Contraer la lista
 ws-rail-expand = Mostrar la lista

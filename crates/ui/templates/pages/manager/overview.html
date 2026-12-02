@@ -47,7 +47,7 @@
   <noscript><button type="submit" class="btn">{{ i18n.t("mgr-filter-apply") }}</button></noscript>
 </form>
 
-<div id="endpoint-grid" class="endpoint-grid-wrap">
+<div id="endpoint-grid" class="endpoint-grid-wrap" hx-get="/ui?q={{ q }}&amp;status={{ status_filter }}" hx-trigger="hfs-provisioned from:body" hx-select="#endpoint-grid" hx-swap="outerHTML" hx-disinherit="*">
   {% if cards.is_empty() %}
     {% if total == 0 %}
     {% call ui::empty_state("server", i18n.t("mgr-empty-title"), i18n.t("mgr-empty-text")) %}
@@ -81,6 +81,7 @@
           {% if card.env_managed %}<span class="status status--warn">{% call ui::icon("lock") %}{% endcall %}{{ i18n.t("mgr-env-managed") }}</span>{% endif %}
         </p>
       </div>
+      {% if let Some(prov) = card.provisioning %}{% include "partials/manager/provision-progress.html" %}{% endif %}
       <dl class="endpoint-card__stats">
         <div><dt>{{ i18n.t("mgr-stat-resources") }}</dt><dd>{% if let Some(n) = card.resources %}{{ i18n.num(n) }}{% else %}—{% endif %}</dd></div>
         <div><dt>{{ i18n.t("mgr-stat-types") }}</dt><dd>{% if let Some(n) = card.types %}{{ i18n.num(n) }}{% else %}—{% endif %}</dd></div>

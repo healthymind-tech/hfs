@@ -13,6 +13,7 @@
 //! | [`secret`] | [`SecretKeyRing`], [`SealedSecret`], [`SecretInput`] | P3, P4, P6 |
 //! | [`console`] | console auth modes, roles, [`ConsoleSessionResolver`], [`ConsoleStore`] | P3 (impl), P2 + P5 (consumers) |
 //! | [`sync`] | sync job / run model, [`SyncStore`] | P6 (impl), P4/P5 (API/UI) |
+//! | [`provision`] | duplicated-endpoint provisioning progress (phases, weights, ETA) | P6 (engine), P4/P5 (API/UI) |
 //! | [`outbound`] | [`OutboundPolicy`] SSRF guard | P2, P3, P6 |
 //! | `pg` (feature `postgres`) | PostgreSQL [`EndpointStore`] + `LISTEN hfs_config` task | P1 |
 //!
@@ -25,6 +26,7 @@ pub mod http_guard;
 pub mod model;
 pub mod name;
 pub mod outbound;
+pub mod provision;
 #[cfg(feature = "postgres")]
 pub mod pg;
 #[cfg(feature = "postgres")]
