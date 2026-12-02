@@ -3,6 +3,7 @@
 //! storage and validation service (`helios_rest::validation_scan`); tests
 //! use fakes.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -59,6 +60,17 @@ pub trait ScanEngine: Send + Sync {
         until: DateTime<Utc>,
         limit: u32,
     ) -> Result<ScanPage, String>;
+
+    /// The `(resource type, id)` keys of the resources the IG package
+    /// manager installed into `endpoint`'s storage (not the ones that were
+    /// there before a package also shipped them). A scan with
+    /// `excludePackageResources` skips them. Default: none.
+    async fn package_resources(
+        &self,
+        _endpoint: &Endpoint,
+    ) -> Result<HashSet<(String, String)>, String> {
+        Ok(HashSet::new())
+    }
 
     /// Validates one resource exactly as an enforce-mode write to
     /// `endpoint` would, returning every issue (an empty list = valid).

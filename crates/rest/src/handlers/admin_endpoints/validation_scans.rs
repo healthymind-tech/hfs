@@ -81,6 +81,27 @@ pub fn verdict(s: &ScanRecord) -> Value {
     })
 }
 
+/// What a scan left out, as the summary reports it: package-installed
+/// resources and `AuditEvent`s, each with its count and whether the option
+/// was on.
+pub fn skipped(s: &ScanRecord) -> Value {
+    let c = &s.counters;
+    let plural = |n: u64, one: &str, many: &str| {
+        format!("{n} {}", if n == 1 { one } else { many })
+    };
+    json!({
+        "packageResources": c.skipped_package,
+        "auditEvents": c.skipped_audit_events,
+        "excludePackageResources": s.spec.exclude_package_resources,
+        "excludeAuditEvents": s.spec.exclude_audit_events,
+        "text": format!(
+            "{} skipped, {} skipped",
+            plural(c.skipped_package, "package resource", "package resources"),
+            plural(c.skipped_audit_events, "AuditEvent", "AuditEvents"),
+        ),
+    })
+}
+
 /// A scan as the API shows it: the record plus `percent`, `verdict` and
 /// `links`.
 pub fn view(name: &str, s: &ScanRecord) -> Value {
@@ -88,6 +109,7 @@ pub fn view(name: &str, s: &ScanRecord) -> Value {
     let base = format!("/admin/endpoints/{name}/validation-scans/{}", s.id);
     v["percent"] = json!(s.counters.percent());
     v["verdict"] = verdict(s);
+    v["skipped"] = skipped(s);
     v["links"] = json!({
         "self": base,
         "summary": format!("{base}/summary"),
@@ -229,10 +251,14 @@ pub async fn summary_handler(Path((name, id)): Path<(String, String)>) -> Respon
                         "planned": c.planned, "scanned": c.scanned, "valid": c.valid,
                         "invalid": c.invalid, "warningsOnly": c.warnings_only,
                         "unreadable": c.unreadable,
+                        "skippedPackageResources": c.skipped_package,
+                        "skippedAuditEvents": c.skipped_audit_events,
                     },
+                    "skipped": skipped(&s),
                     "byType": c.by_type.iter().map(|(t, n)| json!({
                         "resourceType": t, "planned": n.planned, "scanned": n.scanned,
                         "invalid": n.invalid, "warningsOnly": n.warnings_only,
+                        "skipped": n.skipped,
                     })).collect::<Vec<_>>(),
                     "issues": c.issues_sorted(),
                     "issuesUntracked": c.issues_untracked,

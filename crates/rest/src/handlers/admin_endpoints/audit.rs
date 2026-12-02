@@ -14,10 +14,6 @@ use std::sync::Arc;
 use helios_audit::{AuditAction, AuditEventBuilder, AuditSink};
 use helios_endpoints::Actor;
 
-/// DICOM "Application Activity" (the package manager's admin events use it too).
-const EVENT_SYSTEM: &str = "http://dicom.nema.org/resources/ontology/DCM";
-const EVENT_CODE: &str = "110100";
-
 /// Where admin events go.
 #[derive(Clone)]
 pub struct AdminAudit {
@@ -72,7 +68,9 @@ impl AdminAudit {
             .action(event.action)
             .outcome(event.outcome)
             .outcome_desc(event.description.clone())
-            .event_type(EVENT_SYSTEM, EVENT_CODE)
+            // DICOM "Application Activity" (the package manager's admin
+            // events use it too).
+            .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
             .agent(&actor.subject, actor.display.clone(), true)
             .detail("via", actor.via.clone());
         if let Some(name) = event.endpoint {

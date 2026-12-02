@@ -41,6 +41,76 @@ pub mod code_systems {
     pub const RESTFUL_INTERACTION: &str = "http://hl7.org/fhir/restful-interaction";
     pub const AUDIT_ENTITY_TYPE: &str = "http://terminology.hl7.org/CodeSystem/audit-entity-type";
     pub const OBJECT_ROLE: &str = "http://terminology.hl7.org/CodeSystem/object-role";
+    /// DICOM controlled terminology (`DCM`): the audit event IDs and type
+    /// codes of DICOM PS3.15 A.5 (CID 5 event types; the application
+    /// activity subtypes).
+    pub const DICOM: &str = "http://dicom.nema.org/resources/ontology/DCM";
+    /// ISO 21089 record lifecycle events.
+    pub const ISO_21089_LIFECYCLE: &str =
+        "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle";
+}
+
+// ── Event type / subtype codes of non-REST events ────────────────────────────
+
+/// A coding of `AuditEvent.type` or `AuditEvent.subtype`.
+///
+/// `audit-event-type` itself defines only `rest`; every other event type
+/// comes from the `audit-event-type` value set's other systems (DICOM CID 5,
+/// ISO 21089). Inventing a code in `audit-event-type` (as the server once did
+/// with `object`) makes every such event fail validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventCode {
+    /// Code system.
+    pub system: &'static str,
+    /// Code.
+    pub code: &'static str,
+    /// The code system's display.
+    pub display: &'static str,
+}
+
+/// The event codes HFS records outside REST interactions.
+pub mod event_codes {
+    use super::{EventCode, code_systems};
+
+    /// DCM 110100 — an application's own activity (start/stop, package
+    /// installs, sync and administration). The IHE BALP / DICOM convention
+    /// for application activity.
+    pub const APPLICATION_ACTIVITY: EventCode = EventCode {
+        system: code_systems::DICOM,
+        code: "110100",
+        display: "Application Activity",
+    };
+    /// DCM 110120 — subtype of [`APPLICATION_ACTIVITY`]: the server started.
+    pub const APPLICATION_START: EventCode = EventCode {
+        system: code_systems::DICOM,
+        code: "110120",
+        display: "Application Start",
+    };
+    /// DCM 110121 — subtype of [`APPLICATION_ACTIVITY`]: the server stopped.
+    pub const APPLICATION_STOP: EventCode = EventCode {
+        system: code_systems::DICOM,
+        code: "110121",
+        display: "Application Stop",
+    };
+    /// DCM 110106 — data leaving the server (bulk `$export`).
+    pub const EXPORT: EventCode = EventCode {
+        system: code_systems::DICOM,
+        code: "110106",
+        display: "Export",
+    };
+    /// DCM 110107 — data entering the server (bulk submit / import).
+    pub const IMPORT: EventCode = EventCode {
+        system: code_systems::DICOM,
+        code: "110107",
+        display: "Import",
+    };
+    /// ISO 21089 `destroy` — records permanently removed (purge,
+    /// audit-retention purge).
+    pub const DESTROY: EventCode = EventCode {
+        system: code_systems::ISO_21089_LIFECYCLE,
+        code: "destroy",
+        display: "Destroy/Delete Record Lifecycle Event",
+    };
 }
 
 // ── Action mapping ───────────────────────────────────────────────────────────

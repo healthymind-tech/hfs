@@ -148,3 +148,10 @@ async fn pg_background_workers() {
     let (s, c) = instance().await;
     scenarios::background_workers(s, c).await;
 }
+
+#[tokio::test]
+async fn pg_package_and_audit_event_exclusions() {
+    let _g = LOCK.lock().await;
+    let (s, c) = instance().await;
+    scenarios::exclusions(s, c).await;
+}

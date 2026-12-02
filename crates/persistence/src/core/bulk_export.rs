@@ -78,10 +78,7 @@ pub mod audit {
         outcome_desc: Option<&str>,
     ) {
         let mut builder = AuditEventBuilder::new(source_observer)
-            .event_type(
-                "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                "object",
-            )
+            .event_code(helios_audit::balp::event_codes::EXPORT)
             .action(AuditAction::Execute)
             .outcome(outcome)
             .detail("audit-operation", "bulk-export")

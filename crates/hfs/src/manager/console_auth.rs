@@ -338,7 +338,7 @@ impl ConsoleAudit {
             .action(action)
             .outcome(if event.success { "0" } else { "4" })
             .outcome_desc(event.description.clone())
-            .event_type("http://dicom.nema.org/resources/ontology/DCM", "110100")
+            .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
             .agent(&event.actor, event.actor_display.clone(), true)
             .detail("via", event.via.clone())
             .detail("source", "console");
@@ -378,6 +378,87 @@ mod tests {
             public_origin("http://localhost:8080"),
             "http://localhost:8080"
         );
+    }
+
+    /// Console, sync and terminology-admin events pass the validator as an
+    /// enforce-mode write judges them (the rest of the server's event kinds
+    /// are covered in `crates/rest/tests/audit_event_validity.rs`).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn console_sync_and_hts_admin_events_are_valid() {
+        use helios_admin_auth::console::{ConsoleAuditAction, ConsoleAuditEvent};
+        let audit = ConsoleAudit::new(Arc::new(helios_audit::NullSink), "Device/hfs", "default");
+        let mut events = vec![
+            audit.build_event(
+                &ConsoleAuditEvent::new("local:root", ConsoleAuditAction::Create, "user created")
+                    .via("local")
+                    .entity("ConsoleUser", "alice"),
+            ),
+            audit.build_event(
+                &ConsoleAuditEvent::new("mallory", ConsoleAuditAction::Execute, "sign-in failed")
+                    .failed(),
+            ),
+            crate::manager::sync::sync_event(
+                "Device/hfs",
+                "run",
+                "j1",
+                "nightly",
+                "Device/hfs-sync",
+                true,
+                "ran",
+            ),
+            crate::manager::sync::sync_event(
+                "Device/hfs",
+                "create",
+                "j1",
+                "nightly",
+                "local:alice",
+                false,
+                "refused",
+            ),
+        ];
+        #[cfg(feature = "terminology")]
+        {
+            use helios_hts::admin::audit::{Actor, AuditLog, Outcome};
+            for actor in [
+                Actor::system(),
+                Actor {
+                    user: None,
+                    address: Some("10.0.0.9".into()),
+                    user_agent: None,
+                },
+            ] {
+                events.push(AuditLog::trail_event(
+                    "Device/hfs",
+                    &actor,
+                    "delete-code-system",
+                    "http://snomed.info/sct|20250601",
+                    Outcome::Success,
+                    Some("deleted"),
+                ));
+            }
+        }
+        let svc = helios_rest::validation::ValidationService::from_config(
+            &helios_rest::config::ValidationConfig::default(),
+            None,
+            helios_fhir::FhirVersion::R4,
+        );
+        for e in events {
+            let mut v = serde_json::to_value(&e).unwrap();
+            v["resourceType"] = serde_json::Value::from("AuditEvent");
+            let errors: Vec<String> = svc
+                .validate_resource(helios_fhir::FhirVersion::R4, &v, Vec::new(), None)
+                .await
+                .into_iter()
+                .filter(|i| helios_rest::validation::has_errors(std::slice::from_ref(i)))
+                .map(|i| format!("{}: {}", i.path, i.message))
+                .collect();
+            assert!(errors.is_empty(), "{errors:?}\n{v}");
+            for a in v["agent"].as_array().unwrap() {
+                if let Some(r) = a["who"]["reference"].as_str() {
+                    assert!(r.contains('/'), "bare reference {r} in {v}");
+                }
+            }
+        }
     }
 
     #[test]

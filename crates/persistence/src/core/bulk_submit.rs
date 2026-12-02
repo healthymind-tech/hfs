@@ -81,10 +81,7 @@ pub mod audit {
         outcome_desc: Option<&str>,
     ) {
         let mut builder = AuditEventBuilder::new(source_observer)
-            .event_type(
-                "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                "object",
-            )
+            .event_code(helios_audit::balp::event_codes::IMPORT)
             .action(AuditAction::Execute)
             .outcome(outcome)
             .detail("audit-operation", "bulk-import")
@@ -121,10 +118,7 @@ pub mod audit {
         fn test_submit_event_has_details() {
             let id = SubmissionId::new("client-a", "sub-123");
             let event = AuditEventBuilder::new("Device/hfs")
-                .event_type(
-                    "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                    "object",
-                )
+                .event_code(helios_audit::balp::event_codes::IMPORT)
                 .action(AuditAction::Execute)
                 .outcome("0")
                 .detail("audit-operation", "bulk-import")

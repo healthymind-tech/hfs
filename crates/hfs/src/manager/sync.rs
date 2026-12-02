@@ -38,6 +38,45 @@ impl AuditSinkAuditor {
     }
 }
 
+/// The sync service's own agent identity.
+const SYNC_DEVICE: &str = "Device/hfs-sync";
+
+/// The `AuditEvent` of one sync action (DCM 110100 Application Activity).
+pub(crate) fn sync_event(
+    observer: &str,
+    action: &str,
+    job_id: &str,
+    job_name: &str,
+    actor: &str,
+    success: bool,
+    description: &str,
+) -> helios_audit::AuditEvent {
+    let audit_action = match action {
+        "create" => AuditAction::Create,
+        "update" => AuditAction::Update,
+        "delete" => AuditAction::Delete,
+        _ => AuditAction::Execute,
+    };
+    // The requestor is the user who acted; a scheduled run has none and
+    // the sync service itself (a Device) is the only agent. Calling
+    // `.agent()` twice used to drop the user.
+    let mut builder = AuditEventBuilder::new(observer)
+        .action(audit_action)
+        .outcome(if success { "0" } else { "8" })
+        .outcome_desc(description.to_string())
+        .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
+        .detail("sync-action", action.to_string())
+        .detail("sync-job", format!("{job_name} ({job_id})"));
+    builder = if actor.is_empty() || actor == SYNC_DEVICE {
+        builder.agent(SYNC_DEVICE, Some("HFS sync".into()), false)
+    } else {
+        builder
+            .agent(actor, None, true)
+            .secondary_agent(SYNC_DEVICE, Some("HFS sync".into()))
+    };
+    builder.build()
+}
+
 #[async_trait]
 impl SyncAuditor for AuditSinkAuditor {
     async fn record(
@@ -49,22 +88,15 @@ impl SyncAuditor for AuditSinkAuditor {
         success: bool,
         description: &str,
     ) {
-        let audit_action = match action {
-            "create" => AuditAction::Create,
-            "update" => AuditAction::Update,
-            "delete" => AuditAction::Delete,
-            _ => AuditAction::Execute,
-        };
-        let event = AuditEventBuilder::new(self.state.config.source_observer.clone())
-            .action(audit_action)
-            .outcome(if success { "0" } else { "8" })
-            .outcome_desc(description.to_string())
-            .event_type("http://dicom.nema.org/resources/ontology/DCM", "110100")
-            .detail("sync-action", action.to_string())
-            .detail("sync-job", format!("{job_name} ({job_id})"))
-            .agent(actor, None, actor != "Device/hfs-sync")
-            .agent("Device/hfs-sync", Some("HFS sync".into()), false)
-            .build();
+        let event = sync_event(
+            &self.state.config.source_observer,
+            action,
+            job_id,
+            job_name,
+            actor,
+            success,
+            description,
+        );
         self.state.sink.record(event).await;
     }
 }

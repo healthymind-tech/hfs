@@ -492,7 +492,7 @@ fn build_one(spec: &RestEventSpec, parties: &RequestParties, patient: Option<&st
         },
         AuditEventAgent {
             r#type: Some(server_type),
-            who: Some(reference(&parties.server_observer)),
+            who: Some(crate::agent::who_reference(&parties.server_observer)),
             requestor: boolean(false),
             network: Some(AuditEventAgentNetwork {
                 address: Some(fhir_string(parties.server_address.clone())),
@@ -544,7 +544,7 @@ fn build_one(spec: &RestEventSpec, parties: &RequestParties, patient: Option<&st
         agent: Some(agents),
         source: AuditEventSource {
             site: parties.site.as_deref().map(fhir_string),
-            observer: reference(&parties.server_observer),
+            observer: crate::agent::who_reference(&parties.server_observer),
             r#type: Some(vec![coding_display(SOURCE_TYPE, "4", "Application Server")]),
             ..Default::default()
         },

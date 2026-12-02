@@ -2,7 +2,7 @@
 //! a service builder.
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -66,6 +66,8 @@ pub struct FakeEngine {
     pub max_in_flight: AtomicUsize,
     pub validate_delay: Mutex<Duration>,
     pub fail_plan: Mutex<bool>,
+    /// `(type, id)` keys the package manager "installed".
+    pub packaged: Mutex<HashSet<(String, String)>>,
 }
 
 impl FakeEngine {
@@ -167,6 +169,13 @@ impl ScanEngine for FakeEngine {
             store.request(&scan.id, request).await.unwrap();
         }
         Ok(ScanPage { items, next })
+    }
+
+    async fn package_resources(
+        &self,
+        _endpoint: &Endpoint,
+    ) -> Result<HashSet<(String, String)>, String> {
+        Ok(self.packaged.lock().unwrap().clone())
     }
 
     async fn validate(

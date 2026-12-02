@@ -19,6 +19,7 @@
     {% if pausing %}<p class="mfield__hint" id="vscan-pausing">{{ i18n.t("vscan-pausing") }}</p>{% endif %}
     {% if cancelling %}<p class="mfield__hint" id="vscan-cancelling">{{ i18n.t("vscan-cancelling") }}</p>{% endif %}
     <p class="notice notice--{{ verdict_tone }} vscan-verdict" id="vscan-verdict" role="status">{% call ui::icon(verdict_icon) %}{% endcall %}<span>{{ verdict }}</span></p>
+    {% if !skipped.is_empty() %}<ul class="vscan-skipped" id="vscan-skipped">{% for line in skipped %}<li>{% call ui::icon("info") %}{% endcall %}<span>{{ line }}</span></li>{% endfor %}</ul>{% endif %}
     {% if !error.is_empty() %}<p class="notice notice--danger" role="alert" id="vscan-run-error">{% call ui::icon("alert") %}{% endcall %}<span>{{ error }}</span></p>{% endif %}
     <details class="vscan-run__settings">
       <summary>{{ i18n.t("vscan-run-settings") }}</summary>
@@ -42,6 +43,7 @@
           <th scope="col" class="num">{{ i18n.t("vscan-col-scanned") }}</th>
           <th scope="col" class="num">{{ i18n.t("vscan-col-invalid") }}</th>
           <th scope="col" class="num">{{ i18n.t("vscan-col-warnings") }}</th>
+          {% if show_skipped %}<th scope="col" class="num">{{ i18n.t("vscan-col-skipped") }}</th>{% endif %}
         </tr></thead>
         <tbody>
           {% for t in types %}
@@ -50,9 +52,10 @@
             <td data-label="{{ i18n.t("vscan-col-scanned") }}" class="num">{{ t.scanned }} / {{ t.planned }}</td>
             <td data-label="{{ i18n.t("vscan-col-invalid") }}" class="num" data-invalid="{{ t.invalid_n }}">{{ t.invalid }}</td>
             <td data-label="{{ i18n.t("vscan-col-warnings") }}" class="num">{{ t.warnings }}</td>
+            {% if show_skipped %}<td data-label="{{ i18n.t("vscan-col-skipped") }}" class="num" data-skipped="{{ t.skipped }}">{{ t.skipped }}</td>{% endif %}
           </tr>
           {% else %}
-          <tr class="data-table__empty"><td colspan="4">{{ i18n.t("vscan-progress-planning") }}</td></tr>
+          <tr class="data-table__empty"><td colspan="{% if show_skipped %}5{% else %}4{% endif %}">{{ i18n.t("vscan-progress-planning") }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

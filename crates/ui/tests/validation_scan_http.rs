@@ -43,8 +43,18 @@ fn app() -> Router {
 /// and 4 Observations (all valid).
 struct Engine;
 
+/// Once set: 3 AuditEvents exist and Patients p01, p02 are package-installed.
+static EXTRAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn extras() -> bool {
+    EXTRAS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 fn data(rt: &str) -> Vec<Value> {
     match rt {
+        "AuditEvent" if extras() => (0..3)
+            .map(|i| json!({"resourceType": "AuditEvent", "id": format!("a{i}"), "i": 1}))
+            .collect(),
         "Patient" => (0..30)
             .map(|i| json!({"resourceType": "Patient", "id": format!("p{i:02}"), "i": i}))
             .collect(),
@@ -69,8 +79,9 @@ impl ScanEngine for Engine {
         requested: &[String],
         _until: chrono::DateTime<chrono::Utc>,
     ) -> Result<Vec<(String, u64)>, String> {
-        Ok(["Observation", "Patient"]
+        Ok(["AuditEvent", "Observation", "Patient"]
             .into_iter()
+            .filter(|t| !data(t).is_empty())
             .filter(|t| requested.is_empty() || requested.iter().any(|r| r == t))
             .map(|t| (t.to_string(), data(t).len() as u64))
             .collect())
@@ -100,6 +111,19 @@ impl ScanEngine for Engine {
         Ok(ScanPage {
             next: more.then(|| items.last().unwrap().id.clone()),
             items,
+        })
+    }
+    async fn package_resources(
+        &self,
+        _e: &Endpoint,
+    ) -> Result<std::collections::HashSet<(String, String)>, String> {
+        Ok(if extras() {
+            ["p01", "p02"]
+                .into_iter()
+                .map(|id| ("Patient".to_string(), id.to_string()))
+                .collect()
+        } else {
+            Default::default()
         })
     }
     async fn validate(&self, _e: Arc<Endpoint>, rt: &str, r: Value) -> Vec<ScanIssue> {
@@ -382,6 +406,65 @@ async fn validation_scan_page_end_to_end() {
     assert!(
         h[header::LOCATION].to_str().unwrap().contains("error="),
         "a completed scan cannot be cancelled"
+    );
+
+    // Exclusions: the form offers both, checked by default.
+    let (_, _, html) = send(&app, get("/ui/validation-scan")).await;
+    assert_eq!(attr(&html, "#vscan-exclude-packages", "checked").len(), 1);
+    assert_eq!(attr(&html, "#vscan-exclude-audit", "checked").len(), 1);
+    assert_eq!(attr(&html, "input[name=excludes]", "value"), vec!["1"]);
+    EXTRAS.store(true, std::sync::atomic::Ordering::SeqCst);
+    // As the browser posts the default form.
+    let (_, h, _) = send(
+        &app,
+        post_form(
+            "/ui/validation-scan/start",
+            "excludes=1&exclude_packages=1&exclude_audit=1",
+        ),
+    )
+    .await;
+    let loc3 = h[header::LOCATION].to_str().unwrap().to_string();
+    assert!(!loc3.contains("error="), "{loc3}");
+    drain(&svc).await;
+    let (_, _, html) = send(&app, get(&loc3)).await;
+    assert_eq!(
+        select(&html, "#vscan-verdict"),
+        vec!["Not safe to enable enforce yet: 10 invalid of 32."]
+    );
+    assert_eq!(
+        select(&html, "#vscan-skipped li"),
+        vec!["2 package resources skipped", "3 AuditEvents skipped"]
+    );
+    assert_eq!(
+        attr(&html, "#vscan-by-type tbody tr", "data-type"),
+        vec!["Observation", "Patient"],
+        "AuditEvent is not planned"
+    );
+    assert_eq!(
+        attr(&html, "#vscan-by-type td[data-skipped]", "data-skipped"),
+        vec!["0", "2"]
+    );
+    let run = select(&html, ".vscan-run__settings dd").join(" | ");
+    assert!(run.contains("4.0.1 | Yes | Yes"), "{run}");
+    // Both unchecked: everything is scanned, nothing skipped.
+    let (_, h, _) = send(
+        &app,
+        post_form("/ui/validation-scan/start", "excludes=1"),
+    )
+    .await;
+    let loc4 = h[header::LOCATION].to_str().unwrap().to_string();
+    drain(&svc).await;
+    let (_, _, html) = send(&app, get(&loc4)).await;
+    assert_eq!(
+        select(&html, "#vscan-verdict"),
+        vec!["Not safe to enable enforce yet: 10 invalid of 37."]
+    );
+    assert!(select(&html, "#vscan-skipped li").is_empty());
+    assert!(attr(&html, "#vscan-by-type td[data-skipped]", "data-skipped").is_empty());
+    let (_, _, zh) = send(&app, get(&format!("{loc3}&lang=zh-Hant"))).await;
+    assert_eq!(
+        select(&zh, "#vscan-skipped li"),
+        vec!["已略過 2 筆套件資源", "已略過 3 筆 AuditEvent"]
     );
 
     // Translated.

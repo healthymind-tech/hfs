@@ -430,3 +430,97 @@ pub async fn background_workers(store: Arc<dyn ScanStore>, cluster: Arc<dyn Clus
     }
     s.shutdown();
 }
+
+/// `excludePackageResources` and `excludeAuditEvents`: on by default,
+/// counted separately, off-able; naming AuditEvent scans it anyway.
+pub async fn exclusions(store: Arc<dyn ScanStore>, cluster: Arc<dyn ClusterJobStore>) {
+    use super::res;
+    let engine = Arc::new(FakeEngine::default());
+    engine.seed("excl", 25, 7);
+    engine.put(
+        "excl",
+        (0..4)
+            .map(|i| res("AuditEvent", &format!("a{i}"), i % 2 == 0, false))
+            .collect(),
+    );
+    engine.put(
+        "excl",
+        (0..3)
+            .map(|i| res("StructureDefinition", &format!("sd{i}"), true, false))
+            .collect(),
+    );
+    {
+        let mut p = engine.packaged.lock().unwrap();
+        for i in 0..3 {
+            p.insert(("StructureDefinition".into(), format!("sd{i}")));
+        }
+        // A package example among the Patients (p000 is invalid).
+        p.insert(("Patient".into(), "p000".into()));
+    }
+    let s = service(store, cluster, engine.clone(), &["excl"], "i1");
+    let w = WorkerId::new("w1");
+
+    // Defaults: both exclusions on.
+    let scan = s.start("excl", ScanSpec::default(), None).await.unwrap();
+    assert!(scan.spec.exclude_package_resources && scan.spec.exclude_audit_events);
+    drain(&s, &w).await;
+    let done = s.get(&scan.id).await.unwrap();
+    assert_eq!(done.state, ScanState::Completed, "{:?}", done.error);
+    let c = &done.counters;
+    assert_eq!(c.skipped_audit_events, 4);
+    assert!(!c.by_type.contains_key("AuditEvent"));
+    assert_eq!(c.planned, 35);
+    assert_eq!(c.skipped_package, 4);
+    assert_eq!(c.by_type["StructureDefinition"].skipped, 3);
+    assert_eq!(c.by_type["StructureDefinition"].scanned, 0);
+    assert_eq!(c.by_type["Patient"].skipped, 1);
+    assert_eq!(c.scanned, 31);
+    assert_eq!(c.invalid, 7);
+    assert_eq!(c.percent(), Some(100));
+    let failing = s
+        .failures("excl", &scan.id, &FailureFilter::default(), 0, 100)
+        .await
+        .unwrap();
+    assert!(
+        failing
+            .items
+            .iter()
+            .all(|f| f.resource_type != "StructureDefinition" && f.resource_id != "p000")
+    );
+
+    // Both off: everything is scanned.
+    let scan = s
+        .start(
+            "excl",
+            ScanSpec {
+                exclude_package_resources: false,
+                exclude_audit_events: false,
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    drain(&s, &w).await;
+    let c = s.get(&scan.id).await.unwrap().counters;
+    assert_eq!((c.planned, c.scanned), (39, 39));
+    assert_eq!((c.skipped_package, c.skipped_audit_events), (0, 0));
+    assert_eq!(c.invalid, 8 + 2 + 3);
+
+    // Naming AuditEvent scans them even with the default exclusion.
+    let scan = s
+        .start(
+            "excl",
+            ScanSpec {
+                resource_types: vec!["AuditEvent".into()],
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(!scan.spec.exclude_audit_events);
+    drain(&s, &w).await;
+    let c = s.get(&scan.id).await.unwrap().counters;
+    assert_eq!((c.scanned, c.invalid, c.skipped_audit_events), (4, 2, 0));
+}

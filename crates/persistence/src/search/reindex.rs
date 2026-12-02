@@ -49,10 +49,7 @@ pub mod audit {
         outcome: &str,
     ) {
         let mut builder = AuditEventBuilder::new(source_observer)
-            .event_type(
-                "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                "object",
-            )
+            .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
             .action(AuditAction::Execute)
             .outcome(outcome)
             .detail("audit-operation", "reindex")
@@ -78,10 +75,7 @@ pub mod audit {
         #[test]
         fn test_reindex_event_includes_resources_processed() {
             let event = AuditEventBuilder::new("Device/hfs")
-                .event_type(
-                    "http://terminology.hl7.org/CodeSystem/audit-event-type",
-                    "object",
-                )
+                .event_code(helios_audit::balp::event_codes::APPLICATION_ACTIVITY)
                 .action(AuditAction::Execute)
                 .outcome("0")
                 .detail("audit-operation", "reindex")

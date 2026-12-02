@@ -342,11 +342,26 @@ async fn record(
     outcome: &str,
     failure: Option<String>,
 ) {
+    sink.record(retention_event(
+        source_observer,
+        config,
+        report,
+        outcome,
+        failure,
+    ))
+    .await;
+}
+
+/// The `AuditEvent` of one retention run (ISO 21089 `destroy`).
+pub fn retention_event(
+    source_observer: &str,
+    config: &RetentionConfig,
+    report: &RetentionReport,
+    outcome: &str,
+    failure: Option<String>,
+) -> helios_audit::AuditEvent {
     let mut b = AuditEventBuilder::new(source_observer)
-        .event_type(
-            "http://terminology.hl7.org/CodeSystem/audit-event-type",
-            "object",
-        )
+        .event_code(helios_audit::balp::event_codes::DESTROY)
         .action(AuditAction::Delete)
         .outcome(outcome)
         .detail("audit-operation", "retention-purge")
@@ -359,7 +374,7 @@ async fn record(
     if let Some(f) = failure {
         b = b.outcome_desc(f);
     }
-    sink.record(b.build()).await;
+    b.build()
 }
 
 /// Warns at startup about a retention configuration that cannot work.

@@ -39,6 +39,14 @@
       </div>
       {% endif %}
     </fieldset>
+    <fieldset class="vscan-excludes">
+      <legend class="mfield__label">{{ i18n.t("vscan-exclude-legend") }}</legend>
+      <input type="hidden" name="excludes" value="1">
+      <label class="vscan-exclude"><input type="checkbox" name="exclude_packages" value="1" id="vscan-exclude-packages" aria-describedby="vscan-exclude-packages-hint" checked> {{ i18n.t("vscan-exclude-packages") }}</label>
+      <p class="mfield__hint" id="vscan-exclude-packages-hint">{{ i18n.t("vscan-exclude-packages-hint") }}</p>
+      <label class="vscan-exclude"><input type="checkbox" name="exclude_audit" value="1" id="vscan-exclude-audit" aria-describedby="vscan-exclude-audit-hint" checked> {{ i18n.t("vscan-exclude-audit") }}</label>
+      <p class="mfield__hint" id="vscan-exclude-audit-hint">{{ i18n.t("vscan-exclude-audit-hint") }}</p>
+    </fieldset>
     <details class="vscan-advanced">
       <summary>{{ i18n.t("vscan-advanced") }}</summary>
       <p class="mfield__hint">{{ i18n.t("vscan-defaults") }} {{ defaults }}</p>

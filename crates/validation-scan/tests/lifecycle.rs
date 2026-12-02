@@ -54,3 +54,9 @@ async fn background_workers_run_scans() {
     let (s, c) = stores();
     scenarios::background_workers(s, c).await;
 }
+
+#[tokio::test]
+async fn package_and_audit_event_exclusions() {
+    let (s, c) = stores();
+    scenarios::exclusions(s, c).await;
+}

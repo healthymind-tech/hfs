@@ -17627,6 +17627,44 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   font-variant-numeric: tabular-nums;
 }
 
+.vscan-excludes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.vscan-exclude {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.vscan-excludes > .mfield__hint {
+  margin: 0 0 var(--space-1) calc(var(--space-2) + 1em);
+}
+
+.vscan-skipped {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.vscan-skipped > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .vscan-advanced > summary {
   cursor: pointer;
   font-size: var(--fs-sm);

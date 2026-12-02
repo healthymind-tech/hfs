@@ -3,6 +3,7 @@
 //! `validation-scan` (lease, heartbeat, fencing — the same discipline as
 //! sync runs and bulk export).
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -66,6 +67,9 @@ enum Stop {
     /// An error ends the scan.
     Failed(String),
 }
+
+/// The resource type `excludeAuditEvents` leaves out.
+const AUDIT_EVENT: &str = "AuditEvent";
 
 /// The tenant `cluster_jobs` rows of scans belong to.
 fn queue_tenant() -> TenantContext {
@@ -192,6 +196,10 @@ impl ScanService {
         let endpoint = self.endpoint(name)?;
         let mut spec = spec;
         spec.resource_types = normalise_types(&spec.resource_types)?;
+        // Naming AuditEvent is an explicit request to scan them.
+        if spec.resource_types.iter().any(|t| t == AUDIT_EVENT) {
+            spec.exclude_audit_events = false;
+        }
         let now = Utc::now();
         let record = ScanRecord {
             id: uuid::Uuid::new_v4().to_string(),
@@ -593,6 +601,10 @@ impl ScanService {
                 .plan(endpoint, &scan.spec.resource_types, until)
                 .await
                 .map_err(Stop::Failed)?;
+            let (skipped, plan): (Vec<_>, Vec<_>) = plan
+                .into_iter()
+                .partition(|(t, _)| scan.spec.exclude_audit_events && t == AUDIT_EVENT);
+            counters.skipped_audit_events = skipped.iter().map(|(_, n)| n).sum();
             cursor = ScanCursor {
                 planned: true,
                 types: plan.iter().map(|(t, _)| t.clone()).collect(),
@@ -612,6 +624,15 @@ impl ScanService {
             }
         }
         let until = cursor.until.unwrap_or_else(Utc::now);
+        // Loaded once per run (a resumed or reclaimed scan reloads it).
+        let packaged = if scan.spec.exclude_package_resources {
+            engine
+                .package_resources(endpoint)
+                .await
+                .map_err(|e| Stop::Failed(format!("listing package resources: {e}")))?
+        } else {
+            HashSet::new()
+        };
 
         loop {
             if self.shutdown.load(Ordering::Relaxed) {
@@ -640,7 +661,13 @@ impl ScanService {
                 .await
                 .map_err(|e| Stop::Failed(format!("reading {rt}: {e}")))?;
             let n = page.items.len();
-            let results: Vec<_> = futures::stream::iter(page.items.into_iter().map(|item| {
+            let (skip, items): (Vec<_>, Vec<_>) = page.items.into_iter().partition(|item| {
+                !packaged.is_empty() && packaged.contains(&(rt.clone(), item.id.clone()))
+            });
+            for _ in &skip {
+                counters.add_skipped_package(&rt);
+            }
+            let results: Vec<_> = futures::stream::iter(items.into_iter().map(|item| {
                 let ep = Arc::clone(&current);
                 let rt = rt.clone();
                 async move {

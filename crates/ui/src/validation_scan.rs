@@ -224,6 +224,7 @@ pub(crate) struct TypeRow {
     pub invalid: String,
     pub invalid_n: u64,
     pub warnings: String,
+    pub skipped: String,
     pub href: String,
 }
 
@@ -270,6 +271,10 @@ pub(crate) struct StatusFragment {
     pub issues: Vec<IssueRow>,
     pub issues_more: String,
     pub dropped_note: String,
+    /// "N package resources skipped" / "N AuditEvents skipped" lines.
+    pub skipped: Vec<String>,
+    /// The by-type table has a "skipped" column (package resources skipped).
+    pub show_skipped: bool,
     pub settings: Vec<SettingRow>,
     pub limits: String,
 }
@@ -319,6 +324,7 @@ impl StatusFragment {
                 invalid: num(n.invalid),
                 invalid_n: n.invalid,
                 warnings: num(n.warnings_only),
+                skipped: num(n.skipped),
                 href: format!(
                     "{base}{}#vscan-failures",
                     query_string(
@@ -417,7 +423,22 @@ impl StatusFragment {
             } else {
                 String::new()
             },
-            settings: settings_rows(&i18n, &s.settings),
+            skipped: skipped_lines(&i18n, s),
+            show_skipped: c.skipped_package > 0,
+            settings: {
+                let mut rows = settings_rows(&i18n, &s.settings);
+                rows.push(SettingRow {
+                    label: i18n.t("vscan-exclude-packages-short"),
+                    value: yes_no(&i18n, s.spec.exclude_package_resources),
+                    mono: false,
+                });
+                rows.push(SettingRow {
+                    label: i18n.t("vscan-exclude-audit-short"),
+                    value: yes_no(&i18n, s.spec.exclude_audit_events),
+                    mono: false,
+                });
+                rows
+            },
             limits: i18n.t_args(
                 "vscan-limits",
                 &BTreeMap::from([
@@ -436,6 +457,32 @@ impl StatusFragment {
             i18n,
         }
     }
+}
+
+/// What scan `s` skipped, one line per kind with a count (none when it
+/// skipped nothing).
+fn skipped_lines(i18n: &I18n, s: &ScanRecord) -> Vec<String> {
+    let c = &s.counters;
+    let mut out = Vec::new();
+    if c.skipped_package > 0 {
+        out.push(i18n.t_arg2(
+            "vscan-skipped-packages",
+            "n",
+            c.skipped_package,
+            "count",
+            i18n.num(c.skipped_package),
+        ));
+    }
+    if c.skipped_audit_events > 0 {
+        out.push(i18n.t_arg2(
+            "vscan-skipped-audit",
+            "n",
+            c.skipped_audit_events,
+            "count",
+            i18n.num(c.skipped_audit_events),
+        ));
+    }
+    out
 }
 
 /// One issue of a failing resource.
@@ -847,9 +894,17 @@ async fn start(locale: RequestLocale, rt: RequestTenant, body: Bytes) -> Respons
         return (StatusCode::SERVICE_UNAVAILABLE, i18n.t("vscan-unavailable")).into_response();
     };
     let mut spec = ScanSpec::default();
+    // The form marks that it carries the exclusion checkboxes, so an
+    // unchecked (absent) box means "off"; without the marker the defaults
+    // stay.
+    let mut has_excludes = false;
+    let (mut ex_packages, mut ex_audit) = (false, false);
     for (k, v) in form_urlencoded::parse(&body) {
         let v = v.trim();
         match k.as_ref() {
+            "excludes" => has_excludes = true,
+            "exclude_packages" => ex_packages = true,
+            "exclude_audit" => ex_audit = true,
             "type" if !v.is_empty() => spec.resource_types.push(v.to_string()),
             "types" => spec.resource_types.extend(
                 v.split([',', ' ', '\n'])
@@ -861,6 +916,10 @@ async fn start(locale: RequestLocale, rt: RequestTenant, body: Bytes) -> Respons
             "max_per_second" => spec.max_per_second = v.parse().ok(),
             _ => {}
         }
+    }
+    if has_excludes {
+        spec.exclude_package_resources = ex_packages;
+        spec.exclude_audit_events = ex_audit;
     }
     let actor = rt
         .signed_in
