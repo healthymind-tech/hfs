@@ -547,6 +547,7 @@ mgr-delete-more-types = { $count } more types
 mgr-delete-choice-legend = What happens to the data?
 mgr-delete-choice-purge = Delete endpoint and its data
 mgr-delete-choice-purge-hint = Permanently removes the { $count } resources of tenant { $tenant } (with their history and search index). This cannot be undone.
+mgr-delete-choice-purge-hint-empty = Also removes tenant { $tenant } (empty) and its registration.
 mgr-delete-choice-purge-hint-unknown = Permanently removes everything stored in tenant { $tenant }. This cannot be undone.
 mgr-delete-choice-keep = Delete endpoint, keep data
 mgr-delete-choice-keep-hint = The data stays in tenant { $tenant } for a later re-attach. It is listed under Leftover data on the overview, where it can be purged later.

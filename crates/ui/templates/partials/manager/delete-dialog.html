@@ -40,7 +40,7 @@
         <input class="mcheck__input" type="radio" name="data" value="purge" id="f-data-purge"{% if d.choice == "purge" %} checked{% endif %}{% if !d.purge_allowed() %} disabled{% endif %} aria-describedby="f-data-purge-hint">
         <span class="ep-delete__choice-text">
           <span class="mcheck__label">{{ i18n.t("mgr-delete-choice-purge") }}</span>
-          <span class="mcheck__hint" id="f-data-purge-hint">{% if !d.shared_with.is_empty() %}{{ i18n.t_arg("mgr-delete-purge-shared", "endpoints", d.shared_with.clone()) }}{% else if !d.purge_supported %}{{ i18n.t("mgr-delete-purge-unsupported") }}{% else if d.counted %}{{ i18n.t_arg2("mgr-delete-choice-purge-hint", "count", i18n.num(d.total), "tenant", d.tenant.clone()) }}{% else %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-unknown", "tenant", d.tenant.clone()) }}{% endif %}</span>
+          <span class="mcheck__hint" id="f-data-purge-hint">{% if !d.shared_with.is_empty() %}{{ i18n.t_arg("mgr-delete-purge-shared", "endpoints", d.shared_with.clone()) }}{% else if !d.purge_supported %}{{ i18n.t("mgr-delete-purge-unsupported") }}{% else if d.counted && d.total == 0 %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-empty", "tenant", d.tenant.clone()) }}{% else if d.counted %}{{ i18n.t_arg2("mgr-delete-choice-purge-hint", "count", i18n.num(d.total), "tenant", d.tenant.clone()) }}{% else %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-unknown", "tenant", d.tenant.clone()) }}{% endif %}</span>
         </span>
       </label>
       <label class="mcheck mcheck--card ep-delete__choice">

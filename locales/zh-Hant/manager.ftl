@@ -519,6 +519,7 @@ mgr-delete-more-types = 另外 { $count } 種類型
 mgr-delete-choice-legend = 資料要如何處理？
 mgr-delete-choice-purge = 刪除端點及其資料
 mgr-delete-choice-purge-hint = 永久移除租戶 { $tenant } 的 { $count } 筆資源（含歷史版本與搜尋索引），無法復原。
+mgr-delete-choice-purge-hint-empty = 一併移除（空的）租戶 { $tenant } 及其登記。
 mgr-delete-choice-purge-hint-unknown = 永久移除租戶 { $tenant } 中儲存的所有資料，無法復原。
 mgr-delete-choice-keep = 刪除端點，保留資料
 mgr-delete-choice-keep-hint = 資料保留在租戶 { $tenant }，之後可重新掛回。它會列在總覽的「殘留資料」，之後可在那裡清除。

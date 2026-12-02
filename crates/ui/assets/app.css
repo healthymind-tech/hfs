@@ -19158,7 +19158,9 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     gap: 2px;
   }
 
+  /* Under the label, not in the shared .mcheck grid's second column. */
   .ep-delete__choice-text .mcheck__hint {
+    grid-column: 1;
     margin: 0;
   }
 
