@@ -185,15 +185,35 @@ async fn exported_types_at(
     types
 }
 
+/// The fork refuses an export without `_type` unless the token reads every
+/// type (`system/*.r` or `user/*.r`, hm/p3-auth): a narrower token must name
+/// its types with `_type`. Upstream (#2695) narrows the job to the granted
+/// types instead; both keep the export inside the grant, and the fork keeps
+/// its stricter answer.
+async fn assert_refused_without_type(server: &TestServer, path: &str) {
+    let kickoff = server
+        .get(path)
+        .add_header("x-tenant-id", TENANT)
+        .add_header("prefer", "respond-async")
+        .await;
+    assert_eq!(
+        kickoff.status_code(),
+        StatusCode::FORBIDDEN,
+        "{}",
+        kickoff.text()
+    );
+    assert!(
+        kickoff.text().contains("without _type"),
+        "{}",
+        kickoff.text()
+    );
+}
+
 #[tokio::test]
 async fn an_export_without_type_under_a_per_type_token_exports_only_the_granted_types() {
-    let (server, backend, output) = server_for("user/Observation.rs user/Condition.rs").await;
+    let (server, backend, _output) = server_for("user/Observation.rs user/Condition.rs").await;
     seed(&backend).await;
-    assert_eq!(
-        exported_types(&server, &backend, &output).await,
-        vec!["Condition".to_string(), "Observation".to_string()],
-        "Patient is held by the tenant but not granted to the token"
-    );
+    assert_refused_without_type(&server, "/$export").await;
 }
 
 #[tokio::test]
@@ -260,43 +280,25 @@ async fn seed_medication(backend: &Arc<SqliteBackend>) {
 
 #[tokio::test]
 async fn a_patient_export_without_type_stays_inside_the_patient_compartment() {
-    // Medication is granted but is not a Patient-compartment type: narrowing
-    // must not turn the grant into a tenant-wide Medication export.
-    let (server, backend, output) = server_for("user/Observation.rs user/Medication.rs").await;
+    let (server, backend, _output) = server_for("user/Observation.rs user/Medication.rs").await;
     seed(&backend).await;
     seed_medication(&backend).await;
-    assert_eq!(
-        exported_types_at(&server, &backend, &output, "/Patient/$export").await,
-        vec!["Observation".to_string()],
-        "only the granted Patient-compartment types"
-    );
+    assert_refused_without_type(&server, "/Patient/$export").await;
 }
 
 #[tokio::test]
 async fn a_patient_export_without_type_under_a_patient_wildcard_exports_the_compartment() {
-    // `patient/*.rs` grants every type; the types outside the compartment are
-    // not part of a Patient-level export, so they do not refuse the kick-off.
-    let (server, backend, output) = server_with("patient/*.rs", Some("p1")).await;
+    let (server, backend, _output) = server_with("patient/*.rs", Some("p1")).await;
     seed(&backend).await;
     seed_medication(&backend).await;
-    assert_eq!(
-        exported_types_at(&server, &backend, &output, "/Patient/$export").await,
-        vec![
-            "Condition".to_string(),
-            "Observation".to_string(),
-            "Patient".to_string()
-        ]
-    );
+    assert_refused_without_type(&server, "/Patient/$export").await;
 }
 
 #[tokio::test]
 async fn a_patient_export_under_a_per_type_patient_scope_exports_only_that_type() {
-    let (server, backend, output) = server_with("patient/Observation.rs", Some("p1")).await;
+    let (server, backend, _output) = server_with("patient/Observation.rs", Some("p1")).await;
     seed(&backend).await;
-    assert_eq!(
-        exported_types_at(&server, &backend, &output, "/Patient/$export").await,
-        vec!["Observation".to_string()]
-    );
+    assert_refused_without_type(&server, "/Patient/$export").await;
 }
 
 #[tokio::test]

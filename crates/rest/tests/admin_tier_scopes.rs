@@ -240,23 +240,40 @@ async fn an_unmounted_method_is_held_to_the_update_bit_before_routing() {
 }
 
 #[tokio::test]
-async fn smart_v1_scopes_grant_nothing_on_the_admin_tier() {
-    // HFS parses SMART v2 scopes only, so `.read` / `.write` are not
-    // permission bits and the admin tier admits neither.
+async fn smart_v1_scopes_carry_their_bits_on_the_admin_tier() {
+    // Upstream parses SMART v2 scopes only and refuses `.read` / `.write`
+    // here. The fork also accepts SMART v1 (`read` = `rs`, `write` = `cud`),
+    // so each is held to the same bit rule as its v2 spelling: `.read` may
+    // look but not register, `.write` may register but not look.
     let server = server();
-    for token in [V1_READ, V1_WRITE] {
-        let list = server
-            .get("/admin/tenants")
-            .add_header(AUTHORIZATION, bearer(token))
-            .await;
-        assert_forbidden_for_bit(&list, "r");
-        let create = server
-            .post("/admin/tenants")
-            .add_header(AUTHORIZATION, bearer(token))
-            .json(&json!({ "id": "acme" }))
-            .await;
-        assert_forbidden_for_bit(&create, "c");
-    }
+    let list = server
+        .get("/admin/tenants")
+        .add_header(AUTHORIZATION, bearer(V1_READ))
+        .await;
+    assert_eq!(list.status_code(), StatusCode::OK, "{}", list.text());
+    let create = server
+        .post("/admin/tenants")
+        .add_header(AUTHORIZATION, bearer(V1_READ))
+        .json(&json!({ "id": "acme" }))
+        .await;
+    assert_forbidden_for_bit(&create, "c");
+
+    let list = server
+        .get("/admin/tenants")
+        .add_header(AUTHORIZATION, bearer(V1_WRITE))
+        .await;
+    assert_forbidden_for_bit(&list, "r");
+    let create = server
+        .post("/admin/tenants")
+        .add_header(AUTHORIZATION, bearer(V1_WRITE))
+        .json(&json!({ "id": "acme" }))
+        .await;
+    assert_ne!(
+        create.status_code(),
+        StatusCode::FORBIDDEN,
+        "{}",
+        create.text()
+    );
 }
 
 #[tokio::test]
