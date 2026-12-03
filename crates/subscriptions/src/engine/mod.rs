@@ -4,6 +4,7 @@
 //! notification builder, and channel dispatchers. Invoked asynchronously
 //! after each resource write.
 
+mod budget;
 pub mod retry;
 
 use std::sync::Arc;
@@ -91,13 +92,17 @@ enum RegistrationSource {
 /// bounded scheduler (`engine/dispatch.rs`). This fork keeps its own engine,
 /// which carries the cluster fan-out / durable outbox (hm/p3-cluster), so the
 /// scheduler was not adopted in the v0.2.8 merge. The limits are parsed and
-/// normalized exactly as upstream does and reported here, but not enforced;
-/// the live counters are always zero.
+/// normalized exactly as upstream does and reported here. The local delivery
+/// path enforces `max_pending_notifications` and the per-tenant share as a
+/// resident-notification budget (`engine/budget.rs`, upstream #2863);
+/// `resident_notifications`, `dropped_global_full` and `dropped_tenant_full`
+/// are live, the other counters are always zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DispatchSnapshot {
     pub event_queue_capacity: usize,
     pub max_pending_notifications: usize,
     pub per_subscription_queue_capacity: usize,
+    pub max_pending_notifications_per_tenant: usize,
     pub dispatch_concurrency: usize,
     pub handshake_concurrency: usize,
     pub ingress_queued: usize,
@@ -112,6 +117,7 @@ pub struct DispatchSnapshot {
     pub dropped_ingress_full: u64,
     pub dropped_ingress_closed: u64,
     pub dropped_global_full: u64,
+    pub dropped_tenant_full: u64,
     pub dropped_subscription_full: u64,
     pub dropped_worker_full: u64,
 }
@@ -148,6 +154,8 @@ pub struct SubscriptionEngine {
     /// Cluster-shared state handles (upstream B2/B3/B4); `None` keeps the
     /// engine process-local.
     cluster: Option<ClusterHandles>,
+    /// Resident-notification budget of the local delivery path (#2863).
+    budget: budget::NotificationBudget,
 }
 
 fn calculate_handshake_retry_delay(
@@ -206,7 +214,7 @@ impl SubscriptionEngine {
             Some(policy) => RestHookChannel::with_outbound_policy(policy.clone()),
             None => RestHookChannel::new(),
         });
-        let ws_manager = Arc::new(WebSocketManager::new());
+        let ws_manager = Arc::new(WebSocketManager::with_limits(config.ws));
         let ws_channel = Arc::new(WebSocketChannel::new(Arc::clone(&ws_manager)));
         let ws_token_manager = Arc::new(WsBindingTokenManager::new(config.ws_token_lifetime_secs));
         let email_channel = match &config.smtp {
@@ -235,6 +243,10 @@ impl SubscriptionEngine {
         });
 
         let status_write_slots = Arc::new(Semaphore::new(config.status_write_concurrency.max(1)));
+        let budget = budget::NotificationBudget::new(
+            config.max_pending_notifications,
+            config.tenant_notification_share(),
+        );
 
         Self {
             topic_registry,
@@ -253,6 +265,7 @@ impl SubscriptionEngine {
             status_write_slots,
             delivery_stats: Arc::new(crate::delivery_stats::DeliveryStats::new()),
             cluster: None,
+            budget,
         }
     }
 
@@ -297,12 +310,17 @@ impl SubscriptionEngine {
 
     /// The configured (normalized) dispatch limits; see [`DispatchSnapshot`].
     pub fn dispatch_snapshot(&self) -> DispatchSnapshot {
+        let counters = self.budget.counters();
         DispatchSnapshot {
             event_queue_capacity: self.config.event_queue_capacity,
             max_pending_notifications: self.config.max_pending_notifications,
             per_subscription_queue_capacity: self.config.per_subscription_queue_capacity,
+            max_pending_notifications_per_tenant: self.config.tenant_notification_share(),
             dispatch_concurrency: self.config.dispatch_concurrency,
             handshake_concurrency: self.config.handshake_concurrency,
+            resident_notifications: counters.resident,
+            dropped_global_full: counters.dropped_global_full,
+            dropped_tenant_full: counters.dropped_tenant_full,
             ..Default::default()
         }
     }
@@ -515,8 +533,26 @@ impl SubscriptionEngine {
                             .await;
                     }
                 },
-                // Local mode: today's inline dispatch-with-retry.
+                // Local mode: today's inline dispatch-with-retry, held to the
+                // resident-notification budget and the tenant's share of it
+                // (#2863), so one tenant's hung receivers cannot shed others.
                 None => {
+                    let _resident = match self.budget.reserve(&subscription.tenant_id) {
+                        Ok(resident) => resident,
+                        Err(shed) => {
+                            warn!(
+                                tenant_id = %subscription.tenant_id,
+                                subscription_id = %subscription.id,
+                                event_number,
+                                reason = match shed {
+                                    budget::Shed::Global => "global notification budget full",
+                                    budget::Shed::Tenant => "tenant share of the notification budget full",
+                                },
+                                "Subscription notification shed (drop-new)"
+                            );
+                            continue;
+                        }
+                    };
                     self.dispatch_with_retry(
                         &subscription,
                         &bundle,

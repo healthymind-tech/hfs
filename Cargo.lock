@@ -3941,11 +3941,13 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-test",
+ "tokio-tungstenite",
  "tokio-util",
  "tower",
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "tungstenite",
  "url",
  "uuid",
  "wiremock",
@@ -4026,6 +4028,7 @@ name = "helios-subscriptions"
 version = "0.2.9"
 dependencies = [
  "async-trait",
+ "bytes",
  "chrono",
  "dashmap",
  "futures",
