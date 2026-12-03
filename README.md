@@ -622,10 +622,12 @@ answers with the CapabilityStatement. To issue tokens from `hfs` itself
 instead of an external IdP, set `HFS_IDP: "on"` and follow
 [idp.md](docs/ops/idp.md).
 
-The compose file ships with `HFS_VALIDATION_MODE: "off"`. Set it to `log`,
-run a [validation scan](docs/ops/validation-scan.md) of each endpoint, and
-switch to `enforce` once the scan reports no invalid resources (the
-reference deployment runs `enforce`).
+The compose file ships with `HFS_VALIDATION_MODE: "enforce"`: writes that fail
+FHIR or profile (IG) validation are refused with `422`, and each endpoint can
+override the mode in its settings. To load data that predates validation, set
+that endpoint (or the server) to `log` first, run a
+[validation scan](docs/ops/validation-scan.md), fix what it reports, then
+switch back to `enforce`.
 
 Images are built from this repository (release binaries with the production
 feature set, packaged by the root `Dockerfile`) and pinned by tag; never deploy
@@ -758,7 +760,7 @@ as deprecated. Import pacing knobs are in
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `HFS_VALIDATION_MODE` | `off` | Validate on write: `off`, `log` or `enforce` (`422`). Endpoints override it. Start with `log`, run a validation scan, then switch to `enforce` (the reference deployment runs `enforce`) |
+| `HFS_VALIDATION_MODE` | `off` (built-in; the production compose sets `enforce`) | Validate on write: `off`, `log` or `enforce` (`422`). Endpoints override it. For data that predates validation, use `log`, run a validation scan, then `enforce` |
 | `HFS_VALIDATION_TERMINOLOGY` | `embedded` | Required-binding checks offline (core value sets, `embedded`), by the terminology server (`remote`) or `off` |
 | `HFS_VALIDATION_STORED_PROFILES` | `true` | Validate against StructureDefinitions stored on the server |
 | `HFS_VALIDATION_LOG_FILE` | — | Append every finding, including `enforce` rejections, to this NDJSON file (rotated at `_MAX_MB` 50 × `_MAX_FILES` 10; no resource content) |
