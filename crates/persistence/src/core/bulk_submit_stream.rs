@@ -452,6 +452,7 @@ async fn validate_batch(
 /// Validation runs here, on the reader task, so a batch is validated while
 /// the previous one is being written; the validator itself spreads one batch
 /// over its own bounded thread pool.
+#[allow(clippy::too_many_arguments)]
 async fn read_batches(
     mut reader: Box<dyn AsyncBufRead + Send + Unpin>,
     resource_type: String,
