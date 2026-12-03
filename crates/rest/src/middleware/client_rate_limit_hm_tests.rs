@@ -205,7 +205,8 @@ async fn anonymous_ipv6_clients_are_limited_per_64() {
 
 #[test]
 fn the_ipv6_prefix_is_read_and_bounded() {
-    let env = |v: &'static str| move |k: &str| (k == "HFS_RATE_LIMIT_IPV6_PREFIX").then(|| v.to_string());
+    let env =
+        |v: &'static str| move |k: &str| (k == "HFS_RATE_LIMIT_IPV6_PREFIX").then(|| v.to_string());
     assert_eq!(RateLimitConfig::from_lookup(|_| None).ipv6_prefix, 64);
     assert_eq!(RateLimitConfig::from_lookup(env("56")).ipv6_prefix, 56);
     assert_eq!(RateLimitConfig::from_lookup(env("129")).ipv6_prefix, 64);

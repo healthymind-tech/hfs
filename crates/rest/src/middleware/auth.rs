@@ -2153,8 +2153,16 @@ mod tests {
             ("/Observation/$everything", "DELETE", FhirOperation::Delete),
             ("/Observation/$validate", "PUT", FhirOperation::Update),
             ("/Observation/$meta", "DELETE", FhirOperation::Delete),
-            ("/Observation/o1/_history/$everything", "DELETE", FhirOperation::Delete),
-            ("/Observation/o1/_history/$meta-add", "DELETE", FhirOperation::Delete),
+            (
+                "/Observation/o1/_history/$everything",
+                "DELETE",
+                FhirOperation::Delete,
+            ),
+            (
+                "/Observation/o1/_history/$meta-add",
+                "DELETE",
+                FhirOperation::Delete,
+            ),
             ("/Observation/o1/$meta-add", "PUT", FhirOperation::Update),
         ] {
             assert_eq!(

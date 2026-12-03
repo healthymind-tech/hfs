@@ -1046,16 +1046,16 @@ where
                         || PatientCompartment::confined_to(patient_id)
                             .with_shared_types(chains.shared_types().to_vec())
                             .is_readable(
-                            || {
-                                registry
-                                    .get_or_insert_with(|| {
-                                        state.storage().search_param_registry(tenant.context())
-                                    })
-                                    .clone()
-                            },
-                            resource.fhir_version(),
-                            resource.content(),
-                        )
+                                || {
+                                    registry
+                                        .get_or_insert_with(|| {
+                                            state.storage().search_param_registry(tenant.context())
+                                        })
+                                        .clone()
+                                },
+                                resource.fhir_version(),
+                                resource.content(),
+                            )
                 }
                 Err(_) => {
                     omitted.insert(resource_type.to_string());

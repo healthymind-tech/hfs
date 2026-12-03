@@ -88,13 +88,11 @@ impl ChainAccess {
     /// The guard to hand the chain resolver for a search in `version`, or
     /// `None` when hops are not judged.
     pub fn guard(&self, version: FhirVersion) -> Option<ChainHopAccess<'_>> {
-        self.0
-            .as_ref()
-            .map(|principal| ChainHopAccess {
-                principal,
-                shared_types: &self.1,
-                version,
-            })
+        self.0.as_ref().map(|principal| ChainHopAccess {
+            principal,
+            shared_types: &self.1,
+            version,
+        })
     }
 }
 
@@ -307,8 +305,16 @@ mod tests {
         let principal = principal("patient/*.rs", Some("p1"));
         let guard = UnconfinedHopAccess::new(&principal)
             .with_shared_types(vec!["Practitioner".to_string()]);
-        assert!(guard.confine_hop(&mut SearchQuery::new("Practitioner")).is_ok());
-        assert!(guard.confine_hop(&mut SearchQuery::new("Observation")).is_err());
+        assert!(
+            guard
+                .confine_hop(&mut SearchQuery::new("Practitioner"))
+                .is_ok()
+        );
+        assert!(
+            guard
+                .confine_hop(&mut SearchQuery::new("Observation"))
+                .is_err()
+        );
     }
 
     #[test]

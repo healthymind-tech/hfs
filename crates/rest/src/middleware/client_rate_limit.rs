@@ -359,9 +359,10 @@ pub(crate) fn check(
                 format!(
                     "{}ip:{}",
                     budget.key_prefix,
-                    ip.map(|ip| crate::extractors::rate_limit_peer(ip, config.ipv6_prefix)
-                        .to_string())
-                        .unwrap_or_default()
+                    ip.map(
+                        |ip| crate::extractors::rate_limit_peer(ip, config.ipv6_prefix).to_string()
+                    )
+                    .unwrap_or_default()
                 ),
                 budget.anonymous_per_minute,
             )
