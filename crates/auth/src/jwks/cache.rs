@@ -116,7 +116,7 @@ impl JwksCache {
     pub async fn initial_fetch(&self) -> Result<(), AuthError> {
         // Redacted: a JWKS URL may carry userinfo or a query credential (#2149).
         info!(url = %redact_url(&self.jwks_url), "Performing initial JWKS fetch");
-        self.refresh().await?;
+        self.gated_refresh().await?;
         self.spawn_background_refresh();
         Ok(())
     }
@@ -130,7 +130,7 @@ impl JwksCache {
     /// [`initial_fetch`](Self::initial_fetch) to fail fast instead.
     pub async fn start(&self) {
         info!(url = %redact_url(&self.jwks_url), "Performing initial JWKS fetch");
-        if let Err(err) = self.refresh().await {
+        if let Err(err) = self.gated_refresh().await {
             warn!(
                 url = %redact_url(&self.jwks_url),
                 error = %err,
@@ -182,13 +182,21 @@ impl JwksCache {
             debug!("JWKS refresh rate-limited, skipping");
             return Ok(());
         }
-        struct Ended<'a>(&'a AtomicU64);
-        impl Drop for Ended<'_> {
-            fn drop(&mut self) {
-                self.0.fetch_add(1, Ordering::Release);
-            }
-        }
-        let _ended = Ended(&self.fetches_ended);
+        let _ended = FetchEnded(&self.fetches_ended);
+        self.refresh().await
+    }
+
+    /// The initial fetch, as one flight of the single-flight gate (fork).
+    ///
+    /// [`start`](Self::start) fetches in the background while the server is
+    /// already answering, and the fetch arms the refresh interval when it
+    /// begins. A lookup arriving during it would otherwise find the interval
+    /// armed, skip its own fetch and refuse a valid token as an unknown
+    /// `kid`; holding the gate and counting the flight lets it wait for the
+    /// keys instead, as it waits for any other fetch in flight.
+    async fn gated_refresh(&self) -> Result<(), AuthError> {
+        let _flight = self.refresh_gate.lock().await;
+        let _ended = FetchEnded(&self.fetches_ended);
         self.refresh().await
     }
 
@@ -296,6 +304,16 @@ impl JwksCache {
             }
         });
         *slot = Some(task.abort_handle());
+    }
+}
+
+/// Bumps a fetch counter when a gated fetch ends, however it ends (success,
+/// failure, or the future being dropped).
+struct FetchEnded<'a>(&'a AtomicU64);
+
+impl Drop for FetchEnded<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::Release);
     }
 }
 
