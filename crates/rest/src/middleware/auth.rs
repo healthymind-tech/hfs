@@ -235,6 +235,18 @@ impl AdminTokenScope {
     /// by an unconstrained `system/` scope covering its type with at least
     /// its permissions; an operation scope (`system/purge`) by itself.
     pub fn satisfied_by(&self, principal: &Principal) -> bool {
+        self.satisfied_with(principal, SmartPermissions::empty())
+    }
+
+    /// [`satisfied_by`](Self::satisfied_by) for a request with `method`: each
+    /// resource scope of the requirement must also carry the bit the method
+    /// implies ([`admin_tier_permission`]), so a relaxed read-only
+    /// `HFS_ADMIN_TOKEN_SCOPE` admits a token to look, never to change.
+    pub fn satisfied_for_method(&self, principal: &Principal, method: &axum::http::Method) -> bool {
+        self.satisfied_with(principal, admin_tier_permission(method).0)
+    }
+
+    fn satisfied_with(&self, principal: &Principal, extra: SmartPermissions) -> bool {
         if principal.issuer == ADMIN_ISSUER {
             return true;
         }
@@ -243,7 +255,7 @@ impl AdminTokenScope {
                 Some(req) => principal.scopes.scopes().iter().any(|have| {
                     have.context == helios_auth::scope::ScopeContext::System
                         && have.constraints.is_empty()
-                        && have.permissions.contains(req.permissions)
+                        && have.permissions.contains(req.permissions | extra)
                         && match (&have.resource_type, &req.resource_type) {
                             (helios_auth::scope::ResourceTypeSpec::Wildcard, _) => true,
                             (a, b) => a == b,
@@ -265,7 +277,7 @@ pub async fn admin_token_scope_middleware(
     next: Next,
 ) -> Response {
     match request.extensions().get::<Principal>() {
-        Some(p) if !required.satisfied_by(p) => {
+        Some(p) if !required.satisfied_for_method(p, request.method()) => {
             warn!(sub = %p.subject(), "Admin API refused: token lacks the admin scope");
             forbidden_response(&format!(
                 "this administration API requires the scope {}",
@@ -829,6 +841,7 @@ fn patient_compartment_path_check(
     };
     let is_control = |s: &str| s.starts_with('_') || s.starts_with('$');
     match segments.as_slice() {
+        ["_history"] => refuse("system-level history"),
         // Type-level: search and create confine themselves; conditional
         // update/patch/delete resolve their target by criteria the handler
         // cannot vouch for.
@@ -861,8 +874,10 @@ fn patient_compartment_path_check(
 /// These surface data spanning every tenant — the full tenant roster and sizes,
 /// server-wide traffic — so, unlike the per-tenant console endpoints, they must
 /// not be reachable by ordinary user- or patient-context tokens. This layer
-/// requires a **system-context, all-resource** scope (`system/*.r`); anything
-/// less is rejected `403`.
+/// requires a **system-context, all-resource** scope carrying the permission
+/// bit the request's method implies (see [`admin_tier_permission`]): `system/*.r`
+/// to look, `system/*.c` to register a tenant, `system/*.d` to deregister or
+/// purge one. Anything less is rejected `403`.
 ///
 /// Consistent with [`authz_middleware`], if no [`Principal`] is present (auth
 /// disabled server-wide, or an exempt path) the request passes through, so this
@@ -879,17 +894,20 @@ pub async fn admin_authz_middleware(
     };
 
     let path = request.uri().path().to_string();
+    let method = request.method().clone();
+    let (permission, letter) = admin_tier_permission(&method);
 
-    if principal.scopes.has_system_scope(SmartPermissions::READ) {
+    if principal.scopes.has_system_scope(permission) {
         debug!(
             sub = %principal.subject(),
+            method = %method,
             path = %path,
             "Console admin authorization granted"
         );
         let event = AuditEventBuilder::new(&auth_state.audit_source_observer)
             .action(AuditAction::Execute)
             .outcome("0")
-            .outcome_desc(format!("Granted: console admin access to {path}"))
+            .outcome_desc(format!("Granted: console admin access to {method} {path}"))
             .principal(&principal)
             .build();
         auth_state.audit_sink.record(event).await;
@@ -897,19 +915,37 @@ pub async fn admin_authz_middleware(
     } else {
         warn!(
             sub = %principal.subject(),
+            method = %method,
             path = %path,
-            "Console admin authorization denied: system-level scope required"
+            "Console admin authorization denied: system-level scope with `{letter}` required"
         );
         let event = AuditEventBuilder::new(&auth_state.audit_source_observer)
             .action(AuditAction::Execute)
             .outcome("8")
             .outcome_desc(format!(
-                "Forbidden: console admin access to {path} requires a system-level scope"
+                "Forbidden: console admin access to {method} {path} requires a system-level scope with `{letter}`"
             ))
             .principal(&principal)
             .build();
         auth_state.audit_sink.record(event).await;
-        forbidden_response("This endpoint requires a system-level scope (system/*.read)")
+        forbidden_response(&format!(
+            "This endpoint requires a system-level scope with the `{letter}` permission (system/*.{letter})"
+        ))
+    }
+}
+
+/// The `system/*` permission bit the admin tier demands for a method, with
+/// its SMART letter for the refusal: `r` to look (GET, HEAD, OPTIONS), `c` to
+/// register (POST), `u` to change (PUT, PATCH), `d` to deregister or purge
+/// (DELETE). No admin route mounts any other method; one that appeared would
+/// be held to the delete bit rather than admitted on a read.
+fn admin_tier_permission(method: &axum::http::Method) -> (SmartPermissions, &'static str) {
+    use axum::http::Method;
+    match *method {
+        Method::GET | Method::HEAD | Method::OPTIONS => (SmartPermissions::READ, "r"),
+        Method::POST => (SmartPermissions::CREATE, "c"),
+        Method::PUT | Method::PATCH => (SmartPermissions::UPDATE, "u"),
+        _ => (SmartPermissions::DELETE, "d"),
     }
 }
 
@@ -1052,7 +1088,19 @@ fn extract_operation(path: &str, method: &str) -> Option<(String, FhirOperation)
         return None;
     }
 
-    // System-level paths
+    // System history spans every resource type, so it is a Read on the
+    // all-resource type `*`: only a wildcard-type scope (`user/*.r`,
+    // `system/*.r`) grants it, and a `patient/` wildcard is refused by
+    // `patient_compartment_path_check` because the handler cannot confine it.
+    if first == "_history" && segments.len() == 1 {
+        return Some(("*".to_string(), FhirOperation::Read));
+    }
+
+    // Other system-level paths. The ones that read or change data authorize
+    // themselves in their handlers: `$export` and `$bulk-submit` check their
+    // own scopes, `$reindex` the `system/reindex` operation scope, and
+    // `$sql-run` / `$sql-export` require a Search grant on every resource
+    // type the resolved subject reads (`handlers::sof::authz`).
     if first.starts_with('_') || first.starts_with('$') || first == "metadata" || first == "health"
     {
         return None;
@@ -1071,11 +1119,9 @@ fn extract_operation(path: &str, method: &str) -> Option<(String, FhirOperation)
     // batch and $export already use.
     //
     // This MUST stay an explicit allowlist. Returning None for *any* $-suffixed
-    // path would silently remove the only authorization check from every
-    // SQL-on-FHIR operation ($sql-run, $sql-run, and their
-    // -export variants) and the subscription operations — none of which run a
-    // handler-level scope check. That would let any authenticated token execute
-    // arbitrary ViewDefinitions and SQL.
+    // path would silently remove the only authorization check from the
+    // type- and instance-level operations that run no handler-level scope
+    // check of their own (the subscription operations among them).
     if segments
         .iter()
         .skip(1)
@@ -1303,6 +1349,22 @@ mod tests {
         assert!(typed.satisfied_by(&with_scopes("system/*.rs system/purge")));
         assert!(typed.satisfied_by(&with_scopes("system/Endpoint.cruds system/purge")));
         assert!(!typed.satisfied_by(&with_scopes("system/*.rs")));
+        // A relaxed read-only admin scope admits a look, never a change.
+        let relaxed = AdminTokenScope("system/*.rs".into());
+        let reader = with_scopes("system/*.rs");
+        assert!(relaxed.satisfied_for_method(&reader, &axum::http::Method::GET));
+        for m in [
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+        ] {
+            assert!(!relaxed.satisfied_for_method(&reader, &m), "{m}");
+            assert!(relaxed.satisfied_for_method(&with_scopes("system/*.cruds"), &m));
+        }
+        // The default scope refuses a read-only token on every method.
+        let default = AdminTokenScope("system/*.cruds".into());
+        assert!(!default.satisfied_for_method(&reader, &axum::http::Method::GET));
         let console = console_principal(
             &helios_endpoints::ConsolePrincipal {
                 subject: "local:ann".into(),
@@ -1317,7 +1379,11 @@ mod tests {
         );
         assert_eq!(console.issuer, helios_endpoints::CONSOLE_ISSUER);
         assert!(rule.satisfied_by(&console));
-        assert!(console.scopes.grants_operation("purge"));
+        assert!(
+            console
+                .scopes
+                .grants_operation("purge", helios_auth::SmartPermissions::DELETE)
+        );
     }
 
     #[test]
@@ -1365,6 +1431,8 @@ mod tests {
             ("/Observation/o1", "DELETE"),
             ("/Observation/o1/_history", "GET"),
             ("/Observation/o1/_history/3", "GET"),
+            ("/Observation/o1/_history", "DELETE"),
+            ("/Observation/o1/_history/3", "DELETE"),
             ("/Patient/p1/Observation", "GET"),
             ("/Patient/p1/*", "GET"),
             ("/Patient/p1/$everything", "GET"),
@@ -1525,7 +1593,55 @@ mod tests {
 
     #[test]
     fn test_extract_operation_system_history() {
-        assert!(extract_operation("/_history", "GET").is_none());
+        assert_eq!(
+            extract_operation("/_history", "GET"),
+            Some(("*".to_string(), FhirOperation::Read)),
+            "system history spans every type, so only an all-resource read grant may reach it"
+        );
+        assert_eq!(
+            extract_operation_for_routing("/acme/_history", "GET", true),
+            Some(("*".to_string(), FhirOperation::Read))
+        );
+    }
+
+    #[test]
+    fn test_patient_wildcard_cannot_reach_system_history() {
+        assert!(patient_compartment_path_check("/_history", "GET", "p1").is_err());
+    }
+
+    #[test]
+    fn test_admin_tier_permission_follows_the_method() {
+        use axum::http::Method;
+        assert_eq!(
+            admin_tier_permission(&Method::GET).0,
+            SmartPermissions::READ
+        );
+        assert_eq!(
+            admin_tier_permission(&Method::HEAD).0,
+            SmartPermissions::READ
+        );
+        assert_eq!(
+            admin_tier_permission(&Method::POST).0,
+            SmartPermissions::CREATE
+        );
+        assert_eq!(
+            admin_tier_permission(&Method::PUT).0,
+            SmartPermissions::UPDATE
+        );
+        assert_eq!(
+            admin_tier_permission(&Method::PATCH).0,
+            SmartPermissions::UPDATE
+        );
+        assert_eq!(
+            admin_tier_permission(&Method::DELETE).0,
+            SmartPermissions::DELETE
+        );
+        assert_eq!(
+            admin_tier_permission(&Method::TRACE).0,
+            SmartPermissions::DELETE
+        );
+        assert_eq!(admin_tier_permission(&Method::POST).1, "c");
+        assert_eq!(admin_tier_permission(&Method::DELETE).1, "d");
     }
 
     #[test]
@@ -1748,17 +1864,24 @@ mod tests {
     }
 
     #[test]
-    fn test_url_routing_system_paths_none() {
+    fn test_url_routing_system_paths() {
         // `metadata` and `_history` are reserved first segments (never stripped as
-        // tenants), so they fall through to raw classification → system-level None.
+        // tenants), so they fall through to raw classification: `metadata` is
+        // unclassified, system history is a Read on every resource type.
         assert!(extract_operation_for_routing("/metadata", "GET", true).is_none());
-        assert!(extract_operation_for_routing("/_history", "GET", true).is_none());
+        assert_eq!(
+            extract_operation_for_routing("/_history", "GET", true),
+            Some(("*".to_string(), FhirOperation::Read))
+        );
     }
 
     #[test]
-    fn test_url_routing_tenant_system_history_none() {
-        // GET /{tenant}/_history strips to /_history → system-level, no per-type authz.
-        assert!(extract_operation_for_routing("/acme/_history", "GET", true).is_none());
+    fn test_url_routing_tenant_system_history() {
+        // GET /{tenant}/_history strips to /_history → a Read on every resource type.
+        assert_eq!(
+            extract_operation_for_routing("/acme/_history", "GET", true),
+            Some(("*".to_string(), FhirOperation::Read))
+        );
     }
 
     #[test]
@@ -1852,30 +1975,21 @@ mod tests {
         assert!(extract_operation_for_routing("/acme/Patient/$purge", "POST", true).is_none());
     }
 
-    /// Guards a security regression: the SQL-on-FHIR handlers do NOT run their
-    /// own scope check, so the middleware's classification is the *only* thing
-    /// authorizing them. A blanket "any $-suffixed path returns None" rule —
-    /// which is what the first attempt at $purge/$reindex shipped — would let
-    /// any authenticated token execute arbitrary ViewDefinitions and SQL.
+    /// The SQL-on-FHIR operations are mounted at the system level only
+    /// (`/$sql-run`, `/$sql-export`), where this classifier cannot name the
+    /// resource types a request reads; their handlers check a Search grant on
+    /// every type the resolved subject names instead
+    /// (`handlers::sof::authz`, covered by
+    /// `tests/system_level_operation_scopes.rs`). Type- and instance-level
+    /// operations without a handler-level check stay classified here.
     ///
     /// If you are here because you added an entry to HANDLER_AUTHORIZED_OPS and
     /// this failed: that endpoint's handler must enforce a scope itself.
     #[test]
-    fn test_sof_and_subscription_ops_still_require_scope() {
-        assert_eq!(
-            extract_operation("/ViewDefinition/$sql-run", "POST"),
-            Some(("ViewDefinition".to_string(), FhirOperation::Create)),
-            "SQL-on-FHIR run must still be scope-checked by the middleware"
-        );
-        assert_eq!(
-            extract_operation("/Library/$sql-run", "POST"),
-            Some(("Library".to_string(), FhirOperation::Create)),
-            "SQL query run must still be scope-checked by the middleware"
-        );
-        assert_eq!(
-            extract_operation("/ViewDefinition/123/$sql-export", "POST"),
-            Some(("ViewDefinition".to_string(), FhirOperation::Create)),
-        );
+    fn test_sof_ops_are_handler_authorized_and_subscription_ops_still_require_scope() {
+        assert!(extract_operation("/$sql-run", "POST").is_none());
+        assert!(extract_operation("/$sql-run", "GET").is_none());
+        assert!(extract_operation("/$sql-export", "POST").is_none());
         assert!(
             extract_operation("/Subscription/123/$status", "GET").is_some(),
             "subscription operations must still be scope-checked"

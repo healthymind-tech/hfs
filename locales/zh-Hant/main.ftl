@@ -667,6 +667,7 @@ bulk-import-test-auth-ok = 驗證成功。
 bulk-import-create-submit = 送出
 bulk-import-advanced = 進階選項
 bulk-import-unavailable = 儲存後端未提供設定儲存區，因此無法儲存提交。
+bulk-import-save-failed = 無法儲存此提交，詳細原因請見伺服器記錄。
 bulk-import-submissions = 提交
 bulk-import-records = 筆
 bulk-import-col-name = 名稱
@@ -1104,6 +1105,8 @@ lib-tables-target-not-found = 找不到
 lib-tables-target-not-found-detail = 沒有任何 ViewDefinition 或 SQL 檢視表對應到 { $resource }。請在「詳細資料」中修正 canonical URL 或移除此列。
 lib-tables-target-not-a-table = 不是資料表
 lib-tables-target-not-a-table-detail = 只能讀取 ViewDefinition 或 SQL 檢視表。
+lib-tables-target-unresolved = 未查詢
+lib-tables-target-unresolved-detail = 只會查詢前 { $max } 個不同的相依項目。
 lib-tables-add-table-label = 資料表
 # The always-visible add row's own search field placeholder (#1238).
 lib-tables-add-table-placeholder = 新增資料表…

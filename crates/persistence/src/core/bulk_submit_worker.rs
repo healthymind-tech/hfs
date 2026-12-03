@@ -1260,6 +1260,9 @@ pub struct DefaultSubmitWorker<Js: ?Sized, Fetcher: ?Sized, Os: ?Sized> {
     /// Entries per ingest transaction (`HFS_BULK_SUBMIT_BATCH_SIZE`, #1127).
     /// `None` keeps the engine's default.
     batch_size: Option<u32>,
+    /// Longest NDJSON line buffered before parsing
+    /// (`HFS_BULK_SUBMIT_MAX_LINE_BYTES`). `None` keeps the engine's default.
+    max_line_bytes: Option<u64>,
     /// Batches of one output file written concurrently
     /// (`HFS_BULK_SUBMIT_BATCH_WRITERS`). `None` keeps the engine's default
     /// of one; the engine caps it (SQLite: always one).
@@ -1329,6 +1332,9 @@ struct OwnedFileRunContext {
     encryption_key: Option<Value>,
     requires_access_token: bool,
     options: BulkProcessingOptions,
+    /// FHIR version the submission ingests against: an output file's declared
+    /// `type` must be one of its resource types.
+    fhir_version: FhirVersion,
     file_count: u64,
     completed_files: std::collections::HashSet<String>,
     resume_lines: std::collections::HashMap<String, u64>,
@@ -1860,6 +1866,11 @@ fn log_wind_down(lease: &ManifestLease, cancelled: bool) {
 /// Logs a run abandoned because its lease is gone. A lost lease is never
 /// silent: whoever reclaims the manifest walks it again from its first file,
 /// which on a large corpus costs hours (#1127).
+/// The terminal message of a manifest whose run panicked; the payload is in
+/// the server log.
+const MANIFEST_PANIC_TEXT: &str =
+    "internal error while processing the manifest; the server log has the detail";
+
 fn warn_lease_lost(lease: &ManifestLease, step: &str) {
     tracing::warn!(
         submission = %lease.submission_id,
@@ -1898,6 +1909,7 @@ where
             file_concurrency: 1,
             owned_file_executor: None,
             batch_size: None,
+            max_line_bytes: None,
             batch_writers: None,
             skip_unchanged: false,
             shutdown: tokio_util::sync::CancellationToken::new(),
@@ -1945,6 +1957,23 @@ where
     pub fn with_batch_size(mut self, batch_size: u32) -> Self {
         self.batch_size = Some(batch_size.max(1));
         self
+    }
+
+    /// Sets the longest NDJSON line the ingest buffers before parsing it
+    /// (`HFS_BULK_SUBMIT_MAX_LINE_BYTES`). Values below 1 are treated as 1.
+    pub fn with_max_line_bytes(mut self, max_line_bytes: u64) -> Self {
+        self.max_line_bytes = Some(max_line_bytes.max(1));
+        self
+    }
+
+    /// The line ceiling in force for this worker.
+    fn max_line_bytes(&self) -> usize {
+        usize::try_from(
+            self.max_line_bytes
+                .unwrap_or(crate::core::bulk_submit::DEFAULT_MAX_LINE_BYTES),
+        )
+        .unwrap_or(usize::MAX)
+        .max(1)
     }
 
     /// Sets how many batches of one output file the ingest writes
@@ -2011,7 +2040,39 @@ where
     /// Returns `Ok(())` for both successful ingestion and *recorded* manifest-level
     /// failures (a bad remote manifest fails only that manifest, not the worker).
     /// Only `LeaseError::LeaseLost` aborts early; storage errors propagate.
+    ///
+    /// A panic in the run fails the manifest, fenced, with a fixed message and
+    /// returns: an unwinding `run_job` used to end the worker loop's task for
+    /// the life of the process, and the reclaimed manifest then panicked the
+    /// next worker, until none was left.
     pub async fn run_job(&self, lease: ManifestLease) -> StorageResult<()> {
+        use futures::FutureExt;
+
+        match std::panic::AssertUnwindSafe(self.run_job_unguarded(lease.clone()))
+            .catch_unwind()
+            .await
+        {
+            Ok(result) => result,
+            Err(payload) => {
+                let _ = crate::core::bulk_export_worker::panicked_job_error(
+                    "bulk-submit",
+                    &format_args!("{}/{}", lease.submission_id, lease.manifest_id),
+                    payload.as_ref(),
+                );
+                match self.jobs.fail_manifest(&lease, MANIFEST_PANIC_TEXT).await {
+                    Ok(()) => Ok(()),
+                    Err(LeaseError::LeaseLost { .. }) => {
+                        warn_lease_lost(&lease, "failing a manifest whose run panicked");
+                        Ok(())
+                    }
+                    Err(LeaseError::Storage(e)) => Err(e),
+                }
+            }
+        }
+    }
+
+    /// The body of [`Self::run_job`], without its panic guard.
+    async fn run_job_unguarded(&self, lease: ManifestLease) -> StorageResult<()> {
         let view = match self.jobs.get_manifest_for_worker(&lease).await {
             Ok(v) => v,
             Err(LeaseError::LeaseLost { .. }) => {
@@ -2156,6 +2217,10 @@ where
             Some(batch_size) => opts.with_batch_size(batch_size),
             None => opts,
         };
+        let opts = match self.max_line_bytes {
+            Some(max_line_bytes) => opts.with_max_line_bytes(max_line_bytes),
+            None => opts,
+        };
         let opts = match self.batch_writers {
             Some(batch_writers) => opts.with_batch_writers(batch_writers),
             None => opts,
@@ -2248,7 +2313,11 @@ where
                         return;
                     }
                     let file = &manifest_ref.output[i];
-                    if completed_ref.contains(&file.url) {
+                    // A file whose type is refused is never fetched, so it
+                    // is not probed either.
+                    if completed_ref.contains(&file.url)
+                        || refused_file_type(file, view_ref.fhir_version).is_some()
+                    {
                         let done = sized_ref.fetch_add(1, Ordering::Relaxed) + 1;
                         self.report_phase(lease_ref, ManifestPhase::Sizing, done, file_count)
                             .await;
@@ -2320,6 +2389,7 @@ where
             encryption_key: view.file_encryption_key.clone(),
             requires_access_token: manifest.requires_access_token,
             options: opts,
+            fhir_version: view.fhir_version,
             file_count,
             completed_files,
             resume_lines: view.file_resume_lines.iter().cloned().collect(),
@@ -2972,11 +3042,22 @@ where
         reader: Box<dyn tokio::io::AsyncBufRead + Send + Unpin>,
         refs: &mut Vec<String>,
     ) -> std::io::Result<()> {
-        use tokio::io::AsyncBufReadExt;
-        let mut lines = reader.lines();
+        use crate::core::bulk_submit_stream::{LineRead, read_line_capped};
+        let mut reader = reader;
+        let max_line_bytes = self.max_line_bytes();
+        let mut buf = Vec::new();
         // A read error used to end the loop exactly like end-of-file, so a
         // deleted file cut short mid-stream went unnoticed (#1127).
-        while let Some(line) = lines.next_line().await? {
+        loop {
+            buf.clear();
+            match read_line_capped(&mut reader, &mut buf, max_line_bytes).await? {
+                LineRead::Eof => break,
+                LineRead::TooLong => continue,
+                LineRead::Line(_) => {}
+            }
+            let Ok(line) = std::str::from_utf8(&buf) else {
+                continue;
+            };
             let line = line.trim();
             if line.is_empty() {
                 continue;
@@ -3399,6 +3480,30 @@ async fn renew_file_lease<Js: BulkSubmitJobStore + ?Sized>(
     }
 }
 
+/// Longest declared `type` quoted back in a refusal: the value is the
+/// provider's, and the error artifact and the log need only enough to find it.
+const MAX_QUOTED_TYPE_CHARS: usize = 64;
+
+/// Why an output file is refused before it is fetched, or `None` when it may
+/// be ingested: the `type` the manifest declares for it must be, exactly, a
+/// resource type of the submission's FHIR version. Every entry of the file
+/// must carry that type, so an unknown one would otherwise be stored as a
+/// resource type of its own. A file that declares no type is not judged
+/// here.
+fn refused_file_type(file: &RemoteFile, fhir_version: FhirVersion) -> Option<String> {
+    let declared = file.resource_type.as_deref()?;
+    if crate::search::ResourceTypeScope::version(fhir_version).contains(declared) {
+        return None;
+    }
+    let mut quoted: String = declared.chars().take(MAX_QUOTED_TYPE_CHARS).collect();
+    if quoted.len() < declared.len() {
+        quoted.push('…');
+    }
+    Some(format!(
+        "its type {quoted:?} is not a FHIR {fhir_version} resource type"
+    ))
+}
+
 /// Processes one output file. Inline futures and independent tasks both use
 /// this function so fetch, receipt, checkpoint, and fencing behavior cannot
 /// drift between schedulers.
@@ -3438,6 +3543,32 @@ where
             url = %redact_url(&context.file.url),
             "bulk-submit skips an output file an earlier run of this manifest walked to its end"
         );
+        return Ok(());
+    }
+    if let Some(reason) = refused_file_type(context.file, run.fhir_version) {
+        let url = redact_url(&context.file.url);
+        tracing::warn!(
+            submission = %run.lease.submission_id,
+            manifest = %run.lease.manifest_id,
+            url = %url,
+            %reason,
+            "bulk-submit refuses an output file without fetching it; the manifest will fail"
+        );
+        let file_error = write_file_error(
+            output,
+            &run.lease,
+            &run.manifest_url,
+            context.error_part_index,
+            &format!("refused file {url}: {reason}"),
+        )
+        .await?;
+        push_failure(&run.file_failures, url, reason);
+        run.error_records.lock().await.push(file_error);
+        run.failed.fetch_add(1, Ordering::Relaxed);
+        run.file_level_failed.fetch_add(1, Ordering::Relaxed);
+        if let Err(e) = jobs.add_manifest_progress(&run.lease, 0, 1, 0).await {
+            return fenced_write_outcome(&run.lease_control, e);
+        }
         return Ok(());
     }
     let (inner, file_bytes_total) = match fetcher
@@ -5602,6 +5733,7 @@ mod tests {
             encryption_key: None,
             requires_access_token: false,
             options: BulkProcessingOptions::new(),
+            fhir_version: FhirVersion::default(),
             file_count: count as u64,
             completed_files: Default::default(),
             resume_lines: Default::default(),
@@ -8969,6 +9101,32 @@ mod tests {
         }
     }
 
+    /// A fetcher whose `fetch_manifest` panics, as a decoder fed hostile input
+    /// once did (#2622).
+    struct PanickingManifestFetcher;
+    #[async_trait]
+    impl SubmitInputFetcher for PanickingManifestFetcher {
+        async fn fetch_manifest(
+            &self,
+            _url: &str,
+            _h: &[(String, String)],
+            _o: &[String],
+            _k: Option<&Value>,
+        ) -> StorageResult<RemoteManifest> {
+            panic!("injected panic while fetching the manifest")
+        }
+        async fn open_file_stream(
+            &self,
+            _url: &str,
+            _h: &[(String, String)],
+            _r: bool,
+            _o: &[String],
+            _k: Option<&Value>,
+        ) -> StorageResult<(Box<dyn tokio::io::AsyncBufRead + Send + Unpin>, Option<u64>)> {
+            unreachable!("the manifest fetch panics first")
+        }
+    }
+
     async fn seed(backend: &Arc<SqliteBackend>, tenant: &TenantContext) -> SubmissionId {
         let sub_id = SubmissionId::generate("mock-system");
         backend
@@ -9016,6 +9174,48 @@ mod tests {
         // A manifest-level error artifact was recorded.
         let files = backend.list_submit_files(&tenant, &sub_id).await.unwrap();
         assert!(files.iter().any(|f| f.file_type == "error"));
+    }
+
+    /// A panic in the run fails that manifest and returns to the caller, so
+    /// the worker loop keeps claiming (#2663).
+    #[tokio::test]
+    async fn test_a_panicking_run_fails_the_manifest_and_returns() {
+        let backend = Arc::new(SqliteBackend::in_memory().unwrap());
+        backend.init_schema().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let output = Arc::new(LocalFsOutputStore::new(
+            tmp.path().to_path_buf(),
+            "http://x",
+        ));
+        let tenant = tenant();
+        let sub_id = seed(&backend, &tenant).await;
+
+        let worker = DefaultSubmitWorker::new(
+            backend.clone(),
+            Arc::new(PanickingManifestFetcher),
+            output,
+            WorkerId::new("w"),
+        );
+        let lease = backend
+            .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_secs(60))
+            .await
+            .unwrap()
+            .unwrap();
+        worker.run_job(lease).await.unwrap();
+
+        let manifests = backend.list_manifests(&tenant, &sub_id).await.unwrap();
+        assert_eq!(
+            manifests[0].status,
+            crate::core::bulk_submit::ManifestStatus::Failed
+        );
+        assert!(
+            backend
+                .claim_next_manifest(&WorkerId::new("w2"), StdDuration::from_secs(60))
+                .await
+                .unwrap()
+                .is_none(),
+            "the failed manifest is terminal, not reclaimed by the next worker"
+        );
     }
 
     /// Seeds a submission whose single manifest carries the given `import` directives.
@@ -9312,6 +9512,108 @@ mod tests {
             self.inner
                 .open_file_stream(url, headers, requires_token, oauth, key)
                 .await
+        }
+    }
+
+    /// An output file whose declared `type` is not, exactly, a resource type
+    /// of the submission's FHIR version is refused without a request: no
+    /// probe, no download. It fails the manifest with a file-level error that
+    /// quotes the type, and the other files are ingested.
+    #[tokio::test]
+    async fn test_worker_refuses_an_output_file_of_an_unknown_type_without_fetching_it() {
+        let backend = Arc::new(SqliteBackend::in_memory().unwrap());
+        backend.init_schema().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let output = Arc::new(LocalFsOutputStore::new(
+            tmp.path().to_path_buf(),
+            "http://x",
+        ));
+        let tenant = tenant();
+        let sub_id = seed(&backend, &tenant).await;
+
+        let mut files = std::collections::HashMap::new();
+        files.insert(
+            "http://provider/patients.ndjson".to_string(),
+            b"{\"resourceType\":\"Patient\",\"id\":\"p1\"}\n".to_vec(),
+        );
+        for url in [
+            "http://provider/script.ndjson",
+            "http://provider/lower.ndjson",
+        ] {
+            files.insert(
+                url.to_string(),
+                b"{\"resourceType\":\"<script>\",\"id\":\"x\"}\n".to_vec(),
+            );
+        }
+        let remote = |resource_type: &str, url: &str| RemoteFile {
+            resource_type: Some(resource_type.to_string()),
+            url: url.to_string(),
+            count: None,
+        };
+        let fetcher = Arc::new(RecordingOpens {
+            inner: Arc::new(MockFetcher {
+                files,
+                manifest: RemoteManifest {
+                    requires_access_token: false,
+                    output: vec![
+                        remote("Patient", "http://provider/patients.ndjson"),
+                        remote("<script>", "http://provider/script.ndjson"),
+                        remote("patient", "http://provider/lower.ndjson"),
+                    ],
+                    deleted: vec![],
+                },
+            }),
+            opened: std::sync::Mutex::new(Vec::new()),
+        });
+        let lease = backend
+            .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_secs(60))
+            .await
+            .unwrap()
+            .unwrap();
+        let worker = DefaultSubmitWorker::new(
+            backend.clone(),
+            Arc::clone(&fetcher),
+            output,
+            WorkerId::new("w"),
+        );
+        worker.run_job(lease).await.unwrap();
+
+        assert_eq!(
+            *fetcher.opened.lock().unwrap(),
+            vec!["http://provider/patients.ndjson".to_string()],
+            "a file of a refused type is never opened"
+        );
+        let manifests = backend.list_manifests(&tenant, &sub_id).await.unwrap();
+        assert_eq!(manifests[0].status, ManifestStatus::Failed);
+        assert!(
+            backend
+                .read(&tenant, "Patient", "p1")
+                .await
+                .unwrap()
+                .is_some(),
+            "the file of a known type is ingested"
+        );
+
+        let mut artifacts = String::new();
+        let mut dirs = vec![tmp.path().to_path_buf()];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else {
+                    artifacts.push_str(&std::fs::read_to_string(&path).unwrap_or_default());
+                }
+            }
+        }
+        for declared in [r#"\"<script>\""#, r#"\"patient\""#] {
+            assert!(
+                artifacts.contains(&format!(
+                    "its type {declared} is not a FHIR {} resource type",
+                    FhirVersion::default()
+                )),
+                "{declared}: {artifacts}"
+            );
         }
     }
 

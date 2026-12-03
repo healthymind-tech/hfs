@@ -62,10 +62,47 @@ const FILE_ENCRYPTION_TYPE_JWE: &str = "jwe";
 /// How long establishing a connection to the provider may take.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Whether a `fileRequestHeader` name is refused on a kick-off and skipped
+/// on a stored submission: `Host` decides which backend answers on an origin
+/// that routes by it, so the trusted-provider check on the URL would not;
+/// the range and encoding headers are the fetcher's own resume and framing
+/// logic; the rest are hop-by-hop. Credentials (`Authorization`) stay
+/// allowed: carrying them is what the parameter is for.
+pub fn is_refused_file_request_header(name: &str) -> bool {
+    let name = name.trim();
+    name.eq_ignore_ascii_case("host")
+        || name.eq_ignore_ascii_case("range")
+        || name.eq_ignore_ascii_case("if-range")
+        || name.eq_ignore_ascii_case("accept-encoding")
+        || name.eq_ignore_ascii_case("connection")
+        || name.eq_ignore_ascii_case("transfer-encoding")
+        || name.eq_ignore_ascii_case("content-length")
+        || name.eq_ignore_ascii_case("te")
+        || name.eq_ignore_ascii_case("trailer")
+        || name.eq_ignore_ascii_case("upgrade")
+        || name.eq_ignore_ascii_case("keep-alive")
+        // By bytes: a `str` slice panics when byte 6 is inside a character.
+        || name
+            .as_bytes()
+            .get(..6)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"proxy-"))
+}
+
 /// Default idle time allowed between two reads of a response before the read
 /// fails (`HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT`). A stalled body then surfaces
 /// as a body error and is resumed like a reset connection.
 pub const DEFAULT_FETCH_READ_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Default ceiling on a manifest body, decoded (`HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES`).
+pub const DEFAULT_MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Default ceiling on a JWE-encrypted file, which is buffered whole, decoded
+/// (`HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES`).
+pub const DEFAULT_MAX_ENCRYPTED_FILE_BYTES: u64 = 1024 * 1024 * 1024;
+
+/// Default wall-clock budget for downloading one JWE-encrypted file
+/// (`HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT`).
+pub const DEFAULT_ENCRYPTED_FILE_FETCH_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// How many times one file may be re-requested after its transfer broke.
 pub const MAX_BODY_RETRIES: u32 = 3;
@@ -119,6 +156,12 @@ pub struct HttpSubmitInputFetcher {
     /// and on every redirect hop.
     policy: OutboundPolicy,
     read_timeout: Duration,
+    /// Ceiling on a manifest body; the manifest is read whole.
+    max_manifest_bytes: u64,
+    /// Ceiling on a JWE file body; encrypted files are read whole.
+    max_encrypted_file_bytes: u64,
+    /// Wall-clock budget for reading one JWE file whole, retries included.
+    encrypted_file_fetch_timeout: Duration,
 }
 
 /// Builds the decoding and the non-decoding client with the same timeouts,
@@ -163,6 +206,9 @@ impl HttpSubmitInputFetcher {
             retry: RetryPolicy::default(),
             policy,
             read_timeout: DEFAULT_FETCH_READ_TIMEOUT,
+            max_manifest_bytes: DEFAULT_MAX_MANIFEST_BYTES,
+            max_encrypted_file_bytes: DEFAULT_MAX_ENCRYPTED_FILE_BYTES,
+            encrypted_file_fetch_timeout: DEFAULT_ENCRYPTED_FILE_FETCH_TIMEOUT,
         }
     }
 
@@ -200,6 +246,30 @@ impl HttpSubmitInputFetcher {
     /// (`HFS_BULK_SUBMIT_DECRYPTION_KEY`).
     pub fn with_decryption_keys(mut self, keys: Vec<PrivateKey>) -> Self {
         self.decryption_keys = keys;
+        self
+    }
+
+    /// Ceilings, in decoded bytes, on the two bodies the fetcher buffers
+    /// whole: the manifest (`HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES`) and a
+    /// JWE-encrypted file (`HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES`). A body
+    /// that passes its ceiling fails as soon as it does, not after it has
+    /// been buffered.
+    pub fn with_body_limits(
+        mut self,
+        max_manifest_bytes: u64,
+        max_encrypted_file_bytes: u64,
+    ) -> Self {
+        self.max_manifest_bytes = max_manifest_bytes;
+        self.max_encrypted_file_bytes = max_encrypted_file_bytes;
+        self
+    }
+
+    /// The wall-clock budget for downloading one JWE-encrypted file
+    /// (`HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT`). The idle read timeout
+    /// resets on every chunk, so without it a body that drips a byte at a
+    /// time holds a worker for as long as the provider likes.
+    pub fn with_encrypted_file_fetch_timeout(mut self, timeout: Duration) -> Self {
+        self.encrypted_file_fetch_timeout = timeout;
         self
     }
 
@@ -344,7 +414,7 @@ impl HttpSubmitInputFetcher {
                 "fileEncryptionKey was supplied but the file is not a JWE",
             ));
         }
-        jwe::decrypt(&bytes, keys).map_err(Self::err)
+        jwe::decrypt_with_limit(&bytes, keys, self.max_encrypted_file_bytes).map_err(Self::err)
     }
 
     /// Downloads a whole file, re-fetching it from the start when the
@@ -372,9 +442,19 @@ impl HttpSubmitInputFetcher {
                         resp.status()
                     )));
                 }
-                Ok(resp) => match resp.bytes().await {
-                    Ok(bytes) => return Ok(bytes.to_vec()),
-                    Err(e) => format!("reading file {shown}: {}", error_chain(&e)),
+                Ok(resp) => match read_capped(
+                    resp,
+                    self.max_encrypted_file_bytes,
+                    "file",
+                    shown,
+                    "HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES",
+                )
+                .await
+                {
+                    Ok(bytes) => return Ok(bytes),
+                    // Re-fetching a file that is too large cannot help.
+                    Err(ReadCapped::TooLarge(message)) => return Err(Self::err(message)),
+                    Err(ReadCapped::Broken(cause)) => cause,
                 },
             };
             if retries >= self.retry.max_retries {
@@ -399,6 +479,57 @@ impl HttpSubmitInputFetcher {
             tokio::time::sleep(self.retry.delay(retries)).await;
         }
     }
+}
+
+/// Why a capped read did not return the whole body.
+enum ReadCapped {
+    /// The body passed its ceiling; re-fetching cannot help.
+    TooLarge(String),
+    /// The transfer broke; the cause, as [`error_chain`] renders it.
+    Broken(String),
+}
+
+impl ReadCapped {
+    fn into_message(self) -> String {
+        match self {
+            Self::TooLarge(message) | Self::Broken(message) => message,
+        }
+    }
+}
+
+/// Collects a response body of at most `limit` decoded bytes, failing as soon
+/// as the ceiling is passed rather than after the whole body has been
+/// buffered. A `Content-Length` above the ceiling fails before any byte is
+/// read; a gzip body has none, so its decoded chunks are counted. `what` names
+/// the body and `setting` the variable that raises its ceiling.
+async fn read_capped(
+    resp: reqwest::Response,
+    limit: u64,
+    what: &str,
+    shown: &str,
+    setting: &str,
+) -> Result<Vec<u8>, ReadCapped> {
+    if let Some(declared) = resp.content_length()
+        && declared > limit
+    {
+        return Err(ReadCapped::TooLarge(format!(
+            "{what} {shown} declares {declared} bytes, above the {limit}-byte ceiling ({setting})"
+        )));
+    }
+    let mut body = Vec::new();
+    let mut stream = resp.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| {
+            ReadCapped::Broken(format!("reading {what} {shown}: {}", error_chain(&e)))
+        })?;
+        if body.len() as u64 + chunk.len() as u64 > limit {
+            return Err(ReadCapped::TooLarge(format!(
+                "{what} {shown} exceeds the {limit}-byte ceiling on its decoded body ({setting})"
+            )));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 /// Interprets raw key material as an AES key.
@@ -492,8 +623,14 @@ impl FileRequest {
             };
             rb = rb.bearer_auth(token);
         }
-        // Provider-supplied headers take precedence (applied last).
+        // Provider-supplied headers take precedence (applied last), except
+        // the ones that would route the request or reframe it: the kick-off
+        // refuses those, and a submission stored before it did is skipped.
         for (name, value) in &self.request_headers {
+            if is_refused_file_request_header(name) {
+                tracing::warn!(header = %name, "skipping a routing or framing fileRequestHeader");
+                continue;
+            }
             rb = rb.header(name.as_str(), value.as_str());
         }
         Ok(rb)
@@ -935,11 +1072,15 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
                 resp.status()
             )));
         }
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|e| Self::err(format!("reading manifest {shown}: {}", error_chain(&e))))?
-            .to_vec();
+        let bytes = read_capped(
+            resp,
+            self.max_manifest_bytes,
+            "manifest",
+            &shown,
+            "HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES",
+        )
+        .await
+        .map_err(|e| Self::err(e.into_message()))?;
 
         // The spec has the provider encrypt the manifest as well as the files.
         // Manifests carry URLs rather than PHI and several providers leave them
@@ -947,8 +1088,10 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         // a plaintext *file* is rejected outright.
         let keys = self.resolve_keys(encryption_key)?;
         let bytes = match &keys {
-            Some(keys) if jwe::looks_like_jwe(&bytes) => jwe::decrypt(&bytes, keys)
-                .map_err(|e| Self::err(format!("decrypting manifest {shown}: {e}")))?,
+            Some(keys) if jwe::looks_like_jwe(&bytes) => {
+                jwe::decrypt_with_limit(&bytes, keys, self.max_manifest_bytes)
+                    .map_err(|e| Self::err(format!("decrypting manifest {shown}: {e}")))?
+            }
             Some(_) => {
                 tracing::warn!(
                     manifest_url = %shown,
@@ -990,10 +1133,24 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
                 requires_access_token,
                 oauth_metadata_urls,
             );
-            let bytes = self.fetch_whole_file(&request).await?;
+            let shown = &request.shown_url;
+            // Final, like a file past its byte ceiling: fetching it again
+            // would only hold the worker for another budget.
+            let bytes = tokio::time::timeout(
+                self.encrypted_file_fetch_timeout,
+                self.fetch_whole_file(&request),
+            )
+            .await
+            .map_err(|_| {
+                Self::err(format!(
+                    "encrypted file {shown} was not downloaded within {} s \
+                     (HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT)",
+                    self.encrypted_file_fetch_timeout.as_secs()
+                ))
+            })??;
             let bytes = self
                 .decrypt_file(bytes, Some(keys))
-                .map_err(|e| Self::err(format!("decrypting file {}: {e}", request.shown_url)))?;
+                .map_err(|e| Self::err(format!("decrypting file {shown}: {e}")))?;
             let len = bytes.len() as u64;
             return Ok((
                 Box::new(tokio::io::BufReader::new(std::io::Cursor::new(bytes))),
@@ -1069,6 +1226,9 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
             rb = rb.bearer_auth(token);
         }
         for (name, value) in request_headers {
+            if is_refused_file_request_header(name) {
+                continue;
+            }
             rb = rb.header(name.as_str(), value.as_str());
         }
         // Strictly best-effort: providers without HEAD support (405, 4xx/5xx,
@@ -1098,6 +1258,43 @@ mod tests {
 
     const B64URL: base64::engine::general_purpose::GeneralPurpose =
         base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+    #[test]
+    fn routing_and_framing_headers_are_refused_whatever_their_case() {
+        for name in [
+            "Host",
+            "host",
+            "HOST",
+            " Host ",
+            "Range",
+            "If-Range",
+            "Accept-Encoding",
+            "Connection",
+            "Transfer-Encoding",
+            "Content-Length",
+            "TE",
+            "Trailer",
+            "Upgrade",
+            "Keep-Alive",
+            "Proxy-Authorization",
+            "proxy-connection",
+        ] {
+            assert!(is_refused_file_request_header(name), "{name}");
+        }
+        for name in [
+            "Authorization",
+            "X-Custom",
+            "Accept",
+            "X-Proxy-Hint",
+            "Proxy",
+            // Byte 6 falls inside a character: not refused, and no panic.
+            "abcde\u{e9}",
+            "prox\u{e9}-",
+            "",
+        ] {
+            assert!(!is_refused_file_request_header(name), "{name}");
+        }
+    }
 
     fn fetcher() -> HttpSubmitInputFetcher {
         // The test servers listen on loopback.
@@ -1780,6 +1977,129 @@ mod tests {
         assert!(
             !err.contains("secret123"),
             "the signature must not leak: {err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_a_manifest_above_the_ceiling_is_refused_by_its_declared_length() {
+        let body = vec![b'x'; 4096];
+        let (base, _) = scripted_server(vec![Scripted::ok(&body)]).await;
+        let err = fetcher()
+            .with_body_limits(1024, DEFAULT_MAX_ENCRYPTED_FILE_BYTES)
+            .fetch_manifest(
+                &format!("{base}/manifest.json?sig=secret123"),
+                &[],
+                &[],
+                None,
+            )
+            .await
+            .expect_err("4096 bytes above a 1024-byte ceiling")
+            .to_string();
+        assert!(err.contains("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES"), "{err}");
+        assert!(err.contains("declares 4096 bytes"), "{err}");
+        assert!(!err.contains("secret123"), "{err}");
+    }
+
+    /// A gzip body has no usable Content-Length and expands while it is
+    /// read; the ceiling counts the decoded bytes and stops the read there.
+    #[tokio::test]
+    async fn test_a_gzip_manifest_is_capped_on_its_decoded_size() {
+        use std::io::Write;
+
+        let full = vec![b'x'; 200_000];
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(&full).unwrap();
+        let gz = encoder.finish().unwrap();
+        assert!(gz.len() < 50_000, "the wire size is under the ceiling");
+        let (base, _) =
+            scripted_server(vec![Scripted::ok(&gz).header("Content-Encoding: gzip")]).await;
+        let err = fetcher()
+            .with_body_limits(50_000, DEFAULT_MAX_ENCRYPTED_FILE_BYTES)
+            .fetch_manifest(&format!("{base}/manifest.json"), &[], &[], None)
+            .await
+            .expect_err("200 000 decoded bytes above a 50 000-byte ceiling")
+            .to_string();
+        assert!(err.contains("exceeds the 50000-byte ceiling"), "{err}");
+        assert!(err.contains("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn test_an_encrypted_file_above_the_ceiling_is_refused_and_not_refetched() {
+        let key = [7u8; 32];
+        let plaintext = ndjson_patients(200);
+        let compact = seal(&key, &plaintext).into_bytes();
+        let enc_key = json!({"coding": {"code": "jwe"}, "value": B64URL.encode(key)});
+        let (base, requests) = scripted_server(vec![Scripted::ok(&compact)]).await;
+
+        let fetcher = quick_fetcher().with_body_limits(DEFAULT_MAX_MANIFEST_BYTES, 1024);
+        let err = match fetcher
+            .open_file_stream(
+                &format!("{base}/f.ndjson.jwe"),
+                &[],
+                false,
+                &[],
+                Some(&enc_key),
+            )
+            .await
+        {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("a file above the ceiling opens no stream"),
+        };
+        assert!(
+            err.contains("HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES"),
+            "{err}"
+        );
+        assert_eq!(
+            requests.lock().unwrap().len(),
+            1,
+            "a file that is too large is not fetched again"
+        );
+    }
+
+    /// A JWE body that keeps dripping bytes inside the idle read timeout
+    /// fails at the wall-clock budget, naming the setting (#2726).
+    #[tokio::test]
+    async fn test_a_dripping_encrypted_file_fails_at_its_deadline() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0u8; 4096];
+            let _ = socket.read(&mut request).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n")
+                .await;
+            while socket.write_all(b"a").await.is_ok() {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+        });
+
+        let key = [7u8; 32];
+        let enc_key = json!({"coding": {"code": "jwe"}, "value": B64URL.encode(key)});
+        let fetcher = quick_fetcher().with_encrypted_file_fetch_timeout(Duration::from_secs(1));
+        let started = std::time::Instant::now();
+        let err = match fetcher
+            .open_file_stream(
+                &format!("http://{addr}/f.ndjson.jwe"),
+                &[],
+                false,
+                &[],
+                Some(&enc_key),
+            )
+            .await
+        {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("a dripping file opens no stream"),
+        };
+        assert!(
+            err.contains("HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT"),
+            "{err}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the budget, not the idle timeout, ended the read"
         );
     }
 

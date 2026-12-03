@@ -116,7 +116,9 @@ gated on their own operation scope — `system/purge` and `system/reindex` — a
 precedent. A token that may soft-delete a Patient must not thereby be able to
 destroy it irrecoverably, and a token that may write a resource must not be able
 to rebuild the whole tenant's search index. As with `system/bulk-submit`, a
-`system/*.<perm>` wildcard also grants them.
+`system/*` wildcard also grants them, but only when it carries the permission
+bit the operation implies: `d` for `$purge`, `u` for `$reindex`, `c` for
+`$bulk-submit`. A read-only `system/*.rs` grants none of them.
 
 **`$purge`** permanently deletes a resource and all of its versions. This is not
 the FHIR `delete` interaction: an ordinary `DELETE` is a *soft* delete that
@@ -289,6 +291,17 @@ patient is `403`, and a token whose `patient` claim is missing or unusable is
 refused rather than widened. A `user/` or `system/` grant is not confined, and
 for it an unusable `patient` value still falls back to walking every patient.
 See [Patient scopes in the auth README](../auth/README.md#patient-scopes).
+
+Within that boundary the result is narrowed per resource type, as SMART grants
+are: the walk searches only the compartment member types the token may search
+and resolves only the supporting resource types it may read. A `user/Patient.rs
+user/Observation.rs` token gets the patient, its observations and nothing else,
+and the bundle carries an `information` OperationOutcome entry naming the
+omitted types. An explicit `_type` naming a member type the token may not
+search is `403`. Wildcard grants (`patient/*.rs`, `user/*.rs`, `system/*.rs`)
+are not narrowed. A `patient/` grant covers only the launch patient's
+compartment, so a token that pairs `user/Patient.rs` with `patient/` grants
+gets another patient's `$everything` without the types those grants cover.
 
 Supported on every backend that supports search (SQLite, PostgreSQL,
 MongoDB, Elasticsearch, and composites); S3 standalone returns 501.
@@ -505,6 +518,13 @@ them, and exposes results through a status manifest.
   the receipts and `error` artifact are still published. Per-entry errors stay
   partial success. Input URLs are redacted (query, fragment, credentials) in every
   error message, artifact and log line.
+- **`fileRequestHeader`**: sent on the manifest, size-probe and file requests, after
+  the headers HFS sets, so a provider credential (`Authorization`) wins. A header
+  that routes the request or frames the transfer is refused with `400` on the
+  kick-off: `Host`, `Range`, `If-Range`, `Accept-Encoding`, `Content-Length`,
+  `Transfer-Encoding`, `Connection`, `TE`, `Trailer`, `Upgrade`, `Keep-Alive` and
+  `Proxy-*`. The trusted-provider check judges the URL, and `Host` would otherwise
+  pick the backend that answers on an origin that routes by it.
 - **Resume after a lease reclaim**: every backend records each output file the
   worker walked to its end, and the run that reclaims the manifest skips those
   files; the file that was in flight resumes past the lines its committed batches
@@ -548,7 +568,11 @@ Configured via `HFS_BULK_SUBMIT_*` environment variables:
 | `HFS_BULK_SUBMIT_DISABLE_LOCAL_WORKER` | `false` | Disable in-pod workers. |
 | `HFS_BULK_SUBMIT_MAX_CONCURRENT_PER_TENANT` | `4` | Per-tenant active-submission cap (kick-off returns `429` if exceeded). |
 | `HFS_BULK_SUBMIT_BATCH_SIZE` | `1000` | Resources per ingestion batch, one database transaction each. Was `100` before #945. Honoured by the worker since #1127 (before, every run used `100` whatever this said). An older measurement (index-during-ingest on, before the Elasticsearch recipe below) found `1000` slower than `100`. The recipe below, measured later on the same 133,527-resource slice, uses `1000` as part of a combined setting and was the better combination; batch size alone was not isolated again. |
+| `HFS_BULK_SUBMIT_MAX_LINE_BYTES` | `134217728` | Longest line of an NDJSON input file the ingest buffers before parsing it (bytes). A longer line is rejected like a malformed one, its bytes are discarded up to the next newline, and the file continues or aborts under the `max_errors` rules, so one provider-served line can never take more than this much memory in the server process. The default is the REST API body ceiling, so a submitted resource may be as large as one the API accepts. |
 | `HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT` | `60` | Seconds the input-file fetcher waits for the next bytes before treating the body as broken and resuming it with `Range`. Connecting is capped at 10 s. |
+| `HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT` | `600` | Wall-clock budget, in seconds, for downloading one JWE-encrypted input file, which is buffered whole before it can be decrypted. Past it the file fails and is not fetched again. Unencrypted files stream and are bounded by the read timeout and the resume limit instead. Must be `> 0`. |
+| `HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES` | `67108864` (64 MiB) | Ceiling, in decoded bytes, on a Bulk Export manifest the worker fetches; the manifest is read whole, and a body that passes the ceiling fails the manifest as soon as it does. |
+| `HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES` | `1073741824` (1 GiB) | Ceiling, in decoded bytes, on a JWE-encrypted input file, which is buffered whole (the authentication tag trails the ciphertext). Unencrypted NDJSON streams and has no ceiling. |
 | `HFS_BULK_SUBMIT_SKIP_UNCHANGED` | `false` | SQLite and PostgreSQL: leave a stored resource untouched when the submitted one is identical apart from `meta.versionId`/`meta.lastUpdated`, so replaying a manifest writes no new versions. |
 | `HFS_BULK_SUBMIT_INDEX_QUEUE` | `16` | Committed batches each index-during-ingest writer may hold queued. |
 | `HFS_BULK_SUBMIT_INDEX_CONCURRENCY` | `4` | Index-during-ingest writer tasks; a resource always goes to the same writer, so its versions are indexed in order. |

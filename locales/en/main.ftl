@@ -731,6 +731,7 @@ bulk-import-test-auth-ok = Authentication succeeded.
 bulk-import-create-submit = Submit
 bulk-import-advanced = Advanced options
 bulk-import-unavailable = The storage backend does not host the settings store, so submissions cannot be saved.
+bulk-import-save-failed = The submission could not be saved. The server log has the detail.
 bulk-import-submissions = Submissions
 bulk-import-records = records
 bulk-import-col-name = Name
@@ -1199,6 +1200,8 @@ lib-tables-target-not-found = Not found
 lib-tables-target-not-found-detail = No ViewDefinition, SQL View, ValueSet or ConceptMap answers to { $resource }. Fix the canonical in Details or remove the row.
 lib-tables-target-not-a-table = Not a table
 lib-tables-target-not-a-table-detail = Only a ViewDefinition, a SQL View, a ValueSet or a ConceptMap can be read.
+lib-tables-target-unresolved = Not looked up
+lib-tables-target-unresolved-detail = Only the first { $max } distinct dependencies are looked up.
 lib-tables-add-table-label = Table
 # The always-visible add row's own search field placeholder (#1238).
 lib-tables-add-table-placeholder = Add a table…
