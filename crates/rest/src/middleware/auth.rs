@@ -1351,7 +1351,11 @@ mod tests {
         );
         assert_eq!(console.issuer, helios_endpoints::CONSOLE_ISSUER);
         assert!(rule.satisfied_by(&console));
-        assert!(console.scopes.grants_operation("purge"));
+        assert!(
+            console
+                .scopes
+                .grants_operation("purge", helios_auth::SmartPermissions::DELETE)
+        );
     }
 
     #[test]
