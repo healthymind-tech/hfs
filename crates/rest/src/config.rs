@@ -1530,6 +1530,7 @@ impl fmt::Debug for BulkSubmitConfig {
             max_manifest_bytes,
             max_encrypted_file_bytes,
             skip_unchanged,
+            allow_subscriptions,
             index_queue,
             index_concurrency,
             index_coalesce,
@@ -1582,6 +1583,7 @@ impl fmt::Debug for BulkSubmitConfig {
             .field("max_manifest_bytes", max_manifest_bytes)
             .field("max_encrypted_file_bytes", max_encrypted_file_bytes)
             .field("skip_unchanged", skip_unchanged)
+            .field("allow_subscriptions", allow_subscriptions)
             .field("index_queue", index_queue)
             .field("index_concurrency", index_concurrency)
             .field("index_coalesce", index_coalesce)
