@@ -327,7 +327,7 @@ The server is configured via environment variables:
 | `HFS_DATABASE_URL` | - | Database connection string |
 | `HFS_TENANT_ROUTING_MODE` | header_only | Tenant routing mode |
 | `HFS_TENANT_STRICT_VALIDATION` | false | Error on tenant mismatch |
-| `HFS_JWT_TENANT_CLAIM` | tenant_id | JWT claim name (future) |
+| `HFS_AUTH_TENANT_CLAIM` | tenant_id | JWT claim carrying the tenant id (read by `helios-auth`); the dead `HFS_JWT_TENANT_CLAIM` is refused at startup |
 | `HFS_TERMINOLOGY_SERVER` | - | Terminology server for the `:in` / `:not-in` / token `:above` / `:below` search modifiers (see below) |
 | `HFS_SEARCH_TERMINOLOGY_FAIL` | closed | When a search's ValueSet / hierarchy expansion fails: `closed` (the search fails with an OperationOutcome), `empty` (the parameter matches nothing), `open` (the parameter is dropped; returns a superset) |
 | `HFS_SEARCH_EXPANSION_PAGE_SIZE` | 1000 | `$expand` page size (`count`) for search modifiers; keep it below the terminology server's expansion limit (`HTS_MAX_EXPANSION_SIZE`) |
@@ -488,7 +488,8 @@ them, and exposes results through a status manifest.
   (poll / cancel), and `GET /bulk-submit-file/{poll_token}/{part}` (HFS-hosted
   status artifacts). See the [API Endpoints](#api-endpoints) table.
 - **Scope**: every surface requires the `system/bulk-submit` SMART scope when auth is
-  enabled; status, cancel, and file surfaces also enforce submission ownership.
+  enabled; status, cancel and file surfaces, and a kick-off or status kick-off that
+  names an existing submission, also enforce submission ownership.
 - **Poll pacing**: an in-progress poll advertises `Retry-After`
   (`HFS_BULK_SUBMIT_RETRY_AFTER`). While the submission is still pre-ingest — queued,
   reading the remote manifest, sizing or downloading files — the shorter
@@ -497,7 +498,14 @@ them, and exposes results through a status manifest.
   poll rate limit. A client that ignores it and hammers the poll URL
   is throttled with `429` plus a `Retry-After` pointing at the end of the rate window
   (`HFS_BULK_SUBMIT_POLL_RATE_LIMIT` / `_POLL_RATE_WINDOW`). Buckets are per client
-  (principal, else peer address) per poll token.
+  (principal, else peer address, an IPv6 peer by its /64 network per
+  `HFS_RATE_LIMIT_IPV6_PREFIX`) per poll token. A poll that answers `404` (a token
+  that resolves to nothing, or to a submission the client may not see) also spends
+  one of the client's `HFS_BULK_SUBMIT_POLL_RATE_LIMIT` misses per window, shared by
+  all its tokens and checked before the lookup, so inventing tokens earns a `429`
+  instead of a fresh bucket and a database read each time. A caller with neither a
+  principal nor a peer address is not billed for misses. Each limiter holds at most
+  100,000 buckets; a new key past that is refused with `429` for a window.
 - **Backends**: available on `sqlite`, `postgres`, and their `-elasticsearch`
   composites; other backends return `501`. Job state reuses the FHIR-resource
   backend — no separate job store to configure.
@@ -560,7 +568,7 @@ Configured via `HFS_BULK_SUBMIT_*` environment variables:
 | `HFS_BULK_SUBMIT_RETRY_AFTER` | `120` | `Retry-After` (seconds) advertised on an in-progress status poll once ingestion has started. |
 | `HFS_BULK_SUBMIT_PRE_INGEST_RETRY_AFTER` | `10` | `Retry-After` (seconds) advertised while the submission is pre-ingest (queued / reading manifest / sizing / downloading). Never above `RETRY_AFTER`, never below `POLL_RATE_WINDOW / POLL_RATE_LIMIT`. |
 | `HFS_BULK_SUBMIT_MANIFEST_PAGE_SIZE` | `1000` | Max `output` + `outcome` + `deleted` entries per status-manifest page; further pages are chained by `link[]` `next`. `0` disables pagination. |
-| `HFS_BULK_SUBMIT_POLL_RATE_LIMIT` | `10` | Status polls allowed per client, per submission, per rate window. `0` disables poll rate limiting. |
+| `HFS_BULK_SUBMIT_POLL_RATE_LIMIT` | `10` | Status polls allowed per client, per submission, per rate window, and polls answering `404` allowed per client across all tokens per window. `0` disables poll rate limiting. |
 | `HFS_BULK_SUBMIT_POLL_RATE_WINDOW` | `60` | Sliding window for the poll rate limit, seconds. |
 | `HFS_BULK_SUBMIT_WORKER_CONCURRENCY` | `2` | In-process submit-worker pool size. The same value bounds automatic deferred-reindex generations to `W` active jobs and `2W` resident tenants per `ReindexOperation`; there is no separate reindex-concurrency setting. |
 | `HFS_BULK_SUBMIT_FILE_CONCURRENCY` | `1` | How many of a single manifest's files one worker ingests at once (fan-out). **SQLite always runs at `1` regardless of the configured value** because it serialises writers; a higher fan-out queues batch writes behind one lock until they outlast `busy_timeout` and abort the import (#942). On standalone PostgreSQL, an effective value above `1` runs admitted output files in independent Tokio tasks. Existing standalone PostgreSQL deployments configured above `1` change scheduling on upgrade. Setting `1` restores inline scheduling and also reduces concurrency to one; there is no switch that keeps inline scheduling above `1`. Every other mode, including PostgreSQL plus Elasticsearch, keeps inline scheduling at its current effective concurrency. |
@@ -797,12 +805,11 @@ The server supports multiple methods for tenant identification, configurable via
 
 ### Resolution Priority
 
-When multiple sources provide tenant information, they are resolved in this priority order:
+When authentication is enabled, the tenant comes from the JWT claim named by `HFS_AUTH_TENANT_CLAIM` and overrides the URL path and header (see [crates/auth/README.md](../auth/README.md#tenant-resolution)). Without authentication, sources resolve in this priority order:
 
 1. **URL path prefix** (highest) - `/{tenant}/...`
 2. **X-Tenant-ID header**
-3. **JWT token claim** (future)
-4. **Default tenant** (lowest) - from configuration
+3. **Default tenant** (lowest) - from configuration
 
 ### Strict Validation
 

@@ -26,11 +26,12 @@
 //! | `HFS_NL_SEARCH_RATE_WINDOW_SECS` | 60 | Rate-limit window size (seconds) |
 //! | `HFS_NL_SEARCH_DAILY_LIMIT` | 200 | NL search requests per key per UTC day (slow-drip backstop) |
 //! | `HFS_NL_SEARCH_MAX_CHARS` | 500 | Maximum accepted input length (characters) |
+//! | `HFS_RATE_LIMIT_IPV6_PREFIX` | 64 | Prefix length an unauthenticated IPv6 client is rate limited by (`$nl-search`, bulk-submit status polls); IPv4 clients are limited per address |
 //! | `HFS_DEFAULT_FHIR_VERSION` | R4 (a build without R4 uses its only enabled version, and refuses to start without this setting if it enables more than one) | Default FHIR version (R4, R4B, R5, R6) |
 //! | `HFS_TENANT_ROUTING_MODE` | header_only | Tenant routing mode (header_only, url_path, both) |
 //! | `HFS_TENANT_STRICT_VALIDATION` | false | Error if URL and header tenant disagree |
 //! | `HFS_TENANT_REQUIRE_PROVISIONED` | false | Reject tenants not provisioned via the admin API (registry backends only) |
-//! | `HFS_JWT_TENANT_CLAIM` | tenant_id | JWT claim name for tenant (future use) |
+//! | `HFS_AUTH_TENANT_CLAIM` | tenant_id | JWT claim carrying the tenant id when authentication is enabled (read by `helios-auth`) |
 //! | `HFS_TERMINOLOGY_SERVER` | (none) | HTS base URL for `:in`/`:not-in`/`:above`/`:below` search and FHIRPath terminology functions |
 //! | `HFS_TERMINOLOGY_TIMEOUT_SECS` | 30 | Per-request timeout of the search terminology client (`$expand` pages) |
 //! | `HFS_SEARCH_TERMINOLOGY_FAIL` | closed | When a search's ValueSet/hierarchy expansion fails: closed (error), empty (match nothing) or open (drop the parameter) |
@@ -274,8 +275,6 @@ pub struct MultitenancyConfig {
     pub routing_mode: TenantRoutingMode,
     /// If true, error when URL path and header specify different tenants.
     pub strict_validation: bool,
-    /// JWT claim name containing tenant ID (for future JWT-based tenant resolution).
-    pub jwt_tenant_claim: String,
     /// If true, only tenants provisioned through the admin API are valid: a
     /// request resolving to a tenant absent from the registry is rejected rather
     /// than implicitly created. The default (`"default"`) tenant is
@@ -292,10 +291,25 @@ impl Default for MultitenancyConfig {
         Self {
             routing_mode: TenantRoutingMode::HeaderOnly,
             strict_validation: false,
-            jwt_tenant_claim: "tenant_id".to_string(),
             require_provisioned_tenant: false,
         }
     }
+}
+
+/// The startup error for a set `HFS_JWT_TENANT_CLAIM`.
+///
+/// The variable was read into a field nothing consumed; the claim the bearer
+/// provider reads is `HFS_AUTH_TENANT_CLAIM`. A deployment that named its
+/// claim through the dead variable kept reading `tenant_id`, so every token
+/// without that exact claim was served from the default tenant, silently.
+/// Refusing to start is the only answer that cannot be missed.
+pub(crate) fn dead_tenant_claim_variable(value: Option<std::ffi::OsString>) -> Option<String> {
+    value.map(|_| {
+        "HFS_JWT_TENANT_CLAIM is set but is not read by any component; the JWT tenant claim is \
+         configured with HFS_AUTH_TENANT_CLAIM (default tenant_id). Set that and unset \
+         HFS_JWT_TENANT_CLAIM."
+            .to_string()
+    })
 }
 
 impl MultitenancyConfig {
@@ -310,9 +324,6 @@ impl MultitenancyConfig {
             .map(|s| s.to_lowercase() == "true" || s == "1")
             .unwrap_or(false);
 
-        let jwt_tenant_claim =
-            std::env::var("HFS_JWT_TENANT_CLAIM").unwrap_or_else(|_| "tenant_id".to_string());
-
         let require_provisioned_tenant = std::env::var("HFS_TENANT_REQUIRE_PROVISIONED")
             .map(|s| s.to_lowercase() == "true" || s == "1")
             .unwrap_or(false);
@@ -320,7 +331,6 @@ impl MultitenancyConfig {
         Self {
             routing_mode,
             strict_validation,
-            jwt_tenant_claim,
             require_provisioned_tenant,
         }
     }
@@ -2445,6 +2455,19 @@ pub struct ServerConfig {
     /// Maximum accepted natural-language input length, in characters.
     #[arg(long, env = "HFS_NL_SEARCH_MAX_CHARS", default_value = "500")]
     pub nl_search_max_chars: usize,
+
+    /// Prefix length, 0 to 128, by which the per-peer rate limits bill an
+    /// unauthenticated IPv6 client (`$nl-search`, bulk-submit status polls).
+    /// A client normally holds a whole /64 and could otherwise take a fresh
+    /// budget from each of its addresses. Lower it for clients whose provider
+    /// hands out a /56 or a /48. IPv4 clients are billed per address.
+    #[arg(
+        long,
+        env = "HFS_RATE_LIMIT_IPV6_PREFIX",
+        default_value = "64",
+        value_parser = clap::value_parser!(u8).range(0..=128)
+    )]
+    pub rate_limit_ipv6_prefix: u8,
     /// Seed the spec conformance resources (SearchParameters and
     /// CompartmentDefinitions) into primary storage for every provisioned tenant
     /// — at startup and on tenant provisioning. Disable to leave storage
@@ -2707,6 +2730,7 @@ impl fmt::Debug for ServerConfig {
             nl_search_rate_window_secs,
             nl_search_daily_limit,
             nl_search_max_chars,
+            rate_limit_ipv6_prefix,
             seed_conformance,
             export_sink,
             export_dir,
@@ -2838,6 +2862,7 @@ impl fmt::Debug for ServerConfig {
             .field("nl_search_rate_window_secs", nl_search_rate_window_secs)
             .field("nl_search_daily_limit", nl_search_daily_limit)
             .field("nl_search_max_chars", nl_search_max_chars)
+            .field("rate_limit_ipv6_prefix", rate_limit_ipv6_prefix)
             .field("seed_conformance", seed_conformance)
             .field("export_sink", export_sink)
             .field("export_dir", export_dir)
@@ -3097,6 +3122,7 @@ impl Default for ServerConfig {
             nl_search_rate_window_secs: 60,
             nl_search_daily_limit: 200,
             nl_search_max_chars: 500,
+            rate_limit_ipv6_prefix: 64,
             seed_conformance: true,
             export_sink: "fs".to_string(),
             export_dir: "./exports".to_string(),
@@ -3239,6 +3265,10 @@ impl ServerConfig {
     /// Validates the configuration and returns errors if any.
     pub fn validate(&self) -> Result<(), Vec<String>> {
         let mut errors = Vec::new();
+
+        if let Some(error) = dead_tenant_claim_variable(std::env::var_os("HFS_JWT_TENANT_CLAIM")) {
+            errors.push(error);
+        }
 
         if self.port == 0 {
             errors.push("Port cannot be 0".to_string());
@@ -3488,6 +3518,7 @@ impl ServerConfig {
             nl_search_rate_window_secs: 60,
             nl_search_daily_limit: 200,
             nl_search_max_chars: 500,
+            rate_limit_ipv6_prefix: 64,
             seed_conformance: true,
             export_sink: "fs".to_string(),
             export_dir: "./exports".to_string(),
@@ -4139,7 +4170,17 @@ mod tests {
         let config = MultitenancyConfig::default();
         assert_eq!(config.routing_mode, TenantRoutingMode::HeaderOnly);
         assert!(!config.strict_validation);
-        assert_eq!(config.jwt_tenant_claim, "tenant_id");
+    }
+
+    /// `HFS_JWT_TENANT_CLAIM` never reached the bearer provider; a deployment
+    /// that set it to name its claim kept reading `tenant_id`, and every token
+    /// without that claim landed in the default tenant. Refused at startup.
+    #[test]
+    fn a_set_dead_tenant_claim_variable_is_a_startup_error() {
+        assert_eq!(dead_tenant_claim_variable(None), None);
+        let error = dead_tenant_claim_variable(Some("org".into())).expect("refused");
+        assert!(error.contains("HFS_JWT_TENANT_CLAIM"), "{error}");
+        assert!(error.contains("HFS_AUTH_TENANT_CLAIM"), "{error}");
     }
 
     // ── validate() – max_body_size == 0 ───────────────────────────
@@ -4748,12 +4789,10 @@ mod tests {
         let config = MultitenancyConfig {
             routing_mode: TenantRoutingMode::UrlPath,
             strict_validation: true,
-            jwt_tenant_claim: "custom_claim".to_string(),
             ..Default::default()
         };
         assert_eq!(config.routing_mode, TenantRoutingMode::UrlPath);
         assert!(config.strict_validation);
-        assert_eq!(config.jwt_tenant_claim, "custom_claim");
     }
 
     #[test]

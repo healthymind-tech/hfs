@@ -57,7 +57,16 @@ pub struct RateLimitConfig {
     pub burst_seconds: u32,
     /// Proxies whose `X-Forwarded-For` is believed.
     pub trusted_proxies: Vec<IpNet>,
+    /// Prefix length an anonymous IPv6 client is billed by
+    /// (`HFS_RATE_LIMIT_IPV6_PREFIX`, default 64, as upstream #2850 bills
+    /// `$nl-search` and bulk-submit polls): a client normally holds a whole
+    /// /64 and could otherwise take a fresh budget from each of its
+    /// addresses. IPv4 clients are billed per address.
+    pub ipv6_prefix: u8,
 }
+
+/// The default `HFS_RATE_LIMIT_IPV6_PREFIX`.
+const DEFAULT_IPV6_PREFIX: u8 = 64;
 
 impl Default for RateLimitConfig {
     fn default() -> Self {
@@ -66,6 +75,7 @@ impl Default for RateLimitConfig {
             authenticated_per_minute: 0,
             burst_seconds: 10,
             trusted_proxies: IpNet::default_trusted(),
+            ipv6_prefix: DEFAULT_IPV6_PREFIX,
         }
     }
 }
@@ -103,6 +113,19 @@ impl RateLimitConfig {
             authenticated_per_minute: num("HFS_RATE_LIMIT_AUTHENTICATED", 0),
             burst_seconds: num("HFS_RATE_LIMIT_BURST_SECONDS", 10).max(1),
             trusted_proxies,
+            ipv6_prefix: match get("HFS_RATE_LIMIT_IPV6_PREFIX") {
+                Some(raw) => match raw.trim().parse::<u8>() {
+                    Ok(prefix) if prefix <= 128 => prefix,
+                    _ => {
+                        tracing::warn!(
+                            value = %raw,
+                            "HFS_RATE_LIMIT_IPV6_PREFIX: not a prefix length 0-128; using 64"
+                        );
+                        DEFAULT_IPV6_PREFIX
+                    }
+                },
+                None => DEFAULT_IPV6_PREFIX,
+            },
         }
     }
 
@@ -336,7 +359,10 @@ pub(crate) fn check(
                 format!(
                     "{}ip:{}",
                     budget.key_prefix,
-                    ip.map(|ip| ip.to_string()).unwrap_or_default()
+                    ip.map(
+                        |ip| crate::extractors::rate_limit_peer(ip, config.ipv6_prefix).to_string()
+                    )
+                    .unwrap_or_default()
                 ),
                 budget.anonymous_per_minute,
             )
@@ -380,6 +406,7 @@ mod tests {
             authenticated_per_minute: 60,
             burst_seconds: burst,
             trusted_proxies: IpNet::default_trusted(),
+            ipv6_prefix: 64,
         })
     }
 
