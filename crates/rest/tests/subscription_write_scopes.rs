@@ -146,10 +146,8 @@ fn subscription(version: FhirVersion, topic_url: &str) -> Value {
 
 async fn server(version: FhirVersion) -> TestServer {
     let engine = Arc::new(SubscriptionEngine::new(
-        SubscriptionConfig {
-            allow_private_endpoints: true,
-            ..Default::default()
-        },
+        // Fork: the default config (no outbound policy) delivers anywhere.
+        SubscriptionConfig::default(),
         "https://public.example/fhir".to_string(),
     ));
     for (id, topic) in [
