@@ -79,7 +79,12 @@ pub const FORK_MIGRATIONS: &[&str] = &[
     FORK_AUDIT_EVENT_TABLE,
     FORK_VALIDATION_SCANS,
     FORK_IDP_ACCOUNTS,
+    FORK_BULK_MANIFEST_ATTEMPTS,
 ];
+
+/// `bulk_manifests.attempts`: how many times a bulk-submit manifest was
+/// claimed (upstream #2841, ladder v57 there).
+pub const FORK_BULK_MANIFEST_ATTEMPTS: &str = "hm-0060-bulk-manifest-attempts";
 
 /// FHIR server manager: validation scans of an endpoint's stored resources
 /// and the failing resources they found (`helios-validation-scan`'s
@@ -468,6 +473,7 @@ async fn run_fork_migrations(client: &mut deadpool_postgres::Client) -> StorageR
             FORK_SEARCH_INDEX_LIVENESS => fork_search_index_liveness(client).await?,
             FORK_AUDIT_EVENT_TABLE => super::audit_table::fork_audit_event_table(client).await?,
             FORK_VALIDATION_SCANS => fork_validation_scans(client).await?,
+            FORK_BULK_MANIFEST_ATTEMPTS => fork_bulk_manifest_attempts(client).await?,
             other => return Err(pg_error(format!("Unknown fork migration: {other}"))),
         }
         client
@@ -900,6 +906,26 @@ async fn migrate_schema(
     }
 
     Ok(())
+}
+
+/// Fork migration [`FORK_BULK_MANIFEST_ATTEMPTS`] (upstream #2841, which is
+/// upstream ladder v56 -> v57): `bulk_manifests.attempts`, the claims a
+/// manifest has used. A claim past `HFS_BULK_SUBMIT_MAX_ATTEMPTS` fails the
+/// manifest instead of running it. The default is a constant, so the `ALTER`
+/// rewrites nothing; `IF NOT EXISTS` keeps it idempotent against upstream's
+/// own v57 step after a later sync.
+async fn fork_bulk_manifest_attempts(client: &deadpool_postgres::Client) -> StorageResult<()> {
+    client
+        .batch_execute(
+            "ALTER TABLE bulk_manifests
+                 ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0",
+        )
+        .await
+        .map_err(|e| {
+            pg_error(format!(
+                "Fork migration {FORK_BULK_MANIFEST_ATTEMPTS} failed: {e}"
+            ))
+        })
 }
 
 /// v53 -> v54: index `bulk_submissions(updated_at)` for the expired-submission

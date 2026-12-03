@@ -1377,6 +1377,17 @@ pub struct BulkSubmitConfig {
     /// timeout cannot bound a body that keeps producing bytes; past this budget the file fails and is not fetched
     /// again. Set with `HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT`.
     pub encrypted_file_fetch_timeout_secs: u64,
+    /// Wall-clock budget, in seconds, for fetching one remote Bulk Export
+    /// manifest. The idle read timeout above cannot bound a body that keeps
+    /// producing bytes; past this budget the manifest fails with a fetch
+    /// error and the worker moves on. Set with
+    /// `HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT`.
+    pub manifest_fetch_timeout_secs: u64,
+    /// Claims one manifest may use. A run that crashes the worker, hangs, or
+    /// loses its lease leaves the manifest to be claimed again; the claim past
+    /// this cap fails it instead. A graceful-shutdown release does not count.
+    /// Set with `HFS_BULK_SUBMIT_MAX_ATTEMPTS`.
+    pub max_attempts: u32,
     /// Ceiling, in decoded bytes, on a Bulk Export manifest the worker
     /// fetches; the manifest is read whole. Set with
     /// `HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES`.
@@ -1444,6 +1455,23 @@ pub struct BulkSubmitConfig {
     pub decryption_key: Option<String>,
     /// Read scope requested for the outbound file-retrieval token.
     pub outbound_scope: String,
+    /// Origins (`scheme://host[:port]`) trusted as Data Providers: the only
+    /// origins `$bulk-submit` fetches from (`manifestUrl`, `oauthMetadataUrl`,
+    /// manifest output URLs, redirects), where the client assertion may be
+    /// presented and where a token obtained there may be sent. Empty permits
+    /// every origin, confines each token to its token endpoint's origin, and
+    /// keeps the status or transport detail of a failed fetch out of the
+    /// submitter's error artifact.
+    pub trusted_providers: Vec<String>,
+    /// The Data Providers each tenant may have HFS fetch from with its
+    /// outbound client identity, as `origin=tenant1|tenant2` entries
+    /// (`HFS_BULK_SUBMIT_PROVIDER_TENANTS`, comma-separated; upstream #3004).
+    /// The origin is the `oauthMetadataUrl`'s or the token endpoint's. With
+    /// outbound OAuth configured (`client_id` and `private_key`), a kick-off
+    /// that names an `oauthMetadataUrl` at a provider not mapped to its tenant
+    /// is refused, and so is the token request; empty maps no provider. See
+    /// [`crate::bulk_submit_oauth::ProviderTenants`].
+    pub provider_tenants: Vec<String>,
     /// `Retry-After` (seconds) advertised on an in-progress status poll once
     /// ingestion is under way.
     pub retry_after_secs: u64,
@@ -1490,7 +1518,9 @@ impl fmt::Debug for BulkSubmitConfig {
             batch_writers,
             max_line_bytes,
             fetch_read_timeout_secs,
+            max_attempts,
             encrypted_file_fetch_timeout_secs,
+            manifest_fetch_timeout_secs,
             max_manifest_bytes,
             max_encrypted_file_bytes,
             skip_unchanged,
@@ -1508,6 +1538,8 @@ impl fmt::Debug for BulkSubmitConfig {
             signing_alg,
             decryption_key,
             outbound_scope,
+            trusted_providers,
+            provider_tenants,
             retry_after_secs,
             pre_ingest_retry_after_secs,
             manifest_page_size,
@@ -1535,10 +1567,12 @@ impl fmt::Debug for BulkSubmitConfig {
             .field("batch_writers", batch_writers)
             .field("max_line_bytes", max_line_bytes)
             .field("fetch_read_timeout_secs", fetch_read_timeout_secs)
+            .field("max_attempts", max_attempts)
             .field(
                 "encrypted_file_fetch_timeout_secs",
                 encrypted_file_fetch_timeout_secs,
             )
+            .field("manifest_fetch_timeout_secs", manifest_fetch_timeout_secs)
             .field("max_manifest_bytes", max_manifest_bytes)
             .field("max_encrypted_file_bytes", max_encrypted_file_bytes)
             .field("skip_unchanged", skip_unchanged)
@@ -1559,6 +1593,8 @@ impl fmt::Debug for BulkSubmitConfig {
                 &decryption_key.as_ref().map(|_| "[redacted]"),
             )
             .field("outbound_scope", outbound_scope)
+            .field("trusted_providers", trusted_providers)
+            .field("provider_tenants", provider_tenants)
             .field("retry_after_secs", retry_after_secs)
             .field("pre_ingest_retry_after_secs", pre_ingest_retry_after_secs)
             .field("manifest_page_size", manifest_page_size)
@@ -1591,7 +1627,10 @@ impl Default for BulkSubmitConfig {
             batch_writers: 4,
             max_line_bytes: helios_persistence::core::bulk_submit::DEFAULT_MAX_LINE_BYTES,
             fetch_read_timeout_secs: 60,
+            max_attempts:
+                helios_persistence::core::bulk_submit_worker::DEFAULT_MAX_MANIFEST_ATTEMPTS,
             encrypted_file_fetch_timeout_secs: 600,
+            manifest_fetch_timeout_secs: 600,
             max_manifest_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_MANIFEST_BYTES,
             max_encrypted_file_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_ENCRYPTED_FILE_BYTES,
             skip_unchanged: false,
@@ -1610,6 +1649,8 @@ impl Default for BulkSubmitConfig {
             signing_alg: "ES384".to_string(),
             decryption_key: None,
             outbound_scope: "system/*.rs".to_string(),
+            trusted_providers: Vec::new(),
+            provider_tenants: Vec::new(),
             retry_after_secs: 120,
             pre_ingest_retry_after_secs: 10,
             manifest_page_size: 1000,
@@ -1642,6 +1683,12 @@ fn removed_index_during_ingest_error(raw: Option<&str>) -> Option<String> {
 }
 
 impl BulkSubmitConfig {
+    /// Whether HFS has an outbound client identity for protected provider
+    /// files (`HFS_BULK_SUBMIT_CLIENT_ID` and `HFS_BULK_SUBMIT_PRIVATE_KEY`).
+    pub fn outbound_oauth_configured(&self) -> bool {
+        self.client_id.is_some() && self.private_key.is_some()
+    }
+
     /// The `Retry-After` to advertise while a submission is pre-ingest.
     ///
     /// Two clamps keep the configured value honest. It never exceeds
@@ -1759,6 +1806,11 @@ impl BulkSubmitConfig {
                 "HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT",
                 d.fetch_read_timeout_secs,
             ),
+            manifest_fetch_timeout_secs: env_u64(
+                "HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT",
+                d.manifest_fetch_timeout_secs,
+            ),
+            max_attempts: env_u32("HFS_BULK_SUBMIT_MAX_ATTEMPTS", d.max_attempts),
             max_manifest_bytes: env_u64("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES", d.max_manifest_bytes),
             encrypted_file_fetch_timeout_secs: env_u64(
                 "HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT",
@@ -1799,6 +1851,24 @@ impl BulkSubmitConfig {
                 .filter(|s| !s.trim().is_empty()),
             outbound_scope: std::env::var("HFS_BULK_SUBMIT_OUTBOUND_SCOPE")
                 .unwrap_or(d.outbound_scope),
+            trusted_providers: std::env::var("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS")
+                .map(|s| {
+                    s.split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or(d.trusted_providers),
+            provider_tenants: std::env::var("HFS_BULK_SUBMIT_PROVIDER_TENANTS")
+                .map(|s| {
+                    s.split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or(d.provider_tenants),
             retry_after_secs: env_u64("HFS_BULK_SUBMIT_RETRY_AFTER", d.retry_after_secs),
             pre_ingest_retry_after_secs: env_u64(
                 "HFS_BULK_SUBMIT_PRE_INGEST_RETRY_AFTER",
@@ -1874,8 +1944,14 @@ impl BulkSubmitConfig {
         if self.fetch_read_timeout_secs == 0 {
             errors.push("HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT must be > 0".to_string());
         }
+        if self.max_attempts == 0 {
+            errors.push("HFS_BULK_SUBMIT_MAX_ATTEMPTS must be >= 1".to_string());
+        }
         if self.encrypted_file_fetch_timeout_secs == 0 {
             errors.push("HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT must be > 0".to_string());
+        }
+        if self.manifest_fetch_timeout_secs == 0 {
+            errors.push("HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT must be > 0".to_string());
         }
         if self.max_manifest_bytes == 0 {
             errors.push("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES must be > 0".to_string());
@@ -1918,6 +1994,12 @@ impl BulkSubmitConfig {
             if let Err(e) = crate::jwe::load_private_keys(material) {
                 errors.push(format!("HFS_BULK_SUBMIT_DECRYPTION_KEY is invalid: {e}"));
             }
+        }
+        if let Err(e) = crate::bulk_submit_oauth::TrustedProviders::parse(&self.trusted_providers) {
+            errors.push(format!("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS is invalid: {e}"));
+        }
+        if let Err(e) = crate::bulk_submit_oauth::ProviderTenants::parse(&self.provider_tenants) {
+            errors.push(format!("HFS_BULK_SUBMIT_PROVIDER_TENANTS is invalid: {e}"));
         }
         if errors.is_empty() {
             Ok(())
@@ -4953,6 +5035,60 @@ mod tests {
         };
         let errs = cfg.validate().unwrap_err();
         assert!(errs.iter().any(|e| e.contains("SIGNING_ALG")));
+    }
+
+    #[test]
+    fn test_bulk_submit_config_provider_tenants_must_parse() {
+        let cfg = BulkSubmitConfig {
+            provider_tenants: vec!["https://auth.example=t1|t2".to_string()],
+            ..BulkSubmitConfig::default()
+        };
+        assert!(cfg.validate().is_ok());
+        for bad in [
+            "https://auth.example",
+            "https://auth.example=",
+            "https://auth.example/realm=t1",
+            "not a url=t1",
+        ] {
+            let cfg = BulkSubmitConfig {
+                provider_tenants: vec![bad.to_string()],
+                ..BulkSubmitConfig::default()
+            };
+            let errors = cfg.validate().expect_err(bad);
+            assert!(
+                errors
+                    .iter()
+                    .any(|e| e.contains("HFS_BULK_SUBMIT_PROVIDER_TENANTS")),
+                "{bad}: {errors:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_bulk_submit_config_trusted_providers_must_be_origins() {
+        let cfg = BulkSubmitConfig {
+            trusted_providers: vec![
+                "https://auth.example.org".to_string(),
+                "https://files.example.org/bulk".to_string(),
+            ],
+            ..BulkSubmitConfig::default()
+        };
+        let errs = cfg.validate().unwrap_err();
+        assert!(
+            errs.iter()
+                .any(|e| e.contains("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS")
+                    && e.contains("https://files.example.org/bulk")),
+            "{errs:?}"
+        );
+
+        let cfg = BulkSubmitConfig {
+            trusted_providers: vec![
+                "https://auth.example.org".to_string(),
+                "https://files.example.org:8443".to_string(),
+            ],
+            ..BulkSubmitConfig::default()
+        };
+        assert!(cfg.validate().is_ok());
     }
 
     #[test]

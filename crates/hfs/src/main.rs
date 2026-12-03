@@ -4032,23 +4032,55 @@ async fn build_bulk_submit(
     // When a client_id + private key are configured, protected-file fetches use
     // a read-scoped `client_credentials` token; otherwise they surface a recorded
     // manifest-level error.
-    let token_provider: Option<Arc<dyn helios_persistence::core::FileTokenProvider>> =
-        match (cfg.client_id.as_deref(), cfg.private_key.as_deref()) {
-            (Some(client_id), Some(pem)) => {
-                match helios_rest::bulk_submit_oauth::JwtClientCredentialsTokenProvider::new(
+    // Where $bulk-submit may fetch from at all, and where its file token may
+    // go (HFS_BULK_SUBMIT_TRUSTED_PROVIDERS); empty permits every origin.
+    let trusted_providers =
+        helios_rest::bulk_submit_oauth::TrustedProviders::parse(&cfg.trusted_providers)
+            .map_err(|e| anyhow::anyhow!("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS is invalid: {e}"))?;
+    if trusted_providers.is_empty() {
+        tracing::info!(
+            "$bulk-submit fetches from any origin a submitter names; list the Data Providers in HFS_BULK_SUBMIT_TRUSTED_PROVIDERS to confine it"
+        );
+    }
+    // Which tenants may have HFS present its outbound identity at which
+    // provider (HFS_BULK_SUBMIT_PROVIDER_TENANTS, upstream #3004); empty maps
+    // none.
+    let provider_tenants =
+        helios_rest::bulk_submit_oauth::ProviderTenants::parse(&cfg.provider_tenants)
+            .map_err(|e| anyhow::anyhow!("HFS_BULK_SUBMIT_PROVIDER_TENANTS is invalid: {e}"))?;
+    if cfg.outbound_oauth_configured() {
+        if provider_tenants.is_empty() {
+            tracing::warn!(
+                "HFS_BULK_SUBMIT_CLIENT_ID and HFS_BULK_SUBMIT_PRIVATE_KEY are set but HFS_BULK_SUBMIT_PROVIDER_TENANTS maps no Data Provider to a tenant: every $bulk-submit kick-off that names an oauthMetadataUrl is refused with 403 until it does (origin=tenant1|tenant2, comma-separated)"
+            );
+        }
+    } else if !provider_tenants.is_empty() {
+        tracing::info!(
+            "HFS_BULK_SUBMIT_PROVIDER_TENANTS has no effect: outbound OAuth is not configured (HFS_BULK_SUBMIT_CLIENT_ID and HFS_BULK_SUBMIT_PRIVATE_KEY)"
+        );
+    }
+    let token_provider: Option<Arc<dyn helios_persistence::core::FileTokenProvider>> = match (
+        cfg.client_id.as_deref(),
+        cfg.private_key.as_deref(),
+    ) {
+        (Some(client_id), Some(pem)) => {
+            match helios_rest::bulk_submit_oauth::JwtClientCredentialsTokenProvider::new_with_trusted_providers(
                     client_id,
                     pem,
                     &cfg.signing_alg,
-                ) {
+                    trusted_providers.clone(),
+                )
+                .and_then(|p| p.with_provider_tenants(provider_tenants))
+                {
                     Some(p) => Some(p),
                     None => anyhow::bail!(
                         "HFS_BULK_SUBMIT_PRIVATE_KEY could not be parsed as a {} PEM key",
                         cfg.signing_alg
                     ),
                 }
-            }
-            _ => None,
-        };
+        }
+        _ => None,
+    };
     // Private keys for JWE `fileEncryptionKey` material addressed to HFS
     // asymmetrically (ECDH-ES*, P-256/P-384). `dir` and the A*KW families use the
     // symmetric key the provider supplies and need no configuration.
@@ -4067,7 +4099,8 @@ async fn build_bulk_submit(
         .with_body_limits(cfg.max_manifest_bytes, cfg.max_encrypted_file_bytes)
         .with_encrypted_file_fetch_timeout(std::time::Duration::from_secs(
             cfg.encrypted_file_fetch_timeout_secs,
-        )),
+        ))
+        .with_trusted_providers(trusted_providers),
     );
 
     // SQLite serialises writers, so a fan-out queues batch writes behind one
@@ -4153,7 +4186,9 @@ fn spawn_submit_workers(
         }
     }
     let batch_size = cfg.batch_size;
+    let max_attempts = cfg.max_attempts;
     let max_line_bytes = cfg.max_line_bytes;
+    let manifest_fetch_timeout = std::time::Duration::from_secs(cfg.manifest_fetch_timeout_secs);
     // Batches of one file written concurrently; the engine caps it (SQLite
     // keeps one, PostgreSQL half its pool), and the stream driver keeps the
     // file watermark in file order whatever the width.
@@ -4238,6 +4273,8 @@ fn spawn_submit_workers(
                     .with_write_observer(Some(write_observer))
                     .with_file_concurrency(file_concurrency)
                     .with_batch_size(batch_size)
+                    .with_manifest_fetch_timeout(manifest_fetch_timeout)
+                    .with_max_attempts(max_attempts)
                     .with_batch_writers(batch_writers)
                     .with_max_line_bytes(max_line_bytes)
                     .with_skip_unchanged(skip_unchanged)

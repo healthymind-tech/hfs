@@ -130,6 +130,10 @@ pub struct ManifestLease {
     pub lease_duration: Duration,
     /// Monotonically increasing token, bumped on every claim.
     pub fencing_token: u64,
+    /// The manifest's claims so far, this one included. A graceful-shutdown
+    /// [`SubmitClaimStrategy::release`] gives its claim back, so this counts
+    /// the runs that ended without finishing: a crash, a hang, a lost lease.
+    pub attempt: u32,
 }
 
 impl ManifestLease {
@@ -404,8 +408,10 @@ pub struct PollTokenTarget {
 #[async_trait]
 pub trait SubmitClaimStrategy: Send + Sync {
     /// Atomically transitions one eligible manifest (`pending`, or `processing` with
-    /// an expired lease) to held-by-this-worker, bumping the fencing token. Returns
-    /// `Ok(None)` when no manifest is available.
+    /// an expired lease) to held-by-this-worker, bumping the fencing token and the
+    /// manifest's attempt count in the same write, so a crash between the claim
+    /// and the run still counts. The new count is [`ManifestLease::attempt`].
+    /// Returns `Ok(None)` when no manifest is available.
     async fn claim_next_manifest(
         &self,
         worker_id: &WorkerId,
@@ -420,11 +426,12 @@ pub trait SubmitClaimStrategy: Send + Sync {
     /// claim the manifest at once instead of waiting out the lease (#1531).
     ///
     /// The manifest goes back to `pending`, fenced on `worker_id` +
-    /// `fencing_token` and on still being `processing`. A later claim then
+    /// `fencing_token` and on still being `processing`, and gets back the
+    /// attempt its claim charged: a shutdown is not a failure of the manifest,
+    /// so rolling restarts must not spend its attempts. A later claim then
     /// finds it in the same state as a manifest whose lease lapsed, and that
     /// path is already safe:
     ///
-    /// - there is no attempt counter to refund;
     /// - the next run walks every file again from the top, and entries
     ///   already committed upsert idempotently. Each line is charged to the
     ///   counters once however many runs walk it (#1127), and byte progress
@@ -1263,6 +1270,14 @@ pub struct DefaultSubmitWorker<Js: ?Sized, Fetcher: ?Sized, Os: ?Sized> {
     /// Longest NDJSON line buffered before parsing
     /// (`HFS_BULK_SUBMIT_MAX_LINE_BYTES`). `None` keeps the engine's default.
     max_line_bytes: Option<u64>,
+    /// Wall-clock budget for fetching the remote manifest
+    /// (`HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT`): the one request of a run
+    /// that the idle read timeout cannot bound, since a body that keeps
+    /// producing bytes never idles.
+    manifest_fetch_timeout: Duration,
+    /// Claims one manifest may use (`HFS_BULK_SUBMIT_MAX_ATTEMPTS`). A claim
+    /// past it fails the manifest instead of running it.
+    max_attempts: u32,
     /// Batches of one output file written concurrently
     /// (`HFS_BULK_SUBMIT_BATCH_WRITERS`). `None` keeps the engine's default
     /// of one; the engine caps it (SQLite: always one).
@@ -1863,14 +1878,27 @@ fn log_wind_down(lease: &ManifestLease, cancelled: bool) {
     }
 }
 
-/// Logs a run abandoned because its lease is gone. A lost lease is never
-/// silent: whoever reclaims the manifest walks it again from its first file,
-/// which on a large corpus costs hours (#1127).
 /// The terminal message of a manifest whose run panicked; the payload is in
 /// the server log.
 const MANIFEST_PANIC_TEXT: &str =
     "internal error while processing the manifest; the server log has the detail";
 
+/// Default for [`DefaultSubmitWorker::with_manifest_fetch_timeout`].
+pub const DEFAULT_MANIFEST_FETCH_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Default for [`DefaultSubmitWorker::with_max_attempts`].
+pub const DEFAULT_MAX_MANIFEST_ATTEMPTS: u32 = 3;
+
+/// The terminal message of a manifest claimed past the attempt cap. It is
+/// shown to the submitter, so it names no worker, host or backend.
+pub fn abandoned_manifest_message(attempts: u32) -> String {
+    let unit = if attempts == 1 { "attempt" } else { "attempts" };
+    format!("manifest abandoned after {attempts} {unit}: each run of it ended without finishing")
+}
+
+/// Logs a run abandoned because its lease is gone. A lost lease is never
+/// silent: whoever reclaims the manifest walks it again from its first file,
+/// which on a large corpus costs hours (#1127).
 fn warn_lease_lost(lease: &ManifestLease, step: &str) {
     tracing::warn!(
         submission = %lease.submission_id,
@@ -1909,7 +1937,9 @@ where
             file_concurrency: 1,
             owned_file_executor: None,
             batch_size: None,
+            max_attempts: DEFAULT_MAX_MANIFEST_ATTEMPTS,
             max_line_bytes: None,
+            manifest_fetch_timeout: DEFAULT_MANIFEST_FETCH_TIMEOUT,
             batch_writers: None,
             skip_unchanged: false,
             shutdown: tokio_util::sync::CancellationToken::new(),
@@ -1959,6 +1989,19 @@ where
         self
     }
 
+    /// Sets how many claims one manifest may use
+    /// (`HFS_BULK_SUBMIT_MAX_ATTEMPTS`). Values below 1 are treated as 1.
+    ///
+    /// A run that crashes the worker, hangs, or otherwise loses its lease
+    /// leaves the manifest to be claimed again. The claim past this cap fails
+    /// the manifest with an error artifact, before anything is fetched,
+    /// instead of running it again. A graceful-shutdown release does not
+    /// count (see [`SubmitClaimStrategy::release`]).
+    pub fn with_max_attempts(mut self, max_attempts: u32) -> Self {
+        self.max_attempts = max_attempts.max(1);
+        self
+    }
+
     /// Sets the longest NDJSON line the ingest buffers before parsing it
     /// (`HFS_BULK_SUBMIT_MAX_LINE_BYTES`). Values below 1 are treated as 1.
     pub fn with_max_line_bytes(mut self, max_line_bytes: u64) -> Self {
@@ -1974,6 +2017,14 @@ where
         )
         .unwrap_or(usize::MAX)
         .max(1)
+    }
+
+    /// Sets the wall-clock budget for fetching the remote manifest
+    /// (`HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT`). Past it the manifest fails
+    /// with a fetch error and the worker moves on.
+    pub fn with_manifest_fetch_timeout(mut self, timeout: Duration) -> Self {
+        self.manifest_fetch_timeout = timeout.max(Duration::from_secs(1));
+        self
     }
 
     /// Sets how many batches of one output file the ingest writes
@@ -2142,56 +2193,69 @@ where
         // would. `wind_down` tells the two apart afterwards (#1531).
         let _shutdown_bridge = ShutdownBridge::spawn(self.shutdown.clone(), cancel.clone());
 
+        if lease.attempt > self.max_attempts {
+            let attempts = lease.attempt - 1;
+            tracing::warn!(
+                submission = %lease.submission_id,
+                manifest = %lease.manifest_id,
+                attempts,
+                "bulk-submit manifest abandoned: every run of it ended without finishing"
+            );
+            return self
+                .fail_before_ingest(
+                    &lease,
+                    keeper,
+                    &manifest_url,
+                    &abandoned_manifest_message(attempts),
+                    abandoned_manifest_message(attempts),
+                )
+                .await;
+        }
+
         // 1. Fetch the remote Bulk Export Manifest.
         self.report_phase(&lease, ManifestPhase::ReadingManifest, 0, 0)
             .await;
-        let manifest = match self
-            .fetcher
-            .fetch_manifest(
-                &manifest_url,
-                &view.file_request_headers,
-                &view.oauth_metadata_urls,
-                view.file_encryption_key.as_ref(),
-            )
-            .await
-        {
+        // Bounded by the fetch budget, and abandoned the moment the lease is
+        // lost or the submission aborted: neither the read timeout nor the
+        // batch-boundary checks reach this request.
+        let fetched = tokio::select! {
+            biased;
+            _ = keeper.lost() => {
+                warn_lease_lost(&lease, "fetching the manifest");
+                return Ok(());
+            }
+            fetched = tokio::time::timeout(
+                self.manifest_fetch_timeout,
+                self.fetcher.fetch_manifest_for(
+                    lease.tenant.tenant_id(),
+                    &manifest_url,
+                    &view.file_request_headers,
+                    &view.oauth_metadata_urls,
+                    view.file_encryption_key.as_ref(),
+                ),
+            ) => fetched.unwrap_or_else(|_elapsed| {
+                Err(StorageError::BulkSubmit(BulkSubmitError::InputStream {
+                    message: format!(
+                        "manifest fetch exceeded {} s (HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT)",
+                        self.manifest_fetch_timeout.as_secs()
+                    ),
+                    source: None,
+                }))
+            }),
+        };
+        let manifest = match fetched {
             Ok(m) => m,
             Err(e) => {
                 let failure_message = e.to_string();
-                // Whatever a prior run of this manifest already ingested must
-                // stay searchable even though this run fails outright — sync
-                // it before the manifest goes terminal, while the lease (and
-                // this heartbeat) still covers the write. Best-effort: the
-                // manifest fails either way, and a miss here is repaired by
-                // $reindex.
-                if let Err(e) = self.jobs.sync_ingested(&lease).await {
-                    tracing::warn!(
-                        submission = %lease.submission_id,
-                        manifest = %lease.manifest_id,
-                        error = %e,
-                        "bulk-submit: failed to sync ingested resources before failing the \
-                         manifest on a fetch error"
-                    );
-                }
-                let fetch_error = self
-                    .write_manifest_error(
-                        &lease,
-                        &manifest_url,
-                        MANIFEST_FETCH_ERROR_PART_INDEX,
-                        &format!("failed to fetch manifest: {failure_message}"),
-                    )
-                    .await?;
-                let _ = self
-                    .publish_collected_artifacts(
+                return self
+                    .fail_before_ingest(
                         &lease,
                         keeper,
-                        vec![fetch_error],
-                        ManifestPublicationStatus::Failed {
-                            error_message: failure_message,
-                        },
+                        &manifest_url,
+                        &format!("failed to fetch manifest: {failure_message}"),
+                        failure_message,
                     )
-                    .await?;
-                return Ok(());
+                    .await;
             }
         };
 
@@ -2325,7 +2389,8 @@ where
                     }
                     match self
                         .fetcher
-                        .file_size(
+                        .file_size_for(
+                            lease_ref.tenant.tenant_id(),
                             &file.url,
                             &view_ref.file_request_headers,
                             manifest_ref.requires_access_token,
@@ -2349,8 +2414,18 @@ where
                         .await;
                 })
                 .buffer_unordered(self.file_concurrency.max(1));
-            while sizing.next().await.is_some() {}
+            let lost = tokio::select! {
+                biased;
+                _ = keeper.lost() => true,
+                _ = async {
+                    while sizing.next().await.is_some() {}
+                } => false,
+            };
             drop(sizing);
+            if lost {
+                warn_lease_lost(&lease, "sizing the output files");
+                return Ok(());
+            }
 
             // A zero sum (every file empty, or a source misreporting sizes)
             // presizes nothing — the lazy path below stays the authority.
@@ -2503,7 +2578,8 @@ where
             }
             match self
                 .fetcher
-                .open_file_stream(
+                .open_file_stream_for(
+                    lease.tenant.tenant_id(),
                     &file.url,
                     &view.file_request_headers,
                     manifest.requires_access_token,
@@ -3173,6 +3249,49 @@ where
     }
 
     /// Writes a single manifest-level `error` OperationOutcome artifact.
+    /// Fails the manifest before this run ingested anything: one error
+    /// artifact carrying `artifact_text`, then the terminal `failed` state
+    /// with `error_message`.
+    async fn fail_before_ingest(
+        &self,
+        lease: &ManifestLease,
+        keeper: LeaseKeeper,
+        manifest_url: &str,
+        artifact_text: &str,
+        error_message: String,
+    ) -> StorageResult<()> {
+        // Whatever a prior run of this manifest already ingested must stay
+        // searchable even though this run fails outright — sync it before the
+        // manifest goes terminal, while the lease (and this heartbeat) still
+        // covers the write. Best-effort: the manifest fails either way, and a
+        // miss here is repaired by $reindex.
+        if let Err(e) = self.jobs.sync_ingested(lease).await {
+            tracing::warn!(
+                submission = %lease.submission_id,
+                manifest = %lease.manifest_id,
+                error = %e,
+                "bulk-submit: failed to sync ingested resources before failing the manifest"
+            );
+        }
+        let error_file = self
+            .write_manifest_error(
+                lease,
+                manifest_url,
+                MANIFEST_FETCH_ERROR_PART_INDEX,
+                artifact_text,
+            )
+            .await?;
+        let _ = self
+            .publish_collected_artifacts(
+                lease,
+                keeper,
+                vec![error_file],
+                ManifestPublicationStatus::Failed { error_message },
+            )
+            .await?;
+        Ok(())
+    }
+
     async fn write_manifest_error(
         &self,
         lease: &ManifestLease,
@@ -3488,10 +3607,15 @@ const MAX_QUOTED_TYPE_CHARS: usize = 64;
 /// be ingested: the `type` the manifest declares for it must be, exactly, a
 /// resource type of the submission's FHIR version. Every entry of the file
 /// must carry that type, so an unknown one would otherwise be stored as a
-/// resource type of its own. A file that declares no type is not judged
-/// here.
+/// resource type of its own. A file that declares no type is refused too: a
+/// Bulk Data manifest requires one, and the ingest would otherwise read the
+/// file as the abstract type `Resource` and store entries that name it.
 fn refused_file_type(file: &RemoteFile, fhir_version: FhirVersion) -> Option<String> {
-    let declared = file.resource_type.as_deref()?;
+    let Some(declared) = file.resource_type.as_deref() else {
+        return Some(format!(
+            "it declares no type; an output file must declare a FHIR {fhir_version} resource type"
+        ));
+    };
     if crate::search::ResourceTypeScope::version(fhir_version).contains(declared) {
         return None;
     }
@@ -3572,7 +3696,8 @@ where
         return Ok(());
     }
     let (inner, file_bytes_total) = match fetcher
-        .open_file_stream(
+        .open_file_stream_for(
+            run.lease.tenant.tenant_id(),
             &context.file.url,
             &run.request_headers,
             run.requires_access_token,
@@ -4799,6 +4924,105 @@ mod tests {
         );
     }
 
+    /// A manifest whose origin accepts the request and never answers fails
+    /// within the fetch budget instead of holding the worker.
+    #[tokio::test]
+    async fn a_stalled_manifest_fetch_fails_within_its_budget() {
+        struct StalledFetcher;
+
+        #[async_trait]
+        impl SubmitInputFetcher for StalledFetcher {
+            async fn fetch_manifest(
+                &self,
+                _url: &str,
+                _headers: &[(String, String)],
+                _oauth: &[String],
+                _encryption_key: Option<&Value>,
+            ) -> StorageResult<RemoteManifest> {
+                std::future::pending().await
+            }
+
+            async fn open_file_stream(
+                &self,
+                _url: &str,
+                _headers: &[(String, String)],
+                _requires_access_token: bool,
+                _oauth: &[String],
+                _encryption_key: Option<&Value>,
+            ) -> StorageResult<(Box<dyn tokio::io::AsyncBufRead + Send + Unpin>, Option<u64>)>
+            {
+                unreachable!("no file is opened when the manifest never arrives")
+            }
+
+            async fn file_size(
+                &self,
+                _url: &str,
+                _headers: &[(String, String)],
+                _requires_access_token: bool,
+                _oauth: &[String],
+            ) -> StorageResult<Option<u64>> {
+                unreachable!("no file is sized when the manifest never arrives")
+            }
+        }
+
+        let backend = Arc::new(SqliteBackend::in_memory().unwrap());
+        backend.init_schema().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let tenant = tenant();
+        let sub = SubmissionId::generate("stalled-fetch");
+        backend
+            .create_submission(&tenant, &sub, None)
+            .await
+            .unwrap();
+        backend
+            .add_manifest(&tenant, &sub, Some("http://provider/stalled.json"), None)
+            .await
+            .unwrap();
+        let lease = backend
+            .claim_next_manifest(&WorkerId::new("stalled-fetch"), StdDuration::from_secs(60))
+            .await
+            .unwrap()
+            .unwrap();
+        let worker = DefaultSubmitWorker::new(
+            backend.clone(),
+            Arc::new(StalledFetcher),
+            Arc::new(LocalFsOutputStore::new(
+                tmp.path().to_path_buf(),
+                "http://localhost",
+            )),
+            WorkerId::new("stalled-fetch"),
+        )
+        .with_manifest_fetch_timeout(StdDuration::from_secs(1));
+
+        let started = std::time::Instant::now();
+        tokio::time::timeout(StdDuration::from_secs(30), worker.run_job(lease))
+            .await
+            .expect("the run is bounded by the fetch budget, not by this test")
+            .unwrap();
+        assert!(started.elapsed() < StdDuration::from_secs(20));
+
+        let manifests = backend.list_manifests(&tenant, &sub).await.unwrap();
+        assert_eq!(manifests[0].status, ManifestStatus::Failed);
+        let message: Option<String> = backend
+            .get_connection()
+            .unwrap()
+            .query_row(
+                "SELECT publication_error_message FROM bulk_manifests
+                 WHERE tenant_id = ?1 AND submitter = ?2 AND submission_id = ?3",
+                params![
+                    tenant.tenant_id().as_str(),
+                    sub.submitter,
+                    sub.submission_id
+                ],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(
+            message.as_deref().unwrap_or("").contains("exceeded"),
+            "{message:?}"
+        );
+    }
+
     /// An empty manifest — one listing no output files — stores no entry
     /// results, so its terminal generation carries no receipts at all.
     #[tokio::test]
@@ -5364,6 +5588,7 @@ mod tests {
             lease_expiry: Utc::now() + chrono::Duration::seconds(60),
             lease_duration: StdDuration::from_secs(60),
             fencing_token: 1,
+            attempt: 1,
         };
 
         let spool_dir = tempfile::tempdir().unwrap();
@@ -9218,6 +9443,132 @@ mod tests {
         );
     }
 
+    /// A fetcher no run may reach: the attempt cap fails the manifest first.
+    struct UnreachableFetcher;
+    #[async_trait]
+    impl SubmitInputFetcher for UnreachableFetcher {
+        async fn fetch_manifest(
+            &self,
+            _url: &str,
+            _h: &[(String, String)],
+            _o: &[String],
+            _k: Option<&Value>,
+        ) -> StorageResult<RemoteManifest> {
+            unreachable!("a manifest past its attempt cap is not fetched")
+        }
+        async fn open_file_stream(
+            &self,
+            _url: &str,
+            _h: &[(String, String)],
+            _r: bool,
+            _o: &[String],
+            _k: Option<&Value>,
+        ) -> StorageResult<(Box<dyn tokio::io::AsyncBufRead + Send + Unpin>, Option<u64>)> {
+            unreachable!("a manifest past its attempt cap is not fetched")
+        }
+    }
+
+    /// A manifest whose every run lets its lease lapse is claimed
+    /// `max_attempts` times; the next claim fails it with an error artifact
+    /// instead of running it again, and it is not handed out after that
+    /// (#2664).
+    #[tokio::test]
+    async fn test_a_manifest_past_its_attempt_cap_fails_without_running() {
+        let backend = Arc::new(SqliteBackend::in_memory().unwrap());
+        backend.init_schema().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let output = Arc::new(LocalFsOutputStore::new(
+            tmp.path().to_path_buf(),
+            "http://x",
+        ));
+        let tenant = tenant();
+        let sub_id = seed(&backend, &tenant).await;
+        let worker = DefaultSubmitWorker::new(
+            backend.clone(),
+            Arc::new(UnreachableFetcher),
+            output,
+            WorkerId::new("w"),
+        )
+        .with_max_attempts(2);
+
+        for expected in 1..=2 {
+            let lapsed = backend
+                .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_millis(1))
+                .await
+                .unwrap()
+                .expect("a manifest with attempts left is claimable");
+            assert_eq!(lapsed.attempt, expected);
+            tokio::time::sleep(StdDuration::from_millis(20)).await;
+        }
+
+        let over = backend
+            .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_secs(60))
+            .await
+            .unwrap()
+            .expect("the lapsed manifest is claimable again");
+        assert_eq!(over.attempt, 3);
+        worker.run_job(over).await.unwrap();
+
+        let manifests = backend.list_manifests(&tenant, &sub_id).await.unwrap();
+        assert_eq!(
+            manifests[0].status,
+            crate::core::bulk_submit::ManifestStatus::Failed
+        );
+        let files = backend.list_submit_files(&tenant, &sub_id).await.unwrap();
+        let error_row = files
+            .iter()
+            .find(|f| f.file_type == "error")
+            .expect("an error artifact for the abandoned manifest");
+        let job_id = submission_output_job_id(&sub_id);
+        let lines = read_submit_file_lines(
+            tmp.path(),
+            tenant.tenant_id().as_str(),
+            job_id.as_str(),
+            error_row,
+        );
+        assert_eq!(lines.len(), 1);
+        let oo: Value = serde_json::from_str(&lines[0]).unwrap();
+        assert!(
+            oo["issue"][0]["diagnostics"]
+                .as_str()
+                .unwrap()
+                .contains("manifest abandoned after 2 attempts"),
+            "{oo}"
+        );
+        assert!(
+            backend
+                .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_secs(60))
+                .await
+                .unwrap()
+                .is_none(),
+            "a failed manifest is not claimed again"
+        );
+    }
+
+    /// A graceful release does not spend an attempt, so restarts alone never
+    /// reach the cap (#2664).
+    #[tokio::test]
+    async fn test_a_released_claim_is_not_an_attempt() {
+        let backend = Arc::new(SqliteBackend::in_memory().unwrap());
+        backend.init_schema().unwrap();
+        let tenant = tenant();
+        seed(&backend, &tenant).await;
+
+        for _ in 0..5 {
+            let lease = backend
+                .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_secs(60))
+                .await
+                .unwrap()
+                .expect("a released manifest is claimable");
+            assert_eq!(lease.attempt, 1);
+            assert!(
+                SubmitClaimStrategy::release(backend.as_ref(), lease)
+                    .await
+                    .unwrap()
+            );
+        }
+    }
+
     /// Seeds a submission whose single manifest carries the given `import` directives.
     async fn seed_with_import(
         backend: &Arc<SqliteBackend>,
@@ -9486,10 +9837,25 @@ mod tests {
     struct RecordingOpens {
         inner: Arc<MockFetcher>,
         opened: std::sync::Mutex<Vec<String>>,
+        /// URLs asked for their size, in order.
+        probed: std::sync::Mutex<Vec<String>>,
     }
 
     #[async_trait]
     impl SubmitInputFetcher for RecordingOpens {
+        async fn file_size(
+            &self,
+            url: &str,
+            headers: &[(String, String)],
+            requires_token: bool,
+            oauth: &[String],
+        ) -> StorageResult<Option<u64>> {
+            self.probed.lock().unwrap().push(url.to_string());
+            self.inner
+                .file_size(url, headers, requires_token, oauth)
+                .await
+        }
+
         async fn fetch_manifest(
             &self,
             url: &str,
@@ -9516,9 +9882,10 @@ mod tests {
     }
 
     /// An output file whose declared `type` is not, exactly, a resource type
-    /// of the submission's FHIR version is refused without a request: no
-    /// probe, no download. It fails the manifest with a file-level error that
-    /// quotes the type, and the other files are ingested.
+    /// of the submission's FHIR version, or that declares no type, is refused
+    /// without a request: no probe, no download. It fails the manifest with a
+    /// file-level error that quotes the type, and the other files are
+    /// ingested.
     #[tokio::test]
     async fn test_worker_refuses_an_output_file_of_an_unknown_type_without_fetching_it() {
         let backend = Arc::new(SqliteBackend::in_memory().unwrap());
@@ -9545,6 +9912,12 @@ mod tests {
                 b"{\"resourceType\":\"<script>\",\"id\":\"x\"}\n".to_vec(),
             );
         }
+        // Without a declared type the ingest reads a file as `Resource`, so
+        // this entry would be stored under that abstract type.
+        files.insert(
+            "http://provider/untyped.ndjson".to_string(),
+            b"{\"resourceType\":\"Resource\",\"id\":\"r1\"}\n".to_vec(),
+        );
         let remote = |resource_type: &str, url: &str| RemoteFile {
             resource_type: Some(resource_type.to_string()),
             url: url.to_string(),
@@ -9559,11 +9932,17 @@ mod tests {
                         remote("Patient", "http://provider/patients.ndjson"),
                         remote("<script>", "http://provider/script.ndjson"),
                         remote("patient", "http://provider/lower.ndjson"),
+                        RemoteFile {
+                            resource_type: None,
+                            url: "http://provider/untyped.ndjson".to_string(),
+                            count: None,
+                        },
                     ],
                     deleted: vec![],
                 },
             }),
             opened: std::sync::Mutex::new(Vec::new()),
+            probed: std::sync::Mutex::new(Vec::new()),
         });
         let lease = backend
             .claim_next_manifest(&WorkerId::new("w"), StdDuration::from_secs(60))
@@ -9583,6 +9962,11 @@ mod tests {
             vec!["http://provider/patients.ndjson".to_string()],
             "a file of a refused type is never opened"
         );
+        assert_eq!(
+            *fetcher.probed.lock().unwrap(),
+            vec!["http://provider/patients.ndjson".to_string()],
+            "a file of a refused type is never asked for its size"
+        );
         let manifests = backend.list_manifests(&tenant, &sub_id).await.unwrap();
         assert_eq!(manifests[0].status, ManifestStatus::Failed);
         assert!(
@@ -9592,6 +9976,14 @@ mod tests {
                 .unwrap()
                 .is_some(),
             "the file of a known type is ingested"
+        );
+        assert!(
+            backend
+                .read(&tenant, "Resource", "r1")
+                .await
+                .unwrap()
+                .is_none(),
+            "an entry of a file that declares no type is not stored"
         );
 
         let mut artifacts = String::new();
@@ -9606,6 +9998,10 @@ mod tests {
                 }
             }
         }
+        assert!(
+            artifacts.contains("untyped.ndjson: it declares no type"),
+            "{artifacts}"
+        );
         for declared in [r#"\"<script>\""#, r#"\"patient\""#] {
             assert!(
                 artifacts.contains(&format!(
@@ -9661,6 +10057,7 @@ mod tests {
                     },
                 }),
                 opened: std::sync::Mutex::new(Vec::new()),
+                probed: std::sync::Mutex::new(Vec::new()),
             });
 
             // Stands in for an earlier run that finished file a and died in b.
@@ -10873,6 +11270,7 @@ mod tests {
             lease_expiry: Utc::now() + chrono::Duration::seconds(2),
             lease_duration: StdDuration::from_secs(2),
             fencing_token: 1,
+            attempt: 1,
         }
     }
 

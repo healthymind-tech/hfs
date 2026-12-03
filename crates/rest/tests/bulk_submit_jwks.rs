@@ -13,9 +13,10 @@ use axum::http::{StatusCode, header};
 use axum_test::TestServer;
 use helios_audit::ExclusionFilter;
 use helios_auth::{AuthConfig, AuthError, AuthProvider, Principal};
+use helios_persistence::TenantId;
 use helios_persistence::backends::sqlite::SqliteBackend;
 use helios_persistence::core::FileTokenProvider;
-use helios_rest::bulk_submit_oauth::JwtClientCredentialsTokenProvider;
+use helios_rest::bulk_submit_oauth::{JwtClientCredentialsTokenProvider, ProviderTenants};
 use helios_rest::config::BulkSubmitConfig;
 use helios_rest::{AuthMiddlewareState, ServerConfig};
 use serde_json::{Value, json};
@@ -282,14 +283,20 @@ async fn the_served_key_verifies_the_assertion_the_provider_sends() {
         .with_outbound_policy(helios_endpoints::OutboundPolicy::parse(
             "127.0.0.1,localhost",
         ))
+        .unwrap()
+        .with_provider_tenants(
+            ProviderTenants::parse([format!("{idp_base}=t")]).expect("origin parses"),
+        )
         .unwrap();
     let token = provider
         .token(
+            &TenantId::new("t"),
             &[format!("{idp_base}/.well-known/smart-configuration")],
             "system/*.rs",
+            &format!("{idp_base}/bulk/manifest.json"),
         )
         .await;
-    assert_eq!(token.as_deref(), Some("tok"));
+    assert_eq!(token.as_deref(), Ok("tok"));
     let assertion = seen
         .lock()
         .unwrap()
