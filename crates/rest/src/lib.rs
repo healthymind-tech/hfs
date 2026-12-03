@@ -902,7 +902,8 @@ where
                         state.validation_shared(),
                         state.endpoints().cloned(),
                         state.config().default_fhir_version,
-                    ),
+                    )
+                    .allow_subscriptions(state.config().bulk_submit.allow_subscriptions),
                 ));
             }
             state.with_bulk_submit(b.jobs, b.fetcher, b.output, b.file_auth)

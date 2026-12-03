@@ -1402,6 +1402,12 @@ pub struct BulkSubmitConfig {
     /// replaying a manifest writes no new versions (#1127). Off by default.
     /// Set with `HFS_BULK_SUBMIT_SKIP_UNCHANGED`.
     pub skip_unchanged: bool,
+    /// Store `Subscription` resources that arrive in a `$bulk-submit` file.
+    /// Off by default: an ingested Subscription is not judged against any
+    /// caller's scopes (the worker has no token), and it starts delivering
+    /// notifications to its endpoint once rehydrated. Set with
+    /// `HFS_BULK_SUBMIT_ALLOW_SUBSCRIPTIONS` for a trusted migration.
+    pub allow_subscriptions: bool,
     /// Keep a submission's status poll at `202` ("Indexing") until the
     /// search-index rebuild that deferred indexing postponed has finished, so
     /// the `200` manifest means "written and searchable". Measured on
@@ -1634,6 +1640,7 @@ impl Default for BulkSubmitConfig {
             max_manifest_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_MANIFEST_BYTES,
             max_encrypted_file_bytes: crate::bulk_submit_fetcher::DEFAULT_MAX_ENCRYPTED_FILE_BYTES,
             skip_unchanged: false,
+            allow_subscriptions: false,
             status_waits_for_index: true,
             index_queue: 16,
             index_concurrency: 4,
@@ -1821,6 +1828,10 @@ impl BulkSubmitConfig {
                 d.max_encrypted_file_bytes,
             ),
             skip_unchanged: env_bool("HFS_BULK_SUBMIT_SKIP_UNCHANGED", d.skip_unchanged),
+            allow_subscriptions: env_bool(
+                "HFS_BULK_SUBMIT_ALLOW_SUBSCRIPTIONS",
+                d.allow_subscriptions,
+            ),
             status_waits_for_index: env_bool(
                 "HFS_BULK_SUBMIT_STATUS_WAITS_FOR_INDEX",
                 d.status_waits_for_index,
