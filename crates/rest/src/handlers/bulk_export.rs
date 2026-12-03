@@ -20,7 +20,7 @@ use helios_persistence::core::{
     ExportRequest, ExportStatus, GroupExportProvider, PatientExportProvider, RawManifestEntry,
     ResourceStorage, SearchProvider, StartExportInput, TypeFilter,
 };
-use helios_persistence::error::{BulkExportError, ResourceError, StorageError};
+use helios_persistence::error::{BulkExportError, ResourceError, SearchError, StorageError};
 use tokio::io::AsyncRead;
 use tokio_util::io::ReaderStream;
 
@@ -361,16 +361,6 @@ where
     let mut resource_types = resource_types;
     if let Some(p) = principal {
         let explicit = !resource_types.is_empty();
-        // Whole-scope export (no `_type`): every type is exported, so the token
-        // must read every type (fork, hm/p3-auth). A narrower token names the
-        // types it may read with `_type`.
-        if !explicit && !p.scopes.reads_everything() {
-            return Err(RestError::Forbidden {
-                message: "an export without _type needs a system/*.r or user/*.r scope; \
-                          name the types you may read with _type"
-                    .to_string(),
-            });
-        }
         let types_to_check: Vec<String> = if explicit {
             resource_types.clone()
         } else {
@@ -457,6 +447,35 @@ where
                 .map_err(|e| RestError::Forbidden {
                     message: e.to_string(),
                 })?;
+        }
+        // A chained or `_has` `_typeFilter` also searches other types, and
+        // the worker resolves those hops later without the token (#2668).
+        // Resolve them now through a guard that admits only types the token
+        // may search unconfined; the result is discarded, the worker
+        // resolves again. Any other resolution error is left for the worker
+        // to report, as before.
+        for compiled in type_filters.iter().filter_map(|f| f.compiled.as_ref()) {
+            if !helios_persistence::search::query_has_chains(compiled) {
+                continue;
+            }
+            let guard = crate::chain_access::UnconfinedHopAccess::new(p);
+            let options = helios_persistence::search::ChainResolveOptions {
+                terminology: None,
+                hop_guard: Some(&guard),
+            };
+            let resolved = helios_persistence::search::resolve_chains_with(
+                state.storage(),
+                tenant.context(),
+                compiled,
+                options,
+            )
+            .await;
+            if let Some(message) = guard.refusal() {
+                return Err(RestError::Forbidden { message });
+            }
+            if let Err(StorageError::Search(SearchError::ChainHopRefused { message })) = resolved {
+                return Err(RestError::Forbidden { message });
+            }
         }
     }
 
@@ -1060,7 +1079,7 @@ async fn emit_export_audit<S>(
 ///
 /// A `patient/*` wildcard is as wide as one patient's compartment, not the
 /// tenant, so it does not override ownership (#1618).
-fn owns_job(principal: Option<&Principal>, owner_subject: Option<&str>) -> bool {
+pub(crate) fn owns_job(principal: Option<&Principal>, owner_subject: Option<&str>) -> bool {
     match principal {
         None => true, // auth disabled — no ownership enforcement
         Some(p) => {

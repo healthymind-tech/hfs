@@ -169,7 +169,8 @@ pub async fn install_sync(
     }
     #[cfg(feature = "postgres")]
     if let Some(pg) = i.pg {
-        let _listener = helios_sync::pg_wake::install(service.runtime(), pg.pool, pg.listen);
+        let _listener =
+            helios_sync::pg_wake::install(service.runtime(), pg.pool, pg.listen, pg.tls);
     }
     #[cfg(not(feature = "postgres"))]
     let _ = i.pg;

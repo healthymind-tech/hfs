@@ -27,6 +27,8 @@ mod terminology_runtime;
 
 use std::sync::Arc;
 
+mod env_check;
+mod env_names;
 mod worker_shutdown;
 
 use helios_audit::{
@@ -1094,7 +1096,8 @@ async fn create_audit_postgres_storage(
                 "HFS_AUDIT_DATABASE_URL must be a PostgreSQL connection string when primary backend is postgres"
             );
         }
-        let mut backend_config = PostgresBackend::config_from_connection_string(url)?;
+        let mut backend_config =
+            PostgresBackend::config_from_named_connection_string(url, "HFS_AUDIT_DATABASE_URL")?;
         backend_config.fhir_version = server_config.default_fhir_version;
         backend_config.data_dir = server_config.data_dir.clone();
         PostgresBackend::new(backend_config).await?
@@ -1431,11 +1434,11 @@ async fn create_postgres_backend(
             backend_config
         } else {
             info!("Initializing PostgreSQL backend from environment variables");
-            PostgresBackend::config_from_env()
+            PostgresBackend::config_from_env()?
         }
     } else {
         info!("Initializing PostgreSQL backend from environment variables");
-        PostgresBackend::config_from_env()
+        PostgresBackend::config_from_env()?
     };
     backend_config.fhir_version = config.default_fhir_version;
     backend_config.data_dir = config.data_dir.clone();
@@ -2262,6 +2265,7 @@ async fn init_auth_with_audit(
         audience = ?auth_config.expected_audience,
         mode = auth_config.effective_mode().as_str(),
         clock_skew_secs = auth_config.clock_skew_secs,
+        tenant_claim = %auth_config.tenant_claim,
         "Authentication ENABLED"
     );
 
@@ -2592,6 +2596,12 @@ async fn run() -> anyhow::Result<()> {
     // don't (hts, sof-server, fhirpath-server) leave it off and skip the cost.
     helios_observability::reqlog::enable();
 
+    for warning in env_names::unknown_variable_warnings(
+        std::env::vars_os().filter_map(|(name, _)| name.into_string().ok()),
+    ) {
+        warn!("{warning}");
+    }
+
     if let Some(message) = config.loopback_public_base_warning() {
         warn!(
             public_base_url = %config.base_url,
@@ -2623,8 +2633,20 @@ async fn run() -> anyhow::Result<()> {
     };
     terminology::log_deprecations(&terminology_settings.view);
 
+    // An `HFS_*` value its reader cannot use (a misspelt switch, `64MB` for
+    // a byte count) would otherwise keep the default silently (#2849).
+    let mut env_errors = env_check::check_process_env();
+    // The WebSocket limits (`HFS_SUBSCRIPTION_WS_*`) are checked by their own
+    // parser, which also enforces their ranges.
+    #[cfg(feature = "subscriptions")]
+    if let Err(error) = helios_rest::validate_subscription_env(|name| std::env::var(name).ok()) {
+        env_errors.push(error);
+    }
     if let Err(errors) = config.validate() {
-        for error in &errors {
+        env_errors.extend(errors);
+    }
+    if !env_errors.is_empty() {
+        for error in &env_errors {
             eprintln!("Configuration error: {}", error);
         }
         std::process::exit(1);
@@ -4010,23 +4032,55 @@ async fn build_bulk_submit(
     // When a client_id + private key are configured, protected-file fetches use
     // a read-scoped `client_credentials` token; otherwise they surface a recorded
     // manifest-level error.
-    let token_provider: Option<Arc<dyn helios_persistence::core::FileTokenProvider>> =
-        match (cfg.client_id.as_deref(), cfg.private_key.as_deref()) {
-            (Some(client_id), Some(pem)) => {
-                match helios_rest::bulk_submit_oauth::JwtClientCredentialsTokenProvider::new(
+    // Where $bulk-submit may fetch from at all, and where its file token may
+    // go (HFS_BULK_SUBMIT_TRUSTED_PROVIDERS); empty permits every origin.
+    let trusted_providers =
+        helios_rest::bulk_submit_oauth::TrustedProviders::parse(&cfg.trusted_providers)
+            .map_err(|e| anyhow::anyhow!("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS is invalid: {e}"))?;
+    if trusted_providers.is_empty() {
+        tracing::info!(
+            "$bulk-submit fetches from any origin a submitter names; list the Data Providers in HFS_BULK_SUBMIT_TRUSTED_PROVIDERS to confine it"
+        );
+    }
+    // Which tenants may have HFS present its outbound identity at which
+    // provider (HFS_BULK_SUBMIT_PROVIDER_TENANTS, upstream #3004); empty maps
+    // none.
+    let provider_tenants =
+        helios_rest::bulk_submit_oauth::ProviderTenants::parse(&cfg.provider_tenants)
+            .map_err(|e| anyhow::anyhow!("HFS_BULK_SUBMIT_PROVIDER_TENANTS is invalid: {e}"))?;
+    if cfg.outbound_oauth_configured() {
+        if provider_tenants.is_empty() {
+            tracing::warn!(
+                "HFS_BULK_SUBMIT_CLIENT_ID and HFS_BULK_SUBMIT_PRIVATE_KEY are set but HFS_BULK_SUBMIT_PROVIDER_TENANTS maps no Data Provider to a tenant: every $bulk-submit kick-off that names an oauthMetadataUrl is refused with 403 until it does (origin=tenant1|tenant2, comma-separated)"
+            );
+        }
+    } else if !provider_tenants.is_empty() {
+        tracing::info!(
+            "HFS_BULK_SUBMIT_PROVIDER_TENANTS has no effect: outbound OAuth is not configured (HFS_BULK_SUBMIT_CLIENT_ID and HFS_BULK_SUBMIT_PRIVATE_KEY)"
+        );
+    }
+    let token_provider: Option<Arc<dyn helios_persistence::core::FileTokenProvider>> = match (
+        cfg.client_id.as_deref(),
+        cfg.private_key.as_deref(),
+    ) {
+        (Some(client_id), Some(pem)) => {
+            match helios_rest::bulk_submit_oauth::JwtClientCredentialsTokenProvider::new_with_trusted_providers(
                     client_id,
                     pem,
                     &cfg.signing_alg,
-                ) {
+                    trusted_providers.clone(),
+                )
+                .and_then(|p| p.with_provider_tenants(provider_tenants))
+                {
                     Some(p) => Some(p),
                     None => anyhow::bail!(
                         "HFS_BULK_SUBMIT_PRIVATE_KEY could not be parsed as a {} PEM key",
                         cfg.signing_alg
                     ),
                 }
-            }
-            _ => None,
-        };
+        }
+        _ => None,
+    };
     // Private keys for JWE `fileEncryptionKey` material addressed to HFS
     // asymmetrically (ECDH-ES*, P-256/P-384). `dir` and the A*KW families use the
     // symmetric key the provider supplies and need no configuration.
@@ -4045,7 +4099,8 @@ async fn build_bulk_submit(
         .with_body_limits(cfg.max_manifest_bytes, cfg.max_encrypted_file_bytes)
         .with_encrypted_file_fetch_timeout(std::time::Duration::from_secs(
             cfg.encrypted_file_fetch_timeout_secs,
-        )),
+        ))
+        .with_trusted_providers(trusted_providers),
     );
 
     // SQLite serialises writers, so a fan-out queues batch writes behind one
@@ -4131,7 +4186,9 @@ fn spawn_submit_workers(
         }
     }
     let batch_size = cfg.batch_size;
+    let max_attempts = cfg.max_attempts;
     let max_line_bytes = cfg.max_line_bytes;
+    let manifest_fetch_timeout = std::time::Duration::from_secs(cfg.manifest_fetch_timeout_secs);
     // Batches of one file written concurrently; the engine caps it (SQLite
     // keeps one, PostgreSQL half its pool), and the stream driver keeps the
     // file watermark in file order whatever the width.
@@ -4216,6 +4273,8 @@ fn spawn_submit_workers(
                     .with_write_observer(Some(write_observer))
                     .with_file_concurrency(file_concurrency)
                     .with_batch_size(batch_size)
+                    .with_manifest_fetch_timeout(manifest_fetch_timeout)
+                    .with_max_attempts(max_attempts)
                     .with_batch_writers(batch_writers)
                     .with_max_line_bytes(max_line_bytes)
                     .with_skip_unchanged(skip_unchanged)
@@ -4632,7 +4691,7 @@ async fn start_postgres(
     )
     .await?;
     // FHIR server manager (HFS_MANAGER): endpoint store, registry and hooks.
-    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&backend))).await?;
+    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&backend)?)).await?;
     manager::sync::install_sync(
         manager.as_ref(),
         manager::sync::SyncInstall {
@@ -4644,7 +4703,7 @@ async fn start_postgres(
             copier: Some(backend.clone()),
             observer: Some(observability.observers.clone()),
             audit: audit_state.clone(),
-            pg: Some(manager::PgHandle::from_backend(&backend)),
+            pg: Some(manager::PgHandle::from_backend(&backend)?),
         },
     )
     .await?;
@@ -4895,7 +4954,7 @@ async fn start_postgres_elasticsearch(
     )
     .await?;
     // FHIR server manager (HFS_MANAGER): endpoint store, registry and hooks.
-    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&pg))).await?;
+    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&pg)?)).await?;
     let app = create_app_with_auth_bulk_settings_and_ops(
         composite.clone(),
         config.clone(),

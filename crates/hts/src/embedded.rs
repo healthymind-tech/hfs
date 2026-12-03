@@ -135,9 +135,13 @@ impl TerminologyService for EmbeddedTerminology {
 #[cfg(feature = "postgres")]
 pub async fn ensure_schema(database_url: &str, schema: &str) -> anyhow::Result<()> {
     helios_terminology::schema::validate_schema_name(schema).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let (client, connection) = tokio_postgres::connect(database_url, tokio_postgres::NoTls)
-        .await
-        .map_err(|e| anyhow::anyhow!("terminology schema check: {e}"))?;
+    // With the TLS the URL's `sslmode` / `sslrootcert` / ... ask for (#2746).
+    let (client, connection) = helios_persistence::backends::postgres::tls::connect_url(
+        database_url,
+        "the terminology database URL",
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("terminology schema check: {e}"))?;
     let conn = tokio::spawn(connection);
     client
         .batch_execute(&format!("CREATE SCHEMA IF NOT EXISTS \"{schema}\""))

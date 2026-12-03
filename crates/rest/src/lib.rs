@@ -153,6 +153,7 @@ pub mod bulk_export_auth;
 pub mod bulk_submit_fetcher;
 pub mod bulk_submit_oauth;
 pub mod bulk_submit_validation;
+pub mod chain_access;
 pub mod cluster_sync;
 pub mod config;
 mod dashboard;
@@ -901,7 +902,8 @@ where
                         state.validation_shared(),
                         state.endpoints().cloned(),
                         state.config().default_fhir_version,
-                    ),
+                    )
+                    .allow_subscriptions(state.config().bulk_submit.allow_subscriptions),
                 ));
             }
             state.with_bulk_submit(b.jobs, b.fetcher, b.output, b.file_auth)
@@ -965,6 +967,11 @@ where
                     default_sub_config.status_write_timeout,
                 ),
                 outbound_policy: subscription_outbound_policy(|name| std::env::var(name).ok()),
+                // Startup validation (`validate_subscription_env`) has already
+                // refused an invalid value; this is the backstop for embedders
+                // that build the app without it.
+                ws: helios_subscriptions::WsLimits::from_lookup(|name| std::env::var(name).ok())
+                    .unwrap_or_else(|e| panic!("invalid subscription WebSocket setting: {e}")),
                 ..default_sub_config
             };
             let sub_config =
@@ -1278,7 +1285,8 @@ where
     // of authentication. `admin_authz_middleware` requires a `system/*` scope
     // carrying the bit the method implies (`r` to look, `c` for POST, `d` for
     // DELETE), rejecting ordinary user-/patient-context tokens (even wildcard
-    // ones) with `403`. As with the other tiers, when auth is disabled
+    // ones) with `403`. A token that carries a tenant claim is rejected `403`
+    // whatever its scopes: it is bound to one tenant. As with the other tiers, when auth is disabled
     // server-wide there is no Principal and the middleware passes through,
     // keeping dev-mode behaviour. Tenant-maintenance API (`/admin/tenants`)
     // rides the same cross-tenant admin tier as `console/metrics/tenants`:
@@ -1657,6 +1665,16 @@ fn subscription_outbound_policy(
     ))
 }
 
+/// Startup check of the subscription engine's `HFS_SUBSCRIPTION_WS_*`
+/// settings (upstream #2833/#2691/#2844 bounds): `Err` names every variable
+/// that is set to an invalid value, so the server can refuse to start instead
+/// of running on a default the operator meant to replace. Call it with
+/// `|name| std::env::var(name).ok()` before building the app.
+#[cfg(feature = "subscriptions")]
+pub fn validate_subscription_env(lookup: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    helios_subscriptions::WsLimits::from_lookup(lookup).map(|_| ())
+}
+
 #[cfg(feature = "subscriptions")]
 fn subscription_dispatch_config(
     mut config: helios_subscriptions::SubscriptionConfig,
@@ -1685,6 +1703,16 @@ fn subscription_dispatch_config(
         ),
     ] {
         *field = subscription_dispatch_limit(name, lookup(name).as_deref(), *field);
+    }
+    // Unset keeps the engine's default, half the global budget (#2863).
+    const TENANT_SHARE: &str = "HFS_SUBSCRIPTION_MAX_PENDING_NOTIFICATIONS_PER_TENANT";
+    if let Some(raw) = lookup(TENANT_SHARE) {
+        let fallback = config.max_pending_notifications / 2;
+        config.max_pending_notifications_per_tenant = Some(subscription_dispatch_limit(
+            TENANT_SHARE,
+            Some(&raw),
+            fallback.max(1),
+        ));
     }
     // Unlike the limits above, 0 is valid here: it disables the `$events` history.
     if let Some(raw) = lookup("HFS_SUBSCRIPTION_EVENT_HISTORY_SIZE") {
@@ -2049,6 +2077,7 @@ mod subscription_dispatch_config_tests {
                         "HFS_SUBSCRIPTION_PER_SUBSCRIPTION_QUEUE_CAPACITY" => "9",
                         "HFS_SUBSCRIPTION_DISPATCH_CONCURRENCY" => "2",
                         "HFS_SUBSCRIPTION_HANDSHAKE_CONCURRENCY" => "1",
+                        "HFS_SUBSCRIPTION_MAX_PENDING_NOTIFICATIONS_PER_TENANT" => "2",
                         "HFS_SUBSCRIPTION_EVENT_HISTORY_SIZE" => "0",
                         _ => panic!("unknown dispatch setting: {name}"),
                     }
@@ -2064,6 +2093,10 @@ mod subscription_dispatch_config_tests {
         assert_eq!(actual.event_queue_capacity, 7);
         assert_eq!(actual.max_pending_notifications, 3);
         assert_eq!(actual.per_subscription_queue_capacity, 3);
+        assert_eq!(
+            actual.max_pending_notifications_per_tenant, 3,
+            "the share is kept at least one subscription's queue"
+        );
         assert_eq!(actual.dispatch_concurrency, 2);
         assert_eq!(actual.handshake_concurrency, 1);
     }

@@ -1120,6 +1120,8 @@ impl From<SearchError> for RestError {
             | SearchError::TerminologyRequired { .. } => RestError::NotImplemented {
                 feature: err.to_string(),
             },
+            // A chain hop through a type the token may not search (#2501).
+            SearchError::ChainHopRefused { message } => RestError::Forbidden { message },
             SearchError::TooManyResults { count, max } => RestError::UnprocessableEntity {
                 message: format!("Search returned {} results, maximum is {}", count, max),
             },
@@ -1281,6 +1283,7 @@ impl From<BackendError> for RestError {
             // 500. Their raw detail is sanitized and logged by
             // `RestError::client_response`, never leaked to the client.
             BackendError::MigrationError { .. }
+            | BackendError::InvalidConfiguration { .. }
             | BackendError::Internal { .. }
             | BackendError::QueryError { .. }
             | BackendError::SerializationError { .. } => RestError::InternalError {
@@ -1793,6 +1796,10 @@ mod tests {
         let faults = vec![
             BackendError::MigrationError {
                 message: "column \"foo\" already exists".to_string(),
+            },
+            BackendError::InvalidConfiguration {
+                backend_name: "postgres".to_string(),
+                message: "sslrootcert /etc/pg/ca.pem: No such file".to_string(),
             },
             BackendError::Internal {
                 backend_name: "sqlite".to_string(),

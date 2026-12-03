@@ -121,9 +121,14 @@ without their own `auth`. The steps and the rollback are in
   update/PATCH = `u`, delete = `d`. `$everything`, `$export` and `$validate`
   need `r` on their type; `$purge`/`$reindex`/`$bulk-submit` need the
   operation scopes `system/purge`, `system/reindex`, `system/bulk-submit`.
-* System-wide reads — `GET /_history`, `GET|POST /$export` without `_type`,
-  `/$sql-run`, `/$sql-export`, `/$nl-search`, `/$meta` — need a scope that
-  reads every type (`system/*.r…` or `user/*.r…`).
+* System-wide reads — `GET /_history`, `/$sql-run`, `/$sql-export`,
+  `/$nl-search`, `/$meta` — need a scope that reads every type
+  (`system/*.r…` or `user/*.r…`).
+* `$export` (system, `Patient/`, `Group/{id}/`) without `_type` is narrowed to
+  the types the token may read (upstream #2695; adopted 2026-12-03, it used to
+  be refused unless the token read every type); a token that reads no type is
+  refused. A `_type` naming a type the token may not read refuses the whole
+  kick-off (`403`); nothing is dropped silently.
 * Batch/transaction entries are checked one by one.
 * **Type leakage through bundles is closed**: entries of a type the token may
   not read are removed from `_include`/`_revinclude` results, `$everything`

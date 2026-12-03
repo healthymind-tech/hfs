@@ -59,6 +59,14 @@ mod tenant_id_fidelity_suite;
 #[path = "multitenancy/tenant_existence_suite.rs"]
 mod tenant_existence_suite;
 
+/// TLS connections against a real server (#2746).
+#[path = "tls/postgres_tls.rs"]
+mod postgres_tls;
+
+/// TLS against a server signed by a private CA: verify-full host checks.
+#[path = "tls/postgres_tls_ca.rs"]
+mod postgres_tls_ca;
+
 #[path = "common/sof_terminology_suite.rs"]
 mod sof_terminology_suite;
 
@@ -2474,6 +2482,55 @@ mod postgres_integration {
             &create_tenant("unleased-processing"),
         )
         .await;
+    }
+
+    /// See `claim_contract::a_tenant_with_work_in_flight_waits_behind_the_others`
+    /// (#2760). A database of its own: the shared one carries other tests'
+    /// claimable manifests, and this asserts on what the next claims return.
+    #[tokio::test]
+    async fn postgres_bulk_submit_a_tenant_with_work_in_flight_waits_behind_the_others() {
+        let (backend, _dbname) = isolated_reindex_backend().await;
+        claim_contract::a_tenant_with_work_in_flight_waits_behind_the_others(
+            &backend,
+            &create_tenant("claim-fairness-busy"),
+            &create_tenant("claim-fairness-other"),
+        )
+        .await;
+    }
+
+    /// Concurrent first calls all return the token one of them stored
+    /// (#2702): a second write used to overwrite the first, and the status
+    /// URL handed to the first caller then answered 404.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn postgres_bulk_submit_concurrent_first_poll_token_calls_agree() {
+        use helios_persistence::core::{BulkSubmitProvider, SubmissionId, SubmitWorkerStorage};
+
+        let _guard = BULK_SUBMIT_TEST_LOCK.lock().await;
+        let backend = std::sync::Arc::new(create_backend().await);
+        let tenant = create_tenant("poll-token-race");
+        for _ in 0..8 {
+            let id = SubmissionId::generate("sys");
+            backend.create_submission(&tenant, &id, None).await.unwrap();
+            let calls = (0..16).map(|_| {
+                let backend = std::sync::Arc::clone(&backend);
+                let tenant = tenant.clone();
+                let id = id.clone();
+                tokio::spawn(async move { backend.ensure_poll_token(&tenant, &id).await.unwrap() })
+            });
+            let tokens: Vec<String> = futures::future::join_all(calls)
+                .await
+                .into_iter()
+                .map(|joined| joined.unwrap())
+                .collect();
+            assert!(
+                tokens.windows(2).all(|pair| pair[0] == pair[1]),
+                "{tokens:?}"
+            );
+            assert_eq!(
+                backend.ensure_poll_token(&tenant, &id).await.unwrap(),
+                tokens[0]
+            );
+        }
     }
 
     #[tokio::test]

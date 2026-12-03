@@ -299,6 +299,12 @@ pub fn initialize_schema(conn: &Connection) -> StorageResult<()> {
     // self-heals such databases and is a no-op for correctly-migrated ones.
     ensure_tenants_table(conn)?;
 
+    // `bulk_manifests.attempts` (upstream #2841, upstream ladder v50). The
+    // fork takes no number on upstream's ladder, so the column is ensured
+    // here, idempotently, on every startup; upstream's own step checks for
+    // the column too, so a later sync runs it as a no-op.
+    ensure_bulk_manifest_attempts(conn)?;
+
     // Self-heal after a bulk index rebuild that never finished (see
     // `ensure_search_value_indexes`). A healthy database creates nothing.
     let recreated = ensure_search_value_indexes(conn)?;
@@ -852,6 +858,22 @@ fn migrate_schema(conn: &Connection, from_version: i32, log_steps: bool) -> Stor
         }
     }
 
+    Ok(())
+}
+
+/// Adds `bulk_manifests.attempts` (the claims a bulk-submit manifest has
+/// used; a claim past `HFS_BULK_SUBMIT_MAX_ATTEMPTS` fails the manifest)
+/// when the table lacks it. Existing rows start at 0.
+fn ensure_bulk_manifest_attempts(conn: &Connection) -> StorageResult<()> {
+    let columns = table_columns(conn, "bulk_manifests")?;
+    if columns.is_empty() || columns.iter().any(|c| c == "attempts") {
+        return Ok(());
+    }
+    conn.execute(
+        "ALTER TABLE bulk_manifests ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
+        [],
+    )
+    .map_err(|e| migration_err(format!("add bulk_manifests.attempts: {e}")))?;
     Ok(())
 }
 

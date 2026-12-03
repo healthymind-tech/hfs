@@ -17,6 +17,16 @@ pub struct SubscriptionConfig {
     /// its active notification. This is capped at the global budget.
     pub per_subscription_queue_capacity: usize,
 
+    /// Share of [`Self::max_pending_notifications`] one tenant's
+    /// subscriptions may hold together, so that one tenant's slow or failing
+    /// receivers cannot shed every other tenant's notifications (upstream
+    /// #2863). `None` is half the global budget. The effective share is kept
+    /// between [`Self::per_subscription_queue_capacity`] and the global budget.
+    pub max_pending_notifications_per_tenant: Option<usize>,
+
+    /// Bounds on the WebSocket channel (upstream #2833, #2691, #2838, #2844).
+    pub ws: WsLimits,
+
     /// Maximum channel attempts running simultaneously. Retry sleeps do not
     /// hold an attempt slot. A value of one serializes channel attempts.
     pub dispatch_concurrency: usize,
@@ -132,6 +142,8 @@ impl Default for SubscriptionConfig {
             event_queue_capacity: 1024,
             max_pending_notifications: 1024,
             per_subscription_queue_capacity: 32,
+            max_pending_notifications_per_tenant: None,
+            ws: WsLimits::default(),
             dispatch_concurrency: 64,
             handshake_concurrency: 8,
             max_retries: 10,
@@ -208,7 +220,232 @@ impl SubscriptionConfig {
             );
             self.per_subscription_queue_capacity = self.max_pending_notifications;
         }
+        let share = match self.max_pending_notifications_per_tenant {
+            Some(share) if share == 0 || share > tokio::sync::Semaphore::MAX_PERMITS => {
+                tracing::warn!(
+                    setting = "max_pending_notifications_per_tenant",
+                    configured = share,
+                    "Invalid subscription dispatch limit; using half the global budget"
+                );
+                self.max_pending_notifications / 2
+            }
+            Some(share) => share,
+            None => self.max_pending_notifications / 2,
+        };
+        self.max_pending_notifications_per_tenant = Some(share.clamp(
+            self.per_subscription_queue_capacity,
+            self.max_pending_notifications,
+        ));
+        self.ws = self.ws.normalized();
         self
+    }
+
+    /// The effective per-tenant share of the notification budget (after
+    /// [`Self::normalize_dispatch_limits`]).
+    pub fn tenant_notification_share(&self) -> usize {
+        self.max_pending_notifications_per_tenant
+            .unwrap_or(self.max_pending_notifications / 2)
+            .clamp(
+                self.per_subscription_queue_capacity
+                    .min(self.max_pending_notifications),
+                self.max_pending_notifications,
+            )
+    }
+}
+
+/// Bounds on the WebSocket subscription channel.
+///
+/// An upgraded socket is outside the HTTP request timeout and the body
+/// limits, so each of these is what keeps one peer from holding server memory
+/// or a handler task indefinitely:
+///
+/// - the largest message the route reads (the protocol reads one
+///   `bind-with-token <token>` line and ignores everything after it; an
+///   oversized message is closed with 1009),
+/// - a bounded queue of notifications per bound client — a client that stops
+///   reading is dropped once it is full, and its backlog is not delivered,
+/// - caps on clients per subscription and connections per tenant,
+/// - deadlines for the bind message and for each frame sent,
+/// - a server ping and an idle timeout, so a half-open connection is noticed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WsLimits {
+    /// Largest message or frame read from a client (`HFS_SUBSCRIPTION_WS_MAX_MESSAGE_BYTES`).
+    pub max_message_bytes: usize,
+    /// Notifications a bound client may have waiting (`HFS_SUBSCRIPTION_WS_QUEUE_CAPACITY`).
+    pub queue_capacity: usize,
+    /// Clients one subscription may have bound at once
+    /// (`HFS_SUBSCRIPTION_WS_MAX_CLIENTS_PER_SUBSCRIPTION`).
+    pub max_clients_per_subscription: usize,
+    /// Bound clients one tenant may have at once, over all its subscriptions
+    /// (`HFS_SUBSCRIPTION_WS_MAX_CONNECTIONS_PER_TENANT`).
+    pub max_connections_per_tenant: usize,
+    /// How long a connection may take to send its bind message
+    /// (`HFS_SUBSCRIPTION_WS_BIND_TIMEOUT_SECS`).
+    pub bind_timeout: Duration,
+    /// How long a bound client may take to accept one frame
+    /// (`HFS_SUBSCRIPTION_WS_SEND_TIMEOUT_SECS`).
+    pub send_timeout: Duration,
+    /// How often the server pings a bound client; zero disables
+    /// (`HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS`).
+    pub ping_interval: Duration,
+    /// A bound client from which nothing (a pong included) is heard for this
+    /// long is closed; zero disables (`HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS`).
+    pub idle_timeout: Duration,
+}
+
+impl Default for WsLimits {
+    fn default() -> Self {
+        Self {
+            max_message_bytes: 4 * 1024,
+            queue_capacity: 256,
+            max_clients_per_subscription: 16,
+            max_connections_per_tenant: 256,
+            bind_timeout: Duration::from_secs(10),
+            send_timeout: Duration::from_secs(30),
+            ping_interval: Duration::from_secs(30),
+            idle_timeout: Duration::from_secs(90),
+        }
+    }
+}
+
+impl WsLimits {
+    /// The environment variables [`Self::from_lookup`] reads.
+    pub const ENV_VARS: [&'static str; 8] = [
+        "HFS_SUBSCRIPTION_WS_MAX_MESSAGE_BYTES",
+        "HFS_SUBSCRIPTION_WS_QUEUE_CAPACITY",
+        "HFS_SUBSCRIPTION_WS_MAX_CLIENTS_PER_SUBSCRIPTION",
+        "HFS_SUBSCRIPTION_WS_MAX_CONNECTIONS_PER_TENANT",
+        "HFS_SUBSCRIPTION_WS_BIND_TIMEOUT_SECS",
+        "HFS_SUBSCRIPTION_WS_SEND_TIMEOUT_SECS",
+        "HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS",
+        "HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS",
+    ];
+
+    /// Reads the `HFS_SUBSCRIPTION_WS_*` variables through `lookup`. An unset
+    /// variable keeps its default; a set one that is not a valid value is an
+    /// error naming the variable and its value, so a misspelt limit cannot
+    /// silently run on the default. All errors are collected.
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
+        let d = Self::default();
+        let mut errors = Vec::new();
+        let mut read = |name: &str, default: u64, min: u64, max: u64, what: &str| -> u64 {
+            let Some(raw) = lookup(name) else {
+                return default;
+            };
+            match raw.trim().parse::<u64>() {
+                Ok(v) if (min..=max).contains(&v) => v,
+                _ => {
+                    errors.push(format!("{name}={raw:?} is not {what}"));
+                    default
+                }
+            }
+        };
+        let cap = tokio::sync::Semaphore::MAX_PERMITS as u64;
+        let limits = Self {
+            max_message_bytes: read(
+                Self::ENV_VARS[0],
+                d.max_message_bytes as u64,
+                256,
+                16 * 1024 * 1024,
+                "a byte count from 256 to 16777216",
+            ) as usize,
+            queue_capacity: read(
+                Self::ENV_VARS[1],
+                d.queue_capacity as u64,
+                1,
+                cap,
+                "a positive integer",
+            ) as usize,
+            max_clients_per_subscription: read(
+                Self::ENV_VARS[2],
+                d.max_clients_per_subscription as u64,
+                1,
+                cap,
+                "a positive integer",
+            ) as usize,
+            max_connections_per_tenant: read(
+                Self::ENV_VARS[3],
+                d.max_connections_per_tenant as u64,
+                1,
+                cap,
+                "a positive integer",
+            ) as usize,
+            bind_timeout: Duration::from_secs(read(
+                Self::ENV_VARS[4],
+                d.bind_timeout.as_secs(),
+                1,
+                3600,
+                "a number of seconds from 1 to 3600",
+            )),
+            send_timeout: Duration::from_secs(read(
+                Self::ENV_VARS[5],
+                d.send_timeout.as_secs(),
+                1,
+                3600,
+                "a number of seconds from 1 to 3600",
+            )),
+            ping_interval: Duration::from_secs(read(
+                Self::ENV_VARS[6],
+                d.ping_interval.as_secs(),
+                0,
+                86_400,
+                "a number of seconds from 0 (off) to 86400",
+            )),
+            idle_timeout: Duration::from_secs(read(
+                Self::ENV_VARS[7],
+                d.idle_timeout.as_secs(),
+                0,
+                86_400,
+                "a number of seconds from 0 (off) to 86400",
+            )),
+        };
+        if errors.is_empty()
+            && !limits.ping_interval.is_zero()
+            && !limits.idle_timeout.is_zero()
+            && limits.idle_timeout <= limits.ping_interval
+        {
+            errors.push(format!(
+                "HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS ({}) must be longer than \
+                 HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS ({}), or a client answering every \
+                 ping would still be closed as idle",
+                limits.idle_timeout.as_secs(),
+                limits.ping_interval.as_secs()
+            ));
+        }
+        if errors.is_empty() {
+            Ok(limits)
+        } else {
+            Err(errors.join("; "))
+        }
+    }
+
+    /// Zero capacities (direct API use) become the defaults.
+    fn normalized(self) -> Self {
+        let d = Self::default();
+        let nz = |v: usize, f: usize| if v == 0 { f } else { v };
+        Self {
+            max_message_bytes: nz(self.max_message_bytes, d.max_message_bytes),
+            queue_capacity: nz(self.queue_capacity, d.queue_capacity),
+            max_clients_per_subscription: nz(
+                self.max_clients_per_subscription,
+                d.max_clients_per_subscription,
+            ),
+            max_connections_per_tenant: nz(
+                self.max_connections_per_tenant,
+                d.max_connections_per_tenant,
+            ),
+            bind_timeout: if self.bind_timeout.is_zero() {
+                d.bind_timeout
+            } else {
+                self.bind_timeout
+            },
+            send_timeout: if self.send_timeout.is_zero() {
+                d.send_timeout
+            } else {
+                self.send_timeout
+            },
+            ..self
+        }
     }
 }
 
@@ -319,6 +556,77 @@ mod tests {
             assert_eq!(config.dispatch_concurrency, default.dispatch_concurrency);
             assert_eq!(config.handshake_concurrency, default.handshake_concurrency);
         }
+    }
+
+    #[test]
+    fn ws_limits_default_when_unset_and_read_when_valid() {
+        assert_eq!(
+            WsLimits::from_lookup(|_| None).unwrap(),
+            WsLimits::default()
+        );
+        let limits = WsLimits::from_lookup(|name| {
+            Some(
+                match name {
+                    "HFS_SUBSCRIPTION_WS_MAX_MESSAGE_BYTES" => "8192",
+                    "HFS_SUBSCRIPTION_WS_QUEUE_CAPACITY" => "4",
+                    "HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS" => "0",
+                    "HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS" => "0",
+                    _ => return None,
+                }
+                .to_string(),
+            )
+        })
+        .unwrap();
+        assert_eq!(limits.max_message_bytes, 8192);
+        assert_eq!(limits.queue_capacity, 4);
+        assert!(limits.ping_interval.is_zero() && limits.idle_timeout.is_zero());
+    }
+
+    #[test]
+    fn ws_limits_refuse_invalid_values_naming_the_variable() {
+        for (name, value) in [
+            ("HFS_SUBSCRIPTION_WS_MAX_MESSAGE_BYTES", "4k"),
+            ("HFS_SUBSCRIPTION_WS_MAX_MESSAGE_BYTES", "10"),
+            ("HFS_SUBSCRIPTION_WS_QUEUE_CAPACITY", "0"),
+            ("HFS_SUBSCRIPTION_WS_MAX_CLIENTS_PER_SUBSCRIPTION", "-1"),
+            ("HFS_SUBSCRIPTION_WS_MAX_CONNECTIONS_PER_TENANT", ""),
+            ("HFS_SUBSCRIPTION_WS_BIND_TIMEOUT_SECS", "0"),
+            ("HFS_SUBSCRIPTION_WS_SEND_TIMEOUT_SECS", "30s"),
+            ("HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS", "abc"),
+            ("HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS", "1.5"),
+        ] {
+            let err =
+                WsLimits::from_lookup(|n| (n == name).then(|| value.to_string())).unwrap_err();
+            assert!(err.starts_with(&format!("{name}=")), "{name}: {err}");
+        }
+        let err = WsLimits::from_lookup(|n| match n {
+            "HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS" => Some("60".into()),
+            "HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS" => Some("30".into()),
+            _ => None,
+        })
+        .unwrap_err();
+        assert!(err.contains("must be longer than"), "{err}");
+    }
+
+    #[test]
+    fn tenant_share_defaults_to_half_and_is_clamped() {
+        let config = SubscriptionConfig::default().normalize_dispatch_limits();
+        assert_eq!(config.tenant_notification_share(), 512);
+        let config = SubscriptionConfig {
+            max_pending_notifications: 100,
+            per_subscription_queue_capacity: 40,
+            max_pending_notifications_per_tenant: Some(5),
+            ..SubscriptionConfig::default()
+        }
+        .normalize_dispatch_limits();
+        assert_eq!(config.tenant_notification_share(), 40);
+        let config = SubscriptionConfig {
+            max_pending_notifications: 100,
+            max_pending_notifications_per_tenant: Some(1000),
+            ..SubscriptionConfig::default()
+        }
+        .normalize_dispatch_limits();
+        assert_eq!(config.tenant_notification_share(), 100);
     }
 
     #[test]

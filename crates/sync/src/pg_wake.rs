@@ -11,6 +11,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use helios_endpoints::pg::{deadpool_postgres, tokio_postgres};
+use tokio_postgres::Socket;
+use tokio_postgres::tls::{MakeTlsConnect, TlsConnect};
 
 use crate::runtime::{RemoteWake, SyncRuntime};
 
@@ -49,10 +51,21 @@ impl RemoteWake for PgRemoteWake {
 /// Keeps a `LISTEN hfs_sync_wake` session open (reconnecting with backoff)
 /// and wakes the named job's run on this instance. Ends when the runtime
 /// is dropped.
-pub async fn run_wake_listener(config: tokio_postgres::Config, runtime: Weak<SyncRuntime>) {
+/// `tls` is the connector of the server's pool, so the session is encrypted
+/// as the pool's connections are (#2746).
+pub async fn run_wake_listener<T>(
+    config: tokio_postgres::Config,
+    tls: T,
+    runtime: Weak<SyncRuntime>,
+) where
+    T: MakeTlsConnect<Socket> + Clone + Send + Sync + 'static,
+    T::Stream: Send + 'static,
+    T::TlsConnect: Send,
+    <T::TlsConnect as TlsConnect<Socket>>::Future: Send,
+{
     let mut backoff = Duration::from_secs(1);
     while runtime.strong_count() > 0 {
-        match listen_once(&config, &runtime).await {
+        match listen_once(&config, tls.clone(), &runtime).await {
             Ok(()) => backoff = Duration::from_secs(1),
             Err(e) => {
                 tracing::warn!(error = %e, "sync wake LISTEN session failed; fallback polls still run");
@@ -63,11 +76,16 @@ pub async fn run_wake_listener(config: tokio_postgres::Config, runtime: Weak<Syn
     }
 }
 
-async fn listen_once(
+async fn listen_once<T>(
     config: &tokio_postgres::Config,
+    tls: T,
     runtime: &Weak<SyncRuntime>,
-) -> Result<(), tokio_postgres::Error> {
-    let (client, mut connection) = config.connect(tokio_postgres::NoTls).await?;
+) -> Result<(), tokio_postgres::Error>
+where
+    T: MakeTlsConnect<Socket>,
+    T::Stream: Send + 'static,
+{
+    let (client, mut connection) = config.connect(tls).await?;
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let driver = tokio::spawn(async move {
         while let Some(Ok(msg)) = std::future::poll_fn(|cx| connection.poll_message(cx)).await {
@@ -97,11 +115,18 @@ async fn listen_once(
 
 /// Installs PostgreSQL wake-ups on a runtime: the publisher and the
 /// listener task.
-pub fn install(
+pub fn install<T>(
     runtime: &Arc<SyncRuntime>,
     pool: deadpool_postgres::Pool,
     listen: tokio_postgres::Config,
-) -> tokio::task::JoinHandle<()> {
+    tls: T,
+) -> tokio::task::JoinHandle<()>
+where
+    T: MakeTlsConnect<Socket> + Clone + Send + Sync + 'static,
+    T::Stream: Send + 'static,
+    T::TlsConnect: Send,
+    <T::TlsConnect as TlsConnect<Socket>>::Future: Send,
+{
     runtime.set_remote_wake(Arc::new(PgRemoteWake::new(pool)));
-    tokio::spawn(run_wake_listener(listen, Arc::downgrade(runtime)))
+    tokio::spawn(run_wake_listener(listen, tls, Arc::downgrade(runtime)))
 }

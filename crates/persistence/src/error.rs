@@ -358,6 +358,15 @@ pub enum SearchError {
         max: usize,
     },
 
+    /// A chained or `_has` search reaches a resource type the caller may not
+    /// search, so the whole search is refused (#2501). Raised by the
+    /// caller's [`ChainHopGuard`](crate::search::ChainHopGuard).
+    #[error("{message}")]
+    ChainHopRefused {
+        /// Why the hop is refused, for the client.
+        message: String,
+    },
+
     /// Invalid cursor for pagination.
     #[error("invalid pagination cursor: {cursor}")]
     InvalidCursor {
@@ -851,6 +860,17 @@ pub enum BackendError {
         message: String,
     },
 
+    /// The backend's configuration is invalid (an unknown `sslmode`, an
+    /// unreadable certificate file, ...). Raised at startup, before any
+    /// request; the message says what to change.
+    #[error("invalid {backend_name} configuration: {message}")]
+    InvalidConfiguration {
+        /// Backend identifier.
+        backend_name: String,
+        /// What is wrong and how to fix it.
+        message: String,
+    },
+
     /// Internal backend error.
     #[error("internal error in {backend_name}: {message}")]
     Internal {
@@ -898,11 +918,42 @@ impl BackendError {
     }
 }
 
+/// The client text of a server-side storage fault; the detail is logged.
+pub const INTERNAL_STORAGE_TEXT: &str = "internal storage error; the server log has the detail";
+
 impl StorageError {
     /// Whether this error is a transient backend failure; see
     /// [`BackendError::is_unavailable`].
     pub fn is_unavailable(&self) -> bool {
         matches!(self, StorageError::Backend(e) if e.is_unavailable())
+    }
+
+    /// The text a client may see for this error, by the rule the REST error
+    /// path applies: a server-side fault (internal, query, serialization,
+    /// migration, configuration, timeout) is [`INTERNAL_STORAGE_TEXT`] with the
+    /// detail logged at `warn`; an unavailable backend keeps the message its
+    /// backend worded for clients; any other error is about the request
+    /// and keeps its text. For outputs other than the HTTP error body: receipts,
+    /// job status, UI alerts, audit outcome descriptions.
+    pub fn client_text(&self) -> String {
+        match self {
+            StorageError::Backend(
+                BackendError::Internal { .. }
+                | BackendError::QueryError { .. }
+                | BackendError::SerializationError { .. }
+                | BackendError::MigrationError { .. }
+                | BackendError::InvalidConfiguration { .. }
+                | BackendError::Timeout { .. },
+            ) => {
+                tracing::warn!(error = %self, "storage error withheld from a client-visible output");
+                INTERNAL_STORAGE_TEXT.to_string()
+            }
+            StorageError::Backend(
+                BackendError::Unavailable { message, .. }
+                | BackendError::ConnectionFailed { message, .. },
+            ) => message.clone(),
+            other => other.to_string(),
+        }
     }
 }
 
@@ -1264,7 +1315,7 @@ pub(crate) fn connection_failed(
 /// the driver text in the log and the fixed client text in the message, as
 /// [`mongodb_unavailable`] does for its driver.
 #[cfg(feature = "sqlite")]
-fn sqlite_unavailable(context: &str, detail: &dyn std::fmt::Display) -> BackendError {
+pub(crate) fn sqlite_unavailable(context: &str, detail: &dyn std::fmt::Display) -> BackendError {
     tracing::warn!(context, error = %detail, "SQLite is busy or locked");
     BackendError::Unavailable {
         backend_name: "sqlite".to_string(),
@@ -1281,6 +1332,48 @@ fn postgres_unavailable(context: &str, detail: &dyn std::fmt::Display) -> Backen
     BackendError::Unavailable {
         backend_name: "postgres".to_string(),
         message: with_context(context, POSTGRES_UNAVAILABLE_TEXT),
+    }
+}
+
+/// Client text for an object store that could not be reached.
+#[cfg(feature = "s3")]
+pub(crate) const OBJECT_STORE_UNAVAILABLE_TEXT: &str =
+    "the object store could not be reached; retry the request";
+
+/// Client text for an object store that is throttling requests.
+#[cfg(feature = "s3")]
+pub(crate) const OBJECT_STORE_THROTTLED_TEXT: &str =
+    "the object store is throttling requests; retry the request";
+
+/// Client text for a conditional write the object store refused as conflicting.
+#[cfg(feature = "s3")]
+pub(crate) const OBJECT_STORE_CONFLICT_TEXT: &str =
+    "the object store reported a conflicting concurrent write; retry the request";
+
+/// Client text for a bucket that is missing or not visible to the credentials.
+#[cfg(feature = "s3")]
+pub(crate) const OBJECT_STORE_BUCKET_TEXT: &str =
+    "the object store bucket is not accessible; the server log has the detail";
+
+/// Client text for an object store that refused the server's credentials.
+#[cfg(feature = "s3")]
+pub(crate) const OBJECT_STORE_ACCESS_TEXT: &str =
+    "the object store refused the server's credentials; the server log has the detail";
+
+/// A [`BackendError::Unavailable`] for the S3 backend with the SDK or service
+/// text in the log and a fixed client sentence in the message, as the other
+/// backends do: the detail names the endpoint, the bucket and the provider's
+/// wording, none of which belongs in a 503 body.
+#[cfg(feature = "s3")]
+pub(crate) fn s3_unavailable(
+    what: &str,
+    text: &str,
+    detail: &dyn std::fmt::Display,
+) -> BackendError {
+    tracing::warn!(what, error = %detail, "S3 request failed");
+    BackendError::Unavailable {
+        backend_name: "s3".to_string(),
+        message: text.to_string(),
     }
 }
 
@@ -1708,6 +1801,49 @@ mod tests {
     use super::*;
 
     #[test]
+    fn client_text_withholds_server_side_faults_and_keeps_the_rest() {
+        let withheld = [
+            BackendError::Internal {
+                backend_name: "s3".to_string(),
+                message: "DispatchFailure 127.0.0.1:59759".to_string(),
+                source: None,
+            },
+            BackendError::QueryError {
+                message: "syntax error at or near SELECT".to_string(),
+            },
+            BackendError::SerializationError {
+                message: "expected value at line 1".to_string(),
+            },
+            BackendError::MigrationError {
+                message: "migration 42 failed".to_string(),
+            },
+            BackendError::InvalidConfiguration {
+                backend_name: "mongodb".to_string(),
+                message: "mongodb://user:secret@host".to_string(),
+            },
+        ];
+        for error in withheld {
+            let text = StorageError::Backend(error).client_text();
+            assert_eq!(text, INTERNAL_STORAGE_TEXT);
+        }
+
+        let unavailable = StorageError::Backend(BackendError::Unavailable {
+            backend_name: "s3".to_string(),
+            message: "the object store could not be reached; retry the request".to_string(),
+        });
+        assert_eq!(
+            unavailable.client_text(),
+            "the object store could not be reached; retry the request"
+        );
+
+        let not_found = StorageError::Resource(ResourceError::NotFound {
+            resource_type: "Patient".to_string(),
+            id: "p1".to_string(),
+        });
+        assert_eq!(not_found.client_text(), not_found.to_string());
+    }
+
+    #[test]
     fn test_storage_error_display() {
         let err = StorageError::Resource(ResourceError::NotFound {
             resource_type: "Patient".to_string(),
@@ -1882,6 +2018,27 @@ mod tests {
         match classify_sqlite_error("", sqlite_failure(6)) {
             BackendError::Unavailable { message, .. } => {
                 assert_eq!(message, "the database is busy; retry the request");
+            }
+            other => panic!("expected Unavailable, got {other:?}"),
+        }
+    }
+
+    /// The SDK text, the endpoint address and the bucket name stay in the log.
+    #[cfg(feature = "s3")]
+    #[test]
+    fn test_s3_unavailable_leaves_the_detail_to_the_log() {
+        let detail = "connection failed: DispatchFailure(ConnectorError { kind: Io, source: \
+                      hyper::Error(Connect, ConnectError(\"tcp connect error\", Os { code: 111, \
+                      kind: ConnectionRefused }))) bucket hfs-prod-phi endpoint 10.0.3.7:9000";
+        match s3_unavailable("put_object", OBJECT_STORE_UNAVAILABLE_TEXT, &detail) {
+            BackendError::Unavailable {
+                backend_name,
+                message,
+            } => {
+                assert_eq!(backend_name, "s3");
+                assert_eq!(message, OBJECT_STORE_UNAVAILABLE_TEXT);
+                assert!(!message.contains("10.0.3.7"));
+                assert!(!message.contains("hfs-prod-phi"));
             }
             other => panic!("expected Unavailable, got {other:?}"),
         }

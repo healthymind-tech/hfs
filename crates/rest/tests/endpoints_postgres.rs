@@ -257,6 +257,7 @@ mod endpoints_postgres_tests {
         ));
         let listener = tokio::spawn(helios_endpoints::pg::run_config_listener(
             listen_config(&db),
+            helios_endpoints::pg::tokio_postgres::NoTls,
             Arc::clone(&reg_b),
         ));
         // Let the LISTEN session establish (it pokes once when it does).

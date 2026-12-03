@@ -1,6 +1,14 @@
 # Environment Variables
 
+At startup `hfs` warns about a set `HFS_*` variable that no component reads
+(naming the closest known one), and **refuses to start** when a numeric,
+boolean or enumerated `HFS_*` value cannot be used by its reader, printing one
+`Configuration error: NAME="value" is not …` line per variable (a blank value
+counts as unset). Before, such a value silently kept its default.
+
 All server behavior is controlled through environment variables. No configuration files are required.
+
+At startup, `hfs` logs a warning for each `HFS_*` variable that is set but that no Helios component reads, naming the closest known variable when there is one (for example `HFS_AUTH_TENANT_CLAIMS is set but no Helios component reads it; did you mean HFS_AUTH_TENANT_CLAIM?`). A misspelt name otherwise leaves the setting it meant at its default. Values are never logged.
 
 ## Server
 
@@ -51,7 +59,10 @@ are compressed when the client sends `Accept-Encoding`.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `HFS_STORAGE_BACKEND` | `sqlite` | Backend mode (see [Storage Backends](storage-backends.md)) |
-| `HFS_DATABASE_URL` | `fhir.db` | Database URL (SQLite path or PostgreSQL connection string) |
+| `HFS_DATABASE_URL` | `fhir.db` | Database URL (SQLite path or PostgreSQL connection string). A PostgreSQL URL takes libpq's `sslmode` (`disable`, `allow`, `prefer` (default), `require`, `verify-ca`, `verify-full`), `sslrootcert`, `sslcert` and `sslkey` |
+| `HFS_PG_SSL_MODE` | *(unset: `prefer`)* | Minimum `sslmode` for every PostgreSQL connection HFS opens; raises a weaker URL `sslmode`, never lowers a stronger one. An unknown value stops startup |
+| `HFS_PG_SSL_ROOT_CERT` | *(none)* | PEM file of trusted roots (`sslrootcert`) when the URL does not set one; `system` for the platform store (with `verify-full`) |
+| `HFS_PG_SSL_CERT` / `HFS_PG_SSL_KEY` | *(none)* | Client certificate and key (`sslcert` / `sslkey`) when the URL does not set them |
 | `HFS_ELASTICSEARCH_NODES` | `http://localhost:9200` | Comma-separated Elasticsearch node URLs |
 | `HFS_ELASTICSEARCH_INDEX_PREFIX` | `hfs` | Elasticsearch index name prefix |
 | `HFS_ELASTICSEARCH_USERNAME` | *(none)* | Elasticsearch basic auth username |
@@ -88,7 +99,7 @@ are compressed when the client sends `Accept-Encoding`.
 | `HFS_DEFAULT_TENANT` | `default` | Default tenant ID |
 | `HFS_TENANT_ROUTING_MODE` | `header_only` | Routing mode: `header_only`, `url_path`, `both` |
 | `HFS_TENANT_STRICT_VALIDATION` | `false` | Error if URL and header tenant disagree |
-| `HFS_JWT_TENANT_CLAIM` | `tenant_id` | JWT claim name for tenant (future use) |
+| `HFS_AUTH_TENANT_CLAIM` | `tenant_id` | JWT claim carrying the tenant id when authentication is enabled |
 
 ## Behavior
 
@@ -117,3 +128,4 @@ sent to the model (never patient data), cost, and abuse prevention.
 | `HFS_NL_SEARCH_RATE_WINDOW_SECS` | `60` | Rate-limit window (seconds) |
 | `HFS_NL_SEARCH_DAILY_LIMIT` | `200` | Requests per caller per UTC day |
 | `HFS_NL_SEARCH_MAX_CHARS` | `500` | Maximum input length (characters) |
+| `HFS_RATE_LIMIT_IPV6_PREFIX` | `64` | Prefix length (0–128) an unauthenticated IPv6 client is rate limited by, for natural-language search and bulk-submit status polls; IPv4 clients are limited per address |

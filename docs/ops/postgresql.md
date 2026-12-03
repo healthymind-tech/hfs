@@ -96,7 +96,49 @@ saturated, raising it makes things worse — find the slow query instead (§4).
   For a stricter setup give the exporter `pg_monitor` and backups a role with
   `REPLICATION` + `pg_read_all_data`.
 - PostgreSQL is reachable only on the compose `backend` network (no published
-  port). For a remote database set `sslmode=require` in the URLs.
+  port). For a remote database use TLS (below).
+
+### TLS to PostgreSQL
+
+Every connection HFS and HTS open (the pools, the embedded terminology store,
+the audit database, the `LISTEN` sessions of the endpoint registry, sync and
+subscription fan-out, `hts migrate`) honours libpq's TLS parameters on the
+connection URL (upstream #2747, extended to the fork's connections):
+
+| `sslmode` | Encryption | Server certificate |
+|---|---|---|
+| `disable` | never | — |
+| `allow` / `prefer` (**default**) | when the server offers TLS | not checked |
+| `require` | always | not checked (checked against `sslrootcert` when one is set, as libpq) |
+| `verify-ca` | always | must chain to `sslrootcert` |
+| `verify-full` | always | must chain to `sslrootcert` **and** name the host in the URL |
+
+`sslrootcert` is a PEM file of trusted roots (the hospital CA), or `system`
+for the platform store (only with `verify-full`); unset, the verify modes use
+the platform store. `sslcert` / `sslkey` give a client certificate.
+
+```text
+HFS_DATABASE_URL=postgres://hfs:…@db.hospital.internal:5432/hfs?sslmode=verify-full&sslrootcert=/run/secrets/db-ca.pem
+```
+
+Deployment-wide variables (HFS; they also apply to the embedded terminology
+store derived from `HFS_DATABASE_URL` and to `HFS_AUDIT_DATABASE_URL`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HFS_PG_SSL_MODE` | unset (`prefer`) | **Minimum** `sslmode` for every connection: raises a weaker URL `sslmode`, never lowers a stronger one. A misspelt value stops startup |
+| `HFS_PG_SSL_ROOT_CERT` | unset | `sslrootcert` when the URL does not set one |
+| `HFS_PG_SSL_CERT` / `HFS_PG_SSL_KEY` | unset | client certificate and key when the URL does not set them |
+
+HTS reads the parameters from `HTS_DATABASE_URL` / `HTS_AUDIT_DATABASE_URL`.
+An unreadable certificate file or unknown `sslmode` stops startup with the
+variable's name. At startup each pool logs once whether its link is encrypted
+(`PostgreSQL connection is encrypted` with the TLS version, or a WARN when
+`prefer` fell back to cleartext because the server has no TLS).
+
+The default `prefer` keeps today's compose deployment unchanged: the bundled
+PostgreSQL has `ssl=off`, so the link stays cleartext on the private `backend`
+network. A database on another host should use `verify-full`.
 
 ## 4. Slow-query review loop
 

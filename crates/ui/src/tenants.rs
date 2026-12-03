@@ -491,7 +491,7 @@ async fn load_registry(
     storage
         .list_tenants()
         .await
-        .map_err(|e| i18n.t_arg("tenants-error-list", "detail", e.to_string()))
+        .map_err(|e| i18n.t_arg("tenants-error-list", "detail", e.client_text()))
 }
 
 /// The inventory's current snapshot for this app, without awaiting storage
@@ -1051,7 +1051,7 @@ pub async fn create(
             return load(Some(i18n.t_arg("tenants-error-exists", "id", id.clone()))).await;
         }
         Ok(None) => {}
-        Err(e) => return load(Some(e.to_string())).await,
+        Err(e) => return load(Some(e.client_text())).await,
     }
 
     // Claim the id under one lock so a double submit cannot race the check
@@ -1137,7 +1137,7 @@ pub async fn create(
                     job_id.clone(),
                     Provisioning::Failed {
                         display_name: job_name,
-                        message: e.to_string(),
+                        message: e.client_text(),
                     },
                 );
             }

@@ -53,6 +53,7 @@ pub struct EndpointIngestValidator {
     validation: Arc<ValidationService>,
     registry: Option<Arc<helios_endpoints::EndpointRegistry>>,
     default_version: FhirVersion,
+    allow_subscriptions: bool,
 }
 
 impl EndpointIngestValidator {
@@ -67,7 +68,19 @@ impl EndpointIngestValidator {
             validation,
             registry,
             default_version,
+            allow_subscriptions: false,
         }
+    }
+
+    /// Whether `Subscription` entries are stored
+    /// (`HFS_BULK_SUBMIT_ALLOW_SUBSCRIPTIONS`). Refused by default: no
+    /// caller's scopes judge an ingested Subscription (the REST write path
+    /// holds a Subscription write to the writer's read authority over the
+    /// topic), and once rehydrated it delivers notification content to its
+    /// endpoint.
+    pub fn allow_subscriptions(mut self, allow: bool) -> Self {
+        self.allow_subscriptions = allow;
+        self
     }
 
     /// The endpoint a tenant is served at, resolved the way a request to its
@@ -126,6 +139,9 @@ impl EndpointIngestValidator {
 #[async_trait]
 impl IngestValidator for EndpointIngestValidator {
     async fn validate_batch(&self, tenant: &TenantContext, entries: &mut [NdjsonEntry]) {
+        if !self.allow_subscriptions {
+            refuse_subscriptions(entries);
+        }
         let tenant = tenant.tenant_id().as_str();
         match self.endpoint_for(tenant) {
             Some(endpoint) => {
@@ -139,6 +155,25 @@ impl IngestValidator for EndpointIngestValidator {
                     .await
             }
         }
+    }
+}
+
+/// Refuses every `Subscription` entry (see
+/// [`EndpointIngestValidator::allow_subscriptions`]).
+fn refuse_subscriptions(entries: &mut [NdjsonEntry]) {
+    for entry in entries
+        .iter_mut()
+        .filter(|e| e.rejection.is_none() && e.resource_type == "Subscription")
+    {
+        let outcome = serde_json::json!({
+            "resourceType": "OperationOutcome",
+            "issue": [{
+                "severity": "error",
+                "code": "forbidden",
+                "diagnostics": "Subscription resources are not accepted through $bulk-submit on this server (HFS_BULK_SUBMIT_ALLOW_SUBSCRIPTIONS); create them through the REST API, where the writer's scopes are checked"
+            }]
+        });
+        entry.rejection = Some(with_resource_reference(outcome, entry));
     }
 }
 

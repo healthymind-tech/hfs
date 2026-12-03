@@ -66,6 +66,7 @@ pub use session::{
     AccessOutcome, LoginConfig, OidcCodeClient, OidcEndpoints, OidcTokens, PENDING_COOKIE,
     PersistedPending, PersistedSession, SESSION_COOKIE, SaveOutcome, Session, SessionPersistence,
     SessionPrincipal, SessionStore, check_id_claims, code_challenge_s256, cookie_value,
-    discover_endpoints, discover_with, is_cross_site, random_token, store_timestamp,
+    discover_endpoints, discover_with, is_cross_origin, is_cross_site, is_foreign_write,
+    random_token, store_timestamp,
 };
 pub use verifier_cache::{VerifierCache, VerifierKey};

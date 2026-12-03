@@ -459,9 +459,11 @@ fn source_columns(conn: &Connection, table: &str) -> anyhow::Result<Vec<String>>
 }
 
 async fn pg_connect(url: &str) -> anyhow::Result<tokio_postgres::Client> {
-    let (client, conn) = tokio_postgres::connect(url, tokio_postgres::NoTls)
-        .await
-        .context("connect to PostgreSQL")?;
+    // With the TLS the URL's `sslmode` / `sslrootcert` / ... ask for (#2746).
+    let (client, conn) =
+        helios_persistence::backends::postgres::tls::connect_url(url, "hts migrate --to")
+            .await
+            .map_err(|e| anyhow::anyhow!("connect to PostgreSQL: {e}"))?;
     tokio::spawn(async move {
         if let Err(e) = conn.await {
             warn!(error = %e, "PostgreSQL connection closed with an error");

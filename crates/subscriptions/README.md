@@ -155,6 +155,15 @@ Comparators supported: `eq` (default), `in`. Native `filterBy.comparator` values
 | `HFS_SUBSCRIPTION_EVENT_QUEUE_CAPACITY` | `1024` | Resource events waiting for evaluation |
 | `HFS_SUBSCRIPTION_MAX_PENDING_NOTIFICATIONS` | `1024` | Global queued + active notifications, including retry sleeps |
 | `HFS_SUBSCRIPTION_PER_SUBSCRIPTION_QUEUE_CAPACITY` | `32` | Queued + active notifications for one `(tenant, subscription_id)` |
+| `HFS_SUBSCRIPTION_MAX_PENDING_NOTIFICATIONS_PER_TENANT` | half the global budget | Notifications one tenant may have in delivery at once (local mode; retries and their backoff sleeps included), so one tenant's slow receivers cannot shed the others'; kept between the per-subscription capacity and the global budget. Together with `HFS_SUBSCRIPTION_MAX_PENDING_NOTIFICATIONS` it is enforced on the local delivery path; a notification that does not fit is shed with a warning |
+| `HFS_SUBSCRIPTION_WS_MAX_MESSAGE_BYTES` | `4096` | Largest message/frame read from a WebSocket client (256–16777216); larger is closed with 1009 |
+| `HFS_SUBSCRIPTION_WS_QUEUE_CAPACITY` | `256` | Notifications a bound client may have waiting; a client that lets it fill is dropped and its backlog not delivered (it replays through `$events`) |
+| `HFS_SUBSCRIPTION_WS_MAX_CLIENTS_PER_SUBSCRIPTION` | `16` | Clients bound to one subscription at once; a further bind is closed 1008 `too-many-clients` |
+| `HFS_SUBSCRIPTION_WS_MAX_CONNECTIONS_PER_TENANT` | `256` | Clients bound per tenant over all its subscriptions; a further bind is closed 1008 `too-many-tenant-connections` |
+| `HFS_SUBSCRIPTION_WS_BIND_TIMEOUT_SECS` | `10` | Seconds a connection has to send `bind-with-token` (closed 1008 `bind-timeout`) |
+| `HFS_SUBSCRIPTION_WS_SEND_TIMEOUT_SECS` | `30` | Seconds a bound client has to accept one frame before it is closed |
+| `HFS_SUBSCRIPTION_WS_PING_INTERVAL_SECS` | `30` | Server ping interval; `0` disables |
+| `HFS_SUBSCRIPTION_WS_IDLE_TIMEOUT_SECS` | `90` | A client from which nothing (a pong included) is heard this long is closed 1001 `idle-timeout`; `0` disables; must exceed the ping interval |
 | `HFS_SUBSCRIPTION_DISPATCH_CONCURRENCY` | `64` | Simultaneous channel attempts, shared by notifications and activation handshakes |
 | `HFS_SUBSCRIPTION_HANDSHAKE_CONCURRENCY` | `8` | Running activation flows, shared by live writes and startup rehydration |
 | `HFS_SUBSCRIPTION_EVENT_HISTORY_SIZE` | `100` | Events remembered per subscription for `$events` (number, timestamp, focus reference only; in memory, lost on restart); `0` disables the history |
@@ -169,6 +178,8 @@ Comparators supported: `eq` (default), `in`. Native `filterBy.comparator` values
 | `error_threshold` *(config field)* | `3` | Exhausted or permanently failed notifications before `error` |
 | `off_threshold` *(config field)* | `10` | Exhausted or permanently failed notifications before `off` |
 | `ws_token_lifetime_secs` *(config field)* | `30` | Binding token expiry in seconds (WebSocket only) |
+
+An `HFS_SUBSCRIPTION_WS_*` value that is set but invalid fails startup with a message naming the variable.
 
 The five dispatch limits accept positive integers up to Tokio's `Semaphore::MAX_PERMITS`; surrounding whitespace is ignored. Missing settings use defaults. Invalid text, zero, negative values, integer overflow, or values above that maximum log `Invalid subscription dispatch limit; using default` and use the corresponding default. Direct `SubscriptionConfig` construction applies the same zero/oversize fallback without requiring a runtime. The engine clamps the per-subscription capacity to the global notification budget and reports effective values through `dispatch_snapshot()`.
 

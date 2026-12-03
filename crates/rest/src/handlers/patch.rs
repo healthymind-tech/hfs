@@ -65,6 +65,7 @@ pub async fn patch_handler<S>(
     headers: HeaderMap,
     tenant: TenantExtractor,
     compartment: PatientCompartment,
+    principal: Option<axum::Extension<helios_auth::Principal>>,
     conditional: ConditionalHeaders,
     prefer: PreferHeader,
     body: Bytes,
@@ -157,6 +158,16 @@ where
         &patched_content,
         "patch",
     )?;
+
+    super::subscription_authority::admit_write(
+        &state,
+        &tenant,
+        existing.fhir_version(),
+        &resource_type,
+        &patched_content,
+        principal.as_ref().map(|p| &p.0),
+    )
+    .await?;
 
     crate::validation_findings::with_interaction(
         "patch",
@@ -272,7 +283,7 @@ pub async fn conditional_patch_handler<S>(
     body: Bytes,
 ) -> RestResult<Response>
 where
-    S: ResourceStorage + ConditionalStorage + Send + Sync,
+    S: ResourceStorage + ConditionalStorage + SearchProvider + Send + Sync,
 {
     super::conditional_support::require_patch(state.storage())?;
     super::conditional_support::require_search_grant(
@@ -350,6 +361,15 @@ where
                     &resource_type,
                     &patched,
                 ),
+            )
+            .await?;
+            super::subscription_authority::admit_write(
+                &state,
+                &tenant,
+                current.fhir_version(),
+                &resource_type,
+                &patched,
+                principal.as_ref().map(|p| &p.0),
             )
             .await?;
             super::sof::reject_unknown_view_definition_resource(&resource_type, &patched)?;

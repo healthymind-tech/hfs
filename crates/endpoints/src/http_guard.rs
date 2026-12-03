@@ -64,12 +64,26 @@ impl Resolve for GuardedResolver {
 /// checks each hop. Callers must not replace either afterwards (setting
 /// `redirect(Policy::none())` is fine).
 pub fn guard(builder: reqwest::ClientBuilder, policy: &OutboundPolicy) -> reqwest::ClientBuilder {
+    guard_with(builder, policy, |_| None)
+}
+
+/// [`guard`] with a further check on each redirect hop: `also` returns the
+/// reason to refuse a hop's URL, or `None` to let the policy decide (the
+/// bulk-submit fetcher confines hops to its trusted providers this way).
+pub fn guard_with(
+    builder: reqwest::ClientBuilder,
+    policy: &OutboundPolicy,
+    also: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
+) -> reqwest::ClientBuilder {
     let hops = policy.clone();
     builder
         .dns_resolver(Arc::new(GuardedResolver::new(policy.clone())))
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() >= MAX_REDIRECTS {
                 return attempt.error("too many redirects");
+            }
+            if let Some(reason) = also(attempt.url().as_str()) {
+                return attempt.error(reason);
             }
             match hops.check_fetch_url(attempt.url().as_str()) {
                 Ok(_) => attempt.follow(),
