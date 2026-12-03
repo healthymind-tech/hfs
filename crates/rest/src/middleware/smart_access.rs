@@ -114,7 +114,10 @@ fn classify(method: &Method, path: &str) -> Route {
     // last segment alone (fork; the rule upstream #2804 applies to the
     // authorization middleware): `PUT /Observation/$export` is an update of
     // the resource with that id, and is judged as one below.
-    let op_shape = matches!(segs.as_slice(), [_, _] | [_, _, _] | [_, _, "_history", _, _]);
+    let op_shape = matches!(
+        segs.as_slice(),
+        [_, _] | [_, _, _] | [_, _, "_history", _, _]
+    );
     let op_method = matches!(*method, Method::GET | Method::HEAD | Method::POST)
         || (*method == Method::DELETE && segs.last() == Some(&"$purge"));
     if let Some(last) = segs

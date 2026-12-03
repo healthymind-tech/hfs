@@ -1690,8 +1690,14 @@ mod tests {
         assert!(anonymous_read_allowed("POST", "/Patient/1/$validate"));
         assert!(anonymous_read_allowed("POST", "/Patient/$everything"));
         assert!(!anonymous_read_allowed("POST", "/Patient/1/_search"));
-        assert!(!anonymous_read_allowed("POST", "/Patient/1/_history/$everything"));
-        assert!(!anonymous_read_allowed("POST", "/Patient/1/_history/2/$validate"));
+        assert!(!anonymous_read_allowed(
+            "POST",
+            "/Patient/1/_history/$everything"
+        ));
+        assert!(!anonymous_read_allowed(
+            "POST",
+            "/Patient/1/_history/2/$validate"
+        ));
     }
 
     #[test]
