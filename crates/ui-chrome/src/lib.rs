@@ -339,6 +339,51 @@ pub fn avatar_initials(label: &str) -> String {
     out
 }
 
+/// JSON text made safe as the raw content of a `<script>` element
+/// (`<script type="application/json">…</script>`), where the HTML parser does
+/// not decode entities and stops at the first `</script` it meets.
+///
+/// serde_json escapes only quotes, backslashes and control characters, so a
+/// stored string holding `</script>` would end the element and the rest would
+/// be read as markup, and one holding `<!--` would put the parser into its
+/// escaped-script states. Every `<`, `>` and `&` is written as `\u003c`,
+/// `\u003e` and `\u0026`, which `JSON.parse` reads back unchanged. Valid JSON
+/// carries those characters only inside strings, so the rewrite never changes
+/// the value. Use this for every JSON value a template emits with `|safe`
+/// inside a `<script>` element.
+#[must_use]
+pub fn json_for_script(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        match c {
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            '&' => out.push_str("\\u0026"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod json_for_script_tests {
+    use super::json_for_script;
+
+    #[test]
+    fn script_breaking_text_is_escaped_and_round_trips() {
+        let value = serde_json::json!({
+            "name": "</script><img src=x onerror=alert(1)>&amp;<!--<script>",
+            "nested": ["</SCRIPT>", "a<b>c"],
+        });
+        let out = json_for_script(&value.to_string());
+        for needle in ["<", ">", "&"] {
+            assert!(!out.contains(needle), "{needle} left in {out}");
+        }
+        let back: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(back, value);
+    }
+}
+
 /// Re-exported so consumers can name [`askama::Error`] — the error type of
 /// [`user_menu`] — without adding their own askama dependency, and without the
 /// two crates being able to drift onto different askama versions.

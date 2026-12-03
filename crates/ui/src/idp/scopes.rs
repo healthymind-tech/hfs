@@ -224,10 +224,10 @@ fn catalog_json(i18n: &I18n, cat: &Catalog) -> String {
         .iter()
         .map(|p| json!({"l": p, "label": i18n.t(&format!("idps-perm-{p}"))}))
         .collect();
-    json!({"groups": groups, "contexts": contexts, "perms": perms})
-        .to_string()
-        // Safe inside <script type="application/json">.
-        .replace("</", "<\\/")
+    // Safe inside <script type="application/json">.
+    helios_ui_chrome::json_for_script(
+        &json!({"groups": groups, "contexts": contexts, "perms": perms}).to_string(),
+    )
 }
 
 fn source_note(i18n: &I18n, cat: &Catalog, total: usize) -> String {

@@ -589,8 +589,8 @@ async fn explore_page(
         "lang": page.chrome.i18n.lang(),
         "strings": strings,
     });
-    // `</` must not end the <script> element early.
-    page.config_json = config.to_string().replace("</", "<\\/");
+    // Stored names must not end the <script> element early.
+    page.config_json = helios_ui_chrome::json_for_script(&config.to_string());
     crate::render_page(page.render())
 }
 
