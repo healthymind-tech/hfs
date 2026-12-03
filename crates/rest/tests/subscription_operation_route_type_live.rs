@@ -64,10 +64,6 @@ fn bearer(token: &str) -> HeaderValue {
 }
 
 fn server() -> TestServer {
-    // SAFETY: the only test in this binary, set before any thread is spawned
-    // by the app, which reads it once while it is built.
-    unsafe { std::env::set_var("HFS_SUBSCRIPTIONS_ENABLED", "true") };
-
     let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(|p| p.parent())
@@ -90,11 +86,15 @@ fn server() -> TestServer {
         tenant_url_routing: false,
         sessions: None,
         admin: None,
-        public_base_url: "http://localhost:8080".to_string(),
     });
     let app = helios_rest::create_app_with_auth(
         backend,
-        ServerConfig::for_testing(),
+        // Fork: the engine is switched on by the config field
+        // (HFS_SUBSCRIPTIONS_ENABLED read by clap), not by the process env.
+        ServerConfig {
+            subscriptions_enabled: "true".to_string(),
+            ..ServerConfig::for_testing()
+        },
         AuthConfig::default(),
         Some(auth),
         None,

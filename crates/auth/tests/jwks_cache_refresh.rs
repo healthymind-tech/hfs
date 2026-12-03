@@ -286,3 +286,35 @@ async fn a_zero_interval_still_coalesces_concurrent_lookups() {
         "fifty concurrent lookups cost {burst} fetches, not one each"
     );
 }
+
+/// Fork: `start()` fetches in the background while requests are served. A
+/// lookup of a valid `kid` that arrives during that fetch waits for it
+/// instead of finding the refresh interval armed and refusing the token.
+#[tokio::test]
+async fn a_lookup_during_the_background_initial_fetch_waits_for_it() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/jwks"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(jwks_body())
+                .set_delay(Duration::from_millis(300)),
+        )
+        .mount(&server)
+        .await;
+    let cache = Arc::new(JwksCache::new(&format!("{}/jwks", server.uri()), 60));
+    let starter = {
+        let cache = Arc::clone(&cache);
+        tokio::spawn(async move { cache.start().await })
+    };
+    // Let the initial fetch begin (and arm the interval) before the lookup.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let key = cache.get_key(KID).await;
+    assert!(key.is_ok(), "{:?}", key.err());
+    starter.await.expect("start task");
+    assert_eq!(
+        fetches(&server).await,
+        1,
+        "the lookup rode on the initial fetch"
+    );
+}

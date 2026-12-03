@@ -20,9 +20,14 @@ use helios_rest::bulk_export_auth::BearerScopeAuth;
 use helios_rest::{AuthMiddlewareState, BulkExportBundle, ServerConfig};
 use serde_json::{Value, json};
 
-/// `user/Observation.rs` for the subject that starts the jobs.
+/// `user/Patient.rs user/Observation.rs` for the subject that starts the jobs.
+/// (Fork: a system-level `$export` needs a scope that reads every type, so
+/// the single-type owner exports at Patient level.)
 const OWNER: &str = "owner-token";
-/// `user/Observation.rs` for another subject.
+/// `user/*.rs` for the same subject: the fork runs `$sql-export` only for a
+/// token that reads every type.
+const OWNER_WILDCARD: &str = "owner-wildcard-token";
+/// `user/Patient.rs user/Observation.rs` for another subject.
 const OTHER: &str = "other-token";
 /// `user/*.rs` for another subject.
 const OTHER_WILDCARD: &str = "other-wildcard-token";
@@ -40,8 +45,9 @@ impl AuthProvider for StubProvider {
             .strip_prefix("Bearer ")
             .ok_or(AuthError::InvalidSignature)?;
         let (subject, scopes) = match token {
-            OWNER => ("owner", "user/Observation.rs"),
-            OTHER => ("other", "user/Observation.rs"),
+            OWNER => ("owner", "user/Patient.rs user/Observation.rs"),
+            OWNER_WILDCARD => ("owner", "user/*.rs"),
+            OTHER => ("other", "user/Patient.rs user/Observation.rs"),
             OTHER_WILDCARD => ("other", "user/*.rs"),
             WRITER => ("writer", "user/*.cruds"),
             _ => return Err(AuthError::InvalidSignature),
@@ -145,14 +151,15 @@ async fn get(server: &TestServer, path: &str, token: &str) -> axum_test::TestRes
         .await
 }
 
-/// A `user/Observation.rs` token can start a `$export` of Observation and then
-/// poll it; another principal with the same scope cannot see it, and a
-/// wildcard reader can.
+/// A token with single-type scopes can start a `Patient/$export` of
+/// Observation and then poll it; another principal with the same scopes
+/// cannot see it, and a wildcard reader can. (Fork: the kick-off is
+/// Patient-level, as a system-level `$export` needs every-type read.)
 #[tokio::test]
 async fn the_owner_of_an_export_can_poll_it_with_a_single_type_scope() {
     let server = server();
     let kickoff = server
-        .get("/$export?_type=Observation")
+        .get("/Patient/$export?_type=Observation")
         .add_header(AUTHORIZATION, bearer(OWNER))
         .add_header(PREFER, HeaderValue::from_static("respond-async"))
         .await;
@@ -199,10 +206,11 @@ async fn the_owner_of_an_export_can_poll_it_with_a_single_type_scope() {
     );
 }
 
-/// `$sql-export` records who started it: the owner, with nothing but
-/// `user/Observation.rs`, can poll, read the result and download the file;
-/// another principal with the same scope gets 404 on all of them and cannot
-/// cancel the job; a wildcard reader can read it.
+/// `$sql-export` records who started it: the owner can poll, read the result
+/// and download the file; another principal without a wildcard gets 404 on
+/// all of them and cannot cancel the job; a wildcard reader can read it.
+/// (Fork: `$sql-export` itself needs a scope that reads every type, so the
+/// owner starts it with `user/*.rs`.)
 #[tokio::test]
 async fn a_sql_export_is_visible_to_its_owner_and_not_to_another_principal() {
     let server = server();
@@ -220,7 +228,7 @@ async fn a_sql_export_is_visible_to_its_owner_and_not_to_another_principal() {
 
     let kickoff = server
         .post("/$sql-export")
-        .add_header(AUTHORIZATION, bearer(OWNER))
+        .add_header(AUTHORIZATION, bearer(OWNER_WILDCARD))
         .add_header(PREFER, HeaderValue::from_static("respond-async"))
         .json(&json!({
             "resourceType": "ViewDefinition",
@@ -248,7 +256,7 @@ async fn a_sql_export_is_visible_to_its_owner_and_not_to_another_principal() {
 
     let mut done = None;
     for _ in 0..100 {
-        let poll = get(&server, &status, OWNER).await;
+        let poll = get(&server, &status, OWNER_WILDCARD).await;
         match poll.status_code() {
             StatusCode::ACCEPTED => tokio::time::sleep(Duration::from_millis(50)).await,
             StatusCode::SEE_OTHER => {
@@ -266,7 +274,7 @@ async fn a_sql_export_is_visible_to_its_owner_and_not_to_another_principal() {
     }
     let result = done.expect("the export finishes");
 
-    let manifest = get(&server, &result, OWNER).await;
+    let manifest = get(&server, &result, OWNER_WILDCARD).await;
     assert_eq!(
         manifest.status_code(),
         StatusCode::OK,
@@ -300,7 +308,7 @@ async fn a_sql_export_is_visible_to_its_owner_and_not_to_another_principal() {
         .map(local_path)
         .unwrap_or_else(|| panic!("an output file in {manifest}"));
 
-    let download = get(&server, &file, OWNER).await;
+    let download = get(&server, &file, OWNER_WILDCARD).await;
     assert_eq!(
         download.status_code(),
         StatusCode::OK,
@@ -327,7 +335,7 @@ async fn a_sql_export_is_visible_to_its_owner_and_not_to_another_principal() {
     );
     let owner_cancel = server
         .delete(&status)
-        .add_header(AUTHORIZATION, bearer(OWNER))
+        .add_header(AUTHORIZATION, bearer(OWNER_WILDCARD))
         .await;
     assert_eq!(
         owner_cancel.status_code(),

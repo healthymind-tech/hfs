@@ -1678,7 +1678,9 @@ where
                 &resource_type,
                 &resource,
                 principal,
-            ) {
+            )
+            .await
+            {
                 return entry_failure(error);
             }
 
@@ -1805,7 +1807,9 @@ where
                 &resource_type,
                 &resource,
                 principal,
-            ) {
+            )
+            .await
+            {
                 return entry_failure(error);
             }
 
@@ -2185,7 +2189,7 @@ async fn process_batch_patch<S>(
     audit_target: &mut Option<AuditTarget>,
 ) -> BundleEntryResult
 where
-    S: ResourceStorage + ConditionalStorage + Send + Sync,
+    S: ResourceStorage + ConditionalStorage + SearchProvider + Send + Sync,
 {
     if let Err(error) = admit_bundle_mutation(
         &BundleMethod::Patch,
@@ -2274,7 +2278,9 @@ where
         resource_type,
         &candidate,
         principal,
-    ) {
+    )
+    .await
+    {
         return entry_failure(error);
     }
 
@@ -4237,7 +4243,7 @@ async fn admit_subscription_authority_entry<S>(
     principal: &Principal,
 ) -> RestResult<()>
 where
-    S: ResourceStorage + ConditionalStorage + Send + Sync,
+    S: ResourceStorage + ConditionalStorage + SearchProvider + Send + Sync,
 {
     let (resource_type, id) =
         parse_request_url(&entry.url).map_err(|e| RestError::InvalidElementValue {
@@ -4308,6 +4314,7 @@ where
         &document,
         Some(principal),
     )
+    .await
 }
 
 /// The interaction a bundle entry is authorized for: a GET entry whose URL is
