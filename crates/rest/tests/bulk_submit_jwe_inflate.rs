@@ -77,7 +77,9 @@ fn enc_key() -> Value {
 /// loopback test server.
 fn fetcher(_addr: &SocketAddr, manifest: u64, file: u64) -> HttpSubmitInputFetcher {
     HttpSubmitInputFetcher::new(None, "system/*.rs".to_string())
-        .with_outbound_policy(helios_endpoints::OutboundPolicy::parse("127.0.0.1,localhost"))
+        .with_outbound_policy(helios_endpoints::OutboundPolicy::parse(
+            "127.0.0.1,localhost",
+        ))
         .with_body_limits(manifest, file)
 }
 
