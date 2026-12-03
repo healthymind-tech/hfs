@@ -143,16 +143,16 @@ where
         let mut audit_pairs = pairs.clone();
         audit_pairs.push(("patient".to_string(), format!("Patient/{compartment_id}")));
         if let Some(bundle) = crate::handlers::audit_events::search_bundle(
-            &state,
-            &tenant,
+            state,
+            tenant,
             &crate::patient_compartment::PatientCompartment::unconfined(),
-            &target_type,
+            target_type,
             &audit_pairs,
             strict,
         )
         .await?
         {
-            return Ok((StatusCode::OK, Json(bundle)).into_response());
+            return Ok(bundle);
         }
     }
 
