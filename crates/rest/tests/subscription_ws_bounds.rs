@@ -186,13 +186,10 @@ async fn an_oversized_message_is_closed_with_1009() {
 
     let mut ws = connect(&url).await;
     ws.send(Message::text("x".repeat(64 * 1024))).await.unwrap();
-    match close_of(&mut ws, Duration::from_secs(5)).await {
-        Some((code, reason)) => {
-            assert_eq!(code, CloseCode::Size, "{reason}");
-            assert_eq!(reason, "message-too-big");
-        }
-        // The library may reset the connection instead of reading the close.
-        None => {}
+    // The library may reset the connection instead of reading the close.
+    if let Some((code, reason)) = close_of(&mut ws, Duration::from_secs(5)).await {
+        assert_eq!(code, CloseCode::Size, "{reason}");
+        assert_eq!(reason, "message-too-big");
     }
 
     let mut bound = bind(&url, &engine, "ws-1").await;
