@@ -1054,6 +1054,21 @@ const READ_SHAPED_OPERATIONS: &[&str] = &["$everything", "$export", "$validate",
 /// `POST` → `Create` fallthrough would classify them.
 const UPDATE_SHAPED_OPERATIONS: &[&str] = &["$meta-add", "$meta-delete"];
 
+/// The `$`-operation a type- or instance-level request names in an operation
+/// route's shape and method, if any: the last segment of `/{type}/$op`,
+/// `/{type}/{id}/$op` or `/{type}/{id}/_history/{vid}/$op`, for `GET`, `HEAD`
+/// or `POST` (the only methods those operations are routed for).
+fn shaped_operation<'a>(segments: &[&'a str], method: &str) -> Option<&'a str> {
+    if !matches!(method, "GET" | "HEAD" | "POST") {
+        return None;
+    }
+    let op = match segments {
+        [_, op] | [_, _, op] | [_, _, "_history", _, op] => *op,
+        _ => return None,
+    };
+    op.starts_with('$').then_some(op)
+}
+
 /// Extract the FHIR resource type and operation from a request path and method.
 ///
 /// Returns `None` for system-level operations (batch, history) where
@@ -1139,17 +1154,24 @@ fn extract_operation(path: &str, method: &str) -> Option<(String, FhirOperation)
     // method — checked before the method-based fallthrough below so a POST
     // is not misclassified as Create. Covers both `/{type}/$op` and
     // `/{type}/{id}/$op`.
-    if segments
-        .last()
-        .is_some_and(|s| READ_SHAPED_OPERATIONS.contains(s))
-    {
-        return Some((resource_type, FhirOperation::Read));
-    }
-    if segments
-        .last()
-        .is_some_and(|s| UPDATE_SHAPED_OPERATIONS.contains(s))
-    {
-        return Some((resource_type, FhirOperation::Update));
+    //
+    // As with the handler-authorized shapes above, the match is on the route
+    // shape and method, not on the segment text: these operations are routed
+    // only for `GET`/`HEAD`/`POST` on `/{type}/$op`, `/{type}/{id}/$op` and
+    // `/{type}/{id}/_history/{vid}/$meta`. Anything else that ends in one of
+    // these names (`PUT /Observation/$export`, `DELETE /Observation/$everything`
+    // — no `$export`/`$everything` route exists for those types — or
+    // `DELETE /{type}/{id}/_history/$everything`) is dispatched to the
+    // ordinary instance handlers, and classifying it as a Read would let a
+    // read-only token create, replace or delete a resource under that id
+    // (fork; the same fail-open #2696 closed for `$purge`/`$reindex`).
+    if let Some(op) = shaped_operation(&segments, method) {
+        if READ_SHAPED_OPERATIONS.contains(&op) {
+            return Some((resource_type, FhirOperation::Read));
+        }
+        if UPDATE_SHAPED_OPERATIONS.contains(&op) {
+            return Some((resource_type, FhirOperation::Update));
+        }
     }
 
     // Detect compartment search: GET /{compartment_type}/{id}/{target_type}
@@ -1993,6 +2015,43 @@ mod tests {
     /// The handler-authorized operations are recognised by route shape. A
     /// resource id or version id that merely spells one of their names stays
     /// an ordinary instance request and keeps its scope check.
+    /// Fork: the read- and update-shaped operations are recognised by route
+    /// shape and method too. A write to an id that merely spells one of
+    /// their names keeps the write's scope check.
+    #[test]
+    fn an_id_spelled_like_a_read_shaped_operation_keeps_its_write_check() {
+        for (path, method, op) in [
+            ("/Observation/$export", "PUT", FhirOperation::Update),
+            ("/Observation/$export", "PATCH", FhirOperation::Update),
+            ("/Observation/$export", "DELETE", FhirOperation::Delete),
+            ("/Observation/$everything", "PUT", FhirOperation::Update),
+            ("/Observation/$everything", "DELETE", FhirOperation::Delete),
+            ("/Observation/$validate", "PUT", FhirOperation::Update),
+            ("/Observation/$meta", "DELETE", FhirOperation::Delete),
+            ("/Observation/o1/_history/$everything", "DELETE", FhirOperation::Delete),
+            ("/Observation/o1/_history/$meta-add", "DELETE", FhirOperation::Delete),
+            ("/Observation/o1/$meta-add", "PUT", FhirOperation::Update),
+        ] {
+            assert_eq!(
+                extract_operation(path, method),
+                Some(("Observation".to_string(), op)),
+                "{method} {path}"
+            );
+        }
+        // The routed shapes keep their classification.
+        for (path, method, op) in [
+            ("/Patient/$everything", "POST", FhirOperation::Read),
+            ("/Patient/p1/$everything", "GET", FhirOperation::Read),
+            ("/Group/g1/$export", "POST", FhirOperation::Read),
+            ("/Patient/$validate", "POST", FhirOperation::Read),
+            ("/Patient/p1/_history/2/$meta", "POST", FhirOperation::Read),
+            ("/Patient/p1/$meta-add", "POST", FhirOperation::Update),
+        ] {
+            let (_, got) = extract_operation(path, method).expect(path);
+            assert_eq!(got, op, "{method} {path}");
+        }
+    }
+
     #[test]
     fn an_id_spelled_like_a_handler_authorized_operation_keeps_its_scope_check() {
         for (path, method) in [
