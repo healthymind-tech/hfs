@@ -555,14 +555,19 @@ pub async fn includes_outside_the_compartment_are_dropped(server: &TestServer) {
 
 pub async fn compartment_search_includes_outside_the_compartment_are_dropped(server: &TestServer) {
     // The matches of a compartment search are confined by the path, but an
-    // include follows references wherever they lead: o3's performer is a
-    // Practitioner, which is in no patient's compartment (#2618).
+    // include follows references wherever they lead (#2618). o3's performer
+    // is a Practitioner: in no patient's compartment, but in the fork one of
+    // the shared reference types a `patient/*.rs` token may read directly
+    // (HFS_AUTH_PATIENT_NON_COMPARTMENT=allow, the default), so the include
+    // keeps it, exactly as the type-level search in
+    // `includes_outside_the_compartment_are_dropped` does. Upstream drops it.
+    // Another patient's resources are what must be dropped (the cohort below).
     let path = "/Patient/p1/Observation?_id=o3&_include=Observation:performer&_include=Observation:subject";
     let r = get(server, P1_READ, path).await;
     assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
     let bundle: Value = r.json();
     assert_eq!(ids(&bundle), ["o3"]);
-    assert_eq!(included_ids(&bundle), ["p1"], "{bundle}");
+    assert_eq!(included_ids(&bundle), ["p1", "pr1"], "{bundle}");
 
     // Unconfined, the same search includes the Practitioner, on every backend:
     // the compartment search resolves includes as a type-level search does.

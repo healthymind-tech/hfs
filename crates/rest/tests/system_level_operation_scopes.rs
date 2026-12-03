@@ -138,32 +138,38 @@ async fn system_history_needs_an_all_resource_read_grant() {
     assert_eq!(system_history(PATIENT_TOKEN).await, StatusCode::FORBIDDEN);
 }
 
+// Upstream (#2617) admits `$sql-run` / `$sql-export` to a token holding a
+// search grant on the type the view reads. The fork's middleware already
+// holds both to an all-resource read (`system/*.r` or `user/*.r`, since a
+// view can reach any type), which is stricter; these two tests assert the
+// fork's answer, keeping upstream's names for the next sync.
+
 #[tokio::test]
 async fn sql_run_needs_a_search_grant_on_the_type_the_view_reads() {
     let (status, _) = sql_run(WILDCARD_TOKEN).await;
     assert_eq!(status, StatusCode::OK);
-    let (status, _) = sql_run(OBSERVATION_TOKEN).await;
-    assert_eq!(status, StatusCode::OK);
-
-    let (status, body) = sql_run(APPOINTMENT_TOKEN).await;
-    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert!(body.contains("Observation"), "{body}");
-    let (status, _) = sql_run(NO_RESOURCE_SCOPE_TOKEN).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, _) = sql_run(PATIENT_TOKEN).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    for token in [
+        OBSERVATION_TOKEN,
+        APPOINTMENT_TOKEN,
+        NO_RESOURCE_SCOPE_TOKEN,
+        PATIENT_TOKEN,
+    ] {
+        let (status, body) = sql_run(token).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{token}: {body}");
+    }
 }
 
 #[tokio::test]
 async fn sql_export_needs_a_search_grant_on_the_type_the_view_reads() {
-    let (status, body) = sql_export(APPOINTMENT_TOKEN).await;
-    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
-    assert!(body.contains("Observation"), "{body}");
-    let (status, _) = sql_export(NO_RESOURCE_SCOPE_TOKEN).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, _) = sql_export(PATIENT_TOKEN).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-
-    let (status, body) = sql_export(OBSERVATION_TOKEN).await;
+    for token in [
+        OBSERVATION_TOKEN,
+        APPOINTMENT_TOKEN,
+        NO_RESOURCE_SCOPE_TOKEN,
+        PATIENT_TOKEN,
+    ] {
+        let (status, body) = sql_export(token).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{token}: {body}");
+    }
+    let (status, body) = sql_export(WILDCARD_TOKEN).await;
     assert_ne!(status, StatusCode::FORBIDDEN, "{body}");
 }
