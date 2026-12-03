@@ -99,3 +99,31 @@ fn a_misspelt_variable_is_warned_about_with_the_name_it_resembles() {
         "the value is not logged: {output}"
     );
 }
+
+/// An `HFS_*` value its reader cannot use stops startup with a message naming
+/// the variable, instead of running on the default (#2849, fork port): a
+/// misspelt audit backend used to start with auditing off.
+#[test]
+fn an_unusable_value_stops_startup_naming_the_variable() {
+    let output = startup_output(
+        &[
+            ("HFS_AUDIT_BACKEND", "databse"),
+            ("HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES", "64MB"),
+        ],
+        "Starting Helios FHIR Server",
+    );
+    assert!(
+        output.contains("Configuration error: HFS_AUDIT_BACKEND=\"databse\" is not one of"),
+        "{output}"
+    );
+    assert!(
+        output.contains(
+            "Configuration error: HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES=\"64MB\" is not a non-negative integer"
+        ),
+        "{output}"
+    );
+    assert!(
+        !output.contains("Starting Helios FHIR Server"),
+        "the server must not start: {output}"
+    );
+}

@@ -27,6 +27,7 @@ mod terminology_runtime;
 
 use std::sync::Arc;
 
+mod env_check;
 mod env_names;
 mod worker_shutdown;
 
@@ -2631,8 +2632,14 @@ async fn run() -> anyhow::Result<()> {
     };
     terminology::log_deprecations(&terminology_settings.view);
 
+    // An `HFS_*` value its reader cannot use (a misspelt switch, `64MB` for
+    // a byte count) would otherwise keep the default silently (#2849).
+    let mut env_errors = env_check::check_process_env();
     if let Err(errors) = config.validate() {
-        for error in &errors {
+        env_errors.extend(errors);
+    }
+    if !env_errors.is_empty() {
+        for error in &env_errors {
             eprintln!("Configuration error: {}", error);
         }
         std::process::exit(1);
