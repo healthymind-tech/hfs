@@ -235,6 +235,18 @@ impl AdminTokenScope {
     /// by an unconstrained `system/` scope covering its type with at least
     /// its permissions; an operation scope (`system/purge`) by itself.
     pub fn satisfied_by(&self, principal: &Principal) -> bool {
+        self.satisfied_with(principal, SmartPermissions::empty())
+    }
+
+    /// [`satisfied_by`](Self::satisfied_by) for a request with `method`: each
+    /// resource scope of the requirement must also carry the bit the method
+    /// implies ([`admin_tier_permission`]), so a relaxed read-only
+    /// `HFS_ADMIN_TOKEN_SCOPE` admits a token to look, never to change.
+    pub fn satisfied_for_method(&self, principal: &Principal, method: &axum::http::Method) -> bool {
+        self.satisfied_with(principal, admin_tier_permission(method).0)
+    }
+
+    fn satisfied_with(&self, principal: &Principal, extra: SmartPermissions) -> bool {
         if principal.issuer == ADMIN_ISSUER {
             return true;
         }
@@ -243,7 +255,7 @@ impl AdminTokenScope {
                 Some(req) => principal.scopes.scopes().iter().any(|have| {
                     have.context == helios_auth::scope::ScopeContext::System
                         && have.constraints.is_empty()
-                        && have.permissions.contains(req.permissions)
+                        && have.permissions.contains(req.permissions | extra)
                         && match (&have.resource_type, &req.resource_type) {
                             (helios_auth::scope::ResourceTypeSpec::Wildcard, _) => true,
                             (a, b) => a == b,
@@ -265,7 +277,7 @@ pub async fn admin_token_scope_middleware(
     next: Next,
 ) -> Response {
     match request.extensions().get::<Principal>() {
-        Some(p) if !required.satisfied_by(p) => {
+        Some(p) if !required.satisfied_for_method(p, request.method()) => {
             warn!(sub = %p.subject(), "Admin API refused: token lacks the admin scope");
             forbidden_response(&format!(
                 "this administration API requires the scope {}",
@@ -1337,6 +1349,22 @@ mod tests {
         assert!(typed.satisfied_by(&with_scopes("system/*.rs system/purge")));
         assert!(typed.satisfied_by(&with_scopes("system/Endpoint.cruds system/purge")));
         assert!(!typed.satisfied_by(&with_scopes("system/*.rs")));
+        // A relaxed read-only admin scope admits a look, never a change.
+        let relaxed = AdminTokenScope("system/*.rs".into());
+        let reader = with_scopes("system/*.rs");
+        assert!(relaxed.satisfied_for_method(&reader, &axum::http::Method::GET));
+        for m in [
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+        ] {
+            assert!(!relaxed.satisfied_for_method(&reader, &m), "{m}");
+            assert!(relaxed.satisfied_for_method(&with_scopes("system/*.cruds"), &m));
+        }
+        // The default scope refuses a read-only token on every method.
+        let default = AdminTokenScope("system/*.cruds".into());
+        assert!(!default.satisfied_for_method(&reader, &axum::http::Method::GET));
         let console = console_principal(
             &helios_endpoints::ConsolePrincipal {
                 subject: "local:ann".into(),

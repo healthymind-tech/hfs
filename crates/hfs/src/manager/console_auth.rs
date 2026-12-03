@@ -271,7 +271,7 @@ async fn admin_token(
     else {
         return (axum::http::StatusCode::UNAUTHORIZED, "invalid token").into_response();
     };
-    if !scope.satisfied_by(&principal) {
+    if !scope.satisfied_for_method(&principal, request.method()) {
         warn!(sub = %principal.subject(), "console admin API refused: token lacks the admin scope");
         return (
             axum::http::StatusCode::FORBIDDEN,

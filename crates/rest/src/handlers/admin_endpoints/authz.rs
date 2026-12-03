@@ -169,6 +169,18 @@ impl AdminCredentialAuthorizer {
     }
 }
 
+/// The `system/*` permission bit an admin API method implies, as the legacy
+/// admin tier holds it (`admin_authz_middleware`): `r` to look, `c` to
+/// create or run an action (`POST`), `u` to change, `d` for anything else.
+fn method_permission(method: &Method) -> SmartPermissions {
+    match *method {
+        Method::GET | Method::HEAD | Method::OPTIONS => SmartPermissions::READ,
+        Method::POST => SmartPermissions::CREATE,
+        Method::PUT | Method::PATCH => SmartPermissions::UPDATE,
+        _ => SmartPermissions::DELETE,
+    }
+}
+
 fn admin_actor(user: &str, via: &str) -> Actor {
     Actor {
         subject: "admin".into(),
@@ -191,7 +203,12 @@ impl AdminAuthorizer for AdminCredentialAuthorizer {
             if p.issuer == ADMIN_ISSUER {
                 return Ok(admin_actor(&p.subject, "admin-password"));
             }
-            if p.scopes.has_system_scope(self.token_permissions) {
+            // The configured admin scope, plus the bit the method implies:
+            // a relaxed `HFS_ADMIN_TOKEN_SCOPE=system/*.r` lets a monitoring
+            // token look, never `$duplicate`, purge or reconfigure (#2625).
+            if p.scopes
+                .has_system_scope(self.token_permissions | method_permission(request.method))
+            {
                 return Ok(Actor {
                     subject: format!("token:{}|{}", p.issuer, p.subject),
                     display: None,
@@ -505,6 +522,69 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    /// A read-only `system/*.rs` token (the shape the built-in IdP issues to
+    /// service accounts) reaches none of the manager's admin APIs, read or
+    /// write, under the default `system/*.cruds` admin scope; and a relaxed
+    /// read-only admin scope still never admits a write.
+    #[tokio::test]
+    async fn a_read_only_system_wildcard_reaches_no_admin_action() {
+        let h = HeaderMap::new();
+        let routes = [
+            (Method::GET, "/admin/endpoints"),
+            (Method::POST, "/admin/endpoints"),
+            (Method::POST, "/admin/endpoints/tw/$duplicate"),
+            (Method::POST, "/admin/endpoints/tw/$disable"),
+            (Method::DELETE, "/admin/endpoints/tw"),
+            (Method::PATCH, "/admin/endpoints/tw"),
+            (
+                Method::POST,
+                "/admin/endpoints/tw/provisioning/$purge-and-retry",
+            ),
+            (Method::DELETE, "/admin/endpoints/$leftover-data/t1"),
+            (Method::POST, "/admin/endpoints/tw/validation-scans"),
+            (
+                Method::POST,
+                "/admin/endpoints/tw/validation-scans/s1/$cancel",
+            ),
+            (Method::POST, "/admin/sync/jobs"),
+            (Method::POST, "/admin/sync/jobs/j1/$run"),
+            (Method::POST, "/admin/sync/duplicates"),
+            (Method::POST, "/admin/sync/$rewrap"),
+            (Method::POST, "/admin/secrets/$rewrap"),
+        ];
+        let default = AdminCredentialAuthorizer::new(None);
+        let relaxed = AdminCredentialAuthorizer::new(None)
+            .with_token_permissions(SmartPermissions::READ | SmartPermissions::SEARCH);
+        for (method, path) in &routes {
+            let mut e = Extensions::new();
+            e.insert(principal("https://idp", "system/*.rs"));
+            let err = default
+                .authorize(req(method, path, &h, &e))
+                .await
+                .expect_err(&format!("system/*.rs reached {method} {path}"));
+            assert_eq!(err.status, StatusCode::FORBIDDEN, "{method} {path}");
+
+            let relaxed_result = relaxed.authorize(req(method, path, &h, &e)).await;
+            if *method == Method::GET {
+                assert!(relaxed_result.is_ok(), "relaxed scope may look: {path}");
+            } else {
+                assert_eq!(
+                    relaxed_result
+                        .expect_err(&format!("relaxed scope wrote {method} {path}"))
+                        .status,
+                    StatusCode::FORBIDDEN
+                );
+            }
+
+            let mut e = Extensions::new();
+            e.insert(principal("https://idp", "system/*.cruds"));
+            assert!(
+                default.authorize(req(method, path, &h, &e)).await.is_ok(),
+                "system/*.cruds: {method} {path}"
+            );
+        }
     }
 
     #[tokio::test]
