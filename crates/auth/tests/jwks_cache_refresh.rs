@@ -318,3 +318,22 @@ async fn a_lookup_during_the_background_initial_fetch_waits_for_it() {
         "the lookup rode on the initial fetch"
     );
 }
+
+/// Fork: when a lookup fetches before the background initial fetch runs (the
+/// verifier shared by several endpoints is started in a task), the initial
+/// fetch does not ask the identity provider again.
+#[tokio::test]
+async fn a_lookup_before_the_initial_fetch_leaves_nothing_for_it_to_fetch() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/jwks"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(jwks_body()))
+        .mount(&server)
+        .await;
+    let cache = JwksCache::new(&format!("{}/jwks", server.uri()), 60);
+    assert!(cache.get_key(KID).await.is_ok());
+    assert_eq!(fetches(&server).await, 1);
+    cache.start().await;
+    assert_eq!(fetches(&server).await, 1, "the initial fetch rode on the lookup's");
+    assert!(cache.get_key(KID).await.is_ok());
+}

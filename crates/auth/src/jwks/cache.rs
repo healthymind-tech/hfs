@@ -194,8 +194,18 @@ impl JwksCache {
     /// armed, skip its own fetch and refuse a valid token as an unknown
     /// `kid`; holding the gate and counting the flight lets it wait for the
     /// keys instead, as it waits for any other fetch in flight.
+    ///
+    /// The initial fetch is skipped when a lookup's fetch already brought keys
+    /// (it took the gate first, or finished before this ran): the verifier is
+    /// shared by every endpoint naming the issuer, and the identity provider
+    /// is asked once.
     async fn gated_refresh(&self) -> Result<(), AuthError> {
+        let seen = self.fetches_ended.load(Ordering::Acquire);
         let _flight = self.refresh_gate.lock().await;
+        if self.fetches_ended.load(Ordering::Acquire) != seen || self.has_keys().await {
+            debug!("JWKS keys already fetched, skipping the initial fetch");
+            return Ok(());
+        }
         let _ended = FetchEnded(&self.fetches_ended);
         self.refresh().await
     }
