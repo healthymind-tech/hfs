@@ -458,7 +458,7 @@ async fn search_code_systems_pagination_count_and_offset() {
 #[cfg(feature = "sqlite")]
 #[tokio::test]
 async fn search_count_above_the_page_cap_is_lowered() {
-    let app = TestApp::new();
+    let app = TestApp::new().await;
     app.import_bundle_ok(bundles::r4_bundle()).await;
 
     let (status, body) = app.get_fhir("/CodeSystem?_count=4294967295").await;

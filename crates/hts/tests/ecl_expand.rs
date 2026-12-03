@@ -378,7 +378,7 @@ async fn ecl_invalid_expression_returns_error() {
 #[cfg(feature = "sqlite")]
 #[tokio::test]
 async fn ecl_nesting_past_the_limit_is_refused_and_the_server_keeps_answering() {
-    let app = TestApp::new();
+    let app = TestApp::new().await;
     app.import_bundle_ok(bundles::ecl_bundle()).await;
 
     let depth = 20_000;
