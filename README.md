@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/screenshots/endpoints-overview.png" alt="FHIR Server Manager in dark mode: the All endpoints page with database, terminology, instance, key-ring and console sign-in health tiles, and one card per FHIR endpoint showing its base URL, FHIR version, authentication, validation mode and traffic" width="900">
+  <img src="docs/images/screenshots/endpoints-overview.png" alt="FHIR Server Manager in dark mode: the FHIR endpoints overview with a health strip for database, terminology, instances, key ring and console sign-in, and one card per endpoint showing its base URL, FHIR version, authentication, validation mode, resource count, request rate and last write" width="900">
 </p>
 
 ---
@@ -29,6 +29,7 @@
 
 - [What it is](#what-it-is)
 - [Who it is for](#who-it-is-for)
+- [What's new](#whats-new)
 - [FHIR Server Manager](#fhir-server-manager)
 - [One console for FHIR and terminology](#one-console-for-fhir-and-terminology)
 - [Built-in authorization server](#built-in-authorization-server)
@@ -61,12 +62,13 @@ from several products:
   `$closure`) with importers for SNOMED CT, LOINC, ICD-10-CM/PCS, the Taiwan
   ICD tables, UCUM, NDC and more. It runs **inside `hfs`** (embedded, served
   at `/tx`) or as the separate `hts` service.
-- **A FHIR validator**: `$validate` and validate-on-write against the profiles
-  of the Implementation Guides you install, with terminology checks answered
-  by the terminology server.
-- **An OAuth 2 / OpenID Connect / SMART on FHIR authorization server**
-  (optional, off by default), so an endpoint can issue its own tokens instead
-  of relying on an external identity provider.
+- **A FHIR validator**: `$validate`, validate-on-write and background
+  validation scans against the profiles of the Implementation Guides you
+  install, with terminology checks answered by the terminology server.
+- **An OAuth 2 / OpenID Connect / SMART on FHIR identity provider** (off by
+  default, `HFS_IDP=on`): SMART apps, generic OIDC clients and APIs, MFA,
+  roles and groups, so an endpoint can issue its own tokens instead of
+  relying on an external identity provider such as Keycloak.
 
 Everything is administered from **one web console** with one sign-in.
 
@@ -89,6 +91,55 @@ international IGs run on the same server.
 - **Teams running HAPI FHIR today** that want lower memory use, a built-in
   terminology server and an operations story (backups, PITR, monitoring,
   upgrades) written down and rehearsed.
+
+## What's new
+
+Added since the November 2026 release of this page. Details are in the
+sections and guides linked below.
+
+- **Identity provider that replaces Keycloak** ([idp.md](docs/ops/idp.md)).
+  - Generic OpenID Connect clients and APIs (resource servers, token `aud`),
+    default scopes, optional PKCE for confidential clients, standard
+    `profile` / `email` claims, corrected discovery documents.
+  - TOTP and WebAuthn / passkey second factors, a self-service account page,
+    password-reset, e-mail verification and registration mails.
+  - Realm and client roles, groups and claim mappers in Keycloak's token
+    shapes, back- and front-channel logout, and import of Keycloak password
+    hashes.
+  - The reference deployment moved `/fhir` from Keycloak to the built-in
+    realm `main` on 2026-12-01. Its default endpoint now runs in `full` mode,
+    so reads need a token too.
+- **Validation you can switch on safely** ([validation-scan.md](docs/ops/validation-scan.md)).
+  - The reference deployment validates every write in `enforce` mode
+    server-wide. Endpoints override the mode; the sandbox stays in `log`.
+  - Every finding, including each `enforce` rejection, can be appended to a
+    rotating NDJSON file (`HFS_VALIDATION_LOG_FILE`).
+  - Validation scans re-check the resources an endpoint already stores,
+    exactly as `enforce` would. They run as a background job with a console
+    page and CSV / NDJSON export.
+  - `$bulk-submit` now validates each imported resource under the endpoint's
+    mode.
+  - Server-written AuditEvents carry valid codes.
+- **Faster writes than HAPI FHIR** ([numbers](#write-throughput-against-hapi-fhir)).
+  - AuditEvents are written to a dedicated table.
+  - `_summary=count` uses index-only counts.
+  - `PUT` runs on a single database connection.
+  - `$expand` results are cached.
+- **Console**:
+  - Typed controls in the resource editor and in the search builder: date
+    pickers, code lists from the bound ValueSet, quantity, reference and
+    token fields, with a search parameter catalog per endpoint.
+  - Global search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) and a collapsible sidebar
+    (<kbd>Ctrl</kbd>+<kbd>B</kbd>).
+  - Terminology explorers: LOINC axis clusters and SNOMED CT, ICD and other
+    hierarchies.
+  - A provisioning progress bar for duplicated endpoints.
+  - Deleting an endpoint asks whether to purge or keep its data and shows
+    any data left behind; duplication checks the target first.
+  - The endpoint switcher keeps you on the same page.
+- **Root URL**: a browser at `/` is redirected to the console at `/ui`. A FHIR
+  client at the base URL (`GET /fhir`) gets the CapabilityStatement, as for
+  `/metadata`.
 
 ## FHIR Server Manager
 
@@ -234,10 +285,12 @@ phone width.
 
 ## Built-in authorization server
 
-An OAuth 2.0 / OpenID Connect / **SMART on FHIR** authorization server inside
+An OAuth 2.0 / OpenID Connect / **SMART on FHIR** identity provider inside
 `hfs`, so an endpoint can authenticate its own users and apps without an
-external identity provider. **Off by default** (`HFS_IDP=off`); see the
-status note below. Guide: [docs/ops/idp.md](docs/ops/idp.md); design:
+external identity provider. **Off by default** (`HFS_IDP=on` turns it on).
+The reference deployment runs it in production: since 2026-12-01 `/fhir`
+trusts realm `main` instead of Keycloak. Guide:
+[docs/ops/idp.md](docs/ops/idp.md); design:
 [docs/design/authorization-server.md](docs/design/authorization-server.md).
 
 - **Realms per path**: each realm has its own issuer `{base}/idp/{realm}`,
@@ -250,9 +303,32 @@ status note below. Guide: [docs/ops/idp.md](docs/ops/idp.md); design:
   `private_key_jwt`, RS384 / ES384), token **introspection** and
   **revocation**. Implicit, password grant, PKCE `plain`, `alg=none` and
   HS* are not supported.
-- **Hosted pages**: sign-in, **patient picker**, **consent**, sign-out and a
-  "connected apps" page where users withdraw access; CSRF protection, no
-  framing by other sites, strict CSP, account lockout and rate limits.
+- **Generic OIDC clients and APIs** (Keycloak replacement): APIs as resource
+  servers with their own scopes and `aud`, default scopes, PKCE optional for
+  confidential clients, `profile` / `email` claims, wildcard redirect
+  patterns for administrators, forced password change.
+- **Accounts and MFA**: TOTP authenticator apps and WebAuthn / passkeys
+  (optional or required per realm, required per client, step-up with
+  `acr` / `amr`), recovery codes, a self-service account page, and e-mail
+  flows for password reset, address verification and self-registration
+  over the realm's SMTP server.
+- **Roles, groups and claims**: realm and client roles (composite), a group
+  tree, and claim mappers that put roles, groups and attributes into tokens;
+  one click adds the Keycloak-compatible mappers (`realm_access.roles`,
+  `resource_access.<client>.roles`, `groups`).
+- **Logout and sessions**: RP-initiated, back-channel and front-channel
+  logout; session and grant revocation from the console.
+- **Moving from Keycloak**: the admin API accepts Keycloak's pbkdf2 /
+  argon2 password hashes (re-hashed at the next sign-in), so clients keep
+  their `client_id` and secret and users keep their password. The import
+  script `kc2hfs.py` and the rehearsed cut-over and rollback procedure are
+  described in [idp.md §5c](docs/ops/idp.md#5c-moving-an-endpoint-from-keycloak-to-a-realm);
+  the script itself is kept with the evaluation records, not in this
+  repository.
+- **Hosted pages**: sign-in, second factor, **patient picker**, **consent**,
+  sign-out, account and a "connected apps" page where users withdraw
+  access; CSRF protection, no framing by other sites, strict CSP, account
+  lockout with back-off and rate limits.
 - **Endpoint binding**: an endpoint's authentication can be *External* (any
   OIDC/SMART provider) or *Internal* (a realm). Internal endpoints verify
   tokens with the realm's in-process keys, and a revoked grant stops working
@@ -277,10 +353,11 @@ introspection, **86 pass, 0 fail, 2 omit** (the omitted checks apply to public
 clients only). The EHR launch group passed on the protocol server's
 conformance stack (27 pass, 1 omit).
 
-> **Status:** the authorization server is not yet cleared for production
-> patient data: it is waiting for an external penetration test, and MFA and
-> upstream-OIDC identity sources are not implemented yet. Keep `HFS_IDP=off`
-> in production until then.
+> **Status:** the external penetration test that the design requires before
+> production patient data
+> ([D-14](docs/design/authorization-server.md#0-key-decisions)) has not been done
+> yet. The reference deployment holds test data only. Upstream OpenID Connect
+> identity sources (sign in through another IdP) are not implemented yet.
 
 ## FHIR, validation and terminology capabilities
 
@@ -288,13 +365,13 @@ conformance stack (27 pass, 1 omit).
 |---|---|
 | **FHIR REST** | R4 (4.0.1) create / read / vread / update / patch / delete, history, batch and transaction Bundles, conditional operations, `$meta`, JSON and XML with correct FHIR media types, multi-tenancy. |
 | **Search** | Spec search parameters plus those from installed IGs; chains, `_has`, `_include` / `_revinclude`, `_sort`, `_summary`, `_elements`, token modifiers including `:in`, `:not-in`, `:above` and `:below` answered by the terminology server. Indexes reviewed on 2.6M resources (see [index strategy](docs/ops/index-strategy.md)). |
-| **Validation** | A FHIR Schema based validator: `$validate` against core FHIR and installed IG profiles, with slicing, extensions, invariants (FHIRPath), reference targets, Bundle rules and required / extensible bindings. Validate-on-write in three modes, `off`, `log` (accept and record findings) and `enforce` (reject with `422`), server-wide or per endpoint. |
+| **Validation** | A FHIR Schema based validator: `$validate` against core FHIR and installed IG profiles, with slicing, extensions, invariants (FHIRPath), reference targets, Bundle rules and required / extensible bindings. Validate-on-write in three modes, `off` (built-in default), `log` (accept and record findings) and `enforce` (reject with `422`), server-wide or per endpoint; `$bulk-submit` imports follow the same mode. Findings can go to a rotating NDJSON file, and **validation scans** re-check stored data before you switch an endpoint to `enforce` (see [validation-scan.md](docs/ops/validation-scan.md)). |
 | **Terminology server** | Full HL7 tx-ecosystem conformance (see [numbers](#quality-measured)), ECL 2 and SNOMED CT post-coordinated expressions, implicit ValueSets, CodeSystem supplements, versioned canonicals, `displayLanguage` (for example zh-Hant), expansion caching shared across instances. |
 | **Terminology importers** | SNOMED CT RF2, LOINC (with parts, answer lists, linguistic variants), ICD-10-CM, ICD-10-PCS, ICD-9-CM, Taiwan NHI ICD-10-CM/PCS (zh-Hant), RxNorm RRF, FDA NDC, NUCC, MeSH, NCI Thesaurus, UCUM, DICOM, HL7 v2 tables, and any FHIR CodeSystem/ValueSet Bundle or IG package. |
 | **IG package manager** | Browse packages.fhir.org from the console, upload `.tgz`, resolve dependencies, dry-run, install, upgrade, side-by-side major versions, uninstall, per endpoint. Conformance resources go to the FHIR server, terminology to the terminology server. |
-| **SMART on FHIR / OIDC** | JWT bearer validation against your IdP (tested with Keycloak) or the built-in authorization server, SMART v1 and v2 granular scopes, patient-compartment enforcement, Backend Services with `private_key_jwt`, per-client rate limits. See [auth.md](docs/ops/auth.md). |
-| **Audit trail** | Every REST interaction recorded as an IHE BALP `AuditEvent`, searchable through `/AuditEvent`, immutable through the API, queued writes that never drop events, retention with an archive written before each purge. Terminology, console, sync and authorization-server events go to the same trail. See [audit.md](docs/ops/audit.md). |
-| **Bulk Data** | `$export` (system, Patient, Group, `_typeFilter`) and `$bulk-submit` ingestion. `Patient/$everything`. Tested with 3.1M Synthea resources (see [numbers](#quality-measured)). |
+| **SMART on FHIR / OIDC** | JWT bearer validation against the built-in identity provider or any external OIDC provider (tested with Keycloak), auth modes `off` / `write-protect` / `full` per endpoint, SMART v1 and v2 granular scopes, patient-compartment enforcement, Backend Services with `private_key_jwt`, per-client rate limits. See [auth.md](docs/ops/auth.md). |
+| **Audit trail** | Every REST interaction recorded as an IHE BALP `AuditEvent` with valid event codes, searchable through `/AuditEvent`, immutable through the API, queued writes to a dedicated audit table that never drop events, retention with an archive written before each purge. Terminology, console, sync and authorization-server events go to the same trail. See [audit.md](docs/ops/audit.md). |
+| **Bulk Data** | `$export` (system, Patient, Group, `_typeFilter`) and `$bulk-submit` ingestion (validated like REST writes). `Patient/$everything`. Tested with 3.1M Synthea resources (see [numbers](#quality-measured)). |
 | **SQL on FHIR** | ViewDefinitions, SQL views and queries over FHIR data from the console, CLI (`sof-cli`), HTTP (`sof-server`) and Python bindings. |
 | **Clinical quality (CQL)** | Works as the data source and terminology source for an external CQL engine: eCQM retrieves with `code:in`, expansion-only VSAC ValueSets, Measure evaluation through the engine. See [cql.md](docs/ops/cql.md). |
 | **Multi-instance** | Several `hfs` instances on one PostgreSQL: shared job queues, Subscription delivery, profile and SearchParameter propagation, endpoint configuration and terminology cache invalidation, console sessions in the database. Rolling restarts tested without failed requests. See [cluster.md](docs/ops/cluster.md). |
@@ -303,23 +380,27 @@ conformance stack (27 pass, 1 omit).
 
 ## Screenshots
 
-Dark mode, taken from our reference deployment and its test copy (test data
-only). Every page also has a light theme and a phone layout.
+Dark mode, taken read-only from the reference deployment in December 2026
+(test data only). Every page also has a light theme and a phone layout.
 
 | | |
 |---|---|
-| ![Console sign-in page: a centred card with the HealthyMind heart logo, "FHIR Server Manager", user name and password fields and a language switcher](docs/images/screenshots/console-sign-in.png) | ![New endpoint wizard, step 1 of 5 (Basics, Data, Security, Validation, Review) with display name, name, path and FHIR version; the name shows as available with its future base URL](docs/images/screenshots/endpoint-new-wizard.png) |
-| **Console sign-in**: built-in accounts or single sign-on, with a break-glass administrator. | **New endpoint wizard**: name, base path, data, security and validation in five steps. |
-| ![Endpoint Security page after Verify: passed steps for input format, outbound policy, connection, discovery document and issuer, and a warning that the configured JWKS URL differs from the one the issuer publishes, with Go to field and a one-click fix](docs/images/screenshots/endpoint-security-verify.png) | ![Security step of the new endpoint wizard with Full SMART selected and a mistyped issuer; Verify shows the first three steps passed and the discovery document step failed, with how to fix it](docs/images/screenshots/endpoint-verify-failure.png) |
-| **Verify on a live endpoint**: every step checked against the identity provider; a warning comes with the fix. | **Verify pinpoints the failure**: a mistyped issuer fails at the discovery document, with how to fix it. |
-| ![Resources page: resource type list with counts, a search builder showing GET Observation?code=http://loinc.org&#124;85354-9 with its plain-English reading, and blood pressure results](docs/images/screenshots/resource-browser.png) | ![Resource editor for a TW Core blood-pressure Observation: JSON on the left, a schema-driven guided form with live checks in the middle, versions on the right](docs/images/screenshots/resource-editor.png) |
-| **Resource browser**: build a search by hand or in plain language; the query and its meaning stay side by side. | **Resource editor**: JSON and a schema-driven form, checked as you type. |
-| ![Terminology overview inside the FHIR console: status OK, uptime, 3,928 loaded code systems, request count, and a requests-per-minute chart](docs/images/screenshots/terminology-overview.png) | ![Loaded terminologies: 9.5 GB database, 1,652 code systems, 3,844,441 concepts, 37,027 ValueSets and 309 ConceptMaps, and a table of code systems such as NDC, SNOMED CT, LOINC 2.83 and 2.80, NCI Thesaurus and ICD-10-CM zh-Hant](docs/images/screenshots/terminology-loaded.png) |
-| **Terminology overview** at `/ui/terminology`, in the same console and session. | **Loaded terminologies**: 3.8M concepts by code system and version, with import jobs and the current version per system. |
-| ![Sync job "Lab to Ward" copying Patient and Observation from endpoint lab to endpoint ward: a succeeded run with read, created, updated, deleted, skipped, conflict and failed counts, and the job definition](docs/images/screenshots/sync-job.png) | ![Authorization server wizard, step 2 Signing keys: algorithm choices with RS256 required for OpenID Connect, RSA key size, rotation period and the generated key](docs/images/screenshots/idp-wizard.png) |
-| **Sync job**: endpoint to endpoint, with run history and per-run counts. | **Authorization server wizard**: seven steps from realm to tested, bound endpoint. |
-| ![Test this authorization server: two problems found, "fix this first" names an unregistered redirect URI for app uif-portal, how to fix it and a Go to field link](docs/images/screenshots/idp-diagnostic.png) | ![Hosted sign-in page of a realm: HealthyMind logo, "Sign in to UIF IdP to continue to UIF Portal", user name and password](docs/images/screenshots/idp-hosted-login.png) |
-| **Authorization server test**: runs a real sign-in and names the first thing to fix. | **Hosted sign-in** of a realm, followed by patient picker and consent. |
+| ![Resource editor for an Observation: JSON on the left; a guided form in the middle with typed controls such as a date-time picker for lastUpdated, a status list with the allowed codes, a coded value and a reference field, and the issues the server found; versions on the right](docs/images/screenshots/resource-editor.png) | ![Resources search builder for Observation with conditions on code, date and value-quantity, each tagged with its search type; the date condition's typed panel is open with a comparator list, a date picker, a date-range switch and missing / present options, and the query it produces](docs/images/screenshots/search-builder.png) |
+| **Resource editor**: JSON and a schema-driven form with typed controls, checked as you type and by the server. | **Search builder**: each condition knows its parameter's type; the typed panel builds the value and shows the query. |
+| ![Validation scan of the default endpoint: a completed scan of 3,161 resources with the verdict "Not safe to enable enforce yet: 85 invalid of 3,161", the package resources and AuditEvents it skipped, and a table of scanned, invalid, warnings-only and skipped counts per resource type](docs/images/screenshots/validation-scan.png) | ![LOINC terminology explorer: concepts clustered by class type as bubbles for Laboratory, Clinical, Surveys and Claims attachments, with group-by chips for class, component, system, property, timing, scale and method and a clusters / hierarchy switch](docs/images/screenshots/terminology-explorer.png) |
+| **Validation scan**: how many stored resources `enforce` would refuse, and why, before you switch it on. | **Terminology explorer**: LOINC by its axes; SNOMED CT, ICD and others as hierarchies. |
+| ![Authorization server realm "HealthyMind" (issuer /idp/main): counts of apps, users, active keys and signed-in users, the two FHIR endpoints bound to it, and its discovery, JWKS, authorization and token URLs with SMART capabilities](docs/images/screenshots/idp-realm.png) | ![Realm settings, Two-step sign-in: MFA policy Optional, authenticator apps (TOTP) with digits, time step, algorithm and clock tolerance, lockout back-off settings, and the Account and e-mail section with password reset, e-mail verification and self-registration switches](docs/images/screenshots/idp-mfa.png) |
+| **Identity provider realm**: issuer, bound endpoints and discovery URLs at a glance. | **Two-step sign-in and account flows**, per realm. |
+| ![Roles and groups of a realm: the Token claims card with a button that adds Keycloak-compatible mappers (realm_access.roles, resource_access roles and groups) and the Add a claim mapper form](docs/images/screenshots/idp-roles.png) | ![Last test of an authorization server: all checks passed, with eleven steps from configuration, discovery and signing keys through sign-in with PKCE, refused attacks, a FHIR call, refresh rotation, Backend Services, introspection, revocation and sign-out](docs/images/screenshots/idp-diagnostic.png) |
+| **Roles, groups and claim mappers** in Keycloak's token shapes. | **Authorization server test**: the flow a real app goes through, step by step. |
+| ![Authorization server wizard, step 2 of 7 Signing keys: algorithm choices with RS256 required for OpenID Connect and ES256 recommended, RSA key size, rotation period and the generated keys](docs/images/screenshots/idp-wizard.png) | ![Hosted sign-in page of a realm: HealthyMind logo, "Sign in to UIF IdP to continue to UIF Portal", user name and password](docs/images/screenshots/idp-hosted-login.png) |
+| **Authorization server wizard**: seven steps from realm to tested, bound endpoint. | **Hosted sign-in** of a realm, followed by second factor, patient picker and consent. |
+| ![New endpoint wizard, step 1 of 5 (Basics, Data, Security, Validation, Review) with display name, name, path under the public FHIR base, FHIR version, labels and description](docs/images/screenshots/endpoint-new-wizard.png) | ![Endpoint Security page after Verify: passed steps for input format, outbound policy, connection, discovery document and issuer, and a warning that the configured JWKS URL differs from the one the issuer publishes, with Go to field and a one-click fix](docs/images/screenshots/endpoint-security-verify.png) |
+| **New endpoint wizard**: name, base path, data, security and validation in five steps. | **Verify** checks every step against the identity provider; a warning comes with the fix. |
+| ![Terminology overview inside the FHIR console: status OK, uptime, 1,965 code systems in 3,928 versions, request count, and a requests-per-minute chart by status class](docs/images/screenshots/terminology-overview.png) | ![Loaded terminologies: 11.5 GB database, 1,652 code systems in 3,590 versions, 3,844,441 concepts, 29,885 ValueSets and 309 ConceptMaps, and a table led by NDC, SNOMED CT, LOINC 2.83 with one older version, NCI Thesaurus, ICD-10-CM and its zh-Hant supplement](docs/images/screenshots/terminology-loaded.png) |
+| **Terminology overview** at `/ui/terminology`, in the same console and session. | **Loaded terminologies**: 3.8M concepts by code system, one row per system with older versions folded. |
+| ![Sync job "duplicate default to default1": a succeeded run that read and created 5,555 resources with no updates, deletes, skips, conflicts or failures, and the job definition](docs/images/screenshots/sync-job.png) | ![Console sign-in page: a centred card with the HealthyMind heart logo, "FHIR Server Manager", user name and password fields and a language switcher](docs/images/screenshots/console-sign-in.png) |
+| **Sync job**: endpoint to endpoint, with run history and per-run counts. | **Console sign-in**: built-in accounts or single sign-on, with a break-glass administrator. |
 
 ## Architecture
 
@@ -333,24 +414,24 @@ flowchart LR
         OPS["Administrators<br/>(web console)"]
     end
 
-    IDP["External OIDC provider<br/>(e.g. Keycloak)"]
+    IDP["External OIDC provider<br/>(optional)"]
     PEER["External FHIR servers<br/>(sync peers)"]
 
     subgraph Edge["Reverse proxy (TLS, nginx)"]
-        NGINX["/fhir/{endpoint} · /tx · /ui · /idp"]
+        NGINX["/ → /ui · /fhir/{endpoint} · /tx · /ui · /idp"]
     end
 
     subgraph HealthyMind["hfs: HealthyMind FHIR Server"]
         DISP["Endpoint dispatcher<br/>per-endpoint auth · validation<br/>terminology · CORS · rate limits"]
         FHIR["FHIR R4 REST · search · $validate<br/>Bulk Data · Subscriptions · BALP audit"]
         TX["Terminology service<br/>embedded (/tx) or remote HTS"]
-        AS["Authorization server<br/>/idp/{realm} (optional)"]
+        AS["Identity provider<br/>/idp/{realm}: SMART, OIDC, MFA"]
         UI["Console /ui<br/>endpoints · data · /ui/terminology<br/>sync · users · /ui/idp"]
-        SYNC["Sync workers"]
+        SYNC["Sync and validation-scan workers"]
     end
 
     HTS["hts (remote mode)"]
-    PG[("PostgreSQL 16<br/>FHIR data · endpoints · sessions<br/>terminology (schema or own DB)<br/>WAL archive / PITR")]
+    PG[("PostgreSQL 16<br/>FHIR data · audit · endpoints · sessions<br/>terminology (schema or own DB)<br/>WAL archive / PITR")]
     REG["packages.fhir.org"]
     MON["Prometheus · Grafana<br/>OTLP traces"]
 
@@ -435,7 +516,7 @@ wrong verdict counts as a failure:
 | Data unavailable (licensed or unavailable content: SNOMED national editions, HCPCS, X12, EDQM, NUCC, HGVS, VSAC) | 23 |
 
 Reported the old way this is 380 pass / 54 deviation / 23 data-unavailable.
-The 23 missed errors are features not implemented yet: terminology authoring
+The 23 missed errors were features not implemented at the time of that run: terminology authoring
 rules, R5 xhtml controls, Bundle signatures, `htmlChecks()` and a few smaller
 rules.
 
@@ -477,15 +558,33 @@ rejections.
 Rotating disks are not supported for the database: on an HDD, loads failed
 with statement timeouts once the database passed about 9 GB.
 
+### Write throughput against HAPI FHIR
+
+Benchmark host, 527,113 Synthea resources, identical PostgreSQL settings for
+both servers (November 2026). HAPI FHIR JPA Server ran without auditing.
+"Production settings" means the reference deployment's configuration:
+manager on, `write-protect` auth, audit to the database, validation `log`.
+
+| Measurement | HFS | HAPI FHIR |
+|---|---|---|
+| Transaction Bundle load, 16 clients, production settings | **3,807 resources/s** after the dedicated audit table (1,244 before) | 2,202–2,349 resources/s |
+| Same load, without audit or validation | **4,361–5,197 resources/s** | 2,202–2,211 resources/s |
+| Mixed read/write traffic, 32 clients, production settings | **3,351 req/s** (1,536 before) | 1,005 req/s |
+| `_summary=count` on the reference deployment, index-only counts | 5–15 ms per type; AuditEvent (74k) about 55 ms, was about 114 ms | |
+| `$expand` of a ValueSet by URL, PostgreSQL terminology store, cached | 0.25 ms p50, was 1.81 ms | |
+
+Still behind HAPI: peak single-resource `create` throughput (1,624–2,036 vs
+3,188 req/s) and database size (5.55 vs 3.81 GB for the same data).
+
 ### Release gates
 
-Each production deployment is gated against the public URL by a 42-check
-authentication suite, a 94-case validator regression, 112 terminology API
-checks and 184 FHIR API checks (status codes identical to the previous
-release), plus browser journeys through the console. The current production
-release passed 42 / 42, 94 / 94, 112 / 112 and 184 / 184. In the last full
-workspace run, the Rust test suite (default features) passed 10,666 tests
-with 0 failures; the PostgreSQL persistence suite 3,821 / 0.
+Each production deployment is gated against the public URL by a 46-check
+authentication suite, a 94-case validator regression and 112 terminology API
+checks, plus a run of the identity provider's own end-to-end test against each
+realm and browser journeys through the console. The current production
+release (December 2026) passed 46 / 46, 94 / 94 and 112 / 112. In the last
+full workspace run, the Rust test suite (default features) passed 10,666
+tests with 0 failures; the PostgreSQL persistence suite 3,821 / 0.
 
 ## Quick start
 
@@ -512,11 +611,21 @@ To turn on the FHIR Server Manager, add to the `hfs` service's environment
       HFS_MANAGER: "on"
       HFS_SECRET_KEYS: "k1:<base64 32-byte key>"   # seals console-entered secrets; keep it in a secret store
       HFS_CONSOLE_AUTH_MODE: local                 # or oidc, see docs/ops/console-sign-in.md
+      HFS_VALIDATION_LOG_FILE: /data/validation-findings.ndjson   # durable validation findings
 ```
 
-then `docker compose up -d hfs`, sign in at `https://<your host>/ui/login?local=1`
+Then run `docker compose up -d hfs`, sign in at `https://<your host>/ui/login?local=1`
 with the `ADMIN_PASSWORD` administrator and create the first admin account
-under Settings → Users.
+under Settings → Users. The site root `https://<your host>/` sends browsers
+to the console; FHIR clients use `https://<your host>/fhir`, whose base URL
+answers with the CapabilityStatement. To issue tokens from `hfs` itself
+instead of an external IdP, set `HFS_IDP: "on"` and follow
+[idp.md](docs/ops/idp.md).
+
+The compose file ships with `HFS_VALIDATION_MODE: "off"`. Set it to `log`,
+run a [validation scan](docs/ops/validation-scan.md) of each endpoint, and
+switch to `enforce` once the scan reports no invalid resources (the
+reference deployment runs `enforce`).
 
 Images are built from this repository (release binaries with the production
 feature set, packaged by the root `Dockerfile`) and pinned by tag; never deploy
@@ -549,6 +658,7 @@ Then open:
 
 | URL | What |
 |---|---|
+| http://localhost:8080/ | Redirects a browser to the console; a FHIR client gets the CapabilityStatement |
 | http://localhost:8080/ui | Console |
 | http://localhost:8080/ui/terminology | Terminology console |
 | http://localhost:8080/metadata | CapabilityStatement |
@@ -637,19 +747,22 @@ as deprecated. Import pacing knobs are in
 
 | Variable | Typical value | Purpose |
 |---|---|---|
-| `HFS_AUTH_MODE` | `write-protect` or `full` | Server-wide SMART on FHIR / OIDC enforcement (endpoints may override) |
-| `HFS_AUTH_ISSUER` / `HFS_AUTH_JWKS_URL` / `HFS_AUTH_AUDIENCE` | your IdP | Token validation |
+| `HFS_AUTH_MODE` | `write-protect` or `full` | Server-wide SMART on FHIR / OIDC enforcement (endpoints may override; `full` also protects reads) |
+| `HFS_AUTH_ISSUER` / `HFS_AUTH_JWKS_URL` / `HFS_AUTH_AUDIENCE` | an external IdP | Token validation (not needed for an endpoint bound to a built-in realm) |
 | `HFS_RATE_LIMIT_ANONYMOUS` / `HFS_RATE_LIMIT_AUTHENTICATED` | `600` / `6000` per minute | Per-client rate limits |
-| `HFS_IDP` | `off` | `on` mounts the built-in authorization server at `/idp/{realm}` |
+| `HFS_IDP` | `off` | `on` mounts the built-in identity provider at `/idp/{realm}` (needs `HFS_SECRET_KEYS`) |
 | `HFS_IDP_PUBLIC_BASE` | origin of `HFS_BASE_URL` | Public origin used in realm issuers |
+| `HFS_IDP_SMTP_HOST` / `_PORT` / `_USERNAME` / `_PASSWORD` / `_FROM` | — | Default mail server for password-reset and verification e-mails (a realm can set its own) |
 
 ### Validation
 
-| Variable | Typical value | Purpose |
+| Variable | Default | Purpose |
 |---|---|---|
-| `HFS_VALIDATION_MODE` | `off` → `log` → `enforce` | Validate on write; start with `log` and review |
-| `HFS_VALIDATION_TERMINOLOGY` | `embedded`, `remote` or `off` | Required-binding checks offline (core value sets) or by the terminology server |
+| `HFS_VALIDATION_MODE` | `off` | Validate on write: `off`, `log` or `enforce` (`422`). Endpoints override it. Start with `log`, run a validation scan, then switch to `enforce` (the reference deployment runs `enforce`) |
+| `HFS_VALIDATION_TERMINOLOGY` | `embedded` | Required-binding checks offline (core value sets, `embedded`), by the terminology server (`remote`) or `off` |
 | `HFS_VALIDATION_STORED_PROFILES` | `true` | Validate against StructureDefinitions stored on the server |
+| `HFS_VALIDATION_LOG_FILE` | — | Append every finding, including `enforce` rejections, to this NDJSON file (rotated at `_MAX_MB` 50 × `_MAX_FILES` 10; no resource content) |
+| `HFS_VALIDATION_SCAN_ENABLED` / `HFS_VALIDATION_SCAN_WORKERS` | `true` / `1` | Validation-scan workers on this instance ([validation-scan.md](docs/ops/validation-scan.md)) |
 
 ### Audit and observability
 
@@ -680,7 +793,8 @@ been rehearsed on production-sized data:
 | [endpoints.md](docs/ops/endpoints.md) | the FHIR Server Manager: endpoints, URLs, per-endpoint settings, rollback |
 | [console-sign-in.md](docs/ops/console-sign-in.md) | console sign-in modes, users, roles, sessions, CSRF |
 | [sync.md](docs/ops/sync.md) | sync jobs and endpoint duplication |
-| [idp.md](docs/ops/idp.md) | the built-in authorization server: switch, hosted pages, lockout, audit, nginx |
+| [idp.md](docs/ops/idp.md) | the built-in identity provider: switch, hosted pages, OIDC clients and APIs, MFA, roles, e-mail, moving from Keycloak, nginx |
+| [validation-scan.md](docs/ops/validation-scan.md) | validation scans before switching an endpoint to `enforce` |
 | [unified-server.md](docs/ops/unified-server.md) | embedded terminology, moving the terminology store into the FHIR database, rollback |
 | [postgresql.md](docs/ops/postgresql.md) | server parameters, pools, timeouts, roles, maintenance |
 | [database-migrations.md](docs/ops/database-migrations.md) | schema versions and how migrations are applied |
@@ -704,15 +818,16 @@ the terminology database move, search benchmark, ValueSet warm-up) are in
 
 ## Roadmap
 
-- **Authorization server**: external penetration test before production
-  patient data, MFA (TOTP, then WebAuthn), upstream OpenID Connect and console
-  accounts as identity sources, an EHR launcher in the console, persisted
-  diagnostic history.
+- **Identity provider**: external penetration test before production
+  patient data, upstream OpenID Connect identity sources (brokering), an EHR
+  launcher in the console, persisted diagnostic history.
 - **Single database in production**: move the terminology store into the FHIR
   database once the host has the disk headroom the move needs.
-- **Validator**: Bundle signature verification, HL7-namespace URI resolution,
-  `htmlChecks()`, faster stored document Bundles under `enforce`, and higher
-  recall against the HL7 Java validator.
+- **Validator**: HL7-namespace URI resolution, `htmlChecks()`, faster stored
+  document Bundles under `enforce`, and higher recall against the HL7 Java
+  validator.
+- **Performance**: peak single-resource `create` throughput and database
+  size, the two measurements where HAPI FHIR is still ahead.
 - **Upstream**: continue merging Helios FHIR Server releases (currently
   merged through v0.2.9).
 
@@ -737,7 +852,7 @@ FHIRPath engine, SQL on FHIR, persistence layer, REST layer, terminology
 server foundations and much more come from that project and its contributors;
 we are grateful for their work. HealthyMind Tech's changes are focused on
 hospital production use: the FHIR Server Manager, the unified console, the
-built-in authorization server, validation and terminology completeness, Taiwan
+built-in identity provider, validation and terminology completeness, Taiwan
 IG support, SMART on FHIR enforcement, audit, PostgreSQL operations,
 clustering and Bulk Data performance. We contribute fixes upstream where they
 apply.
