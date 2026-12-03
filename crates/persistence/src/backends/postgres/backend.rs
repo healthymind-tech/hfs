@@ -404,21 +404,6 @@ fn resolve_ssl_mode(
     })
 }
 
-/// An error with its `source()` chain, `": "`-joined.
-fn error_chain(error: &dyn std::error::Error) -> String {
-    let mut out = error.to_string();
-    let mut source = error.source();
-    while let Some(cause) = source {
-        let text = cause.to_string();
-        if !out.ends_with(&text) {
-            out.push_str(": ");
-            out.push_str(&text);
-        }
-        source = cause.source();
-    }
-    out
-}
-
 /// A path-valued variable; unset and empty are the same.
 fn env_path(name: &str) -> Option<String> {
     std::env::var(name)
@@ -754,6 +739,29 @@ impl PostgresConfig {
         Ok(())
     }
 
+    /// The driver configuration of a dedicated (non-pooled) session beside
+    /// the pool — a `LISTEN` session, say — with the pool's host, credentials
+    /// and `sslmode`. Connect it with `tls_settings().connector()`, so it is
+    /// encrypted exactly as the pool's connections are (#2746).
+    pub fn session_config(&self, application_name: &str) -> tokio_postgres::Config {
+        let mut pg = tokio_postgres::Config::new();
+        pg.host(&self.host)
+            .port(self.port)
+            .dbname(&self.dbname)
+            .user(&self.user)
+            .application_name(application_name)
+            .ssl_mode(match self.ssl_mode.driver_mode() {
+                deadpool_postgres::SslMode::Disable => tokio_postgres::config::SslMode::Disable,
+                deadpool_postgres::SslMode::Require => tokio_postgres::config::SslMode::Require,
+                _ => tokio_postgres::config::SslMode::Prefer,
+            });
+        if let Some(password) = &self.password {
+            pg.password(password);
+        }
+        pg.connect_timeout(Duration::from_secs(self.connect_timeout_secs.max(1)));
+        pg
+    }
+
     /// The TLS parameters of this configuration.
     pub fn tls_settings(&self) -> PostgresTlsSettings {
         PostgresTlsSettings {
@@ -936,7 +944,7 @@ impl PostgresBackend {
                 // error kind ("db error", "error performing TLS handshake"), and
                 // the reason (pg_hba rejection, certificate not trusted, ...)
                 // is in `source()`.
-                message: error_chain(&e),
+                message: tls::error_chain(&e),
             })
         })?;
 

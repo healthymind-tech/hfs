@@ -63,6 +63,10 @@ mod tenant_existence_suite;
 #[path = "tls/postgres_tls.rs"]
 mod postgres_tls;
 
+/// TLS against a server signed by a private CA: verify-full host checks.
+#[path = "tls/postgres_tls_ca.rs"]
+mod postgres_tls_ca;
+
 #[path = "common/sof_terminology_suite.rs"]
 mod sof_terminology_suite;
 

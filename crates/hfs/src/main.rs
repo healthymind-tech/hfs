@@ -4633,7 +4633,7 @@ async fn start_postgres(
     )
     .await?;
     // FHIR server manager (HFS_MANAGER): endpoint store, registry and hooks.
-    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&backend))).await?;
+    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&backend)?)).await?;
     manager::sync::install_sync(
         manager.as_ref(),
         manager::sync::SyncInstall {
@@ -4645,7 +4645,7 @@ async fn start_postgres(
             copier: Some(backend.clone()),
             observer: Some(observability.observers.clone()),
             audit: audit_state.clone(),
-            pg: Some(manager::PgHandle::from_backend(&backend)),
+            pg: Some(manager::PgHandle::from_backend(&backend)?),
         },
     )
     .await?;
@@ -4896,7 +4896,7 @@ async fn start_postgres_elasticsearch(
     )
     .await?;
     // FHIR server manager (HFS_MANAGER): endpoint store, registry and hooks.
-    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&pg))).await?;
+    let manager = manager::init(&config, Some(manager::PgHandle::from_backend(&pg)?)).await?;
     let app = create_app_with_auth_bulk_settings_and_ops(
         composite.clone(),
         config.clone(),

@@ -1180,9 +1180,7 @@ impl PostgresTerminologyBackend {
                                 .ok()?;
                             rt.block_on(async move {
                                 let (client, conn) =
-                                    tokio_postgres::connect(&url, tokio_postgres::NoTls)
-                                        .await
-                                        .ok()?;
+                                    tls::connect_url(&url, "HTS_DATABASE_URL").await.ok()?;
                                 let driver = tokio::spawn(conn);
                                 let out = f(&client).await;
                                 drop(client);
@@ -2681,5 +2679,53 @@ mod pool_tuning_tests {
             ("HTS_PG_STATEMENT_TIMEOUT_MS", "0"),
         ]));
         assert_eq!(t, PoolTuning::default());
+    }
+}
+
+#[cfg(test)]
+mod tls_pool_tests {
+    use super::*;
+
+    /// The TLS parameters are read off the URL (#2746): the driver gets the
+    /// URL without them and the mode it knows, the connector the rest.
+    #[test]
+    fn tls_parameters_are_taken_off_the_url() {
+        let p = TlsPool::from_url(
+            "postgresql://u:p@db.example:5433/hts?application_name=hts&sslmode=require",
+        )
+        .unwrap();
+        assert_eq!(
+            p.url,
+            "postgresql://u:p@db.example:5433/hts?application_name=hts"
+        );
+        assert_eq!(p.settings.mode, PostgresSslMode::Require);
+        assert_eq!(p.target, "db.example:5433");
+        // No parameters: prefer, as libpq.
+        let p = TlsPool::from_url("postgresql://u@db/hts").unwrap();
+        assert_eq!(p.settings.mode, PostgresSslMode::Prefer);
+        // Options (the unified server's search_path) survive the split.
+        let p = TlsPool::from_url(
+            "postgresql://u@db/hfs?options=-c%20search_path%3Dterminology%2Cpublic&sslmode=disable",
+        )
+        .unwrap();
+        assert_eq!(p.settings.mode, PostgresSslMode::Disable);
+        assert!(p.url.contains("options="), "{}", p.url);
+    }
+
+    #[test]
+    fn a_bad_tls_setting_fails_before_connecting() {
+        let Err(err) = TlsPool::from_url("postgresql://u@db/hts?sslmode=requier") else {
+            panic!("a misspelt sslmode is refused");
+        };
+        assert!(
+            err.to_string().contains("HTS_DATABASE_URL: sslmode"),
+            "{err}"
+        );
+        let Err(err) = TlsPool::from_url(
+            "postgresql://u@db/hts?sslmode=verify-full&sslrootcert=/nonexistent/ca.pem",
+        ) else {
+            panic!("an unreadable sslrootcert is refused");
+        };
+        assert!(err.to_string().contains("/nonexistent/ca.pem"), "{err}");
     }
 }

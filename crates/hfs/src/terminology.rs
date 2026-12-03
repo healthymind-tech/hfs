@@ -265,12 +265,27 @@ async fn start_embedded(
     // A store derived from HFS_DATABASE_URL lives in its own schema of the
     // hfs database; create the schema first so HTS's tables cannot land in
     // `public` (design §5).
+    // It is also encrypted as the FHIR store is: `HFS_PG_SSL_MODE` and the
+    // `HFS_PG_SSL_*` files apply to it as they do to the FHIR pool (#2746).
     #[cfg(feature = "postgres")]
-    if view.get("HFS_TERMINOLOGY_DATABASE_URL").is_none()
+    let database_url = if view.get("HFS_TERMINOLOGY_DATABASE_URL").is_none()
         && helios_terminology::schema::is_postgres_url(&database_url)
     {
+        let env = |k: &str| std::env::var(k).ok();
+        let database_url = helios_persistence::backends::postgres::tls::with_tls_defaults(
+            &database_url,
+            "HFS_DATABASE_URL",
+            env("HFS_PG_SSL_MODE").as_deref(),
+            env("HFS_PG_SSL_ROOT_CERT").as_deref(),
+            env("HFS_PG_SSL_CERT").as_deref(),
+            env("HFS_PG_SSL_KEY").as_deref(),
+        )
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
         helios_hts::embedded::ensure_schema(&database_url, &embedded.schema).await?;
-    }
+        database_url
+    } else {
+        database_url
+    };
 
     let import = crate::terminology_runtime::start(
         embedded.import_threads,

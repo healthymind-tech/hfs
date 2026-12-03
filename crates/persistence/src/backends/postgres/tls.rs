@@ -418,6 +418,153 @@ pub fn split_tls_params(url: &str, source: &str) -> Result<(String, UrlTlsParams
     Ok((stripped, params))
 }
 
+/// `url` with the deployment-wide TLS settings applied the way the HFS pool
+/// applies them (#2746): `mode_minimum` (`HFS_PG_SSL_MODE`) raises a weaker
+/// `sslmode` and never lowers a stronger one; `root_cert`, `cert` and `key`
+/// (`HFS_PG_SSL_ROOT_CERT` / `_CERT` / `_KEY`) fill in what the URL does not
+/// set. For a URL derived from `HFS_DATABASE_URL` (the embedded terminology
+/// store), so it is encrypted exactly as the FHIR store is. A `key=value`
+/// string, or a URL with nothing to add, is returned unchanged.
+pub fn with_tls_defaults(
+    url: &str,
+    source: &str,
+    mode_minimum: Option<&str>,
+    root_cert: Option<&str>,
+    cert: Option<&str>,
+    key: Option<&str>,
+) -> Result<String, String> {
+    let is_url = url.starts_with("postgres://") || url.starts_with("postgresql://");
+    if !is_url {
+        return Ok(url.to_string());
+    }
+    let (base, params) = split_tls_params(url, source)?;
+    let minimum = mode_minimum
+        .map(|value| {
+            PostgresSslMode::parse(value)
+                .ok_or_else(|| unknown_ssl_mode_message("HFS_PG_SSL_MODE", value))
+        })
+        .transpose()?;
+    let mode = match (params.mode, minimum) {
+        (Some(url_mode), Some(min)) => Some(url_mode.max(min)),
+        (url_mode, min) => url_mode.or(min),
+    };
+    let non_empty = |v: Option<&str>| {
+        v.map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+    };
+    let root_cert = params.root_cert.or_else(|| non_empty(root_cert));
+    let cert = params
+        .cert
+        .map(|p| p.display().to_string())
+        .or_else(|| non_empty(cert));
+    let key = params
+        .key
+        .map(|p| p.display().to_string())
+        .or_else(|| non_empty(key));
+    let mut extra = Vec::new();
+    if let Some(mode) = mode {
+        extra.push(format!("sslmode={}", mode.as_str()));
+    }
+    for (name, value) in [
+        ("sslrootcert", root_cert),
+        ("sslcert", cert),
+        ("sslkey", key),
+    ] {
+        if let Some(value) = value {
+            extra.push(format!("{name}={}", percent_encode(&value)));
+        }
+    }
+    if extra.is_empty() {
+        return Ok(base);
+    }
+    let sep = if base.contains('?') { '&' } else { '?' };
+    Ok(format!("{base}{sep}{}", extra.join("&")))
+}
+
+/// Percent-encodes everything but unreserved characters and `/`.
+fn percent_encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
+                (b as char).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
+/// A single (non-pooled) session's connection: the stream type
+/// [`PostgresTlsConnector`] produces, TLS or not.
+pub type TlsConnection = tokio_postgres::Connection<
+    tokio_postgres::Socket,
+    <PostgresTlsConnector as tokio_postgres::tls::MakeTlsConnect<tokio_postgres::Socket>>::Stream,
+>;
+
+/// Reads a connection URL (or `key=value` string) for a dedicated session:
+/// the driver's configuration with `sslmode` set as the driver knows it, and
+/// the TLS settings the URL asks for. `source` names the setting in errors.
+pub fn driver_config(
+    url: &str,
+    source: &str,
+) -> Result<(tokio_postgres::Config, PostgresTlsSettings), String> {
+    let (url, params) = split_tls_params(url, source)?;
+    let mut config: tokio_postgres::Config = url
+        .parse()
+        .map_err(|e: tokio_postgres::Error| format!("{source}: {e}"))?;
+    // A `key=value` string keeps its `sslmode` (disable / prefer / require)
+    // with the driver; read it back so the connector and the log agree.
+    let mode = params.mode.unwrap_or(match config.get_ssl_mode() {
+        tokio_postgres::config::SslMode::Disable => PostgresSslMode::Disable,
+        tokio_postgres::config::SslMode::Require => PostgresSslMode::Require,
+        _ => PostgresSslMode::Prefer,
+    });
+    config.ssl_mode(match mode.driver_mode() {
+        deadpool_postgres::SslMode::Disable => tokio_postgres::config::SslMode::Disable,
+        deadpool_postgres::SslMode::Require => tokio_postgres::config::SslMode::Require,
+        _ => tokio_postgres::config::SslMode::Prefer,
+    });
+    let settings = PostgresTlsSettings {
+        mode,
+        root_cert: params.root_cert,
+        cert: params.cert,
+        key: params.key,
+    };
+    Ok((config, settings))
+}
+
+/// Opens one dedicated session to `url` with the TLS its `sslmode`,
+/// `sslrootcert`, `sslcert` and `sslkey` ask for (#2746). The caller drives
+/// the returned connection.
+pub async fn connect_url(
+    url: &str,
+    source: &str,
+) -> Result<(tokio_postgres::Client, TlsConnection), String> {
+    let (config, settings) = driver_config(url, source)?;
+    let connector = settings
+        .connector()
+        .map_err(|e| format!("{source}: TLS (sslmode={}): {e}", settings.mode.as_str()))?;
+    config.connect(connector).await.map_err(|e| error_chain(&e))
+}
+
+/// An error with its `source()` chain, `": "`-joined: tokio-postgres prints
+/// only the error kind ("db error", "error performing TLS handshake"), and the
+/// reason is in `source()`.
+pub fn error_chain(error: &dyn std::error::Error) -> String {
+    let mut out = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let text = cause.to_string();
+        if !out.ends_with(&text) {
+            out.push_str(": ");
+            out.push_str(&text);
+        }
+        source = cause.source();
+    }
+    out
+}
+
 /// Decodes `%XX` escapes (and nothing else: a `+` stays a `+`, as libpq reads
 /// a URI). An invalid escape is kept as written.
 fn percent_decode(value: &str) -> String {
@@ -713,6 +860,70 @@ mod tests {
             "{err}"
         );
         assert!(err.contains("allow"), "{err}");
+    }
+
+    #[test]
+    fn tls_defaults_raise_the_mode_and_fill_missing_files() {
+        let src = "HFS_DATABASE_URL";
+        // Nothing to add: unchanged.
+        assert_eq!(
+            with_tls_defaults("postgres://u@h/db", src, None, None, None, None).unwrap(),
+            "postgres://u@h/db"
+        );
+        // The minimum raises a weaker URL mode, keeping the other parameters.
+        let url = with_tls_defaults(
+            "postgres://u@h/db?sslmode=prefer&options=-c%20search_path%3Dterminology",
+            src,
+            Some("verify-full"),
+            Some("/etc/pg ca.pem"),
+            None,
+            None,
+        )
+        .unwrap();
+        let (_, params) = split_tls_params(&url, src).unwrap();
+        assert_eq!(params.mode, Some(PostgresSslMode::VerifyFull));
+        assert_eq!(params.root_cert.as_deref(), Some("/etc/pg ca.pem"));
+        assert!(
+            url.contains("options=-c%20search_path%3Dterminology"),
+            "{url}"
+        );
+        // ... and never lowers a stronger one; URL files win.
+        let url = with_tls_defaults(
+            "postgres://u@h/db?sslmode=verify-ca&sslrootcert=/url.pem",
+            src,
+            Some("disable"),
+            Some("/env.pem"),
+            None,
+            None,
+        )
+        .unwrap();
+        let (_, params) = split_tls_params(&url, src).unwrap();
+        assert_eq!(params.mode, Some(PostgresSslMode::VerifyCa));
+        assert_eq!(params.root_cert.as_deref(), Some("/url.pem"));
+        // A misspelt minimum is an error.
+        let err = with_tls_defaults("postgres://u@h/db", src, Some("requier"), None, None, None)
+            .unwrap_err();
+        assert!(err.contains("HFS_PG_SSL_MODE"), "{err}");
+        // A key=value string is left alone.
+        assert_eq!(
+            with_tls_defaults("host=h user=u", src, Some("require"), None, None, None).unwrap(),
+            "host=h user=u"
+        );
+    }
+
+    #[test]
+    fn driver_config_sets_the_driver_mode() {
+        let (cfg, settings) =
+            driver_config("postgres://u@h:5433/db?sslmode=verify-full", "X").unwrap();
+        assert_eq!(settings.mode, PostgresSslMode::VerifyFull);
+        assert_eq!(cfg.get_ssl_mode(), tokio_postgres::config::SslMode::Require);
+        assert_eq!(cfg.get_ports(), &[5433]);
+        let (cfg, settings) = driver_config("postgres://u@h/db?sslmode=disable", "X").unwrap();
+        assert_eq!(settings.mode, PostgresSslMode::Disable);
+        assert_eq!(cfg.get_ssl_mode(), tokio_postgres::config::SslMode::Disable);
+        let (cfg, settings) = driver_config("postgres://u@h/db", "X").unwrap();
+        assert_eq!(settings.mode, PostgresSslMode::Prefer);
+        assert_eq!(cfg.get_ssl_mode(), tokio_postgres::config::SslMode::Prefer);
     }
 
     #[test]
