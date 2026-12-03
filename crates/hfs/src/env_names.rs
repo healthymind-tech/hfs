@@ -509,8 +509,12 @@ const KNOWN: &[&str] = &[
 
 /// Variables read under a name built at run time (`format!`), which the
 /// source scan cannot see: `helios_idp_pages::limits` reads
-/// `HFS_IDP_RATE_{TOKEN_CLIENT,TOKEN_IP,INTERACTIVE_IP,INTROSPECT_CLIENT,REVOKE_CLIENT}`.
+/// `HFS_IDP_RATE_{TOKEN_CLIENT,TOKEN_IP,INTERACTIVE_IP,INTROSPECT_CLIENT,REVOKE_CLIENT}`,
+/// and `helios_audit::config` reads every `HFS_AUDIT_*` as `{prefix}_AUDIT_{name}`
+/// (the two below are the ones its `AUDIT_ENV_KEYS` list leaves out).
 const DYNAMIC: &[&str] = &[
+    "HFS_AUDIT_BACKFILL",
+    "HFS_AUDIT_STORE",
     "HFS_IDP_RATE_INTERACTIVE_IP",
     "HFS_IDP_RATE_INTROSPECT_CLIENT",
     "HFS_IDP_RATE_REVOKE_CLIENT",
@@ -606,6 +610,7 @@ mod tests {
                 scan(&path, names);
             } else if path.extension().is_some_and(|ext| ext == "rs")
                 && !path.ends_with(Path::new("hfs").join("src").join("env_names.rs"))
+                && !path.ends_with(Path::new("hfs").join("src").join("env_check.rs"))
             {
                 if let Ok(text) = std::fs::read_to_string(&path) {
                     quoted_names(&text, names);
