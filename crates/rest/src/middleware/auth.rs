@@ -320,9 +320,14 @@ pub fn anonymous_read_allowed(method: &str, path: &str) -> bool {
     }
     match method {
         "GET" | "HEAD" | "OPTIONS" => true,
-        "POST" => segments
-            .last()
-            .is_some_and(|last| matches!(*last, "_search" | "$validate" | "$everything")),
+        // Only the routed read-shaped POSTs, by shape as well as name (fork):
+        // `/{type}/_search`, `/{type}/$validate`, `/{type}/{id}/$validate`
+        // and `$everything` at type or instance level. A path that merely
+        // ends in one of these names is not admitted anonymously.
+        "POST" => matches!(
+            segments.as_slice(),
+            [_, "_search" | "$validate" | "$everything"] | [_, _, "$validate" | "$everything"]
+        ),
         _ => false,
     }
 }
@@ -851,13 +856,23 @@ fn patient_compartment_path_check(
         },
         [_type, "_search"] => Ok(()),
         [_type, "_history"] => refuse("type-level history"),
-        ["Patient", "$everything"] | ["Patient", "$export"] => Ok(()),
+        // The routed methods only (fork): any other method on these paths is
+        // an instance request on an id that spells the operation's name.
+        ["Patient", "$everything"] | ["Patient", "$export"]
+            if matches!(method, "GET" | "HEAD" | "POST") =>
+        {
+            Ok(())
+        }
         [_type, op] if op.starts_with('$') => refuse(&format!("the {op} operation")),
         [_type, second] if is_control(second) => refuse(routed_path),
         // Instance level: the handler checks the stored payload.
         [_type, _id] => Ok(()),
         [_type, _id, "_history"] => Ok(()),
-        ["Patient", id, "$everything"] if *id == patient_id => Ok(()),
+        ["Patient", id, "$everything"]
+            if *id == patient_id && matches!(method, "GET" | "HEAD" | "POST") =>
+        {
+            Ok(())
+        }
         [_type, _id, op] if op.starts_with('$') => refuse(&format!("the {op} operation")),
         [_type, _id, third] if third.starts_with('_') => refuse(routed_path),
         // Compartment search: the launch patient's own compartment only.
@@ -1025,15 +1040,6 @@ fn system_wide_read(path: &str, tenant_url_routing: bool) -> Option<&'static str
     }
 }
 
-/// Operation endpoints whose handlers run their own scope check, so the
-/// middleware defers to them instead of classifying them by HTTP method.
-///
-/// Adding an entry here **removes** the middleware's authorization check for
-/// that path. Only add one whose handler enforces a scope itself — see
-/// `check_purge_scope` / `check_reindex_scope` in `handlers::purge` /
-/// `handlers::reindex`.
-const HANDLER_AUTHORIZED_OPS: [&str; 3] = ["$purge", "$reindex", "$reindex-status"];
-
 /// Operations that are read-shaped regardless of HTTP method: both
 /// `GET /{type}/$op` and `POST /{type}/{id}/$op` (and their instance-level
 /// equivalents) return data and must be authorized as `FhirOperation::Read`,
@@ -1041,8 +1047,9 @@ const HANDLER_AUTHORIZED_OPS: [&str; 3] = ["$purge", "$reindex", "$reindex-statu
 ///
 /// This MUST stay a narrow, explicit allowlist — add an operation only after
 /// confirming it is read-only and needs no scope of its own. A destructive or
-/// write-shaped `$`-operation (e.g. `$bulk-submit`, a genuine write) belongs in
-/// `HANDLER_AUTHORIZED_OPS` instead, with its own handler-level check.
+/// write-shaped `$`-operation (e.g. `$bulk-submit`, a genuine write) belongs
+/// with the handler-authorized route shapes in `extract_operation` instead,
+/// with its own handler-level check.
 ///
 /// `$export` (Bulk Data) is read-shaped: type-level `/{type}/$export` and
 /// Group-instance `/Group/{id}/$export` return the exported data and are
@@ -1061,6 +1068,21 @@ const READ_SHAPED_OPERATIONS: &[&str] = &["$everything", "$export", "$validate",
 /// first-segment type, exactly as a `PUT` of that resource is — not as the
 /// `POST` → `Create` fallthrough would classify them.
 const UPDATE_SHAPED_OPERATIONS: &[&str] = &["$meta-add", "$meta-delete"];
+
+/// The `$`-operation a type- or instance-level request names in an operation
+/// route's shape and method, if any: the last segment of `/{type}/$op`,
+/// `/{type}/{id}/$op` or `/{type}/{id}/_history/{vid}/$op`, for `GET`, `HEAD`
+/// or `POST` (the only methods those operations are routed for).
+fn shaped_operation<'a>(segments: &[&'a str], method: &str) -> Option<&'a str> {
+    if !matches!(method, "GET" | "HEAD" | "POST") {
+        return None;
+    }
+    let op = match segments {
+        [_, op] | [_, _, op] | [_, _, "_history", _, op] => *op,
+        _ => return None,
+    };
+    op.starts_with('$').then_some(op)
+}
 
 /// Extract the FHIR resource type and operation from a request path and method.
 ///
@@ -1110,7 +1132,10 @@ fn extract_operation(path: &str, method: &str) -> Option<(String, FhirOperation)
     let resource_type = first.to_string();
 
     // Type- and instance-scoped `$purge` / `$reindex` carry their own scope
-    // semantics that do not map onto the HTTP method: POST /Patient/$purge is a
+    // semantics that do not map onto the HTTP method (`check_purge_scope` /
+    // `check_reindex_scope` in `handlers::purge` / `handlers::reindex`), and
+    // adding a shape below **removes** the middleware's authorization check
+    // for it. POST /Patient/$purge is a
     // destructive delete, not a Create, and gating it as a Create would both
     // over-restrict a least-privilege token and label the audit trail
     // "Granted: Create on Patient" for what is really a purge. Their handlers
@@ -1122,11 +1147,20 @@ fn extract_operation(path: &str, method: &str) -> Option<(String, FhirOperation)
     // path would silently remove the only authorization check from the
     // type- and instance-level operations that run no handler-level scope
     // check of their own (the subscription operations among them).
-    if segments
-        .iter()
-        .skip(1)
-        .any(|s| HANDLER_AUTHORIZED_OPS.contains(s))
-    {
+    //
+    // The match is on the route shape, not on the segment text: only
+    // `/{type}/$purge`, `/{type}/$reindex` and `/{type}/{id}/$purge` are
+    // routed to those handlers (the system-level forms are `$`-first and
+    // declined below). A path that carries one of these names where a
+    // resource id or version id goes (`/{type}/$reindex-status`,
+    // `/{type}/{id}/_history/$purge`) is dispatched to the ordinary instance
+    // handlers, which check nothing, so it is classified like any other id.
+    let handler_authorized = match segments.as_slice() {
+        [_, op] => matches!(*op, "$purge" | "$reindex"),
+        [_, _, op] => *op == "$purge",
+        _ => false,
+    };
+    if handler_authorized {
         return None;
     }
 
@@ -1135,17 +1169,24 @@ fn extract_operation(path: &str, method: &str) -> Option<(String, FhirOperation)
     // method — checked before the method-based fallthrough below so a POST
     // is not misclassified as Create. Covers both `/{type}/$op` and
     // `/{type}/{id}/$op`.
-    if segments
-        .last()
-        .is_some_and(|s| READ_SHAPED_OPERATIONS.contains(s))
-    {
-        return Some((resource_type, FhirOperation::Read));
-    }
-    if segments
-        .last()
-        .is_some_and(|s| UPDATE_SHAPED_OPERATIONS.contains(s))
-    {
-        return Some((resource_type, FhirOperation::Update));
+    //
+    // As with the handler-authorized shapes above, the match is on the route
+    // shape and method, not on the segment text: these operations are routed
+    // only for `GET`/`HEAD`/`POST` on `/{type}/$op`, `/{type}/{id}/$op` and
+    // `/{type}/{id}/_history/{vid}/$meta`. Anything else that ends in one of
+    // these names (`PUT /Observation/$export`, `DELETE /Observation/$everything`
+    // — no `$export`/`$everything` route exists for those types — or
+    // `DELETE /{type}/{id}/_history/$everything`) is dispatched to the
+    // ordinary instance handlers, and classifying it as a Read would let a
+    // read-only token create, replace or delete a resource under that id
+    // (fork; the same fail-open #2696 closed for `$purge`/`$reindex`).
+    if let Some(op) = shaped_operation(&segments, method) {
+        if READ_SHAPED_OPERATIONS.contains(&op) {
+            return Some((resource_type, FhirOperation::Read));
+        }
+        if UPDATE_SHAPED_OPERATIONS.contains(&op) {
+            return Some((resource_type, FhirOperation::Update));
+        }
     }
 
     // Detect compartment search: GET /{compartment_type}/{id}/{target_type}
@@ -1472,6 +1513,11 @@ mod tests {
             ("/Observation/o1/_tags", "GET"),
             ("/Observation/o1/_history/3/x", "GET"),
             ("/Observation/o1/sub/4/5", "GET"),
+            // Fork: the two self-narrowing operations by method too; any
+            // other method there is a write to an id spelled like them.
+            ("/Patient/$export", "PUT"),
+            ("/Patient/$everything", "DELETE"),
+            ("/Patient/p1/$everything", "PUT"),
         ] {
             let outcome = patient_compartment_path_check(path, method, "p1");
             assert!(outcome.is_err(), "{method} {path}");
@@ -1515,6 +1561,18 @@ mod tests {
         assert!(!anonymous_read_allowed("GET", "/export-status/1"));
         assert!(!anonymous_read_allowed("GET", "/_user/settings"));
         assert!(!anonymous_read_allowed("POST", "/ViewDefinition/$sql-run"));
+        // Fork: by routed shape, not by the last segment alone.
+        assert!(anonymous_read_allowed("POST", "/Patient/1/$validate"));
+        assert!(anonymous_read_allowed("POST", "/Patient/$everything"));
+        assert!(!anonymous_read_allowed("POST", "/Patient/1/_search"));
+        assert!(!anonymous_read_allowed(
+            "POST",
+            "/Patient/1/_history/$everything"
+        ));
+        assert!(!anonymous_read_allowed(
+            "POST",
+            "/Patient/1/_history/2/$validate"
+        ));
     }
 
     #[test]
@@ -1983,8 +2041,98 @@ mod tests {
     /// `tests/system_level_operation_scopes.rs`). Type- and instance-level
     /// operations without a handler-level check stay classified here.
     ///
-    /// If you are here because you added an entry to HANDLER_AUTHORIZED_OPS and
-    /// this failed: that endpoint's handler must enforce a scope itself.
+    /// If you are here because you added a handler-authorized route shape to
+    /// `extract_operation` and this failed: that endpoint's handler must
+    /// enforce a scope itself.
+    /// The handler-authorized operations are recognised by route shape. A
+    /// resource id or version id that merely spells one of their names stays
+    /// an ordinary instance request and keeps its scope check.
+    /// Fork: the read- and update-shaped operations are recognised by route
+    /// shape and method too. A write to an id that merely spells one of
+    /// their names keeps the write's scope check.
+    #[test]
+    fn an_id_spelled_like_a_read_shaped_operation_keeps_its_write_check() {
+        for (path, method, op) in [
+            ("/Observation/$export", "PUT", FhirOperation::Update),
+            ("/Observation/$export", "PATCH", FhirOperation::Update),
+            ("/Observation/$export", "DELETE", FhirOperation::Delete),
+            ("/Observation/$everything", "PUT", FhirOperation::Update),
+            ("/Observation/$everything", "DELETE", FhirOperation::Delete),
+            ("/Observation/$validate", "PUT", FhirOperation::Update),
+            ("/Observation/$meta", "DELETE", FhirOperation::Delete),
+            (
+                "/Observation/o1/_history/$everything",
+                "DELETE",
+                FhirOperation::Delete,
+            ),
+            (
+                "/Observation/o1/_history/$meta-add",
+                "DELETE",
+                FhirOperation::Delete,
+            ),
+            ("/Observation/o1/$meta-add", "PUT", FhirOperation::Update),
+        ] {
+            assert_eq!(
+                extract_operation(path, method),
+                Some(("Observation".to_string(), op)),
+                "{method} {path}"
+            );
+        }
+        // The routed shapes keep their classification.
+        for (path, method, op) in [
+            ("/Patient/$everything", "POST", FhirOperation::Read),
+            ("/Patient/p1/$everything", "GET", FhirOperation::Read),
+            ("/Group/g1/$export", "POST", FhirOperation::Read),
+            ("/Patient/$validate", "POST", FhirOperation::Read),
+            ("/Patient/p1/_history/2/$meta", "POST", FhirOperation::Read),
+            ("/Patient/p1/$meta-add", "POST", FhirOperation::Update),
+        ] {
+            let (_, got) = extract_operation(path, method).expect(path);
+            assert_eq!(got, op, "{method} {path}");
+        }
+    }
+
+    #[test]
+    fn an_id_spelled_like_a_handler_authorized_operation_keeps_its_scope_check() {
+        for (path, method) in [
+            ("/Observation/$purge", "POST"),
+            ("/Observation/$reindex", "POST"),
+            ("/Observation/o1/$purge", "POST"),
+            ("/$reindex", "POST"),
+            ("/$reindex-status/job-1", "GET"),
+            ("/$reindex-status/job-1", "DELETE"),
+        ] {
+            assert!(
+                extract_operation(path, method).is_none(),
+                "{method} {path} is authorized by its handler"
+            );
+        }
+        assert_eq!(
+            extract_operation("/Observation/$reindex-status", "PUT"),
+            Some(("Observation".to_string(), FhirOperation::Update))
+        );
+        assert_eq!(
+            extract_operation("/Observation/$reindex-status", "GET"),
+            Some(("Observation".to_string(), FhirOperation::Read))
+        );
+        assert_eq!(
+            extract_operation("/Observation/$reindex-status", "DELETE"),
+            Some(("Observation".to_string(), FhirOperation::Delete))
+        );
+        assert_eq!(
+            extract_operation("/Observation/o1/_history/$purge", "GET"),
+            Some(("Observation".to_string(), FhirOperation::Read))
+        );
+        assert_eq!(
+            extract_operation("/Observation/o1/_history/$purge", "DELETE"),
+            Some(("Observation".to_string(), FhirOperation::Delete))
+        );
+        assert_eq!(
+            extract_operation("/Observation/$reindex-status/_history", "GET"),
+            Some(("Observation".to_string(), FhirOperation::Read))
+        );
+    }
+
     #[test]
     fn test_sof_ops_are_handler_authorized_and_subscription_ops_still_require_scope() {
         assert!(extract_operation("/$sql-run", "POST").is_none());
