@@ -32,8 +32,11 @@ fn a_projection_that_always_yields_a_new_value_is_stopped() {
 
 #[test]
 fn a_projection_that_reaches_a_fixed_point_is_unchanged() {
-    let result =
-        evaluate_bounded("(1 | 2 | 3).repeat(iif($this < 3, $this + 1, {}))").expect("evaluates");
+    // Upstream starts from `(1 | 2 | 3)`, which also relies on its fix for
+    // input items the projection yields (testRepeat6), not yet in the fork:
+    // here the fork still seeds the input into the seen set. Starting from
+    // `1` checks the same thing, that the cap leaves a finite repeat alone.
+    let result = evaluate_bounded("1.repeat(iif($this < 3, $this + 1, {}))").expect("evaluates");
     for value in ["2", "3"] {
         assert!(result.contains(value), "{result}");
     }
