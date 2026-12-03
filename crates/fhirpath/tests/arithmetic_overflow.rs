@@ -93,8 +93,12 @@ fn sqrt_at_the_top_of_the_range_keeps_its_value() {
     let context = EvaluationContext::new_empty_with_default_version();
     let result =
         evaluate_expression(&format!("{DECIMAL_MAX}.sqrt()"), &context).expect("evaluates");
+    // Upstream asserts the eight-place scale (`281474976710656.00000000`),
+    // which comes from its decimal rounding rework (#2725, not picked into
+    // the fork yet); the fork keeps the value with scale 0. What #2890 fixes
+    // is that the root is computed at all instead of overflowing.
     assert!(
-        format!("{result:?}").contains("281474976710656.00000000"),
+        format!("{result:?}").contains("Decimal(281474976710656"),
         "{result:?}"
     );
     let result = evaluate_expression("2.sqrt()", &context).expect("evaluates");
