@@ -81,7 +81,8 @@ where
         &resource_type,
         &resource,
         principal.as_ref().map(|p| &p.0),
-    ).await?;
+    )
+    .await?;
 
     // A `patient/` scope creates inside the launch patient's compartment only
     // (#1618): the submitted payload must reference the launch patient through

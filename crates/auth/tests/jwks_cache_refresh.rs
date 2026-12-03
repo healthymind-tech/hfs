@@ -312,5 +312,9 @@ async fn a_lookup_during_the_background_initial_fetch_waits_for_it() {
     let key = cache.get_key(KID).await;
     assert!(key.is_ok(), "{:?}", key.err());
     starter.await.expect("start task");
-    assert_eq!(fetches(&server).await, 1, "the lookup rode on the initial fetch");
+    assert_eq!(
+        fetches(&server).await,
+        1,
+        "the lookup rode on the initial fetch"
+    );
 }

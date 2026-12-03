@@ -166,7 +166,8 @@ where
         &resource_type,
         &patched_content,
         principal.as_ref().map(|p| &p.0),
-    ).await?;
+    )
+    .await?;
 
     crate::validation_findings::with_interaction(
         "patch",
@@ -369,7 +370,8 @@ where
                 &resource_type,
                 &patched,
                 principal.as_ref().map(|p| &p.0),
-            ).await?;
+            )
+            .await?;
             super::sof::reject_unknown_view_definition_resource(&resource_type, &patched)?;
             let stored = state
                 .storage()

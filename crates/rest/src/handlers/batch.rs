@@ -1678,7 +1678,9 @@ where
                 &resource_type,
                 &resource,
                 principal,
-            ).await {
+            )
+            .await
+            {
                 return entry_failure(error);
             }
 
@@ -1805,7 +1807,9 @@ where
                 &resource_type,
                 &resource,
                 principal,
-            ).await {
+            )
+            .await
+            {
                 return entry_failure(error);
             }
 
@@ -2274,7 +2278,9 @@ where
         resource_type,
         &candidate,
         principal,
-    ).await {
+    )
+    .await
+    {
         return entry_failure(error);
     }
 
@@ -4307,7 +4313,8 @@ where
         &resource_type,
         &document,
         Some(principal),
-    ).await
+    )
+    .await
 }
 
 /// The interaction a bundle entry is authorized for: a GET entry whose URL is
