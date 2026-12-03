@@ -1453,6 +1453,15 @@ pub struct BulkSubmitConfig {
     /// keeps the status or transport detail of a failed fetch out of the
     /// submitter's error artifact.
     pub trusted_providers: Vec<String>,
+    /// The Data Providers each tenant may have HFS fetch from with its
+    /// outbound client identity, as `origin=tenant1|tenant2` entries
+    /// (`HFS_BULK_SUBMIT_PROVIDER_TENANTS`, comma-separated; upstream #3004).
+    /// The origin is the `oauthMetadataUrl`'s or the token endpoint's. With
+    /// outbound OAuth configured (`client_id` and `private_key`), a kick-off
+    /// that names an `oauthMetadataUrl` at a provider not mapped to its tenant
+    /// is refused, and so is the token request; empty maps no provider. See
+    /// [`crate::bulk_submit_oauth::ProviderTenants`].
+    pub provider_tenants: Vec<String>,
     /// `Retry-After` (seconds) advertised on an in-progress status poll once
     /// ingestion is under way.
     pub retry_after_secs: u64,
@@ -1520,6 +1529,7 @@ impl fmt::Debug for BulkSubmitConfig {
             decryption_key,
             outbound_scope,
             trusted_providers,
+            provider_tenants,
             retry_after_secs,
             pre_ingest_retry_after_secs,
             manifest_page_size,
@@ -1574,6 +1584,7 @@ impl fmt::Debug for BulkSubmitConfig {
             )
             .field("outbound_scope", outbound_scope)
             .field("trusted_providers", trusted_providers)
+            .field("provider_tenants", provider_tenants)
             .field("retry_after_secs", retry_after_secs)
             .field("pre_ingest_retry_after_secs", pre_ingest_retry_after_secs)
             .field("manifest_page_size", manifest_page_size)
@@ -1629,6 +1640,7 @@ impl Default for BulkSubmitConfig {
             decryption_key: None,
             outbound_scope: "system/*.rs".to_string(),
             trusted_providers: Vec::new(),
+            provider_tenants: Vec::new(),
             retry_after_secs: 120,
             pre_ingest_retry_after_secs: 10,
             manifest_page_size: 1000,
@@ -1661,6 +1673,12 @@ fn removed_index_during_ingest_error(raw: Option<&str>) -> Option<String> {
 }
 
 impl BulkSubmitConfig {
+    /// Whether HFS has an outbound client identity for protected provider
+    /// files (`HFS_BULK_SUBMIT_CLIENT_ID` and `HFS_BULK_SUBMIT_PRIVATE_KEY`).
+    pub fn outbound_oauth_configured(&self) -> bool {
+        self.client_id.is_some() && self.private_key.is_some()
+    }
+
     /// The `Retry-After` to advertise while a submission is pre-ingest.
     ///
     /// Two clamps keep the configured value honest. It never exceeds
@@ -1832,6 +1850,15 @@ impl BulkSubmitConfig {
                         .collect()
                 })
                 .unwrap_or(d.trusted_providers),
+            provider_tenants: std::env::var("HFS_BULK_SUBMIT_PROVIDER_TENANTS")
+                .map(|s| {
+                    s.split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or(d.provider_tenants),
             retry_after_secs: env_u64("HFS_BULK_SUBMIT_RETRY_AFTER", d.retry_after_secs),
             pre_ingest_retry_after_secs: env_u64(
                 "HFS_BULK_SUBMIT_PRE_INGEST_RETRY_AFTER",
@@ -1960,6 +1987,9 @@ impl BulkSubmitConfig {
         }
         if let Err(e) = crate::bulk_submit_oauth::TrustedProviders::parse(&self.trusted_providers) {
             errors.push(format!("HFS_BULK_SUBMIT_TRUSTED_PROVIDERS is invalid: {e}"));
+        }
+        if let Err(e) = crate::bulk_submit_oauth::ProviderTenants::parse(&self.provider_tenants) {
+            errors.push(format!("HFS_BULK_SUBMIT_PROVIDER_TENANTS is invalid: {e}"));
         }
         if errors.is_empty() {
             Ok(())
@@ -4966,6 +4996,33 @@ mod tests {
         };
         let errs = cfg.validate().unwrap_err();
         assert!(errs.iter().any(|e| e.contains("SIGNING_ALG")));
+    }
+
+    #[test]
+    fn test_bulk_submit_config_provider_tenants_must_parse() {
+        let cfg = BulkSubmitConfig {
+            provider_tenants: vec!["https://auth.example=t1|t2".to_string()],
+            ..BulkSubmitConfig::default()
+        };
+        assert!(cfg.validate().is_ok());
+        for bad in [
+            "https://auth.example",
+            "https://auth.example=",
+            "https://auth.example/realm=t1",
+            "not a url=t1",
+        ] {
+            let cfg = BulkSubmitConfig {
+                provider_tenants: vec![bad.to_string()],
+                ..BulkSubmitConfig::default()
+            };
+            let errors = cfg.validate().expect_err(bad);
+            assert!(
+                errors
+                    .iter()
+                    .any(|e| e.contains("HFS_BULK_SUBMIT_PROVIDER_TENANTS")),
+                "{bad}: {errors:?}"
+            );
+        }
     }
 
     #[test]

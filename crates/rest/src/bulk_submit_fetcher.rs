@@ -65,6 +65,7 @@ use helios_persistence::core::{
     FileTokenError, FileTokenProvider, RemoteManifest, SubmitInputFetcher,
 };
 use helios_persistence::error::{BackendError, StorageError, StorageResult};
+use helios_persistence::tenant::TenantId;
 use reqwest::header::{self, HeaderMap};
 use serde_json::Value;
 use tokio::io::AsyncBufRead;
@@ -344,6 +345,7 @@ impl HttpSubmitInputFetcher {
     /// resuming body stream can outlive the `open_file_stream` call.
     fn file_request(
         &self,
+        tenant: Option<&TenantId>,
         client: &reqwest::Client,
         url: &str,
         request_headers: &[(String, String)],
@@ -354,6 +356,7 @@ impl HttpSubmitInputFetcher {
             policy: self.policy.clone(),
             client: client.clone(),
             token_provider: self.token_provider.clone(),
+            tenant: tenant.cloned(),
             outbound_scope: self.outbound_scope.clone(),
             url: url.to_string(),
             shown_url: redact_url(url),
@@ -375,12 +378,14 @@ impl HttpSubmitInputFetcher {
     /// Builds a request with provider headers and (optionally) a bearer token.
     async fn build_get(
         &self,
+        tenant: Option<&TenantId>,
         url: &str,
         request_headers: &[(String, String)],
         with_token: bool,
         oauth_metadata_urls: &[String],
     ) -> StorageResult<reqwest::RequestBuilder> {
         self.file_request(
+            tenant,
             &self.client,
             url,
             request_headers,
@@ -663,6 +668,9 @@ struct FileRequest {
     policy: OutboundPolicy,
     client: reqwest::Client,
     token_provider: Option<Arc<dyn FileTokenProvider>>,
+    /// The submission's tenant, the one a token is obtained for; `None`
+    /// obtains none (upstream #3004).
+    tenant: Option<TenantId>,
     outbound_scope: String,
     url: String,
     /// `url` with its query string, fragment and credentials redacted: the
@@ -699,8 +707,18 @@ impl FileRequest {
                     "{shown} requires an access token but no outbound auth is configured"
                 )));
             };
+            let Some(tenant) = &self.tenant else {
+                return Err(HttpSubmitInputFetcher::err(format!(
+                    "{shown} requires an access token, which is obtained only for a submission's tenant"
+                )));
+            };
             let token = provider
-                .token(&self.oauth_metadata_urls, &self.outbound_scope, &self.url)
+                .token(
+                    tenant,
+                    &self.oauth_metadata_urls,
+                    &self.outbound_scope,
+                    &self.url,
+                )
                 .await
                 .map_err(|e| {
                     let detail = format!("{shown} requires an access token: {e}");
@@ -712,7 +730,8 @@ impl FileRequest {
                             submitter_text(self.detail_to_submitter, shown, detail)
                         }
                         FileTokenError::UntrustedProvider { .. }
-                        | FileTokenError::UntrustedDestination { .. } => detail,
+                        | FileTokenError::UntrustedDestination { .. }
+                        | FileTokenError::UnboundProvider { .. } => detail,
                     };
                     HttpSubmitInputFetcher::err(text)
                 })?;
@@ -1148,10 +1167,12 @@ impl ResumableBody {
     }
 }
 
-#[async_trait]
-impl SubmitInputFetcher for HttpSubmitInputFetcher {
-    async fn fetch_manifest(
+/// The trait methods, for a submission of `tenant` when it is known: an
+/// access token is obtained only for a known tenant (upstream #3004).
+impl HttpSubmitInputFetcher {
+    async fn fetch_manifest_inner(
         &self,
+        tenant: Option<&TenantId>,
         url: &str,
         request_headers: &[(String, String)],
         oauth_metadata_urls: &[String],
@@ -1163,7 +1184,7 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         self.check_source(url)?;
         let shown = redact_url(url);
         let rb = self
-            .build_get(url, request_headers, with_token, oauth_metadata_urls)
+            .build_get(tenant, url, request_headers, with_token, oauth_metadata_urls)
             .await?;
         let resp = rb.send().await.map_err(|e| {
             self.failure(
@@ -1225,8 +1246,9 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
     /// as the caller consumes lines, and a transfer that breaks is resumed
     /// (see the module docs). JWE-encrypted files are the exception and are
     /// buffered whole (the authentication tag trails the ciphertext).
-    async fn open_file_stream(
+    async fn open_file_stream_inner(
         &self,
+        tenant: Option<&TenantId>,
         url: &str,
         request_headers: &[(String, String)],
         requires_access_token: bool,
@@ -1243,6 +1265,7 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
             // has been read and the tag verified. Encrypted files are therefore
             // necessarily buffered; unencrypted ones stream.
             let request = self.file_request(
+                tenant,
                 &self.client,
                 url,
                 request_headers,
@@ -1275,6 +1298,7 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         }
 
         let request = self.file_request(
+                tenant,
             &self.stream_client,
             url,
             request_headers,
@@ -1316,8 +1340,9 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
         Ok((reader, content_length))
     }
 
-    async fn file_size(
+    async fn file_size_inner(
         &self,
+        tenant: Option<&TenantId>,
         url: &str,
         request_headers: &[(String, String)],
         requires_access_token: bool,
@@ -1339,8 +1364,11 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
             let Some(provider) = &self.token_provider else {
                 return Ok(None);
             };
+            let Some(tenant) = tenant else {
+                return Ok(None);
+            };
             let token = match provider
-                .token(oauth_metadata_urls, &self.outbound_scope, url)
+                .token(tenant, oauth_metadata_urls, &self.outbound_scope, url)
                 .await
             {
                 Ok(token) => token,
@@ -1370,6 +1398,118 @@ impl SubmitInputFetcher for HttpSubmitInputFetcher {
                 .and_then(|s| s.parse::<u64>().ok())),
             _ => Ok(None),
         }
+    }
+}
+
+#[async_trait]
+impl SubmitInputFetcher for HttpSubmitInputFetcher {
+    async fn fetch_manifest(
+        &self,
+        url: &str,
+        request_headers: &[(String, String)],
+        oauth_metadata_urls: &[String],
+        encryption_key: Option<&Value>,
+    ) -> StorageResult<RemoteManifest> {
+        self.fetch_manifest_inner(
+            None,
+            url,
+            request_headers,
+            oauth_metadata_urls,
+            encryption_key,
+        )
+        .await
+    }
+
+    async fn open_file_stream(
+        &self,
+        url: &str,
+        request_headers: &[(String, String)],
+        requires_access_token: bool,
+        oauth_metadata_urls: &[String],
+        encryption_key: Option<&Value>,
+    ) -> StorageResult<(Box<dyn AsyncBufRead + Send + Unpin>, Option<u64>)> {
+        self.open_file_stream_inner(
+            None,
+            url,
+            request_headers,
+            requires_access_token,
+            oauth_metadata_urls,
+            encryption_key,
+        )
+        .await
+    }
+
+    async fn file_size(
+        &self,
+        url: &str,
+        request_headers: &[(String, String)],
+        requires_access_token: bool,
+        oauth_metadata_urls: &[String],
+    ) -> StorageResult<Option<u64>> {
+        self.file_size_inner(
+            None,
+            url,
+            request_headers,
+            requires_access_token,
+            oauth_metadata_urls,
+        )
+        .await
+    }
+
+    async fn fetch_manifest_for(
+        &self,
+        tenant: &TenantId,
+        url: &str,
+        request_headers: &[(String, String)],
+        oauth_metadata_urls: &[String],
+        encryption_key: Option<&Value>,
+    ) -> StorageResult<RemoteManifest> {
+        self.fetch_manifest_inner(
+            Some(tenant),
+            url,
+            request_headers,
+            oauth_metadata_urls,
+            encryption_key,
+        )
+        .await
+    }
+
+    async fn open_file_stream_for(
+        &self,
+        tenant: &TenantId,
+        url: &str,
+        request_headers: &[(String, String)],
+        requires_access_token: bool,
+        oauth_metadata_urls: &[String],
+        encryption_key: Option<&Value>,
+    ) -> StorageResult<(Box<dyn AsyncBufRead + Send + Unpin>, Option<u64>)> {
+        self.open_file_stream_inner(
+            Some(tenant),
+            url,
+            request_headers,
+            requires_access_token,
+            oauth_metadata_urls,
+            encryption_key,
+        )
+        .await
+    }
+
+    async fn file_size_for(
+        &self,
+        tenant: &TenantId,
+        url: &str,
+        request_headers: &[(String, String)],
+        requires_access_token: bool,
+        oauth_metadata_urls: &[String],
+    ) -> StorageResult<Option<u64>> {
+        self.file_size_inner(
+            Some(tenant),
+            url,
+            request_headers,
+            requires_access_token,
+            oauth_metadata_urls,
+        )
+        .await
     }
 }
 
@@ -1519,7 +1659,7 @@ mod tests {
     #[tokio::test]
     async fn test_build_get_no_token_succeeds() {
         let rb = fetcher()
-            .build_get("http://example.com/m.json", &[], false, &[])
+            .build_get(None, "http://example.com/m.json", &[], false, &[])
             .await;
         assert!(rb.is_ok());
     }
@@ -1528,6 +1668,7 @@ mod tests {
     async fn test_build_get_requires_token_without_provider_errors() {
         let result = fetcher()
             .build_get(
+                None,
                 "http://example.com/file.ndjson",
                 &[],
                 true,
@@ -1549,6 +1690,7 @@ mod tests {
     impl FileTokenProvider for RecordingProvider {
         async fn token(
             &self,
+            _tenant: &TenantId,
             _oauth_metadata_urls: &[String],
             _scope: &str,
             destination: &str,
@@ -1580,6 +1722,7 @@ mod tests {
         let (fetcher, provider) = fetcher_with(Ok("tok".to_string()));
         let rb = fetcher
             .build_get(
+                Some(&TenantId::new("t")),
                 "http://files.example.org/file.ndjson?sig=SECRET",
                 &[],
                 true,
@@ -1599,6 +1742,26 @@ mod tests {
         );
     }
 
+    /// A token is obtained only for a submission's tenant (upstream #3004):
+    /// without one the provider is never asked and the request fails.
+    #[tokio::test]
+    async fn test_build_get_asks_for_no_token_without_a_tenant() {
+        let (fetcher, provider) = fetcher_with(Ok("tok".to_string()));
+        let err = fetcher
+            .build_get(
+                None,
+                "http://files.example.org/file.ndjson",
+                &[],
+                true,
+                &["http://idp.example.org/.well-known/smart-configuration".to_string()],
+            )
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("only for a submission's tenant"), "{err}");
+        assert!(provider.destinations.lock().unwrap().is_empty());
+    }
+
     #[tokio::test]
     async fn test_build_get_fails_with_the_providers_reason_and_a_redacted_url() {
         let (fetcher, _) = fetcher_with(Err(FileTokenError::UntrustedDestination {
@@ -1607,6 +1770,7 @@ mod tests {
         }));
         let err = fetcher
             .build_get(
+                Some(&TenantId::new("t")),
                 "http://files.example.org/file.ndjson?sig=SECRET",
                 &[],
                 true,
@@ -1628,7 +1792,8 @@ mod tests {
         let (fetcher, provider) =
             fetcher_with(Err(FileTokenError::Unavailable("down".to_string())));
         let size = fetcher
-            .file_size(
+            .file_size_for(
+                &TenantId::new("t"),
                 "http://127.0.0.1:1/file.ndjson",
                 &[],
                 true,
@@ -1648,7 +1813,7 @@ mod tests {
         // Provider headers are applied even on the anonymous path.
         let headers = vec![("X-Custom".to_string(), "value".to_string())];
         let rb = fetcher()
-            .build_get("http://example.com/m.json", &headers, false, &[])
+            .build_get(None, "http://example.com/m.json", &headers, false, &[])
             .await;
         assert!(rb.is_ok());
     }

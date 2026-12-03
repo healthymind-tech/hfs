@@ -2226,7 +2226,8 @@ where
             }
             fetched = tokio::time::timeout(
                 self.manifest_fetch_timeout,
-                self.fetcher.fetch_manifest(
+                self.fetcher.fetch_manifest_for(
+                    lease.tenant.tenant_id(),
                     &manifest_url,
                     &view.file_request_headers,
                     &view.oauth_metadata_urls,
@@ -2388,7 +2389,8 @@ where
                     }
                     match self
                         .fetcher
-                        .file_size(
+                        .file_size_for(
+                            lease_ref.tenant.tenant_id(),
                             &file.url,
                             &view_ref.file_request_headers,
                             manifest_ref.requires_access_token,
@@ -2576,7 +2578,8 @@ where
             }
             match self
                 .fetcher
-                .open_file_stream(
+                .open_file_stream_for(
+                    lease.tenant.tenant_id(),
                     &file.url,
                     &view.file_request_headers,
                     manifest.requires_access_token,
@@ -3688,7 +3691,8 @@ where
         return Ok(());
     }
     let (inner, file_bytes_total) = match fetcher
-        .open_file_stream(
+        .open_file_stream_for(
+            run.lease.tenant.tenant_id(),
             &context.file.url,
             &run.request_headers,
             run.requires_access_token,
