@@ -110,7 +110,17 @@ fn classify(method: &Method, path: &str) -> Route {
         return Route::Other;
     }
     let ty = first.to_string();
-    if let Some(last) = segs.last().filter(|s| s.starts_with('$')) {
+    // An operation is recognised by its routed shape and method, not by the
+    // last segment alone (fork; the rule upstream #2804 applies to the
+    // authorization middleware): `PUT /Observation/$export` is an update of
+    // the resource with that id, and is judged as one below.
+    let op_shape = matches!(segs.as_slice(), [_, _] | [_, _, _] | [_, _, "_history", _, _]);
+    let op_method = matches!(*method, Method::GET | Method::HEAD | Method::POST)
+        || (*method == Method::DELETE && segs.last() == Some(&"$purge"));
+    if let Some(last) = segs
+        .last()
+        .filter(|s| s.starts_with('$') && op_shape && op_method)
+    {
         return match *last {
             "$validate" => Route::Validate,
             "$everything" if ty == "Patient" && segs.len() <= 3 => Route::Everything {
@@ -155,7 +165,12 @@ fn classify(method: &Method, path: &str) -> Route {
             ty,
             id: segs[1].to_string(),
         },
-        _ => Route::Other,
+        _ if read => Route::Other,
+        // Any other write on a type's path — the trial-use history deletes
+        // (`DELETE /T/id/_history[/vid]`) among them — cannot be checked
+        // against a granular constraint, so it is refused like an operation
+        // when the type's grant is constrained instead of passing unjudged.
+        _ => Route::Operation { ty },
     }
 }
 
@@ -815,6 +830,54 @@ mod tests {
         );
         assert_eq!(classify(&Method::GET, "/metadata"), Route::Other);
         assert_eq!(classify(&Method::GET, "/$export"), Route::Other);
+    }
+
+    /// Fork: an operation is recognised by its routed shape and method. A
+    /// write to an id that spells an operation's name is judged as the write
+    /// it is, and the history deletes are not left unjudged.
+    #[test]
+    fn classify_judges_writes_by_method_not_by_an_operation_name() {
+        let obs = || "Observation".to_string();
+        assert_eq!(
+            classify(&Method::PUT, "/Observation/$validate"),
+            Route::Update {
+                ty: obs(),
+                id: "$validate".into()
+            }
+        );
+        assert_eq!(
+            classify(&Method::DELETE, "/Observation/$export"),
+            Route::Delete {
+                ty: obs(),
+                id: "$export".into()
+            }
+        );
+        for path in [
+            "/Observation/o1/_history",
+            "/Observation/o1/_history/2",
+            "/Observation/o1/_history/$validate",
+        ] {
+            assert_eq!(
+                classify(&Method::DELETE, path),
+                Route::Operation { ty: obs() },
+                "{path}"
+            );
+        }
+        assert_eq!(
+            classify(&Method::DELETE, "/Observation/o1/$purge"),
+            Route::Operation { ty: obs() }
+        );
+        assert_eq!(
+            classify(&Method::POST, "/Observation/o1/$validate"),
+            Route::Validate
+        );
+        assert_eq!(
+            classify(&Method::GET, "/Observation/o1/_history/2"),
+            Route::Read {
+                ty: obs(),
+                id: "o1".into()
+            }
+        );
     }
 
     #[test]
