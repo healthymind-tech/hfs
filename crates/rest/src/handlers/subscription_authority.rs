@@ -44,7 +44,7 @@ pub(crate) fn is_judged(resource_type: &str) -> bool {
 /// engine would not register it now, but a rehydration after the topic
 /// appears would, and nothing could judge the writer then.
 #[cfg(feature = "subscriptions")]
-pub(crate) fn admit_write<S>(
+pub(crate) async fn admit_write<S>(
     state: &AppState<S>,
     tenant: &TenantExtractor,
     fhir_version: FhirVersion,
@@ -53,7 +53,7 @@ pub(crate) fn admit_write<S>(
     principal: Option<&Principal>,
 ) -> RestResult<()>
 where
-    S: helios_persistence::core::ResourceStorage,
+    S: helios_persistence::core::ResourceStorage + helios_persistence::core::SearchProvider,
 {
     use crate::error::RestError;
     use helios_subscriptions::topics::InMemoryTopicRegistry;
@@ -85,10 +85,18 @@ where
             topic_urls.sort_unstable();
             topic_urls.dedup();
             for topic_url in topic_urls {
-                let Some(topic) = engine
+                // Fork: the engine registers a committed topic from its event
+                // queue, after the write has answered, so a topic written just
+                // before the Subscription may not be registered yet; it is
+                // judged from storage then, where rehydration would read it.
+                let registered = engine
                     .topic_registry()
-                    .get_topic(tenant.tenant_id(), &topic_url)
-                else {
+                    .get_topic(tenant.tenant_id(), &topic_url);
+                let topic = match registered {
+                    Some(topic) => Some(topic),
+                    None => stored_topic(state, tenant, &topic_url).await,
+                };
+                let Some(topic) = topic else {
                     return Err(RestError::Forbidden {
                         message: format!(
                             "a Subscription on {topic_url} cannot be judged: the tenant has no \
@@ -128,8 +136,65 @@ where
     }
 }
 
+/// The stored topic with canonical `url` in the tenant, when the engine has
+/// not registered it yet: a native `SubscriptionTopic` (R4B and later) or an
+/// R4 backport `Basic` topic, parsed as rehydration parses them.
+#[cfg(feature = "subscriptions")]
+async fn stored_topic<S>(
+    state: &AppState<S>,
+    tenant: &TenantExtractor,
+    url: &str,
+) -> Option<helios_subscriptions::topics::TopicDefinition>
+where
+    S: helios_persistence::core::ResourceStorage + helios_persistence::core::SearchProvider,
+{
+    use helios_persistence::types::{
+        SearchParamType, SearchParameter, SearchPrefix, SearchQuery, SearchValue,
+    };
+    use helios_subscriptions::topics::InMemoryTopicRegistry;
+
+    let query = |resource_type: &str, name: &str, param_type, value: &str| {
+        let mut query = SearchQuery::new(resource_type);
+        query.parameters.push(SearchParameter {
+            name: name.to_string(),
+            param_type,
+            values: vec![SearchValue::new(SearchPrefix::Eq, value)],
+            ..Default::default()
+        });
+        query.count = Some(50);
+        query
+    };
+    let native = query("SubscriptionTopic", "url", SearchParamType::Uri, url);
+    let backport = query(
+        "Basic",
+        "code",
+        SearchParamType::Token,
+        "http://hl7.org/fhir/fhir-types|SubscriptionTopic",
+    );
+    for (q, is_basic) in [(native, false), (backport, true)] {
+        // A type the version does not define (SubscriptionTopic under R4)
+        // or a backend error is simply no match here.
+        let Ok(found) = state.storage().search(tenant.context(), &q).await else {
+            continue;
+        };
+        for stored in &found.resources.items {
+            let parsed = if is_basic {
+                InMemoryTopicRegistry::parse_r4_backport_basic_topic_resource(stored.content())
+                    .ok()
+                    .flatten()
+            } else {
+                InMemoryTopicRegistry::parse_topic_resource(stored.content()).ok()
+            };
+            if let Some(topic) = parsed.filter(|t| t.canonical_url == url) {
+                return Some(topic);
+            }
+        }
+    }
+    None
+}
+
 #[cfg(not(feature = "subscriptions"))]
-pub(crate) fn admit_write<S>(
+pub(crate) async fn admit_write<S>(
     _state: &AppState<S>,
     _tenant: &TenantExtractor,
     _fhir_version: FhirVersion,
@@ -138,7 +203,7 @@ pub(crate) fn admit_write<S>(
     _principal: Option<&Principal>,
 ) -> RestResult<()>
 where
-    S: helios_persistence::core::ResourceStorage,
+    S: helios_persistence::core::ResourceStorage + helios_persistence::core::SearchProvider,
 {
     Ok(())
 }

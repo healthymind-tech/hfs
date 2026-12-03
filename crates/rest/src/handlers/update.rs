@@ -83,7 +83,7 @@ where
         &resource_type,
         &resource,
         principal.as_ref().map(|p| &p.0),
-    )?;
+    ).await?;
 
     // A `patient/` scope updates inside the launch patient's compartment only
     // (#1618). Both ends are checked: the submitted payload must stay in the
@@ -425,7 +425,7 @@ where
         &resource_type,
         &resource,
         principal.as_ref().map(|p| &p.0),
-    )?;
+    ).await?;
     super::conditional_support::require_search_grant(
         principal.as_ref().map(|p| &p.0),
         &resource_type,
