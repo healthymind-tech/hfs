@@ -25,6 +25,8 @@ use serde_json::json;
 
 const READ_ONLY: &str = "rs";
 const FULL: &str = "cruds";
+/// A SMART v2 granular grant: vital-sign Observations only.
+const VITALS: &str = "vitals";
 
 struct StubProvider;
 
@@ -37,6 +39,7 @@ impl AuthProvider for StubProvider {
         let scopes = match token {
             READ_ONLY => "system/*.rs",
             FULL => "system/*.cruds",
+            VITALS => "user/Observation.cruds?category=vital-signs",
             _ => return Err(AuthError::InvalidSignature),
         };
         Ok(Principal {
@@ -145,4 +148,61 @@ async fn a_write_token_is_still_judged_as_the_write_it_is() {
             r.text()
         );
     }
+}
+
+/// The system-level shortcut (`$`- or `_`-first, `metadata`, `health`,
+/// `console/metrics` are left to their handlers) reaches no write handler:
+/// a path of another shape is refused by the resource-type gate.
+#[tokio::test]
+async fn a_system_shaped_path_reaches_no_write_handler() {
+    let server = server();
+    for path in [
+        "/$export/x",
+        "/$meta/x",
+        "/_history/x",
+        "/_user/x",
+        "/metadata/x",
+        "/health/x",
+        "/console/metrics",
+    ] {
+        for method in ["PUT", "DELETE"] {
+            let r = call(&server, READ_ONLY, method, path).await;
+            assert!(
+                !r.status_code().is_success(),
+                "{method} {path} with system/*.rs: {} {}",
+                r.status_code(),
+                r.text()
+            );
+        }
+    }
+}
+
+/// A granular (`?category=`) grant cannot be checked against the trial-use
+/// history deletes, which used to pass the granular layer unjudged: a token
+/// confined to vital signs erased the history of a laboratory Observation.
+#[tokio::test]
+async fn a_granular_grant_cannot_delete_history_outside_its_constraint() {
+    let server = server();
+    let lab = json!({"resourceType": "Observation", "id": "lab1", "status": "final",
+        "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+        "code": {"coding": [{"system": "http://loinc.org", "code": "2345-7"}]}});
+    for _ in 0..2 {
+        let r = server
+            .put("/Observation/lab1")
+            .json(&lab)
+            .add_header(AUTHORIZATION, bearer(FULL))
+            .await;
+        assert!(r.status_code().is_success(), "seed: {}", r.text());
+    }
+    for path in ["/Observation/lab1/_history", "/Observation/lab1/_history/1"] {
+        let r = call(&server, VITALS, "DELETE", path).await;
+        assert_eq!(
+            r.status_code(),
+            StatusCode::FORBIDDEN,
+            "DELETE {path} with a vital-signs grant: {}",
+            r.text()
+        );
+    }
+    let r = call(&server, FULL, "GET", "/Observation/lab1/_history/1").await;
+    assert_eq!(r.status_code(), StatusCode::OK, "{}", r.text());
 }

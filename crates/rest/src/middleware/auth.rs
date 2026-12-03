@@ -320,9 +320,14 @@ pub fn anonymous_read_allowed(method: &str, path: &str) -> bool {
     }
     match method {
         "GET" | "HEAD" | "OPTIONS" => true,
-        "POST" => segments
-            .last()
-            .is_some_and(|last| matches!(*last, "_search" | "$validate" | "$everything")),
+        // Only the routed read-shaped POSTs, by shape as well as name (fork):
+        // `/{type}/_search`, `/{type}/$validate`, `/{type}/{id}/$validate`
+        // and `$everything` at type or instance level. A path that merely
+        // ends in one of these names is not admitted anonymously.
+        "POST" => matches!(
+            segments.as_slice(),
+            [_, "_search" | "$validate" | "$everything"] | [_, _, "$validate" | "$everything"]
+        ),
         _ => false,
     }
 }
@@ -851,13 +856,23 @@ fn patient_compartment_path_check(
         },
         [_type, "_search"] => Ok(()),
         [_type, "_history"] => refuse("type-level history"),
-        ["Patient", "$everything"] | ["Patient", "$export"] => Ok(()),
+        // The routed methods only (fork): any other method on these paths is
+        // an instance request on an id that spells the operation's name.
+        ["Patient", "$everything"] | ["Patient", "$export"]
+            if matches!(method, "GET" | "HEAD" | "POST") =>
+        {
+            Ok(())
+        }
         [_type, op] if op.starts_with('$') => refuse(&format!("the {op} operation")),
         [_type, second] if is_control(second) => refuse(routed_path),
         // Instance level: the handler checks the stored payload.
         [_type, _id] => Ok(()),
         [_type, _id, "_history"] => Ok(()),
-        ["Patient", id, "$everything"] if *id == patient_id => Ok(()),
+        ["Patient", id, "$everything"]
+            if *id == patient_id && matches!(method, "GET" | "HEAD" | "POST") =>
+        {
+            Ok(())
+        }
         [_type, _id, op] if op.starts_with('$') => refuse(&format!("the {op} operation")),
         [_type, _id, third] if third.starts_with('_') => refuse(routed_path),
         // Compartment search: the launch patient's own compartment only.
@@ -1498,6 +1513,11 @@ mod tests {
             ("/Observation/o1/_tags", "GET"),
             ("/Observation/o1/_history/3/x", "GET"),
             ("/Observation/o1/sub/4/5", "GET"),
+            // Fork: the two self-narrowing operations by method too; any
+            // other method there is a write to an id spelled like them.
+            ("/Patient/$export", "PUT"),
+            ("/Patient/$everything", "DELETE"),
+            ("/Patient/p1/$everything", "PUT"),
         ] {
             let outcome = patient_compartment_path_check(path, method, "p1");
             assert!(outcome.is_err(), "{method} {path}");
@@ -1541,6 +1561,12 @@ mod tests {
         assert!(!anonymous_read_allowed("GET", "/export-status/1"));
         assert!(!anonymous_read_allowed("GET", "/_user/settings"));
         assert!(!anonymous_read_allowed("POST", "/ViewDefinition/$sql-run"));
+        // Fork: by routed shape, not by the last segment alone.
+        assert!(anonymous_read_allowed("POST", "/Patient/1/$validate"));
+        assert!(anonymous_read_allowed("POST", "/Patient/$everything"));
+        assert!(!anonymous_read_allowed("POST", "/Patient/1/_search"));
+        assert!(!anonymous_read_allowed("POST", "/Patient/1/_history/$everything"));
+        assert!(!anonymous_read_allowed("POST", "/Patient/1/_history/2/$validate"));
     }
 
     #[test]
