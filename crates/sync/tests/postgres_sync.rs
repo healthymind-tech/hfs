@@ -825,7 +825,12 @@ async fn postgres_integration_notify_wakes_the_run_on_another_instance() {
         .dbname("postgres")
         .user("postgres")
         .password("postgres");
-    let listener = helios_sync::pg_wake::install(svc_a.runtime(), a.shared_pool(), listen);
+    let listener = helios_sync::pg_wake::install(
+        svc_a.runtime(),
+        a.shared_pool(),
+        listen,
+        helios_endpoints::pg::tokio_postgres::NoTls,
+    );
     tokio::time::sleep(Duration::from_millis(500)).await;
     let job = uniq("job-");
     let notify = svc_a.runtime().env.wake.get(&job);

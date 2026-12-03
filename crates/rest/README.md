@@ -579,6 +579,8 @@ Configured via `HFS_BULK_SUBMIT_*` environment variables:
 | `HFS_BULK_SUBMIT_MAX_LINE_BYTES` | `134217728` | Longest line of an NDJSON input file the ingest buffers before parsing it (bytes). A longer line is rejected like a malformed one, its bytes are discarded up to the next newline, and the file continues or aborts under the `max_errors` rules, so one provider-served line can never take more than this much memory in the server process. The default is the REST API body ceiling, so a submitted resource may be as large as one the API accepts. |
 | `HFS_BULK_SUBMIT_FETCH_READ_TIMEOUT` | `60` | Seconds the input-file fetcher waits for the next bytes before treating the body as broken and resuming it with `Range`. Connecting is capped at 10 s. |
 | `HFS_BULK_SUBMIT_ENCRYPTED_FILE_FETCH_TIMEOUT` | `600` | Wall-clock budget, in seconds, for downloading one JWE-encrypted input file, which is buffered whole before it can be decrypted. Past it the file fails and is not fetched again. Unencrypted files stream and are bounded by the read timeout and the resume limit instead. Must be `> 0`. |
+| `HFS_BULK_SUBMIT_MANIFEST_FETCH_TIMEOUT` | `600` | Wall-clock budget, in seconds, for fetching one remote Bulk Export manifest. The read timeout above only bounds idle time, so a body that keeps producing bytes never trips it; past this budget the manifest fails with a fetch error and the worker moves on to the next claim. The claim itself prefers tenants holding no live lease, so one tenant cannot take every worker while another tenant waits. |
+| `HFS_BULK_SUBMIT_MAX_ATTEMPTS` | `3` | Claims one manifest may use. A run that crashes the worker, hangs, or loses its lease leaves the manifest to be claimed again; the claim past this cap fails it, with an error artifact saying it was abandoned after N attempts, instead of running it again. A graceful-shutdown release gives its claim back, so rolling restarts do not count. Must be at least 1. |
 | `HFS_BULK_SUBMIT_MAX_MANIFEST_BYTES` | `67108864` (64 MiB) | Ceiling, in decoded bytes, on a Bulk Export manifest the worker fetches; the manifest is read whole, and a body that passes the ceiling fails the manifest as soon as it does. |
 | `HFS_BULK_SUBMIT_MAX_ENCRYPTED_FILE_BYTES` | `1073741824` (1 GiB) | Ceiling, in decoded bytes, on a JWE-encrypted input file, which is buffered whole (the authentication tag trails the ciphertext). Unencrypted NDJSON streams and has no ceiling. |
 | `HFS_BULK_SUBMIT_SKIP_UNCHANGED` | `false` | SQLite and PostgreSQL: leave a stored resource untouched when the submitted one is identical apart from `meta.versionId`/`meta.lastUpdated`, so replaying a manifest writes no new versions. |
@@ -597,6 +599,8 @@ Configured via `HFS_BULK_SUBMIT_*` environment variables:
 | `HFS_BULK_SUBMIT_PRIVATE_KEY` | *(none)* | PEM key for the `private_key_jwt` client assertion. With `ES384` its public half is published, unauthenticated, at `GET /.well-known/bulk-submit-jwks.json` (see below). |
 | `HFS_BULK_SUBMIT_SIGNING_ALG` | `ES384` | Client-assertion signing algorithm: `ES384` or `RS384`. With `RS384` no key is published and assertions carry no `kid`. |
 | `HFS_BULK_SUBMIT_OUTBOUND_SCOPE` | `system/*.rs` | Read scope requested for file-retrieval tokens (never `system/bulk-submit`). |
+| `HFS_BULK_SUBMIT_TRUSTED_PROVIDERS` | *(none)* | Comma-separated origins (`scheme://host[:port]`) trusted as Data Providers. Unset, `$bulk-submit` fetches from any origin the submitter names, a file-retrieval token is sent only to the origin of the token endpoint that issued it, and the HTTP status, transport error or body detail (a manifest parse error, a failed decryption, a body above its ceiling) of a failed fetch stays in the server log rather than in the submitter's error artifact. A body that is not a JSON object with an `output` array is not a manifest and fails the manifest instead of completing it empty. Set, the `manifestUrl`, the `oauthMetadataUrl`, the token endpoint it names, every manifest output URL and every redirect must be at listed origins (the token endpoint's own origin always qualifies as a token destination); a kick-off naming another origin is refused with `400`, and fetch failures then carry their detail. An entry with a path, query or fragment fails startup. |
+| `HFS_BULK_SUBMIT_PROVIDER_TENANTS` | *(none)* | Comma-separated `origin=tenant1\|tenant2` entries mapping each Data Provider (the `oauthMetadataUrl`'s or the token endpoint's origin) to the tenants that may have HFS use its outbound client identity there. With outbound OAuth configured (`HFS_BULK_SUBMIT_CLIENT_ID` + `HFS_BULK_SUBMIT_PRIVATE_KEY`), a kick-off naming an `oauthMetadataUrl` at an unmapped provider is `403`, and so is the worker's token request; unset maps none (a breaking change for deployments that already used outbound OAuth). Tokens are cached per tenant. A malformed entry fails startup; no effect without outbound OAuth. |
 | `HFS_BULK_SUBMIT_DECRYPTION_KEY` | *(none)* | P-256/P-384 private key(s) for `ECDH-ES*` JWE key management — PEM (PKCS#8/SEC1) or a JWK / JWK Set. |
 
 ##### `$bulk-submit` indexing mode per storage backend
@@ -630,6 +634,26 @@ Leave `HFS_ELASTICSEARCH_REFRESH_INTERVAL` at its `1s` code default (the benchma
 For protected provider files (`requiresAccessToken`), HFS acquires a read-scoped
 token via SMART Backend Services (`client_credentials` + `private_key_jwt`) when
 `HFS_BULK_SUBMIT_CLIENT_ID` and `HFS_BULK_SUBMIT_PRIVATE_KEY` are set.
+
+The `oauthMetadataUrl`, the `manifestUrl` and the file URLs all come from the
+submitter, so the token never leaves for a host the submitter chose: it is
+attached only to a request whose origin is the token endpoint's own, or one
+listed in `HFS_BULK_SUBMIT_TRUSTED_PROVIDERS`. Any other request fails with a
+manifest-level error that names the origin to list. A provider whose files live
+on a different host from its authorization server (presigned object storage, a
+separate FHIR server) therefore needs its origins listed.
+
+The same list confines the fetches themselves. With it set, HFS sends no
+request, redirects included, to an origin that is not listed: a kick-off whose
+`manifestUrl` or `oauthMetadataUrl` is elsewhere is refused with `400`, and a
+manifest output URL elsewhere fails that file with a manifest-level error.
+Without it, HFS fetches from any origin the submitter names, as a Data
+Provider on the same host needs, but the detail of a failed fetch then goes to
+the server log only: the HTTP status, the transport error, a manifest that
+does not parse, a file that is not the JWE its `fileEncryptionKey` promises,
+an unsupported `Content-Encoding`, or a body above its byte ceiling. The
+submitter's error artifact says that the fetch failed, not what the address
+answered, so `$bulk-submit` cannot be used to map the network around HFS.
 
 HFS publishes the public half of that key at
 `GET /.well-known/bulk-submit-jwks.json`, which needs no authentication. A

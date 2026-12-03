@@ -19,7 +19,7 @@
 use async_trait::async_trait;
 use futures::StreamExt;
 use tokio::sync::{broadcast, mpsc, watch};
-use tokio_postgres::{AsyncMessage, NoTls};
+use tokio_postgres::AsyncMessage;
 
 use crate::core::event_fanout::{EventFanout, FanoutEnvelope, FanoutKind};
 use crate::error::{BackendError, StorageError, StorageResult};
@@ -132,21 +132,6 @@ impl EventFanout for PgNotifyFanout {
     }
 }
 
-/// Builds the dedicated-connection config from the backend's retained
-/// settings. TLS mirrors the pool: `NoTls` (see `create_pool`).
-fn listen_config(config: &PostgresConfig) -> tokio_postgres::Config {
-    let mut pg = tokio_postgres::Config::new();
-    pg.host(&config.host)
-        .port(config.port)
-        .dbname(&config.dbname)
-        .user(&config.user)
-        .application_name("hfs-subscription-fanout");
-    if let Some(password) = &config.password {
-        pg.password(password);
-    }
-    pg
-}
-
 /// The listener task: connect, `LISTEN`, drain notifications into the
 /// broadcast channels; on connection loss, back off (capped), reconnect,
 /// and synthesize a local [`FanoutKind::Resync`] so consumers re-hydrate.
@@ -158,13 +143,16 @@ async fn listener_loop(
     connected: watch::Sender<bool>,
     mut shutdown: watch::Receiver<()>,
 ) {
-    let pg_config = listen_config(&config);
+    // Same host, credentials and TLS as the pool (#2746).
+    let pg_config = config.session_config("hfs-subscription-fanout");
+    let tls = config.tls_settings().connector();
     let mut announce_resync = false;
     let mut backoff_secs = RECONNECT_BACKOFF_INITIAL_SECS;
 
     loop {
         let outcome = listen_once(
             &pg_config,
+            &tls,
             &envelopes,
             &wakes,
             &connected,
@@ -209,13 +197,18 @@ enum ListenOutcome {
 
 async fn listen_once(
     pg_config: &tokio_postgres::Config,
+    tls: &Result<super::tls::PostgresTlsConnector, String>,
     envelopes: &broadcast::Sender<FanoutEnvelope>,
     wakes: &broadcast::Sender<()>,
     connected: &watch::Sender<bool>,
     announce_resync: bool,
     shutdown: &mut watch::Receiver<()>,
 ) -> ListenOutcome {
-    let (client, mut connection) = match pg_config.connect(NoTls).await {
+    let tls = match tls {
+        Ok(tls) => tls.clone(),
+        Err(e) => return ListenOutcome::ConnectFailed(format!("TLS: {e}")),
+    };
+    let (client, mut connection) = match pg_config.connect(tls).await {
         Ok(pair) => pair,
         Err(e) => return ListenOutcome::ConnectFailed(e.to_string()),
     };

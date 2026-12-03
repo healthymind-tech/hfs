@@ -74,12 +74,17 @@ fn enc_key() -> Value {
 }
 
 /// A fetcher with the given ceilings whose outbound policy admits the
-/// loopback test server.
-fn fetcher(_addr: &SocketAddr, manifest: u64, file: u64) -> HttpSubmitInputFetcher {
+/// loopback test server, listed as a trusted provider so the submitter-facing
+/// error carries the ceiling detail (without a list it is withheld, #2826).
+fn fetcher(addr: &SocketAddr, manifest: u64, file: u64) -> HttpSubmitInputFetcher {
     HttpSubmitInputFetcher::new(None, "system/*.rs".to_string())
         .with_outbound_policy(helios_endpoints::OutboundPolicy::parse(
             "127.0.0.1,localhost",
         ))
+        .with_trusted_providers(
+            helios_rest::bulk_submit_oauth::TrustedProviders::parse([format!("http://{addr}")])
+                .expect("origin parses"),
+        )
         .with_body_limits(manifest, file)
 }
 

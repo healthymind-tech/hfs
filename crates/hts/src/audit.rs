@@ -162,8 +162,9 @@ async fn open_dedicated(url: &str, audit: &AuditConfig) -> anyhow::Result<Stores
         #[cfg(feature = "postgres")]
         {
             let backend =
-                helios_persistence::backends::postgres::PostgresBackend::from_connection_string(
+                helios_persistence::backends::postgres::PostgresBackend::from_named_connection_string(
                     url,
+                    "HTS_AUDIT_DATABASE_URL",
                 )
                 .await
                 .map_err(|e| anyhow::anyhow!("HTS_AUDIT_DATABASE_URL: {e}"))?;

@@ -20,7 +20,10 @@ pub const ENDPOINTS_FILE_ENV: &str = "HFS_ENDPOINTS_FILE";
 
 /// Dedicated-connection config for `LISTEN` (PostgreSQL only).
 #[cfg(feature = "postgres")]
-pub type Listen = Option<helios_endpoints::pg::tokio_postgres::Config>;
+pub type Listen = Option<(
+    helios_endpoints::pg::tokio_postgres::Config,
+    helios_persistence::backends::postgres::tls::PostgresTlsConnector,
+)>;
 /// Dedicated-connection config for `LISTEN` (PostgreSQL only).
 #[cfg(not(feature = "postgres"))]
 pub type Listen = Option<()>;
@@ -169,10 +172,11 @@ pub fn install(ctx: &mut ManagerContext, listen: Listen, persistent: bool) {
         interval,
     )));
     #[cfg(feature = "postgres")]
-    if let Some(listen) = listen {
+    if let Some((listen, tls)) = listen {
         ctx.tasks
             .push(tokio::spawn(helios_endpoints::pg::run_config_listener(
                 listen,
+                tls,
                 Arc::clone(&ctx.registry),
             )));
     }

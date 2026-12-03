@@ -60,27 +60,27 @@ pub struct PgHandle {
     pub pool: helios_endpoints::pg::deadpool_postgres::Pool,
     /// A dedicated-connection config for `LISTEN hfs_config`.
     pub listen: helios_endpoints::pg::tokio_postgres::Config,
+    /// The pool's TLS connector, for the `LISTEN` sessions (#2746).
+    pub tls: helios_persistence::backends::postgres::tls::PostgresTlsConnector,
 }
 
 #[cfg(feature = "postgres")]
 impl PgHandle {
-    /// From a PostgreSQL backend (pool + its retained connection settings).
-    pub fn from_backend(backend: &helios_persistence::backends::postgres::PostgresBackend) -> Self {
+    /// From a PostgreSQL backend (pool + its retained connection settings,
+    /// TLS included).
+    pub fn from_backend(
+        backend: &helios_persistence::backends::postgres::PostgresBackend,
+    ) -> anyhow::Result<Self> {
         let c = backend.config();
-        let mut listen = helios_endpoints::pg::tokio_postgres::Config::new();
-        listen
-            .host(&c.host)
-            .port(c.port)
-            .dbname(&c.dbname)
-            .user(&c.user)
-            .application_name("hfs-endpoint-config");
-        if let Some(password) = &c.password {
-            listen.password(password);
-        }
-        Self {
+        let tls = c
+            .tls_settings()
+            .connector()
+            .map_err(|e| anyhow::anyhow!("PostgreSQL TLS for the LISTEN sessions: {e}"))?;
+        Ok(Self {
             pool: backend.shared_pool(),
-            listen,
-        }
+            listen: c.session_config("hfs-endpoint-config"),
+            tls,
+        })
     }
 }
 
@@ -154,7 +154,7 @@ pub async fn init_with(
         Some(pg) => (
             Arc::new(helios_endpoints::pg::PgEndpointStore::new(pg.pool.clone())),
             Some(pg.pool),
-            Some(pg.listen),
+            Some((pg.listen, pg.tls)),
         ),
         None => (
             Arc::new(helios_endpoints::MemoryEndpointStore::new()),

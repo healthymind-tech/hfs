@@ -21,7 +21,6 @@ use deadpool_postgres::{Config, GenericClient, Pool, Runtime};
 pub(crate) type PgClient = deadpool_postgres::ClientWrapper;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
-use tokio_postgres::NoTls;
 use tracing::info;
 
 use crate::backends::ExactFilter;
@@ -34,6 +33,7 @@ use crate::string_search::{ResourceSearchRow, ResourceStringSearch, filter_rows}
 use crate::traits::{TerminologyCaches, TerminologyMetadata};
 use crate::types::{LookupResponse, ResourceSearchQuery, SubsumesResponse, TranslateResponse};
 use crate::version_order::version_sort_key;
+use helios_persistence::backends::postgres::tls::{self, PostgresSslMode, PostgresTlsSettings};
 use helios_persistence::core::database_url::redact_database_url;
 use helios_persistence::tenant::TenantContext;
 
@@ -617,7 +617,8 @@ impl PostgresTerminologyBackend {
 
     /// Like [`Self::new`], with at most `pool_size` connections.
     pub async fn with_pool_size(database_url: &str, pool_size: usize) -> Result<Self, HtsError> {
-        Self::with_pool(database_url, build_pool(database_url, pool_size)?).await
+        let (pool, tls_pool) = build_pool(database_url, pool_size)?;
+        Self::with_pool(database_url, pool, &tls_pool).await
     }
 
     /// Like [`Self::with_pool_size`] with explicit pool timeouts instead of
@@ -635,16 +636,16 @@ impl PostgresTerminologyBackend {
             connect_timeout_secs: connect_timeout_secs.filter(|n| *n > 0),
             statement_timeout_ms: statement_timeout_ms.filter(|n| *n > 0),
         };
-        let mut cfg = Config::new();
-        cfg.url = Some(database_url.to_string());
-        tuning.apply(&mut cfg, pool_size.max(1));
-        let pool = cfg.create_pool(Some(Runtime::Tokio1), NoTls).map_err(|e| {
-            HtsError::StorageError(format!("Failed to create PG pool: {}", error_chain(&e)))
-        })?;
-        Self::with_pool(database_url, pool).await
+        let tls_pool = TlsPool::from_url(database_url)?;
+        let pool = tls_pool.create_pool(Config::new(), tuning, pool_size.max(1))?;
+        Self::with_pool(database_url, pool, &tls_pool).await
     }
 
-    async fn with_pool(database_url: &str, pool: Pool) -> Result<Self, HtsError> {
+    async fn with_pool(
+        database_url: &str,
+        pool: Pool,
+        tls_pool: &TlsPool,
+    ) -> Result<Self, HtsError> {
         {
             let mut client = pool.get().await.map_err(|e| {
                 HtsError::StorageError(format!(
@@ -652,6 +653,10 @@ impl PostgresTerminologyBackend {
                     error_chain(&e)
                 ))
             })?;
+
+            // Say once whether the link is encrypted, read from the server (#2746).
+            tls::log_connection_security(&client, "hts", &tls_pool.target, &tls_pool.settings)
+                .await;
 
             // A store in its own schema (`search_path=terminology,public`,
             // the unified server) must resolve to it before any DDL runs.
@@ -1052,13 +1057,83 @@ fn url_options(url: Option<&str>) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn build_pool(database_url: &str, size: usize) -> Result<Pool, HtsError> {
-    let mut cfg = Config::new();
-    cfg.url = Some(database_url.to_string());
-    PoolTuning::from_env().apply(&mut cfg, size);
-    cfg.create_pool(Some(Runtime::Tokio1), NoTls).map_err(|e| {
-        HtsError::StorageError(format!("Failed to create PG pool: {}", error_chain(&e)))
-    })
+/// The TLS side of an HTS pool (#2746): the URL with `sslmode`, `sslrootcert`,
+/// `sslcert` and `sslkey` taken off (the driver knows neither the verify modes
+/// nor the certificate parameters), the settings read from them, the connector
+/// they ask for, and the `host:port` for the startup log.
+pub(crate) struct TlsPool {
+    pub url: String,
+    pub settings: PostgresTlsSettings,
+    pub connector: tls::PostgresTlsConnector,
+    pub target: String,
+}
+
+impl TlsPool {
+    pub(crate) fn from_url(database_url: &str) -> Result<Self, HtsError> {
+        let config_error = |message: String| {
+            HtsError::StorageError(format!("Invalid PostgreSQL configuration: {message}"))
+        };
+        let (url, params) =
+            tls::split_tls_params(database_url, "HTS_DATABASE_URL").map_err(config_error)?;
+        let pg_config: tokio_postgres::Config = url
+            .parse()
+            .map_err(|e| config_error(format!("HTS_DATABASE_URL: {}", error_chain(&e))))?;
+        // A `key=value` string keeps its `sslmode` (disable / prefer / require)
+        // with the driver; read it back so the connector and the log agree.
+        let mode = params.mode.unwrap_or(match pg_config.get_ssl_mode() {
+            tokio_postgres::config::SslMode::Disable => PostgresSslMode::Disable,
+            tokio_postgres::config::SslMode::Require => PostgresSslMode::Require,
+            _ => PostgresSslMode::Prefer,
+        });
+        let settings = PostgresTlsSettings {
+            mode,
+            root_cert: params.root_cert,
+            cert: params.cert,
+            key: params.key,
+        };
+        let host = match pg_config.get_hosts().first() {
+            Some(tokio_postgres::config::Host::Tcp(host)) => host.clone(),
+            #[cfg(unix)]
+            Some(tokio_postgres::config::Host::Unix(path)) => path.display().to_string(),
+            None => "localhost".to_string(),
+        };
+        let port = pg_config.get_ports().first().copied().unwrap_or(5432);
+        let target = format!("{host}:{port}");
+        let connector = settings.connector().map_err(|message| {
+            config_error(format!(
+                "TLS for {target} (sslmode={}): {message}",
+                mode.as_str()
+            ))
+        })?;
+        Ok(Self {
+            url,
+            settings,
+            connector,
+            target,
+        })
+    }
+
+    /// Creates the pool from a deadpool config whose `url` is not yet set.
+    pub(crate) fn create_pool(
+        &self,
+        mut cfg: Config,
+        tuning: PoolTuning,
+        size: usize,
+    ) -> Result<Pool, HtsError> {
+        cfg.url = Some(self.url.clone());
+        cfg.ssl_mode = Some(self.settings.mode.driver_mode());
+        tuning.apply(&mut cfg, size);
+        cfg.create_pool(Some(Runtime::Tokio1), self.connector.clone())
+            .map_err(|e| {
+                HtsError::StorageError(format!("Failed to create PG pool: {}", error_chain(&e)))
+            })
+    }
+}
+
+fn build_pool(database_url: &str, size: usize) -> Result<(Pool, TlsPool), HtsError> {
+    let tls_pool = TlsPool::from_url(database_url)?;
+    let pool = tls_pool.create_pool(Config::new(), PoolTuning::from_env(), size)?;
+    Ok((pool, tls_pool))
 }
 
 // ── TerminologyMetadata ────────────────────────────────────────────────────────
@@ -1105,7 +1180,7 @@ impl PostgresTerminologyBackend {
                                 .ok()?;
                             rt.block_on(async move {
                                 let (client, conn) =
-                                    tokio_postgres::connect(&url, NoTls).await.ok()?;
+                                    tls::connect_url(&url, "HTS_DATABASE_URL").await.ok()?;
                                 let driver = tokio::spawn(conn);
                                 let out = f(&client).await;
                                 drop(client);
@@ -2604,5 +2679,53 @@ mod pool_tuning_tests {
             ("HTS_PG_STATEMENT_TIMEOUT_MS", "0"),
         ]));
         assert_eq!(t, PoolTuning::default());
+    }
+}
+
+#[cfg(test)]
+mod tls_pool_tests {
+    use super::*;
+
+    /// The TLS parameters are read off the URL (#2746): the driver gets the
+    /// URL without them and the mode it knows, the connector the rest.
+    #[test]
+    fn tls_parameters_are_taken_off_the_url() {
+        let p = TlsPool::from_url(
+            "postgresql://u:p@db.example:5433/hts?application_name=hts&sslmode=require",
+        )
+        .unwrap();
+        assert_eq!(
+            p.url,
+            "postgresql://u:p@db.example:5433/hts?application_name=hts"
+        );
+        assert_eq!(p.settings.mode, PostgresSslMode::Require);
+        assert_eq!(p.target, "db.example:5433");
+        // No parameters: prefer, as libpq.
+        let p = TlsPool::from_url("postgresql://u@db/hts").unwrap();
+        assert_eq!(p.settings.mode, PostgresSslMode::Prefer);
+        // Options (the unified server's search_path) survive the split.
+        let p = TlsPool::from_url(
+            "postgresql://u@db/hfs?options=-c%20search_path%3Dterminology%2Cpublic&sslmode=disable",
+        )
+        .unwrap();
+        assert_eq!(p.settings.mode, PostgresSslMode::Disable);
+        assert!(p.url.contains("options="), "{}", p.url);
+    }
+
+    #[test]
+    fn a_bad_tls_setting_fails_before_connecting() {
+        let Err(err) = TlsPool::from_url("postgresql://u@db/hts?sslmode=requier") else {
+            panic!("a misspelt sslmode is refused");
+        };
+        assert!(
+            err.to_string().contains("HTS_DATABASE_URL: sslmode"),
+            "{err}"
+        );
+        let Err(err) = TlsPool::from_url(
+            "postgresql://u@db/hts?sslmode=verify-full&sslrootcert=/nonexistent/ca.pem",
+        ) else {
+            panic!("an unreadable sslrootcert is refused");
+        };
+        assert!(err.to_string().contains("/nonexistent/ca.pem"), "{err}");
     }
 }

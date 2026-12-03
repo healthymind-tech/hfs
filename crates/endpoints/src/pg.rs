@@ -25,6 +25,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use deadpool_postgres::Pool;
 use tokio_postgres::Row;
+use tokio_postgres::Socket;
+use tokio_postgres::tls::{MakeTlsConnect, TlsConnect};
 
 use crate::model::{Endpoint, EndpointSpec, EndpointStatus};
 use crate::registry::EndpointRegistry;
@@ -429,12 +431,23 @@ impl EndpointStore for PgEndpointStore {
 /// on every `endpoints` notification — and once after each (re)connect, in
 /// case a change landed while the session was down. Runs until the task is
 /// aborted. `LISTEN` needs a non-pooled connection (a pooler in transaction
-/// mode breaks it), so this connects with `config` directly; the epoch poll
-/// of [`crate::run_watcher`] keeps the registry correct when it cannot.
-pub async fn run_config_listener(config: tokio_postgres::Config, registry: Arc<EndpointRegistry>) {
+/// mode breaks it), so this connects with `config` directly, over `tls` —
+/// the connector of the pool it sits beside, so the session is encrypted as
+/// the pool's are (#2746). The epoch poll of [`crate::run_watcher`] keeps the
+/// registry correct when it cannot connect.
+pub async fn run_config_listener<T>(
+    config: tokio_postgres::Config,
+    tls: T,
+    registry: Arc<EndpointRegistry>,
+) where
+    T: MakeTlsConnect<Socket> + Clone + Send + Sync + 'static,
+    T::Stream: Send + 'static,
+    T::TlsConnect: Send,
+    <T::TlsConnect as TlsConnect<Socket>>::Future: Send,
+{
     let mut backoff = Duration::from_secs(1);
     loop {
-        match listen_once(&config, &registry).await {
+        match listen_once(&config, tls.clone(), &registry).await {
             Ok(()) => {
                 tracing::warn!("endpoint configuration LISTEN session ended; reconnecting");
                 backoff = Duration::from_secs(1);
@@ -452,11 +465,16 @@ pub async fn run_config_listener(config: tokio_postgres::Config, registry: Arc<E
     }
 }
 
-async fn listen_once(
+async fn listen_once<T>(
     config: &tokio_postgres::Config,
+    tls: T,
     registry: &EndpointRegistry,
-) -> Result<(), tokio_postgres::Error> {
-    let (client, mut connection) = config.connect(tokio_postgres::NoTls).await?;
+) -> Result<(), tokio_postgres::Error>
+where
+    T: MakeTlsConnect<Socket>,
+    T::Stream: Send + 'static,
+{
+    let (client, mut connection) = config.connect(tls).await?;
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let driver = tokio::spawn(async move {
         loop {
