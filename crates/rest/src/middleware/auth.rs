@@ -1565,8 +1565,14 @@ mod tests {
         assert!(anonymous_read_allowed("POST", "/Patient/1/$validate"));
         assert!(anonymous_read_allowed("POST", "/Patient/$everything"));
         assert!(!anonymous_read_allowed("POST", "/Patient/1/_search"));
-        assert!(!anonymous_read_allowed("POST", "/Patient/1/_history/$everything"));
-        assert!(!anonymous_read_allowed("POST", "/Patient/1/_history/2/$validate"));
+        assert!(!anonymous_read_allowed(
+            "POST",
+            "/Patient/1/_history/$everything"
+        ));
+        assert!(!anonymous_read_allowed(
+            "POST",
+            "/Patient/1/_history/2/$validate"
+        ));
     }
 
     #[test]
@@ -2054,8 +2060,16 @@ mod tests {
             ("/Observation/$everything", "DELETE", FhirOperation::Delete),
             ("/Observation/$validate", "PUT", FhirOperation::Update),
             ("/Observation/$meta", "DELETE", FhirOperation::Delete),
-            ("/Observation/o1/_history/$everything", "DELETE", FhirOperation::Delete),
-            ("/Observation/o1/_history/$meta-add", "DELETE", FhirOperation::Delete),
+            (
+                "/Observation/o1/_history/$everything",
+                "DELETE",
+                FhirOperation::Delete,
+            ),
+            (
+                "/Observation/o1/_history/$meta-add",
+                "DELETE",
+                FhirOperation::Delete,
+            ),
             ("/Observation/o1/$meta-add", "PUT", FhirOperation::Update),
         ] {
             assert_eq!(
