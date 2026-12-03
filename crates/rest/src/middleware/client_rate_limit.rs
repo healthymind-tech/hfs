@@ -406,6 +406,7 @@ mod tests {
             authenticated_per_minute: 60,
             burst_seconds: burst,
             trusted_proxies: IpNet::default_trusted(),
+            ipv6_prefix: 64,
         })
     }
 
