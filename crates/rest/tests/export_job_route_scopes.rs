@@ -20,14 +20,12 @@ use helios_rest::bulk_export_auth::BearerScopeAuth;
 use helios_rest::{AuthMiddlewareState, BulkExportBundle, ServerConfig};
 use serde_json::{Value, json};
 
-/// `user/Patient.rs user/Observation.rs` for the subject that starts the jobs.
-/// (Fork: a system-level `$export` needs a scope that reads every type, so
-/// the single-type owner exports at Patient level.)
+/// `user/Observation.rs` for the subject that starts the jobs.
 const OWNER: &str = "owner-token";
 /// `user/*.rs` for the same subject: the fork runs `$sql-export` only for a
 /// token that reads every type.
 const OWNER_WILDCARD: &str = "owner-wildcard-token";
-/// `user/Patient.rs user/Observation.rs` for another subject.
+/// `user/Observation.rs` for another subject.
 const OTHER: &str = "other-token";
 /// `user/*.rs` for another subject.
 const OTHER_WILDCARD: &str = "other-wildcard-token";
@@ -45,9 +43,9 @@ impl AuthProvider for StubProvider {
             .strip_prefix("Bearer ")
             .ok_or(AuthError::InvalidSignature)?;
         let (subject, scopes) = match token {
-            OWNER => ("owner", "user/Patient.rs user/Observation.rs"),
+            OWNER => ("owner", "user/Observation.rs"),
             OWNER_WILDCARD => ("owner", "user/*.rs"),
-            OTHER => ("other", "user/Patient.rs user/Observation.rs"),
+            OTHER => ("other", "user/Observation.rs"),
             OTHER_WILDCARD => ("other", "user/*.rs"),
             WRITER => ("writer", "user/*.cruds"),
             _ => return Err(AuthError::InvalidSignature),
@@ -151,15 +149,14 @@ async fn get(server: &TestServer, path: &str, token: &str) -> axum_test::TestRes
         .await
 }
 
-/// A token with single-type scopes can start a `Patient/$export` of
-/// Observation and then poll it; another principal with the same scopes
-/// cannot see it, and a wildcard reader can. (Fork: the kick-off is
-/// Patient-level, as a system-level `$export` needs every-type read.)
+/// A `user/Observation.rs` token can start a `$export` of Observation and then
+/// poll it; another principal with the same scope cannot see it, and a
+/// wildcard reader can.
 #[tokio::test]
 async fn the_owner_of_an_export_can_poll_it_with_a_single_type_scope() {
     let server = server();
     let kickoff = server
-        .get("/Patient/$export?_type=Observation")
+        .get("/$export?_type=Observation")
         .add_header(AUTHORIZATION, bearer(OWNER))
         .add_header(PREFER, HeaderValue::from_static("respond-async"))
         .await;

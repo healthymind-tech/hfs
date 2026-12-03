@@ -361,16 +361,6 @@ where
     let mut resource_types = resource_types;
     if let Some(p) = principal {
         let explicit = !resource_types.is_empty();
-        // Whole-scope export (no `_type`): every type is exported, so the token
-        // must read every type (fork, hm/p3-auth). A narrower token names the
-        // types it may read with `_type`.
-        if !explicit && !p.scopes.reads_everything() {
-            return Err(RestError::Forbidden {
-                message: "an export without _type needs a system/*.r or user/*.r scope; \
-                          name the types you may read with _type"
-                    .to_string(),
-            });
-        }
         let types_to_check: Vec<String> = if explicit {
             resource_types.clone()
         } else {

@@ -683,7 +683,7 @@ pub async fn authorize_request(
     let path = request.uri().path().to_string();
     let method = request.method().clone();
 
-    // System-level reads that span every type (`/_history`, `$export`,
+    // System-level reads that span every type (`/_history`,
     // SQL-on-FHIR, natural-language search, `/$meta`) need a token that reads
     // every type; per-type classification below returns `None` for them.
     if let Some(what) = system_wide_read(&path, auth_state.tenant_url_routing)
@@ -1107,7 +1107,6 @@ fn system_wide_read(path: &str, tenant_url_routing: bool) -> Option<&'static str
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     match segments.as_slice() {
         ["_history", ..] => Some("system history"),
-        ["$export"] => Some("system-level $export"),
         ["$sql-run"] | ["$sql-export"] => Some("SQL-on-FHIR across the server"),
         ["$nl-search"] => Some("natural-language search"),
         ["$meta"] => Some("system-level $meta"),
@@ -1712,7 +1711,9 @@ mod tests {
     #[test]
     fn system_wide_reads_are_recognised() {
         assert!(system_wide_read("/_history", false).is_some());
-        assert!(system_wide_read("/$export", false).is_some());
+        // `$export` narrows to the types the token reads in its handler
+        // (upstream #2695, adopted 2026-12-03), so it is not refused here.
+        assert!(system_wide_read("/$export", false).is_none());
         assert!(system_wide_read("/$sql-run", false).is_some());
         assert!(system_wide_read("/acme/_history", true).is_some());
         assert!(system_wide_read("/Patient/_history", false).is_none());
