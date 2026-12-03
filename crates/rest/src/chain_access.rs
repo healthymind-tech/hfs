@@ -162,16 +162,29 @@ impl ChainHopGuard for ChainHopAccess<'_> {
 /// all of them, so any refusal refuses the export ([`Self::refusal`]).
 pub struct UnconfinedHopAccess<'a> {
     principal: &'a Principal,
+    shared_types: Vec<String>,
     refusal: std::sync::Mutex<Option<String>>,
 }
 
 impl<'a> UnconfinedHopAccess<'a> {
     /// Judges hops against `principal`'s scopes.
+    ///
+    /// A shared reference type a `patient/` scope reads unfiltered (fork;
+    /// [`PatientSharedTypes`], taken from the request being served) is
+    /// searched unconfined by a direct search too, so a hop through it is
+    /// admitted.
     pub fn new(principal: &'a Principal) -> Self {
         Self {
             principal,
+            shared_types: crate::patient_compartment::request_shared_types(&[]),
             refusal: std::sync::Mutex::new(None),
         }
+    }
+
+    /// The same guard with `shared_types` as the shared reference types.
+    pub fn with_shared_types(mut self, shared_types: Vec<String>) -> Self {
+        self.shared_types = shared_types;
+        self
     }
 
     /// The first hop refused, if any was.
@@ -189,6 +202,11 @@ impl ChainHopGuard for UnconfinedHopAccess<'_> {
         let reason = match SmartScopePolicy::check(self.principal, resource_type, FhirOperation::Search)
         {
             Ok(AccessScope::Unrestricted) => return Ok(()),
+            Ok(AccessScope::PatientCompartment { .. })
+                if self.shared_types.iter().any(|t| t == resource_type) =>
+            {
+                return Ok(());
+            }
             Ok(AccessScope::PatientCompartment { .. }) => {
                 "it is granted only by a patient/ scope, and the export runs a _typeFilter's hops after the request, where they cannot be confined to the launch patient".to_string()
             }
@@ -284,6 +302,13 @@ mod tests {
         let (allowed, refusal) = judge_unconfined("user/Patient.rs", "Observation");
         assert!(!allowed);
         assert!(refusal.unwrap().contains("through Observation"));
+        // Fork: a shared reference type is searched unconfined by a direct
+        // patient/ search too.
+        let principal = principal("patient/*.rs", Some("p1"));
+        let guard = UnconfinedHopAccess::new(&principal)
+            .with_shared_types(vec!["Practitioner".to_string()]);
+        assert!(guard.confine_hop(&mut SearchQuery::new("Practitioner")).is_ok());
+        assert!(guard.confine_hop(&mut SearchQuery::new("Observation")).is_err());
     }
 
     #[test]
