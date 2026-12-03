@@ -555,14 +555,6 @@ enum ReadCapped {
     Broken(String),
 }
 
-impl ReadCapped {
-    fn into_message(self) -> String {
-        match self {
-            Self::TooLarge(message) | Self::Broken(message) => message,
-        }
-    }
-}
-
 /// Collects a response body of at most `limit` decoded bytes, failing as soon
 /// as the ceiling is passed rather than after the whole body has been
 /// buffered. A `Content-Length` above the ceiling fails before any byte is

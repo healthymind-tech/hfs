@@ -150,7 +150,12 @@ async fn test_outbound_internal_metadata_url_is_refused() {
         .with_outbound_policy(helios_endpoints::OutboundPolicy::strict())
         .unwrap();
     let discovery = vec![format!("{base}/.well-known/smart-configuration")];
-    assert!(provider.token(&discovery, "system/*.rs").await.is_none());
+    assert!(
+        provider
+            .token(&discovery, "system/*.rs", &format!("{base}/out.ndjson"))
+            .await
+            .is_err()
+    );
     assert_eq!(
         hits.load(Ordering::SeqCst),
         0,
