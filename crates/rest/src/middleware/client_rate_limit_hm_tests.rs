@@ -13,6 +13,7 @@ fn cfg(anon: u32, authd: u32) -> RateLimitConfig {
         authenticated_per_minute: authd,
         burst_seconds: 1,
         trusted_proxies: IpNet::default_trusted(),
+        ipv6_prefix: 64,
     }
 }
 
@@ -181,6 +182,34 @@ fn bucket_capacity_scales_with_burst_seconds() {
     }
     // Retry-After never reports less than one second.
     assert_eq!(l.take("k", 120, t0), Err(1));
+}
+
+/// Upstream #2850 for the fork's limiter: an anonymous IPv6 client is billed
+/// by its /64, so rotating through the addresses of its own network does not
+/// buy a fresh budget per request. Another /64 has its own bucket.
+#[tokio::test]
+async fn anonymous_ipv6_clients_are_limited_per_64() {
+    let app = app(ClientRateLimiter::new(cfg(60, 0)));
+    let (s, _, _) = status(&app, req("/Patient", "[2001:db8:1:2::1]:5000", None)).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _, _) = status(&app, req("/Patient", "[2001:db8:1:2::ffff]:5000", None)).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+    let (s, _, _) = status(&app, req("/Patient", "[2001:db8:1:3::1]:5000", None)).await;
+    assert_eq!(s, StatusCode::OK);
+    // An IPv4-mapped address is billed as its IPv4 address.
+    let (s, _, _) = status(&app, req("/Patient", "[::ffff:198.51.100.9]:5000", None)).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _, _) = status(&app, req("/Patient", "198.51.100.9:5001", None)).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[test]
+fn the_ipv6_prefix_is_read_and_bounded() {
+    let env = |v: &'static str| move |k: &str| (k == "HFS_RATE_LIMIT_IPV6_PREFIX").then(|| v.to_string());
+    assert_eq!(RateLimitConfig::from_lookup(|_| None).ipv6_prefix, 64);
+    assert_eq!(RateLimitConfig::from_lookup(env("56")).ipv6_prefix, 56);
+    assert_eq!(RateLimitConfig::from_lookup(env("129")).ipv6_prefix, 64);
+    assert_eq!(RateLimitConfig::from_lookup(env("x")).ipv6_prefix, 64);
 }
 
 #[tokio::test]
