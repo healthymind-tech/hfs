@@ -334,6 +334,10 @@ async fn a_lookup_before_the_initial_fetch_leaves_nothing_for_it_to_fetch() {
     assert!(cache.get_key(KID).await.is_ok());
     assert_eq!(fetches(&server).await, 1);
     cache.start().await;
-    assert_eq!(fetches(&server).await, 1, "the initial fetch rode on the lookup's");
+    assert_eq!(
+        fetches(&server).await,
+        1,
+        "the initial fetch rode on the lookup's"
+    );
     assert!(cache.get_key(KID).await.is_ok());
 }
