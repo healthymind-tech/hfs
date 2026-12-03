@@ -2635,6 +2635,12 @@ async fn run() -> anyhow::Result<()> {
     // An `HFS_*` value its reader cannot use (a misspelt switch, `64MB` for
     // a byte count) would otherwise keep the default silently (#2849).
     let mut env_errors = env_check::check_process_env();
+    // The WebSocket limits (`HFS_SUBSCRIPTION_WS_*`) are checked by their own
+    // parser, which also enforces their ranges.
+    #[cfg(feature = "subscriptions")]
+    if let Err(error) = helios_rest::validate_subscription_env(|name| std::env::var(name).ok()) {
+        env_errors.push(error);
+    }
     if let Err(errors) = config.validate() {
         env_errors.extend(errors);
     }
