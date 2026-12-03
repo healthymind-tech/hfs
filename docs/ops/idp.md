@@ -5,8 +5,11 @@ Crates: `helios-idp` (core, store), `helios-idp-server` (protocol endpoints),
 `helios-idp-pages` (hosted pages, CSRF, lockout, rate limits, audit),
 `helios-auth` (`internal.rs`: verification on FHIR endpoints).
 
-> Status: phase 1, **not for production PHI** before the external penetration
-> test (design D-14). Ship dark: `HFS_IDP=off` is the default.
+> Status: P0 (generic OIDC) and P1 (accounts, MFA, roles, logout) are
+> implemented. `HFS_IDP=off` is the default. The reference deployment has
+> served `/fhir` from realm `main` since 2026-12-01 (section 5c), with test
+> data only: **no production PHI** before the external penetration test
+> (design D-14).
 
 ## 1. Switch
 
