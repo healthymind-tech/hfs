@@ -126,6 +126,7 @@ fn server() -> (TestServer, tempfile::TempDir) {
         audit_exclusion_filter: ExclusionFilter::new(vec![]),
         tenant_url_routing: false,
         sessions: None,
+        admin: None,
     });
     let app = routes
         .layer(axum::middleware::from_fn_with_state(
