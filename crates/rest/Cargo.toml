@@ -87,6 +87,9 @@ async-trait = "0.1"
 
 # Web framework
 axum = { version = "0.8", features = ["json", "query", "matched-path", "ws"] }
+# Recognize the WebSocket layer's message-size refusal (close 1009, #2833);
+# the version axum's `ws` feature already uses.
+tungstenite = "0.29"
 tower = { version = "0.5", features = ["full"] }
 tower-http = { version = "0.6", features = ["cors", "trace", "timeout", "request-id", "compression-full", "decompression-full", "set-header"] }
 http = "1.0"
@@ -206,6 +209,8 @@ tempfile = "3"
 # Async test utilities
 tokio = { version = "1", features = ["full", "test-util"] }
 tokio-test = "0.4"
+# WebSocket client for the subscription socket bound tests.
+tokio-tungstenite = "0.29"
 futures = "0.3"
 
 # JSON path for test assertions

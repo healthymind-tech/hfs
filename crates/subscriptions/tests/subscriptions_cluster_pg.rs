@@ -35,6 +35,33 @@ use tokio::sync::{Mutex, OnceCell};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+/// A bound WebSocket client whose notifications read back as JSON (the
+/// manager queues serialized bytes since #2844).
+struct JsonRx(tokio::sync::mpsc::Receiver<helios_subscriptions::channels::ws_manager::WsPayload>);
+
+impl JsonRx {
+    async fn recv(&mut self) -> Option<serde_json::Value> {
+        let bytes = self.0.recv().await?;
+        Some(serde_json::from_slice(&bytes).expect("notification is JSON"))
+    }
+
+    #[allow(dead_code)]
+    fn try_recv(&mut self) -> Result<serde_json::Value, tokio::sync::mpsc::error::TryRecvError> {
+        self.0
+            .try_recv()
+            .map(|bytes| serde_json::from_slice(&bytes).expect("notification is JSON"))
+    }
+}
+
+fn json_client(
+    mgr: &helios_subscriptions::WebSocketManager,
+    tenant: &str,
+    sub: &str,
+) -> (String, JsonRx) {
+    let (id, rx) = mgr.register_client(tenant, sub).expect("client fits");
+    (id, JsonRx(rx))
+}
+
 const TOPIC_URL: &str = "http://example.org/topic/encounter-start";
 const SUB_ID: &str = "sub-cluster-1";
 
@@ -726,7 +753,7 @@ async fn pg_cluster_ws_event_reaches_socket_on_other_instance() {
             .on_resource_event(ws_subscription_event(&tenant, "active"))
             .await;
     }
-    let (_client_id, mut rx_b) = engine_b.ws_manager().register_client(&tenant, SUB_ID);
+    let (_client_id, mut rx_b) = json_client(engine_b.ws_manager(), &tenant, SUB_ID);
 
     engine_a
         .on_resource_event(encounter_event(&tenant, "enc-1"))

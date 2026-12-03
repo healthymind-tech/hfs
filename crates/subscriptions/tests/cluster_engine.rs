@@ -27,6 +27,33 @@ use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+/// A bound WebSocket client whose notifications read back as JSON (the
+/// manager queues serialized bytes since #2844).
+struct JsonRx(tokio::sync::mpsc::Receiver<helios_subscriptions::channels::ws_manager::WsPayload>);
+
+impl JsonRx {
+    async fn recv(&mut self) -> Option<serde_json::Value> {
+        let bytes = self.0.recv().await?;
+        Some(serde_json::from_slice(&bytes).expect("notification is JSON"))
+    }
+
+    #[allow(dead_code)]
+    fn try_recv(&mut self) -> Result<serde_json::Value, tokio::sync::mpsc::error::TryRecvError> {
+        self.0
+            .try_recv()
+            .map(|bytes| serde_json::from_slice(&bytes).expect("notification is JSON"))
+    }
+}
+
+fn json_client(
+    mgr: &helios_subscriptions::WebSocketManager,
+    tenant: &str,
+    sub: &str,
+) -> (String, JsonRx) {
+    let (id, rx) = mgr.register_client(tenant, sub).expect("client fits");
+    (id, JsonRx(rx))
+}
+
 const TENANT_ID: &str = "tenant-cluster";
 const TOPIC_URL: &str = "http://example.org/topic/encounter-start";
 const SUB_ID: &str = "sub-cluster-1";
@@ -569,8 +596,8 @@ async fn ws_event_fans_out_to_other_instances_sockets() {
     // Instance B consumes the fan-out and holds a socket client; instance A
     // holds its own local client.
     let listener = b.start_fanout_listener().expect("cluster-backed");
-    let (_client_b, mut rx_b) = b.ws_manager().register_client(TENANT_ID, SUB_ID);
-    let (_client_a, mut rx_a) = a.ws_manager().register_client(TENANT_ID, SUB_ID);
+    let (_client_b, mut rx_b) = json_client(b.ws_manager(), TENANT_ID, SUB_ID);
+    let (_client_a, mut rx_a) = json_client(a.ws_manager(), TENANT_ID, SUB_ID);
 
     a.on_resource_event(encounter_event("enc-1")).await;
 

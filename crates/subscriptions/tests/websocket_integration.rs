@@ -9,6 +9,33 @@ use helios_subscriptions::{
 };
 use serde_json::{Value, json};
 
+/// A bound WebSocket client whose notifications read back as JSON (the
+/// manager queues serialized bytes since #2844).
+struct JsonRx(tokio::sync::mpsc::Receiver<helios_subscriptions::channels::ws_manager::WsPayload>);
+
+impl JsonRx {
+    async fn recv(&mut self) -> Option<serde_json::Value> {
+        let bytes = self.0.recv().await?;
+        Some(serde_json::from_slice(&bytes).expect("notification is JSON"))
+    }
+
+    #[allow(dead_code)]
+    fn try_recv(&mut self) -> Result<serde_json::Value, tokio::sync::mpsc::error::TryRecvError> {
+        self.0
+            .try_recv()
+            .map(|bytes| serde_json::from_slice(&bytes).expect("notification is JSON"))
+    }
+}
+
+fn json_client(
+    mgr: &helios_subscriptions::WebSocketManager,
+    tenant: &str,
+    sub: &str,
+) -> (String, JsonRx) {
+    let (id, rx) = mgr.register_client(tenant, sub).expect("client fits");
+    (id, JsonRx(rx))
+}
+
 const TENANT_ID: &str = "tenant-ws";
 const TOPIC_URL: &str = "http://example.org/topic/encounter-start";
 
@@ -332,7 +359,7 @@ async fn websocket_notification_delivered_to_connected_client() {
         .await;
 
     // Simulate a client connecting via WebSocket by registering directly.
-    let (_client_id, mut rx) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
+    let (_client_id, mut rx) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
 
     // Fire an event that matches the topic.
     engine.on_resource_event(encounter_create_event()).await;
@@ -401,8 +428,8 @@ async fn websocket_notification_broadcast_to_multiple_clients() {
         .on_resource_event(ws_subscription_create_event())
         .await;
 
-    let (_id1, mut rx1) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
-    let (_id2, mut rx2) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
+    let (_id1, mut rx1) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
+    let (_id2, mut rx2) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
 
     engine.on_resource_event(encounter_create_event()).await;
 
@@ -430,7 +457,7 @@ async fn websocket_event_number_and_counter_are_monotonic() {
         .on_resource_event(ws_subscription_create_event())
         .await;
 
-    let (_client_id, mut rx) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
+    let (_client_id, mut rx) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
 
     engine
         .on_resource_event(encounter_create_event_with_id("enc-1"))
@@ -495,7 +522,7 @@ async fn websocket_disconnected_client_does_not_cause_error() {
         .on_resource_event(ws_subscription_create_event())
         .await;
 
-    let (_client_id, rx) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
+    let (_client_id, rx) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
 
     // Drop the receiver to simulate disconnect.
     drop(rx);
@@ -550,7 +577,7 @@ async fn websocket_subscription_delete_closes_clients() {
         .on_resource_event(ws_subscription_create_event())
         .await;
 
-    let (_client_id, mut rx) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
+    let (_client_id, mut rx) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
 
     // Delete the subscription.
     let delete_event = ResourceEvent {
@@ -588,7 +615,7 @@ async fn websocket_tenant_isolation() {
         .await;
 
     // Connect a client for TENANT_ID.
-    let (_client_id, mut rx) = engine.ws_manager().register_client(TENANT_ID, "sub-ws-1");
+    let (_client_id, mut rx) = json_client(engine.ws_manager(), TENANT_ID, "sub-ws-1");
 
     // Fire an event from a different tenant.
     let other_tenant_event = ResourceEvent {

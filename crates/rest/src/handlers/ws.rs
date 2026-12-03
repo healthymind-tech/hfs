@@ -6,11 +6,27 @@
 //! The protocol is unidirectional (server → client): the server streams
 //! notification bundles as JSON text frames after the client sends a
 //! `bind-with-token <token>` message.
+//!
+//! Bounds (upstream #2833, #2691, #2838, #2844; values from the engine's
+//! [`helios_subscriptions::WsLimits`], `HFS_SUBSCRIPTION_WS_*`): an upgraded
+//! socket is outside the HTTP request timeout and body limit, so
+//!
+//! - the route reads at most `max_message_bytes` per message or frame (the
+//!   protocol reads one short `bind-with-token` line); a larger one is closed
+//!   with 1009,
+//! - a connection that does not bind within `bind_timeout`, or does not accept
+//!   a frame within `send_timeout`, is closed — a peer that stops reading
+//!   would otherwise park the handler in `send` while its queue fills,
+//! - a client the manager dropped for not draining its queue is closed
+//!   without its backlog being delivered,
+//! - the server pings every `ping_interval` and closes a client from which
+//!   nothing (a pong included) was heard for `idle_timeout`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::{
-    extract::ws::{CloseFrame, Message, WebSocket},
+    extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket},
     extract::{State, WebSocketUpgrade},
     response::Response,
 };
@@ -42,11 +58,18 @@ where
     let engine = Arc::clone(engine);
     let base_url = state.public_base_url_for_request(&tenant);
     let request_tenant_id = tenant.tenant_id().to_string();
+    let max_message = engine.ws_manager().limits().max_message_bytes;
 
-    // Upgrade the HTTP connection to WebSocket.
-    Ok(ws.on_upgrade(move |socket| {
-        handle_ws_connection(socket, engine, request_tenant_id, base_url)
-    }))
+    // Upgrade the HTTP connection to WebSocket. The library's defaults (a
+    // 64 MiB message, 16 MiB frame and 128 KiB read buffer) would let a peer
+    // make the server buffer that much per connection.
+    Ok(ws
+        .max_message_size(max_message)
+        .max_frame_size(max_message)
+        .read_buffer_size(max_message)
+        .on_upgrade(move |socket| {
+            handle_ws_connection(socket, engine, request_tenant_id, base_url)
+        }))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -88,7 +111,8 @@ async fn handle_ws_connection(
     request_tenant_id: String,
     base_url: String,
 ) {
-    let token = match receive_bind_token(&mut socket).await {
+    let limits = *engine.ws_manager().limits();
+    let token = match receive_bind_token(&mut socket, limits.bind_timeout).await {
         Some(token) => token,
         None => return,
     };
@@ -127,10 +151,18 @@ async fn handle_ws_connection(
         }
     };
 
-    // Register this client with the WebSocket manager.
-    let (client_id, mut rx) = engine
+    // Register this client with the WebSocket manager (refused at the
+    // subscription's or the tenant's client cap).
+    let (client_id, mut rx) = match engine
         .ws_manager()
-        .register_client(&tenant_id, &subscription_id);
+        .register_client(&tenant_id, &subscription_id)
+    {
+        Ok(registered) => registered,
+        Err(refused) => {
+            close_with_policy_violation(&mut socket, refused.close_reason()).await;
+            return;
+        }
+    };
     let ws_manager = Arc::clone(engine.ws_manager());
 
     info!(
@@ -147,10 +179,13 @@ async fn handle_ws_connection(
     if let Ok(bundle) = handshake_bundle {
         match serde_json::to_string(&bundle) {
             Ok(msg) => {
-                if socket.send(Message::Text(msg.into())).await.is_err() {
+                if send_within_deadline(&mut socket, msg.into(), limits.send_timeout)
+                    .await
+                    .is_err()
+                {
                     warn!(
                         client_id = %client_id,
-                        "Failed to send handshake, client disconnected"
+                        "Failed to send handshake, client disconnected or not reading"
                     );
                     ws_manager.remove_client(&tenant_id, &subscription_id, &client_id);
                     return;
@@ -167,44 +202,83 @@ async fn handle_ws_connection(
     }
 
     // Stream notifications. WebSocket is unidirectional (server → client),
-    // but we monitor the socket for close frames / disconnects.
+    // but we monitor the socket for close frames / disconnects, ping it, and
+    // close it when nothing has been heard for the idle timeout.
+    let ping_every = (!limits.ping_interval.is_zero()).then_some(limits.ping_interval);
+    let idle_after = (!limits.idle_timeout.is_zero()).then_some(limits.idle_timeout);
+    let mut ping = tokio::time::interval(ping_every.unwrap_or(Duration::from_secs(3600)));
+    ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    ping.reset();
+    let mut last_heard = tokio::time::Instant::now();
     loop {
+        let idle_deadline = idle_after.map(|idle| last_heard + idle);
         tokio::select! {
             // Notification from the subscription engine.
             notification = rx.recv() => {
                 match notification {
-                    Some(bundle) => {
-                        match serde_json::to_string(&bundle) {
-                            Ok(msg) => {
-                                if socket.send(Message::Text(msg.into())).await.is_err() {
-                                    debug!(
-                                        client_id = %client_id,
-                                        "Client disconnected during send"
-                                    );
-                                    break;
-                                }
+                    // The manager released this client: it let its queue
+                    // fill and was dropped, or the subscription went away.
+                    // The backlog is not delivered (#2838), so a client that
+                    // reads just inside the send deadline cannot keep its
+                    // queued bundles in memory long after being dropped.
+                    Some(_) if rx.is_closed() => {
+                        warn!(
+                            client_id = %client_id,
+                            "WebSocket client was released by the subscription engine; closing without delivering its backlog"
+                        );
+                        break;
+                    }
+                    Some(payload) => match Utf8Bytes::try_from(payload) {
+                        Ok(msg) => match send_within_deadline(&mut socket, msg, limits.send_timeout).await {
+                            Ok(()) => {}
+                            Err(SendFailure::Disconnected) => {
+                                debug!(client_id = %client_id, "Client disconnected during send");
+                                break;
                             }
-                            Err(e) => {
+                            Err(SendFailure::Stalled) => {
                                 warn!(
                                     client_id = %client_id,
-                                    error = %e,
-                                    "Failed to serialize notification bundle"
+                                    deadline_secs = limits.send_timeout.as_secs(),
+                                    "Client did not accept a notification within the deadline; closing"
                                 );
+                                break;
                             }
+                        },
+                        Err(e) => {
+                            warn!(client_id = %client_id, error = %e, "Notification payload is not UTF-8");
                         }
-                    }
+                    },
                     None => {
-                        // Channel closed (subscription deregistered).
-                        debug!(
-                            client_id = %client_id,
-                            "Notification channel closed"
-                        );
+                        // Channel closed: the subscription was deregistered,
+                        // or the manager dropped this client.
+                        debug!(client_id = %client_id, "Notification channel closed");
                         break;
                     }
                 }
             }
+            // Keep-alive: a peer that answers pings stays; one that does not
+            // is closed at the idle deadline below.
+            _ = ping.tick(), if ping_every.is_some() => {
+                if send_within_deadline_msg(&mut socket, Message::Ping(Default::default()), limits.send_timeout)
+                    .await
+                    .is_err()
+                {
+                    debug!(client_id = %client_id, "Ping not accepted; closing");
+                    break;
+                }
+            }
+            _ = sleep_until_opt(idle_deadline), if idle_deadline.is_some() => {
+                warn!(
+                    client_id = %client_id,
+                    idle_secs = limits.idle_timeout.as_secs(),
+                    "Nothing heard from the WebSocket client within the idle timeout; closing"
+                );
+                close_with(&mut socket, 1001, "idle-timeout", limits.send_timeout).await;
+                break;
+            }
             // Monitor for client close / disconnect.
             msg = socket.recv() => {
+                last_heard = tokio::time::Instant::now();
                 match msg {
                     Some(Ok(Message::Close(_))) | None => {
                         debug!(
@@ -225,7 +299,8 @@ async fn handle_ws_connection(
                         // Ignore non-bind client messages.
                     }
                     Some(Ok(_)) => {
-                        // Ignore other client messages (ping/pong/binary).
+                        // Ignore other client messages (ping/pong/binary);
+                        // they count as heard.
                     }
                     Some(Err(e)) => {
                         warn!(
@@ -233,6 +308,9 @@ async fn handle_ws_connection(
                             error = %e,
                             "WebSocket error"
                         );
+                        if is_message_too_big(&e) {
+                            close_with(&mut socket, 1009, "message-too-big", CLOSE_TIMEOUT).await;
+                        }
                         break;
                     }
                 }
@@ -249,8 +327,58 @@ async fn handle_ws_connection(
     );
 }
 
-async fn receive_bind_token(socket: &mut WebSocket) -> Option<String> {
-    match socket.recv().await {
+/// How long the close frame for an oversized message may take to send. The
+/// peer may not be reading, so the send must not wait on it.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Debug, PartialEq, Eq)]
+enum SendFailure {
+    Disconnected,
+    Stalled,
+}
+
+/// Sends one text frame, giving up after `deadline`: a peer that stops
+/// reading leaves `send` pending once the socket buffers are full.
+async fn send_within_deadline(
+    socket: &mut WebSocket,
+    msg: Utf8Bytes,
+    deadline: Duration,
+) -> Result<(), SendFailure> {
+    send_within_deadline_msg(socket, Message::Text(msg), deadline).await
+}
+
+async fn send_within_deadline_msg(
+    socket: &mut WebSocket,
+    msg: Message,
+    deadline: Duration,
+) -> Result<(), SendFailure> {
+    match tokio::time::timeout(deadline, socket.send(msg)).await {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(_)) => Err(SendFailure::Disconnected),
+        Err(_) => Err(SendFailure::Stalled),
+    }
+}
+
+async fn sleep_until_opt(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn receive_bind_token(socket: &mut WebSocket, bind_timeout: Duration) -> Option<String> {
+    let first = match tokio::time::timeout(bind_timeout, socket.recv()).await {
+        Ok(first) => first,
+        Err(_) => {
+            warn!(
+                deadline_secs = bind_timeout.as_secs(),
+                "WebSocket connection sent no bind message within the deadline"
+            );
+            close_with_policy_violation(socket, "bind-timeout").await;
+            return None;
+        }
+    };
+    match first {
         Some(Ok(Message::Text(text))) => {
             if let Some(token) = parse_bind_with_token_message(text.as_ref()) {
                 Some(token.to_string())
@@ -271,9 +399,31 @@ async fn receive_bind_token(socket: &mut WebSocket) -> Option<String> {
         }
         Some(Err(e)) => {
             warn!(error = %e, "WebSocket error before bind");
+            if is_message_too_big(&e) {
+                close_with(socket, 1009, "message-too-big", CLOSE_TIMEOUT).await;
+            }
             None
         }
     }
+}
+
+/// Whether `error` is the WebSocket layer refusing a message or frame larger
+/// than the route's `max_message_bytes`.
+fn is_message_too_big(error: &axum::Error) -> bool {
+    std::error::Error::source(error)
+        .and_then(|source| source.downcast_ref::<tungstenite::Error>())
+        .is_some_and(|source| matches!(source, tungstenite::Error::Capacity(_)))
+}
+
+/// Sends a close frame with `code`, giving up after `deadline` (the peer may
+/// not be reading). For 1009 the oversized payload is left unread, so a peer
+/// still sending it may see a reset instead.
+async fn close_with(socket: &mut WebSocket, code: u16, reason: &'static str, deadline: Duration) {
+    let close = Message::Close(Some(CloseFrame {
+        code,
+        reason: reason.into(),
+    }));
+    let _ = tokio::time::timeout(deadline, socket.send(close)).await;
 }
 
 fn parse_bind_with_token_message(message: &str) -> Option<&str> {
@@ -284,12 +434,11 @@ fn parse_bind_with_token_message(message: &str) -> Option<&str> {
 }
 
 async fn close_with_policy_violation(socket: &mut WebSocket, reason: &str) {
-    let _ = socket
-        .send(Message::Close(Some(CloseFrame {
-            code: 1008,
-            reason: reason.to_string().into(),
-        })))
-        .await;
+    let close = Message::Close(Some(CloseFrame {
+        code: 1008,
+        reason: reason.to_string().into(),
+    }));
+    let _ = tokio::time::timeout(CLOSE_TIMEOUT, socket.send(close)).await;
 }
 
 #[cfg(test)]
