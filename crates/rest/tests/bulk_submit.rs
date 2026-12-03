@@ -1620,6 +1620,7 @@ async fn set_index_pending(backend: &Arc<SqliteBackend>, poll_path: &str, pendin
                 lease_expiry: chrono::Utc::now(),
                 lease_duration: Duration::from_secs(60),
                 fencing_token: 0,
+                attempt: 1,
             };
             backend
                 .mark_manifest_index_pending(&lease, &[])

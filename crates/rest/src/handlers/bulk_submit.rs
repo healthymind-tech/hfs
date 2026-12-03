@@ -638,7 +638,7 @@ where
         .map_err(|e| bad_request(format!("invalid Parameters JSON: {e}")))?;
     let req = parse_submit_request(&body)?;
     check_sources(&req, cfg)?;
-    check_provider_tenants(&req, cfg, tenant.tenant_id().as_str())?;
+    check_provider_tenants(&req, cfg, tenant.tenant_id())?;
 
     validate_import_directives(&req.import_directives, strict)?;
 
