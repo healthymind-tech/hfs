@@ -105,6 +105,14 @@ const PLAN_CACHE_MODES: &[&str] = &["auto", "force_custom_plan", "force_generic_
 const SIGNING_ALGS: &[&str] = &["ES384", "RS384"];
 const STACK_THREAD: &[&str] = &["always", "never"];
 const SMTP_ENCRYPTION: &[&str] = &["starttls", "tls", "none"];
+const SSL_MODES: &[&str] = &[
+    "disable",
+    "allow",
+    "prefer",
+    "require",
+    "verify-ca",
+    "verify-full",
+];
 
 /// Every checked variable, in byte order (the test keeps it so).
 pub(crate) const CHECKED: &[(&str, Kind)] = &[
@@ -197,6 +205,7 @@ pub(crate) const CHECKED: &[(&str, Kind)] = &[
     ("HFS_PG_POOL_WAIT_TIMEOUT_SECS", U64),
     ("HFS_PG_PORT", Port),
     ("HFS_PG_SP_FINGERPRINT_TTL_MS", U64),
+    ("HFS_PG_SSL_MODE", OneOf(SSL_MODES)),
     ("HFS_PG_STATEMENT_CACHE_MAX", U64),
     ("HFS_PG_STATEMENT_TIMEOUT_MS", U64),
     ("HFS_SUBSCRIPTION_DISPATCH_CONCURRENCY", U64),
