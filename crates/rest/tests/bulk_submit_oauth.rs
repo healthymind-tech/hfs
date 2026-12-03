@@ -183,7 +183,10 @@ async fn test_outbound_unparseable_key_rejected() {
 #[tokio::test]
 async fn test_outbound_discovery_failure_returns_none() {
     let provider = map_to_t(
-        JwtClientCredentialsTokenProvider::new("client-1", TEST_ES384_PKCS8, "ES384").unwrap(),
+        JwtClientCredentialsTokenProvider::new("client-1", TEST_ES384_PKCS8, "ES384")
+            .unwrap()
+            .with_outbound_policy(loopback())
+            .unwrap(),
         &["http://127.0.0.1:1"],
     );
     // Unreachable metadata URL → no token.
@@ -274,7 +277,9 @@ fn provider(trusted: &[&str], mapped: &[&str]) -> Arc<JwtClientCredentialsTokenP
             "ES384",
             TrustedProviders::parse(trusted).expect("test origins parse"),
         )
-        .expect("parse ES384 key"),
+        .expect("parse ES384 key")
+        .with_outbound_policy(loopback())
+        .unwrap(),
         mapped,
     )
 }
@@ -473,7 +478,9 @@ async fn a_huge_expires_in_is_bounded_not_a_panic() {
 
     let provider = map_to_t(
         JwtClientCredentialsTokenProvider::new("client-1", TEST_ES384_PKCS8, "ES384")
-            .expect("parse ES384 key"),
+            .expect("parse ES384 key")
+            .with_outbound_policy(loopback())
+            .unwrap(),
         &[&base],
     );
     let discovery = vec![format!("{base}/.well-known/smart-configuration")];
@@ -530,7 +537,7 @@ async fn a_provider_that_never_answers_is_given_up_on() {
         },
     )
     .expect("parse ES384 key");
-    let provider = map_to_t(provider, &[&base]);
+    let provider = map_to_t(provider.with_outbound_policy(loopback()).unwrap(), &[&base]);
     let discovery = vec![format!("{base}/.well-known/smart-configuration")];
     let started = std::time::Instant::now();
     let token = tokio::time::timeout(
@@ -682,6 +689,8 @@ async fn an_unmapped_provider_is_refused_before_discovery() {
     // Mapped to another tenant only: still refused for `t`.
     let other = JwtClientCredentialsTokenProvider::new("client-1", TEST_ES384_PKCS8, "ES384")
         .unwrap()
+        .with_outbound_policy(loopback())
+        .unwrap()
         .with_provider_tenants(ProviderTenants::parse([format!("{idp}=other")]).unwrap())
         .unwrap();
     assert!(matches!(
@@ -728,6 +737,8 @@ async fn tokens_are_cached_per_tenant() {
     let (idp, _, token_hits) = spawn_idp(None).await;
     let discovery = vec![format!("{idp}/.well-known/smart-configuration")];
     let provider = JwtClientCredentialsTokenProvider::new("client-1", TEST_ES384_PKCS8, "ES384")
+        .unwrap()
+        .with_outbound_policy(loopback())
         .unwrap()
         .with_provider_tenants(ProviderTenants::parse([format!("{idp}=a|b")]).unwrap())
         .unwrap();

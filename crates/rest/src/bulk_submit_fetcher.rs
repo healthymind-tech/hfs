@@ -1796,6 +1796,7 @@ mod tests {
     async fn test_file_size_without_a_token_is_best_effort() {
         let (fetcher, provider) =
             fetcher_with(Err(FileTokenError::Unavailable("down".to_string())));
+        let fetcher = fetcher.with_outbound_policy(OutboundPolicy::parse("127.0.0.1"));
         let size = fetcher
             .file_size_for(
                 &TenantId::new("t"),
