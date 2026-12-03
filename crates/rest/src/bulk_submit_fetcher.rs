@@ -620,7 +620,6 @@ async fn read_capped(
     Ok(body)
 }
 
-
 /// Interprets raw key material as an AES key.
 ///
 /// Accepts an `oct` JWK, a base64url-encoded key, or (for a CEK recovered from
@@ -1184,7 +1183,13 @@ impl HttpSubmitInputFetcher {
         self.check_source(url)?;
         let shown = redact_url(url);
         let rb = self
-            .build_get(tenant, url, request_headers, with_token, oauth_metadata_urls)
+            .build_get(
+                tenant,
+                url,
+                request_headers,
+                with_token,
+                oauth_metadata_urls,
+            )
             .await?;
         let resp = rb.send().await.map_err(|e| {
             self.failure(
@@ -1298,7 +1303,7 @@ impl HttpSubmitInputFetcher {
         }
 
         let request = self.file_request(
-                tenant,
+            tenant,
             &self.stream_client,
             url,
             request_headers,

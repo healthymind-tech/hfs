@@ -63,7 +63,6 @@ fn guarded_client(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TrustedProviders(Vec<String>);
 
-
 impl TrustedProviders {
     /// Parses one origin per entry. An entry must be an absolute URL with a
     /// host and nothing after it: a path, query or fragment is refused rather

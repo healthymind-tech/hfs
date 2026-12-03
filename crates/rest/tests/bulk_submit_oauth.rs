@@ -159,7 +159,12 @@ async fn test_outbound_internal_metadata_url_is_refused() {
     let discovery = vec![format!("{base}/.well-known/smart-configuration")];
     assert!(
         provider
-            .token(&t(), &discovery, "system/*.rs", &format!("{base}/out.ndjson"))
+            .token(
+                &t(),
+                &discovery,
+                "system/*.rs",
+                &format!("{base}/out.ndjson")
+            )
             .await
             .is_err()
     );
@@ -474,7 +479,12 @@ async fn a_huge_expires_in_is_bounded_not_a_panic() {
     let discovery = vec![format!("{base}/.well-known/smart-configuration")];
     assert_eq!(
         provider
-            .token(&t(), &discovery, "system/*.rs", &format!("{base}/out.ndjson"))
+            .token(
+                &t(),
+                &discovery,
+                "system/*.rs",
+                &format!("{base}/out.ndjson")
+            )
             .await
             .ok()
             .as_deref(),
@@ -483,7 +493,12 @@ async fn a_huge_expires_in_is_bounded_not_a_panic() {
     // And it is cached like any other token.
     assert_eq!(
         provider
-            .token(&t(), &discovery, "system/*.rs", &format!("{base}/out.ndjson"))
+            .token(
+                &t(),
+                &discovery,
+                "system/*.rs",
+                &format!("{base}/out.ndjson")
+            )
             .await
             .ok()
             .as_deref(),
@@ -520,7 +535,12 @@ async fn a_provider_that_never_answers_is_given_up_on() {
     let started = std::time::Instant::now();
     let token = tokio::time::timeout(
         Duration::from_secs(10),
-        provider.token(&t(), &discovery, "system/*.rs", &format!("{base}/out.ndjson")),
+        provider.token(
+            &t(),
+            &discovery,
+            "system/*.rs",
+            &format!("{base}/out.ndjson"),
+        ),
     )
     .await
     .expect("the request is bounded by the client timeouts, not by this test");
