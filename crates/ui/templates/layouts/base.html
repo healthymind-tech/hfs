@@ -210,6 +210,10 @@
         <span class="nav-item__label">{{ i18n.t("nav-packages") }}</span>
       </a>
       {% endif %}
+      <a class="nav-item" href="/ui/cql"{% if active_page == "cql" %} aria-current="page"{% endif %} title="{{ i18n.t("nav-cql") }}">
+        <span class="icon">{% include "icons/hierarchy.svg" %}</span>
+        <span class="nav-item__label">{{ i18n.t("nav-cql") }}</span>
+      </a>
       <a class="nav-item" href="/ui/capability-statement"{% if active_page == "capability-statement" %} aria-current="page"{% endif %} title="{{ i18n.t("nav-capability-conformance") }}">
         <span class="icon">{% include "icons/shield.svg" %}</span>
         <span class="nav-item__label">{{ i18n.t("nav-capability-conformance") }}</span>

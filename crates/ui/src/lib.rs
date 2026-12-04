@@ -49,6 +49,7 @@ mod compartments;
 mod conformance;
 mod console_settings;
 mod console_users;
+mod cql;
 mod csrf;
 mod editor;
 mod editor_controls;
@@ -2496,6 +2497,8 @@ pub fn mount_with_conformance_source_and_runtime(
         .route("/ui/tenants/rows", get(tenants::rows))
         .route("/ui/tenants/{id}", axum::routing::delete(tenants::delete))
         .merge(sync_pages::routes())
+        // CQL logic console: content map, Library / Measure / PlanDefinition views.
+        .merge(cql::routes())
         .merge(activity::routes())
         .merge(validation_scan::routes())
         .merge(idp::routes())
@@ -9975,6 +9978,10 @@ fn installed_admin_gate() -> helios_admin_auth::AdminGate {
         .clone()
         .unwrap_or(helios_admin_auth::AdminGate::Open)
 }
+
+/// Installs the CQL engine sidecar base URL (`HFS_CQL_ENGINE_URL`) the CQL
+/// console compiles CQL-only libraries with; `None` turns compilation off.
+pub use cql::set_cql_engine_url;
 
 /// Record whether FHIR package administration is enabled
 /// (`HFS_ADMIN_UI=true`): the nav then links `/ui/packages` and the page

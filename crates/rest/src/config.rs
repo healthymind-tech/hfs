@@ -2709,6 +2709,14 @@ pub struct ServerConfig {
     #[arg(long, env = "HFS_TERMINOLOGY_PUBLIC_URL")]
     pub terminology_public_url: Option<String>,
 
+    /// Base URL of a CQL engine sidecar (cql-workbench `cql-engine`) the web
+    /// console's CQL logic pages use to compile CQL-only libraries to ELM
+    /// (`POST {url}/compile-all`). Unset: libraries without
+    /// `application/elm+json` show their CQL source only.
+    /// Example: `http://cql-engine:8080`
+    #[arg(long, env = "HFS_CQL_ENGINE_URL")]
+    pub cql_engine_url: Option<String>,
+
     /// `/_readiness` answers 503 while the terminology service is down
     /// (`HFS_READINESS_REQUIRE_TERMINOLOGY`). Off by default: FHIR must not
     /// go unready because terminology is degraded (design §10).
@@ -2857,6 +2865,7 @@ impl fmt::Debug for ServerConfig {
             subscriptions_fanout,
             reindex_concurrency,
             terminology_public_url,
+            cql_engine_url,
             readiness_require_terminology,
             terminology_embedded,
             packages,
@@ -3001,6 +3010,7 @@ impl fmt::Debug for ServerConfig {
                 "terminology_public_url",
                 &terminology_public_url.as_deref().map(redact_url),
             )
+            .field("cql_engine_url", &cql_engine_url.as_deref().map(redact_url))
             .field(
                 "readiness_require_terminology",
                 readiness_require_terminology,
@@ -3239,6 +3249,7 @@ impl Default for ServerConfig {
             sof_runner_header: false,
             terminology_server: None,
             terminology_public_url: None,
+            cql_engine_url: None,
             readiness_require_terminology: false,
             terminology_embedded: false,
             multitenancy: MultitenancyConfig::default(),
@@ -3635,6 +3646,7 @@ impl ServerConfig {
             sof_runner_header: false,
             terminology_server: None,
             terminology_public_url: None,
+            cql_engine_url: None,
             readiness_require_terminology: false,
             terminology_embedded: false,
             multitenancy: MultitenancyConfig::default(),

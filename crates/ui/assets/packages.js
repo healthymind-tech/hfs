@@ -1111,6 +1111,14 @@
       document.getElementById("pkg-resources-count").textContent = M("detail-resources-count", { count: num(d.resourceCount || 0) });
       var types = clear(document.getElementById("pkg-types"));
       var resources = d.resources || {};
+      // Knowledge artifacts: link the CQL logic console, filtered to this package.
+      var cqlLink = clear(document.getElementById("pkg-cql"));
+      if (cqlLink && ["Library", "Measure", "PlanDefinition"].some(function (t) {
+        return (resources[t] || []).some(function (r) { return r.target === "hfs"; });
+      })) {
+        cqlLink.appendChild(h("a", { class: "btn", href: "/ui/cql?package=" + encodeURIComponent(name + "#" + version), text: M("cql-link") }));
+      }
+      show(cqlLink, !!(cqlLink && cqlLink.firstChild));
       Object.keys(resources).forEach(function (type) {
         var rows = resources[type];
         var details = h("details", { class: "pkg-type" }, [
