@@ -53,8 +53,8 @@ rustflags = ["-C", "link-arg=/STACK:8388608"]
 
 ```bash
 # Clone the repository
-git clone https://github.com/HeliosSoftware/hfs.git
-cd hfs
+git clone https://github.com/healthymind-tech/medweave.git
+cd medweave
 
 # Build release binaries (R4 only by default)
 cargo build --release

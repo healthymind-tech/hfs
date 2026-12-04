@@ -12,7 +12,7 @@ Munini, the book of the upstream project. Its online version is at
 [https://heliossoftware.github.io/hfs/](https://heliossoftware.github.io/hfs/);
 the upstream source is on [GitHub](https://github.com/HeliosSoftware/hfs).
 The MedWeave source is at
-[github.com/healthymind-tech/hfs](https://github.com/healthymind-tech/hfs).
+[github.com/healthymind-tech/medweave](https://github.com/healthymind-tech/medweave).
 Commands, binaries and settings keep their upstream names: the server is the
 `hfs` binary, configured with `HFS_*` environment variables.
 

@@ -649,8 +649,8 @@ toolchain is pinned in `rust-toolchain.toml`) and, on Linux, `clang` + `lld`
 (see [Building from source](#building-from-source)).
 
 ```bash
-git clone https://github.com/healthymind-tech/hfs.git
-cd hfs
+git clone https://github.com/healthymind-tech/medweave.git
+cd medweave
 cargo build --release --locked -p helios-hfs
 
 # FHIR server on :8080 with the embedded terminology service,
@@ -844,7 +844,7 @@ HealthyMind.Tech**. For deployment, support or partnership enquiries, contact
 HealthyMind Tech through the
 [healthymind-tech GitHub organization](https://github.com/healthymind-tech).
 Bug reports and feature requests are welcome as
-[GitHub issues](https://github.com/healthymind-tech/hfs/issues).
+[GitHub issues](https://github.com/healthymind-tech/medweave/issues).
 
 Please do not post patient data, credentials or other confidential
 information in issues.
