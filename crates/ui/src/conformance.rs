@@ -524,6 +524,52 @@ pub trait ConformanceSource: Send + Sync {
         let _ = (resource_type, id, version, tenant);
         Err("checking a resource by id is not available from this source".to_string())
     }
+
+    /// The resources an installed package wrote (`GET [base]/admin/packages/
+    /// {name}/{version}`'s `resources`), for the CQL console's package
+    /// filter. The admin API decides who may read it; `Err` when it refuses,
+    /// is disabled, or the package is not installed.
+    async fn package_resources(
+        &self,
+        name: &str,
+        version: &str,
+        tenant: &str,
+    ) -> Result<Vec<PackageResource>, String> {
+        let _ = (name, version, tenant);
+        Err("package listing is not available from this source".to_string())
+    }
+}
+
+/// One resource an installed package wrote ([`ConformanceSource::package_resources`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageResource {
+    pub resource_type: String,
+    pub id: Option<String>,
+    pub url: Option<String>,
+    pub version: Option<String>,
+}
+
+/// The `resources` map of an admin package detail (`{type: [{id, url,
+/// version}]}`) as a flat list.
+pub(crate) fn package_resources_of(detail: &Value) -> Vec<PackageResource> {
+    let mut out = Vec::new();
+    for (resource_type, rows) in detail
+        .get("resources")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        for row in rows.as_array().into_iter().flatten() {
+            let field = |k: &str| row.get(k).and_then(Value::as_str).map(str::to_string);
+            out.push(PackageResource {
+                resource_type: resource_type.clone(),
+                id: field("id"),
+                url: field("url"),
+                version: field("version"),
+            });
+        }
+    }
+    out
 }
 
 /// One page of a server-side search (#741): the resources that page holds,
@@ -1000,6 +1046,29 @@ impl ConformanceSource for HttpConformanceSource {
             has_next: overflow || next_link(&bundle).is_some() || pending_total,
             unapplied: unapplied_params(&bundle, params),
         })
+    }
+
+    async fn package_resources(
+        &self,
+        name: &str,
+        version: &str,
+        tenant: &str,
+    ) -> Result<Vec<PackageResource>, String> {
+        let url = format!("{}/admin/packages/{name}/{version}", self.base());
+        let request = self.client.get(&url).header("Accept", "application/json");
+        let request = self.authorized(request, tenant).await?;
+        let response = request
+            .send()
+            .await
+            .map_err(|e| format!("request to {url} failed: {e}"))?;
+        if !response.status().is_success() {
+            return Err(format!("{url} returned {}", response.status()));
+        }
+        let detail: Value = response
+            .json()
+            .await
+            .map_err(|e| format!("parsing the package detail failed: {e}"))?;
+        Ok(package_resources_of(&detail))
     }
 
     /// `GET {base}/{resource_type}/{id}` on the loopback base, asking for

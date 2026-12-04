@@ -140,6 +140,14 @@ fn builtin() -> Vec<NavItem> {
         ),
         item(
             EndpointData,
+            "cql",
+            "nav-cql",
+            "/ui/e/{ep}/data/cql",
+            "hierarchy",
+            65,
+        ),
+        item(
+            EndpointData,
             "capability-statement",
             "nav-capability-conformance",
             "/ui/e/{ep}/data/capability-statement",
@@ -310,6 +318,7 @@ fn builtin() -> Vec<NavItem> {
                 | "sql-queries"
                 | "sql-views"
                 | "sql-export"
+                | "cql"
                 | "search-parameters"
                 | "compartments"
                 | "tenants"

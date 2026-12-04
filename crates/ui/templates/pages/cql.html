@@ -1,0 +1,108 @@
+{% extends "layouts/base.html" %}
+
+{#
+  CQL logic: the endpoint's knowledge artifacts (Library, Measure,
+  PlanDefinition, ActivityDefinition) and how they depend on each other.
+  The filter is a plain GET form; the relationship graph is drawn by
+  cql-viz.js from the JSON in data-graph (auto-escaped attribute) and the
+  table below lists the same artifacts without JavaScript.
+#}
+
+{% block title %}{{ i18n.t("cql-title") }} — {{ i18n.t("app-title") }}{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <h1 class="page-head__title">{{ i18n.t("cql-title") }}</h1>
+  <p class="page-head__lede">{{ i18n.t("cql-lede") }}</p>
+</section>
+
+{% include "partials/cql-messages.html" %}
+
+{% if let Some(error) = degraded %}
+<div class="notice notice--warn" role="status">{{ i18n.t("cql-degraded") }} <span class="muted">{{ error }}</span></div>
+{% endif %}
+{% if let Some(error) = package_error %}
+<div class="notice notice--warn" role="status">{{ error }}</div>
+{% endif %}
+
+<section class="card table-card">
+  <form class="cql-filter" method="get" action="/ui/cql" role="search">
+    <label class="field cql-filter__q">
+      <span class="field__label">{{ i18n.t("cql-filter-text") }}</span>
+      <input class="field__input" type="search" name="q" value="{{ q }}" placeholder="{{ i18n.t("cql-filter-text-hint") }}" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field">
+      <span class="field__label">{{ i18n.t("cql-filter-type") }}</span>
+      <select class="field__input" name="type">
+        <option value=""{% if type_filter.is_empty() %} selected{% endif %}>{{ i18n.t_arg("cql-filter-type-all", "count", i18n.num(total)) }}</option>
+        {% for c in counts %}
+        <option value="{{ c.name }}"{% if type_filter == c.name %} selected{% endif %}>{{ c.name }} ({{ i18n.num(c.count) }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__label">{{ i18n.t("cql-filter-package") }}</span>
+      <input class="field__input" type="text" name="package" value="{{ package }}" placeholder="hl7.fhir.uv.cpg#2.0.0" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="cql-filter__actions">
+      <button type="submit" class="btn btn--primary">{{ i18n.t("cql-filter-apply") }}</button>
+      <a class="btn" href="/ui/cql">{{ i18n.t("cql-filter-reset") }}</a>
+    </div>
+  </form>
+  <p class="muted cql-engine-note">{% if engine %}{{ i18n.t("cql-engine-on") }}{% else %}{{ i18n.t("cql-engine-off") }}{% endif %}</p>
+</section>
+
+<section class="card table-card" id="cql-map">
+  <div class="card-head">
+    <h2><span class="icon">{% include "icons/hierarchy.svg" %}</span> {{ i18n.t("cql-map-graph") }}</h2>
+    <span class="card-head__meta muted">{{ i18n.t_arg("cql-map-shown", "count", rows.len()) }}</span>
+  </div>
+  {% if let Some(json) = graph_json %}
+  <ul class="cql-legend" aria-label="{{ i18n.t("cql-legend") }}">
+    <li><span class="cql-swatch cql-swatch--library" aria-hidden="true"></span>Library</li>
+    <li><span class="cql-swatch cql-swatch--measure" aria-hidden="true"></span>Measure</li>
+    <li><span class="cql-swatch cql-swatch--plan" aria-hidden="true"></span>PlanDefinition</li>
+    <li><span class="cql-swatch cql-swatch--activity" aria-hidden="true"></span>ActivityDefinition</li>
+    <li><span class="cql-swatch cql-swatch--missing" aria-hidden="true"></span>{{ i18n.t("cql-node-missing") }}</li>
+  </ul>
+  <div class="cql-graph" id="cql-map-graph" data-graph="{{ json }}" data-mode="map" tabindex="0" role="region" aria-label="{{ i18n.t("cql-map-graph") }}">
+    <p class="muted">{{ i18n.t("cql-graph-needs-js") }}</p>
+  </div>
+  {% else if graph_too_big %}
+  <p class="empty-state">{{ i18n.t("cql-map-too-big") }}</p>
+  {% else %}
+  <p class="empty-state">{{ i18n.t("cql-map-empty") }}</p>
+  {% endif %}
+</section>
+
+<section class="card table-card">
+  <div class="table-wrap" tabindex="0">
+    <table class="data-table data-table--stack">
+      <thead>
+        <tr>
+          <th scope="col">{{ i18n.t("cql-col-type") }}</th>
+          <th scope="col">{{ i18n.t("cql-col-name") }}</th>
+          <th scope="col">{{ i18n.t("cql-col-canonical") }}</th>
+          <th scope="col">{{ i18n.t("cql-col-status") }}</th>
+          <th scope="col" class="col-num">{{ i18n.t("cql-col-deps") }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td data-label="{{ i18n.t("cql-col-type") }}"><span class="tag tag--type">{{ r.resource_type }}</span>{% if let Some(k) = r.kind_code %} <span class="muted">{{ k }}</span>{% endif %}</td>
+          <td data-label="{{ i18n.t("cql-col-name") }}"><a href="{{ r.href }}">{{ r.name }}</a>{% if let Some(t) = r.title %}<br><span class="muted">{{ t }}</span>{% endif %}</td>
+          <td data-label="{{ i18n.t("cql-col-canonical") }}">{% if let Some(c) = r.canonical %}<code class="cql-canonical">{{ c }}</code>{% else %}<span class="muted">{{ r.id }}</span>{% endif %}</td>
+          <td data-label="{{ i18n.t("cql-col-status") }}">{% if !r.status.is_empty() %}<span class="tag tag--{{ r.status_class }}">{{ r.status }}</span>{% endif %}</td>
+          <td data-label="{{ i18n.t("cql-col-deps") }}" class="col-num">{{ i18n.num(r.deps) }}</td>
+        </tr>
+        {% else %}
+        <tr class="data-table__empty"><td colspan="5">{{ i18n.t("cql-empty") }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if rows_truncated %}<p class="muted">{{ i18n.t("cql-rows-truncated") }}</p>{% endif %}
+</section>
+<script src="/ui/assets/cql-viz.js" defer></script>
+{% endblock %}

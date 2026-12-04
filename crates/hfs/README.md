@@ -109,6 +109,7 @@ variable records it in a debug build.
 | `HFS_SEARCH_EXPANSION_MAX_CODES` | 10000 | Largest expansion a search modifier may be rewritten into (else `422 too-costly`) |
 | `HFS_SEARCH_EXPANSION_CACHE_TTL_SECS` | 60 | How long search expansions are cached; `0` disables |
 | `HFS_TERMINOLOGY_PUBLIC_URL` | (none) | Browser-reachable URL for the web UI's Terminology link; defaults to `/ui/hts` when `HFS_TERMINOLOGY_SERVER` is an internal host |
+| `HFS_CQL_ENGINE_URL` | (none) | CQL engine sidecar (cql-workbench `cql-engine`) the console's CQL logic pages use to compile libraries published without `application/elm+json` (`POST {url}/compile-all`); unset shows CQL source only. See [CQL](../../docs/ops/cql.md) §7 |
 | `HFS_ADMIN_UI` | false | Enables FHIR package (IG) administration: the `/admin/packages` API and the console's IG Packages page (`/ui/packages`). Off by default; see [IG packages](../../docs/ops/ig-packages.md) |
 | `HFS_ADMIN_PASSWORD` | (none) | Administrator password guarding `/admin/*`, the cross-tenant console metrics and the console's admin pages (IG Packages, Tenants, Bulk Import/Export, SQL Export, other state-changing forms). Browsers sign in at `/ui/admin/login`; scripts use Basic (`-u admin:…`) or `Bearer <password>`. Required with `HFS_ADMIN_UI=true` (else those endpoints answer `503`); ignored when `HFS_AUTH_ENABLED=true`. See [Administrator sign-in](../../docs/ops/admin-sign-in.md) |
 | `HFS_ADMIN_PASSWORD_FILE` | (none) | File holding the administrator password (Docker secrets); wins over `HFS_ADMIN_PASSWORD` |
