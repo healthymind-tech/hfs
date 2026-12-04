@@ -1,6 +1,6 @@
 # Following upstream: rebase / merge plan
 
-The fork (`origin` = healthymind-tech/hfs, branch `hm/main`) is based on
+The fork (`origin` = healthymind-tech/medweave, branch `hm/main`) is based on
 upstream tag **v0.2.4** (`bcd7b84fb`, 2026-10-01) of `upstream` =
 HeliosSoftware/hfs. This page records where upstream is, what bringing it in
 costs, and the procedure. It was written on 2026-11-15 from `hm/p25-z`

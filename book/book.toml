@@ -6,7 +6,7 @@ src = "src"
 
 [output.html]
 site-url = "/hfs/"
-git-repository-url = "https://github.com/healthymind-tech/hfs"
-edit-url-template = "https://github.com/healthymind-tech/hfs/edit/hm/main/book/src/{path}"
+git-repository-url = "https://github.com/healthymind-tech/medweave"
+edit-url-template = "https://github.com/healthymind-tech/medweave/edit/hm/main/book/src/{path}"
 
 [preprocessor.links]

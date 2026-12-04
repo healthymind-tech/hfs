@@ -100,8 +100,8 @@ Re-enable one (e.g. after registering a self-hosted runner with the labels
 `self-hosted, Linux` and Docker):
 
 ```bash
-gh workflow enable -R healthymind-tech/hfs ui-tests.yml
-gh workflow list -R healthymind-tech/hfs --all     # shows active / disabled_manually
+gh workflow enable -R healthymind-tech/medweave ui-tests.yml
+gh workflow list -R healthymind-tech/medweave --all     # shows active / disabled_manually
 ```
 
 Left enabled on purpose:
@@ -114,7 +114,7 @@ Left enabled on purpose:
   it after 24 h), and the workflow's concurrency group (one run per ref, no
   cancel-in-progress outside PRs) holds the next run of the same ref as
   `pending` until then. After a run's Windows jobs have finished, cancel it
-  (`gh run cancel -R healthymind-tech/hfs <run-id>`) before dispatching the
+  (`gh run cancel -R healthymind-tech/medweave <run-id>`) before dispatching the
   next one on that ref: `gh workflow run windows-nightly.yml --ref <branch>`.
 - **fhir-bench-tests.yml** — benchmark script tests and shellcheck/actionlint,
   on `ubuntu-latest`.

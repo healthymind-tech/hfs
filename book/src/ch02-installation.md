@@ -98,8 +98,8 @@ export CARGO_BUILD_JOBS=4
 ### Cloning the Repository
 
 ```bash
-git clone https://github.com/HeliosSoftware/hfs.git
-cd hfs
+git clone https://github.com/healthymind-tech/medweave.git
+cd medweave
 ```
 
 ---
