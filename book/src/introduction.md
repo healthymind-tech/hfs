@@ -1,5 +1,9 @@
 # Introduction
 
+MedWeave is based on Helios FHIR Server by Helios Software (MIT). The
+chapters below describe that foundation; where they say Helios FHIR Server
+(HFS), the same `hfs` binary, API and `HFS_*` settings apply to MedWeave.
+
 Welcome to the *Helios FHIR Server Book*, an introductory text about [HL7® FHIR®](https://hl7.org/fhir) and the Helios FHIR Server (HFS). FHIR is the dominant standard for exchanging healthcare data, yet learning it by reading the specification alone is often quite daunting.  The standard spans hundreds of pages across resource definitions, operations, conformance rules, and terminology bindings. This book takes a different approach: you will learn FHIR *by doing*. Each chapter builds on the last, walking you through hands-on exercises with a real FHIR server so that concepts stick through practice rather than passive reading. By the time you finish, you will understand more about FHIR than most practitioners, and you will have a running system to show for it. 
 
 This book does not stop with the basics. It also draws on years of experience building high-performance, complex FHIR implementations for large healthcare institutions. We provide reference architectures for advanced use cases with demanding requirements, so that you can benefit from the knowledge and lessons we have gained in the field.

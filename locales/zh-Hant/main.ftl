@@ -1,4 +1,4 @@
-# HealthyMind FHIR Server Manager (based on Helios FHIR Server) — UI 訊息目錄
+# MedWeave (based on Helios FHIR Server) — UI 訊息目錄
 # 語系：繁體中文（台灣）(zh-Hant)
 #
 # 鍵名與 `en/main.ftl`（來源語系）完全相同。缺少的鍵依 docs/multi-language.md
@@ -7,15 +7,15 @@
 
 ## Brand / shared terms
 
--app-name = 療心智能 FHIR 伺服器管理平台
+-app-name = MedWeave
 -org-name = HealthyMind Tech
 
 ## Page chrome
 
 app-title = { -app-name }
-app-short-name = HealthyMind FHIR
-app-product-line = FHIR 伺服器管理平台
-app-tagline = 多個 FHIR 端點，一個管理平台 — 基於 Helios FHIR Server
+app-short-name = MedWeave
+app-product-line = FHIR 伺服器
+app-tagline = FHIR 原生醫療資料基礎設施
 
 nav-dashboard = 儀表板
 nav-terminology = 術語
@@ -1320,7 +1320,7 @@ sql-param-default = 預設值
 ## nav, and the dashboard scaffold placeholder rendered by the Phase 1 blocker
 ## slice. They must be kept in parity with es/de/main.ftl.
 
--hts-app-name = 療心智能 術語伺服器
+-hts-app-name = MedWeave 術語伺服器
 
 
 
@@ -1943,7 +1943,7 @@ vscan-lede = 在開啟強制模式之前，以強制模式相同的規則驗證�
 vscan-validate-one = 驗證單一資源
 vscan-endpoint-settings = 驗證設定
 vscan-unavailable-title = 無法使用驗證掃描
-vscan-unavailable = 驗證掃描需要 FHIR 伺服器管理員（HFS_MANAGER=on）。
+vscan-unavailable = 驗證掃描需要端點管理功能（HFS_MANAGER=on）。
 vscan-start-title = 開始掃描
 vscan-types = 資源類型
 vscan-types-hint = 全部不勾選即掃描所有類型。

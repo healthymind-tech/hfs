@@ -98,8 +98,8 @@ struct AuthFooterTemplate<'a> {
     version: &'a str,
 }
 
-/// Attribution footer (`療心智能 HealthyMind Tech · Based on Helios FHIR
-/// Server (MIT License) … · v0.2.9`).
+/// Attribution footer (`MedWeave · Based on Helios FHIR Server by Helios
+/// Software (MIT License) · v0.2.9`).
 ///
 /// # Errors
 ///
@@ -173,15 +173,23 @@ mod tests {
     #[test]
     fn card_brand_shows_the_logo_and_the_product_name() {
         let html = auth_brand(&Lang("en"), brand()).unwrap();
-        // The square English logo (heart + "HealthyMind"), never the
-        // horizontal logo with the Chinese company name.
-        assert!(html.contains(r#"src="/ui/assets/brand/healthymind-logo-en.png""#));
-        assert!(html.contains("/ui/assets/brand/healthymind-logo-en@2x.png 2x"));
-        assert!(html.contains("/ui/assets/brand/healthymind-logo-en@3x.png 3x"));
-        assert!(!html.contains("logo-horizontal"));
+        // The horizontal MedWeave logo, a light- and a dark-theme cut.
+        assert!(html.contains(
+            r#"class="auth-logo__img theme-img--light" src="/ui/assets/brand/medweave-logo.png""#
+        ));
+        assert!(html.contains("/ui/assets/brand/medweave-logo@2x.png 2x"));
+        assert!(html.contains("/ui/assets/brand/medweave-logo@3x.png 3x"));
+        assert!(html.contains(
+            r#"class="auth-logo__img theme-img--dark" src="/ui/assets/brand/medweave-logo-dark.png""#
+        ));
+        assert!(html.contains("/ui/assets/brand/medweave-logo-dark@3x.png 3x"));
         assert!(html.contains(r#"<p class="auth-logo__name">[console-product]</p>"#));
         assert!(html.contains(r#"href="/ui""#));
-        assert!(html.contains(r#"alt="""#), "the wordmark is decorative");
+        assert_eq!(
+            html.matches(r#"alt="""#).count(),
+            2,
+            "the logo is decorative"
+        );
     }
 
     #[test]

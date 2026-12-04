@@ -3,7 +3,7 @@
 ## their `hts-*` namespace, new keys use `tx-*`.
 
 hts-app-title = { -hts-app-name }
-hts-app-short-name = HealthyMind Terminology
+hts-app-short-name = MedWeave Terminology
 hts-app-product-line = Terminology Server
 hts-nav-section-work = Terminologie
 hts-nav-section-tools = Werkzeuge

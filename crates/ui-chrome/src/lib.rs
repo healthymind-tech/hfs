@@ -109,13 +109,13 @@ pub mod nav;
 /// The one console shell shared by the FHIR and terminology pages.
 pub mod shell;
 
-/// The HealthyMind brand chrome: sidebar brand, favicons, attribution footer.
+/// The MedWeave brand chrome: sidebar brand, favicons, attribution footer.
 pub mod brand;
 
 /// The frame of the standalone (sign-in and message) pages of both consoles.
 pub mod auth;
 
-/// HealthyMind design tokens and their WCAG contrast guarantees (design §10.2).
+/// MedWeave design tokens and their WCAG contrast guarantees (design §10.2).
 pub mod tokens;
 
 pub use auth::{

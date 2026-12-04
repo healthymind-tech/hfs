@@ -1,13 +1,17 @@
 <p align="center">
-  <img src="docs/images/brand/healthymind-logo-horizontal.png" alt="療心智能 HealthyMind.Tech" width="520">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/medweave-logo-tagline-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/brand/medweave-logo-tagline.png">
+    <img src="docs/images/brand/medweave-logo-tagline.png" alt="MedWeave — FHIR Native Healthcare Data Infrastructure" width="520">
+  </picture>
 </p>
 
-<h1 align="center">HealthyMind FHIR Server</h1>
+<h1 align="center">MedWeave</h1>
 
 <p align="center">
-  <b>FHIR Server Manager: a production-grade FHIR R4 server, terminology server, validator and SMART authorization server for hospitals, written in Rust.</b><br>
-  Built and operated by HealthyMind Tech, based on the open-source
-  <a href="https://github.com/HeliosSoftware/hfs">Helios FHIR Server</a>.
+  <b>FHIR Native Healthcare Data Infrastructure: a production-grade FHIR R4 server, terminology server, validator and SMART authorization server for hospitals, written in Rust.</b><br>
+  Built and operated by HealthyMind Tech. MedWeave is based on
+  <a href="https://github.com/HeliosSoftware/hfs">Helios FHIR Server</a> by Helios Software (MIT).
 </p>
 
 <p align="center">
@@ -20,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/screenshots/endpoints-overview.png" alt="FHIR Server Manager in dark mode: the FHIR endpoints overview with a health strip for database, terminology, instances, key ring and console sign-in, and one card per endpoint showing its base URL, FHIR version, authentication, validation mode, resource count, request rate and last write" width="900">
+  <img src="docs/images/screenshots/endpoints-overview.png" alt="MedWeave console in dark mode: the FHIR endpoints overview with a health strip for database, terminology, instances, key ring and console sign-in, and one card per endpoint showing its base URL, FHIR version, authentication, validation mode, resource count, request rate and last write; the sidebar shows the MedWeave logo" width="900">
 </p>
 
 ---
@@ -30,7 +34,7 @@
 - [What it is](#what-it-is)
 - [Who it is for](#who-it-is-for)
 - [What's new](#whats-new)
-- [FHIR Server Manager](#fhir-server-manager)
+- [Endpoint manager](#endpoint-manager)
 - [One console for FHIR and terminology](#one-console-for-fhir-and-terminology)
 - [Built-in authorization server](#built-in-authorization-server)
 - [FHIR, validation and terminology capabilities](#fhir-validation-and-terminology-capabilities)
@@ -46,14 +50,14 @@
 
 ## What it is
 
-HealthyMind FHIR Server is a complete FHIR platform for a hospital's
+MedWeave is a complete FHIR platform for a hospital's
 production environment. One `hfs` deployment gives you what usually comes
 from several products:
 
 - **A FHIR R4 server**: REST API, search, transactions, history, Bulk Data,
   Subscriptions, SMART on FHIR authorization and an IHE BALP audit trail, on
   PostgreSQL.
-- **A FHIR Server Manager**: several FHIR endpoints from one installation,
+- **An endpoint manager**: several FHIR endpoints from one installation,
   each at its own base path with its own security, validation, terminology,
   CORS and rate limits, plus sync and duplication between endpoints and
   external FHIR servers, all configured from the web console.
@@ -141,7 +145,7 @@ sections and guides linked below.
   client at the base URL (`GET /fhir`) gets the CapabilityStatement, as for
   `/metadata`.
 
-## FHIR Server Manager
+## Endpoint manager
 
 Switched on with `HFS_MANAGER=on`. With it off, the server behaves exactly as
 a single FHIR endpoint. Guide: [docs/ops/endpoints.md](docs/ops/endpoints.md);
@@ -393,13 +397,13 @@ Dark mode, taken read-only from the reference deployment in December 2026
 | **Identity provider realm**: issuer, bound endpoints and discovery URLs at a glance. | **Two-step sign-in and account flows**, per realm. |
 | ![Roles and groups of a realm: the Token claims card with a button that adds Keycloak-compatible mappers (realm_access.roles, resource_access roles and groups) and the Add a claim mapper form](docs/images/screenshots/idp-roles.png) | ![Last test of an authorization server: all checks passed, with eleven steps from configuration, discovery and signing keys through sign-in with PKCE, refused attacks, a FHIR call, refresh rotation, Backend Services, introspection, revocation and sign-out](docs/images/screenshots/idp-diagnostic.png) |
 | **Roles, groups and claim mappers** in Keycloak's token shapes. | **Authorization server test**: the flow a real app goes through, step by step. |
-| ![Authorization server wizard, step 2 of 7 Signing keys: algorithm choices with RS256 required for OpenID Connect and ES256 recommended, RSA key size, rotation period and the generated keys](docs/images/screenshots/idp-wizard.png) | ![Hosted sign-in page of a realm: HealthyMind logo, "Sign in to UIF IdP to continue to UIF Portal", user name and password](docs/images/screenshots/idp-hosted-login.png) |
+| ![Authorization server wizard, step 2 of 7 Signing keys: algorithm choices with RS256 required for OpenID Connect and ES256 recommended, RSA key size, rotation period and the generated keys](docs/images/screenshots/idp-wizard.png) | ![Hosted sign-in page of a realm: MedWeave logo, "Secure sign-in", "Sign in to Riverside Clinic to continue to Growth Chart", user name and password](docs/images/screenshots/idp-hosted-login.png) |
 | **Authorization server wizard**: seven steps from realm to tested, bound endpoint. | **Hosted sign-in** of a realm, followed by second factor, patient picker and consent. |
 | ![New endpoint wizard, step 1 of 5 (Basics, Data, Security, Validation, Review) with display name, name, path under the public FHIR base, FHIR version, labels and description](docs/images/screenshots/endpoint-new-wizard.png) | ![Endpoint Security page after Verify: passed steps for input format, outbound policy, connection, discovery document and issuer, and a warning that the configured JWKS URL differs from the one the issuer publishes, with Go to field and a one-click fix](docs/images/screenshots/endpoint-security-verify.png) |
 | **New endpoint wizard**: name, base path, data, security and validation in five steps. | **Verify** checks every step against the identity provider; a warning comes with the fix. |
 | ![Terminology overview inside the FHIR console: status OK, uptime, 1,965 code systems in 3,928 versions, request count, and a requests-per-minute chart by status class](docs/images/screenshots/terminology-overview.png) | ![Loaded terminologies: 11.5 GB database, 1,652 code systems in 3,590 versions, 3,844,441 concepts, 29,885 ValueSets and 309 ConceptMaps, and a table led by NDC, SNOMED CT, LOINC 2.83 with one older version, NCI Thesaurus, ICD-10-CM and its zh-Hant supplement](docs/images/screenshots/terminology-loaded.png) |
 | **Terminology overview** at `/ui/terminology`, in the same console and session. | **Loaded terminologies**: 3.8M concepts by code system, one row per system with older versions folded. |
-| ![Sync job "duplicate default to default1": a succeeded run that read and created 5,555 resources with no updates, deletes, skips, conflicts or failures, and the job definition](docs/images/screenshots/sync-job.png) | ![Console sign-in page: a centred card with the HealthyMind heart logo, "FHIR Server Manager", user name and password fields and a language switcher](docs/images/screenshots/console-sign-in.png) |
+| ![Sync job "duplicate default to default1": a succeeded run that read and created 5,555 resources with no updates, deletes, skips, conflicts or failures, and the job definition](docs/images/screenshots/sync-job.png) | ![Console sign-in page: a centred card with the MedWeave logo, "FHIR Server Console", user name and password fields and a language switcher](docs/images/screenshots/console-sign-in.png) |
 | **Sync job**: endpoint to endpoint, with run history and per-run counts. | **Console sign-in**: built-in accounts or single sign-on, with a break-glass administrator. |
 
 ## Architecture
@@ -421,7 +425,7 @@ flowchart LR
         NGINX["/ → /ui · /fhir/{endpoint} · /tx · /ui · /idp"]
     end
 
-    subgraph HealthyMind["hfs: HealthyMind FHIR Server"]
+    subgraph MedWeave["hfs: MedWeave"]
         DISP["Endpoint dispatcher<br/>per-endpoint auth · validation<br/>terminology · CORS · rate limits"]
         FHIR["FHIR R4 REST · search · $validate<br/>Bulk Data · Subscriptions · BALP audit"]
         TX["Terminology service<br/>embedded (/tx) or remote HTS"]
@@ -449,7 +453,7 @@ flowchart LR
     FHIR & TX & AS & SYNC --> PG
     HTS --> PG
     FHIR -- "IG packages" --> REG
-    HealthyMind -. "/metrics" .-> MON
+    MedWeave -. "/metrics" .-> MON
 ```
 
 - **One PostgreSQL.** The terminology store is either its own database (remote
@@ -604,7 +608,7 @@ docker compose up -d hfs nginx
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8082/fhir/metadata   # 200
 ```
 
-To turn on the FHIR Server Manager, add to the `hfs` service's environment
+To turn on the endpoint manager, add to the `hfs` service's environment
 (generate the key with `openssl rand -base64 32`):
 
 ```yaml
@@ -718,7 +722,7 @@ database; an environment variable that names one of them **pins** it.
 | `HFS_PG_MAX_CONNECTIONS` / `HFS_PG_STATEMENT_TIMEOUT_MS` | `64` / `60000` | Pool and statement timeout |
 | `HFS_CLUSTER` | `true` | Several instances on one database |
 
-### FHIR Server Manager and console
+### Endpoint manager and console
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -792,7 +796,7 @@ been rehearsed on production-sized data:
 |---|---|
 | [go-live-checklist.md](docs/ops/go-live-checklist.md) | everything that must be true before cut-over |
 | [deployment.md](docs/ops/deployment.md) | Docker Compose and Kubernetes, sizing, TLS |
-| [endpoints.md](docs/ops/endpoints.md) | the FHIR Server Manager: endpoints, URLs, per-endpoint settings, rollback |
+| [endpoints.md](docs/ops/endpoints.md) | the endpoint manager: endpoints, URLs, per-endpoint settings, rollback |
 | [console-sign-in.md](docs/ops/console-sign-in.md) | console sign-in modes, users, roles, sessions, CSRF |
 | [sync.md](docs/ops/sync.md) | sync jobs and endpoint duplication |
 | [idp.md](docs/ops/idp.md) | the built-in identity provider: switch, hosted pages, OIDC clients and APIs, MFA, roles, e-mail, moving from Keycloak, nginx |
@@ -835,7 +839,7 @@ the terminology database move, search benchmark, ValueSet warm-up) are in
 
 ## Support and contact
 
-HealthyMind FHIR Server is developed and supported by **療心智能
+MedWeave is developed and supported by **療心智能
 HealthyMind.Tech**. For deployment, support or partnership enquiries, contact
 HealthyMind Tech through the
 [healthymind-tech GitHub organization](https://github.com/healthymind-tech).
@@ -847,19 +851,20 @@ information in issues.
 
 ## Acknowledgements and license
 
-HealthyMind FHIR Server is a fork of, and is built on, the open-source
+MedWeave is based on Helios FHIR Server by Helios Software (MIT): it is a
+fork of, and is built on, the open-source
 **[Helios FHIR Server](https://github.com/HeliosSoftware/hfs)** by
 **Helios Software**, released under the MIT License. The FHIR data models,
 FHIRPath engine, SQL on FHIR, persistence layer, REST layer, terminology
 server foundations and much more come from that project and its contributors;
 we are grateful for their work. HealthyMind Tech's changes are focused on
-hospital production use: the FHIR Server Manager, the unified console, the
+hospital production use: the endpoint manager, the unified console, the
 built-in identity provider, validation and terminology completeness, Taiwan
 IG support, SMART on FHIR enforcement, audit, PostgreSQL operations,
 clustering and Bulk Data performance. We contribute fixes upstream where they
 apply.
 
-HealthyMind FHIR Server is an independent product of HealthyMind Tech. It is
+MedWeave is an independent product of HealthyMind Tech. It is
 not affiliated with or endorsed by Helios Software. "Helios" and related names
 and logos belong to their respective owners.
 

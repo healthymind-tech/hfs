@@ -1698,10 +1698,15 @@ mod console_tests {
         .await;
         assert_eq!(r.status, StatusCode::OK);
         assert!(r.body.contains(r#"id="signin-form""#), "{}", r.body);
-        assert!(r.body.contains("FHIR Server Manager"));
+        assert!(r.body.contains("FHIR Server Console"));
+        assert!(r.body.contains("— MedWeave</title>"), "title");
+        assert!(!r.body.contains("HealthyMind"));
         assert!(!r.body.contains("signin-idp"));
         let zh = call(&app, Method::GET, "/ui/login?lang=zh-Hant", "", "", None).await;
-        assert!(zh.body.contains("療心智能"), "zh-Hant title");
+        assert!(
+            zh.body.contains("FHIR 伺服器主控台"),
+            "zh-Hant product name"
+        );
 
         // Wrong password: 401 and the page again.
         let r = call(
@@ -1965,9 +1970,9 @@ mod console_tests {
             body.contains("prefers-color-scheme"),
             "boot follows the system"
         );
-        assert!(body.contains("/ui/assets/brand/healthymind-logo-en@2x.png 2x"));
-        assert!(!body.contains("logo-horizontal"));
-        assert!(body.contains("/ui/assets/brand/favicon.svg"));
+        assert!(body.contains("/ui/assets/brand/medweave-logo@2x.png 2x"));
+        assert!(body.contains("/ui/assets/brand/medweave-logo-dark@2x.png 2x"));
+        assert!(body.contains("/ui/assets/brand/favicon.ico"));
         assert!(body.contains("data-theme-cycle"), "theme button");
         assert!(
             body.contains(r#"class="segmented auth-lang""#),
@@ -2020,7 +2025,7 @@ mod console_tests {
         // a plain sign-in card, no marketing panel.
         assert!(
             r.body
-                .contains(r#"<p class="auth-logo__name">FHIR Server Manager</p>"#)
+                .contains(r#"<p class="auth-logo__name">FHIR Server Console</p>"#)
         );
         assert!(!r.body.contains("tagline"), "no marketing panel");
         let zh = call_h(
@@ -2033,7 +2038,7 @@ mod console_tests {
         assert!(zh.body.contains(r#"<html lang="zh-Hant""#));
         assert!(
             zh.body
-                .contains(r#"<p class="auth-logo__name">FHIR 伺服器管理平台</p>"#)
+                .contains(r#"<p class="auth-logo__name">FHIR 伺服器主控台</p>"#)
         );
         assert!(zh.body.contains("顯示密碼"));
     }

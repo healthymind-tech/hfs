@@ -1,4 +1,4 @@
-# Terminology explorers (HealthyMind) — crates/hts-ui/src/explore.rs,
+# Terminology explorers (MedWeave) — crates/hts-ui/src/explore.rs,
 # crates/ui/assets/term-explorer.js. Every locale defines the same keys.
 
 tx-explore-action = Erkunden

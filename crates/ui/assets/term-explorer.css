@@ -1,5 +1,5 @@
 /*
- * Terminology explorers (HealthyMind) — crates/hts-ui/templates/pages/explore.html
+ * Terminology explorers (MedWeave fork) — crates/hts-ui/templates/pages/explore.html
  * and term-explorer.js. Every rule is scoped under .tx-ex* / .tx-* so the
  * shared app.css is untouched. Colours come from app.css tokens plus a
  * categorical palette defined here for light and dark.

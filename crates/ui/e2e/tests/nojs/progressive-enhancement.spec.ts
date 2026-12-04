@@ -22,12 +22,12 @@ test("the sidebar brand is an accessible native Home link", async ({ page }) => 
   await page.goto("/ui/resources");
   const brand = page.locator("a.brand");
   // The visible wordmark plus a screen-reader-only "Home".
-  const name = /^HealthyMind\s*FHIR Server Manager\s*—\s*Home$/;
+  const name = /^MedWeave\s*FHIR Server\s*—\s*Home$/;
 
   await expect(brand).toHaveAttribute("href", "/ui");
   await expect(brand).not.toHaveAttribute("aria-current", "page");
   await expect(brand).toHaveAccessibleName(name);
-  await expect(brand.locator("img")).toHaveAttribute("alt", "");
+  await expect(brand.locator("img.brand__mark")).toHaveAttribute("alt", "");
 
   await brand.focus();
   await expect(brand).toHaveAccessibleName(name);

@@ -6,8 +6,10 @@
 //! from the artifact under test rather than from shell history (#992).
 //! `/health` reports the same [`PKG_VERSION`].
 
-/// Product name advertised as `CapabilityStatement.software.name`.
-pub const SOFTWARE_NAME: &str = "Helios FHIR Server";
+/// Product name advertised as `CapabilityStatement.software.name` (and
+/// `implementation.description`). MedWeave is based on Helios FHIR Server by
+/// Helios Software (MIT); `software.version` stays the workspace version.
+pub const SOFTWARE_NAME: &str = "MedWeave";
 
 /// Crate version (`CARGO_PKG_VERSION`). Every workspace crate shares the
 /// workspace version, so this is also the `hfs` binary's version.

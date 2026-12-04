@@ -570,7 +570,7 @@ impl Chrome<'_> {
         }
     }
 
-    /// The HealthyMind sidebar brand, shared with HFS (design §10.2).
+    /// The MedWeave sidebar brand, shared with HFS (design §10.2).
     pub(crate) fn brand(&self) -> Result<String, askama::Error> {
         let version = format!("hts v{}", self.version);
         helios_ui_chrome::brand(&self.i18n, self.brand_links(&version))

@@ -410,7 +410,7 @@ where
 
     let rest_entry = serde_json::json!({
         "mode": "server",
-        "documentation": "Helios FHIR RESTful API",
+        "documentation": "MedWeave FHIR RESTful API (based on Helios FHIR Server)",
         "security": security,
         "resource": resources,
         "interaction": system_interactions

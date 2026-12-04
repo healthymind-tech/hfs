@@ -1,7 +1,7 @@
-//! The HealthyMind brand chrome both consoles render (design §10.2): the
-//! sidebar brand and its twin in the phone / tablet topbar (the official heart
-//! mark followed by the English wordmark "HealthyMind" and the product line,
-//! set as real text in the console's own font), the head's favicon / app-icon
+//! The MedWeave brand chrome both consoles render (design §10.2): the
+//! sidebar brand and its twin in the phone / tablet topbar (the MedWeave icon
+//! followed by the "MedWeave" wordmark image, in a light- and a dark-theme
+//! cut, over the product line as real text), the head's favicon / app-icon
 //! links, and the attribution footer ("Based on Helios FHIR Server (MIT)").
 //!
 //! The wordmark is English in every UI language — it is the brand, not UI
@@ -159,30 +159,39 @@ mod tests {
     }
 
     #[test]
-    fn brand_is_the_heart_mark_and_an_english_wordmark() {
+    fn brand_is_the_icon_and_a_themed_wordmark() {
         let html = brand(&Keys, links()).unwrap();
         assert!(
             html.contains(r#"<a class="brand" href="/ui/hts""#),
             "{html}"
         );
-        // Heart mark only, crisp at 1x/2x/3x; decorative (the name is text).
-        assert!(html.contains(r#"src="/ui/hts/assets/brand/heart-mark.png""#));
-        assert!(html.contains("/ui/hts/assets/brand/heart-mark@2x.png 2x"));
-        assert!(html.contains("/ui/hts/assets/brand/heart-mark@3x.png 3x"));
-        assert_eq!(html.matches("<img").count(), 1, "one image: {html}");
-        assert!(html.contains(r#"alt="""#));
-        assert!(!html.contains("logo-horizontal"), "no horizontal logo");
-        assert!(html.contains(r#"<span class="brand__name">HealthyMind</span>"#));
+        // The icon, crisp at 1x/2x/3x; decorative (the name is text).
+        assert!(html.contains(r#"src="/ui/hts/assets/brand/medweave-mark.png""#));
+        assert!(html.contains("/ui/hts/assets/brand/medweave-mark@2x.png 2x"));
+        assert!(html.contains("/ui/hts/assets/brand/medweave-mark@3x.png 3x"));
+        // The wordmark in a light- and a dark-theme cut, CSS picks one.
+        assert!(html.contains(
+            r#"class="brand__wordmark theme-img--light" src="/ui/hts/assets/brand/medweave-wordmark.png""#
+        ));
+        assert!(html.contains(
+            r#"class="brand__wordmark theme-img--dark" src="/ui/hts/assets/brand/medweave-wordmark-dark.png""#
+        ));
+        assert!(html.contains("/ui/hts/assets/brand/medweave-wordmark-dark@3x.png 3x"));
+        assert_eq!(
+            html.matches("<img").count(),
+            3,
+            "icon + 2 wordmarks: {html}"
+        );
+        assert_eq!(html.matches(r#"alt="""#).count(), 3, "all decorative");
+        assert!(html.contains(r#"<span class="visually-hidden">MedWeave</span>"#));
         assert!(html.contains(r#"<span class="brand__product">Terminology Server</span>"#));
         // The version is a tooltip, not a line of the block.
-        assert!(html.contains(r#"title="HealthyMind Terminology Server hts v1""#));
+        assert!(html.contains(r#"title="MedWeave Terminology Server hts v1""#));
         assert!(!html.contains("brand__version"));
-        // The link names itself by its visible text plus where it goes.
+        assert!(!html.contains("HealthyMind"));
+        // The link names itself by its text plus where it goes.
         assert!(html.contains("[hts-nav-home]"));
-        assert!(
-            !html.contains("aria-label"),
-            "visible text is the name: {html}"
-        );
+        assert!(!html.contains("aria-label"), "text is the name: {html}");
     }
 
     #[test]
@@ -194,7 +203,7 @@ mod tests {
             // Only the screen-reader-only "Home" hint is localized.
             let visible = html.replace(r#"<span class="visually-hidden"> — 首頁</span>"#, "");
             assert!(!has_han(&visible), "Chinese in the brand: {html}");
-            assert!(visible.contains("HealthyMind"));
+            assert!(visible.contains("MedWeave"));
         }
     }
 
@@ -205,8 +214,9 @@ mod tests {
             html.contains(r#"<a class="topbar__brand" href="/ui/hts""#),
             "{html}"
         );
-        assert!(html.contains("/ui/hts/assets/brand/heart-mark.png"));
-        assert!(html.contains(r#"<span class="brand__name">HealthyMind</span>"#));
+        assert!(html.contains("/ui/hts/assets/brand/medweave-mark.png"));
+        assert!(html.contains("/ui/hts/assets/brand/medweave-wordmark-dark.png"));
+        assert!(html.contains(r#"<span class="visually-hidden">MedWeave</span>"#));
         assert!(html.contains(r#"<span class="brand__product">Terminology Server</span>"#));
     }
 
@@ -214,8 +224,9 @@ mod tests {
     fn head_links_favicons_and_manifest() {
         let html = brand_head("/ui/assets").unwrap();
         for needle in [
-            r#"href="/ui/assets/brand/favicon.svg""#,
+            r#"href="/ui/assets/brand/favicon.ico""#,
             r#"href="/ui/assets/brand/favicon-32.png""#,
+            r#"href="/ui/assets/brand/favicon-16.png""#,
             r#"href="/ui/assets/brand/apple-touch-icon-180.png""#,
             r#"href="/ui/assets/brand/manifest.webmanifest""#,
             r##"content="#2f5be0""##,

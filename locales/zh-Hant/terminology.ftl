@@ -3,7 +3,7 @@
 ## their `hts-*` namespace, new keys use `tx-*`.
 
 hts-app-title = { -hts-app-name }
-hts-app-short-name = 療心智能 術語
+hts-app-short-name = MedWeave 術語
 hts-app-product-line = 術語伺服器
 hts-nav-section-work = 術語
 hts-nav-section-tools = 工具

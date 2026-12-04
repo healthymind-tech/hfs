@@ -1,4 +1,4 @@
-//! HealthyMind design tokens (design `docs/design/fhir-server-manager.md`
+//! MedWeave design tokens (design `docs/design/fhir-server-manager.md`
 //! §10.2), shared by the HFS and HTS consoles.
 //!
 //! The values live in the shared stylesheet (`crates/ui/assets/app.css`,
@@ -9,12 +9,13 @@
 //! suite also checks that each token value appears in the stylesheet, so the
 //! two cannot drift apart.
 //!
-//! The raw logo gradient (`#0AEAFF → #3EADFF → #756DFF`) fails text contrast
+//! The raw logo gradient (`#1E9BFF → #14AED0 → #2AD3B0`, the blue → teal of
+//! the MedWeave ribbon) fails text contrast
 //! on white and is used only decoratively (logo, bands, sparklines, focus
 //! glow); text and controls use the derived shades below.
 
 /// The decorative brand gradient, as a CSS value.
-pub const BRAND_GRADIENT: &str = "linear-gradient(135deg, #0aeaff 0%, #3eadff 50%, #756dff 100%)";
+pub const BRAND_GRADIENT: &str = "linear-gradient(135deg, #1e9bff 0%, #14aed0 50%, #2ad3b0 100%)";
 
 /// One theme's token values (lower-case `#rrggbb`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,8 +260,8 @@ mod tests {
     #[test]
     fn raw_brand_colours_are_decorative_only() {
         // The reason the gradient never carries text.
-        assert!(contrast("#0aeaff", "#ffffff") < 3.0);
-        assert!(contrast("#3eadff", "#ffffff") < 3.0);
-        assert!(BRAND_GRADIENT.contains("#0aeaff") && BRAND_GRADIENT.contains("#756dff"));
+        assert!(contrast("#1e9bff", "#ffffff") < 3.0);
+        assert!(contrast("#14aed0", "#ffffff") < 3.0);
+        assert!(BRAND_GRADIENT.contains("#1e9bff") && BRAND_GRADIENT.contains("#2ad3b0"));
     }
 }

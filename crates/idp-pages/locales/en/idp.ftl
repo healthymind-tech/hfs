@@ -1,6 +1,6 @@
 # Hosted pages of the built-in authorization server (crates/idp-pages).
 # The brand is English in every language.
-idp-brand = HealthyMind
+idp-brand = MedWeave
 idp-product = Secure sign-in
 idp-skip = Skip to content
 language-label = Language
@@ -9,7 +9,7 @@ theme-toggle-light = Theme: light
 theme-toggle-dark = Theme: dark
 auth-password-show = Show password
 auth-password-hide = Hide password
-mgr-footer-brand = HealthyMind Tech
+mgr-footer-brand = MedWeave
 mgr-footer-based-on = Based on Helios FHIR Server (MIT License) by Helios Software
 mgr-nav-about = About
 idp-caps-lock = Caps Lock is on.

@@ -1,4 +1,4 @@
-# HealthyMind FHIR Server Manager (based on Helios FHIR Server) — UI message catalog
+# MedWeave (based on Helios FHIR Server) — UI message catalog
 # Locale: English (en) — SOURCE LOCALE. Every key defined here is the
 # canonical set; other locales are expected to provide the same keys.
 #
@@ -9,15 +9,15 @@
 
 ## Brand / shared terms
 
--app-name = HealthyMind FHIR Server Manager
+-app-name = MedWeave
 -org-name = HealthyMind Tech
 
 ## Page chrome
 
 app-title = { -app-name }
-app-short-name = HealthyMind FHIR
-app-product-line = FHIR Server Manager
-app-tagline = Many FHIR endpoints, one manager — based on Helios FHIR Server
+app-short-name = MedWeave
+app-product-line = FHIR Server
+app-tagline = FHIR Native Healthcare Data Infrastructure
 
 nav-dashboard = Dashboard
 nav-terminology = Terminology
@@ -1415,7 +1415,7 @@ sql-param-default = default
 ## nav, and the dashboard scaffold placeholder rendered by the Phase 1 blocker
 ## slice. They must be kept in parity with es/de/main.ftl.
 
--hts-app-name = HealthyMind Terminology Server
+-hts-app-name = MedWeave Terminology Server
 
 
 
@@ -1969,7 +1969,7 @@ vscan-lede = Validate every resource this endpoint already stores, exactly as en
 vscan-validate-one = Validate one resource
 vscan-endpoint-settings = Validation settings
 vscan-unavailable-title = Validation scans are not available
-vscan-unavailable = Validation scans need the FHIR server manager (HFS_MANAGER=on).
+vscan-unavailable = Validation scans need the endpoint manager (HFS_MANAGER=on).
 vscan-start-title = Start a scan
 vscan-types = Resource types
 vscan-types-hint = Leave every box empty to scan all types.

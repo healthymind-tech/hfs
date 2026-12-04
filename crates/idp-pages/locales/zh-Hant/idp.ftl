@@ -1,5 +1,5 @@
 # 內建授權伺服器的登入頁面（crates/idp-pages）。品牌名稱一律為英文。
-idp-brand = HealthyMind
+idp-brand = MedWeave
 idp-product = 安全登入
 idp-skip = 跳到主要內容
 language-label = 語言
@@ -8,7 +8,7 @@ theme-toggle-light = 主題：淺色
 theme-toggle-dark = 主題：深色
 auth-password-show = 顯示密碼
 auth-password-hide = 隱藏密碼
-mgr-footer-brand = HealthyMind Tech
+mgr-footer-brand = MedWeave
 mgr-footer-based-on = 基於 Helios Software 的 Helios FHIR Server（MIT 授權）
 mgr-nav-about = 關於
 idp-caps-lock = 大寫鎖定（Caps Lock）已開啟。

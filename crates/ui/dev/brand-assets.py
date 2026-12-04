@@ -1,199 +1,217 @@
 #!/usr/bin/env python3
-"""Regenerates crates/ui/assets/brand/* from the official HealthyMind logos.
+"""Regenerates the MedWeave brand assets from the official logo sources.
 
-Usage: python3 crates/ui/dev/brand-assets.py <logo-dir> <out-dir>
+Usage: python3 crates/ui/dev/brand-assets.py <logo-dir> <repo-root>
 
-<logo-dir> holds the brand folder's four files (transparent / white
-background, horizontal / square). Needs only Pillow. The heart mark is
-traced to `favicon.svg` with a small marching-squares + Douglas-Peucker
-tracer (no potrace in the toolchain); the PNG icons are cut from the same
-mark. Re-run whenever the official logos change; commit the outputs.
+<logo-dir> holds the brand sources (transparent, 1536x1024 unless noted):
+
+  5.png   icon + "MedWeave" wordmark
+  6.webp  the same plus the tagline under the wordmark
+  7.png   icon only (480x370)
+
+Needs only Pillow (with WebP). Re-run whenever the official logos change and
+commit the outputs.
+
+What it does to the sources:
+
+* The white medical cross inside the "M" is a transparent hole in every
+  source, so on the dark theme it showed the page background. It is filled
+  white (the hole is the transparent region enclosed by the ribbon, found by
+  flood fill from the image border; edge pixels are composited over white).
+* Dark-theme variants: "Med" is dark navy (#002a5d) and disappears on the
+  dark theme, so its pixels become near-white (#f1f5f9); "Weave" keeps its
+  teal (5.3:1 on the dark sidebar); the grey tagline is lightened to
+  #b8c2cf (it is 3.3:1 on dark otherwise).
+* Everything is cropped to its ink and saved at 1x/2x/3x display heights.
+
+The gradient ribbon does not vectorise cleanly, so there is no traced SVG:
+the favicons are PNG + a multi-size ICO.
 """
 import json
-import math
 import sys
+from collections import deque
 from pathlib import Path
 
 from PIL import Image
 
 SRC = Path(sys.argv[1])
-OUT = Path(sys.argv[2])
-OUT.mkdir(parents=True, exist_ok=True)
+ROOT = Path(sys.argv[2])
+UI = ROOT / "crates/ui/assets/brand"
+DOCS = ROOT / "docs/images/brand"
+UI.mkdir(parents=True, exist_ok=True)
+DOCS.mkdir(parents=True, exist_ok=True)
 
-H_TRANSPARENT = SRC / "透明底_橫幅_完整Logo.png"
-S_TRANSPARENT = SRC / "透明底_正方形_僅英文Logo.png"
-H_WHITE = SRC / "白底_橫幅_完整Logo.jpeg"
-S_WHITE = SRC / "白底_正方形_僅英文Logo.png"
-
-
-def save_png(im, name):
-    im.save(OUT / name, optimize=True)
+LIGHT_TEXT = (241, 245, 249)  # "Med" on the dark theme (slate-100)
+LIGHT_TAGLINE = (184, 194, 207)
 
 
-def fit_height(im, h):
+def load(name):
+    im = Image.open(SRC / name).convert("RGBA")
+    # Drop the faint alpha noise around the ink so the crop is tight.
+    a = im.getchannel("A").point(lambda v: 0 if v < 8 else v)
+    im.putalpha(a)
+    return im
+
+
+def fill_cross(im, x_max=None):
+    """Fills transparent holes enclosed by the icon ink (the cross) with white.
+
+    Only columns left of `x_max` (the wordmark start) count, so the counters
+    of the letters stay transparent.
+    """
+    w, h = im.size
+    x_max = w if x_max is None else x_max
+    a = im.getchannel("A").load()
+    outside = bytearray(w * h)
+    q = deque()
+    for x in range(w):
+        q.extend([(x, 0), (x, h - 1)])
+    for y in range(h):
+        q.extend([(0, y), (w - 1, y)])
+    while q:
+        x, y = q.popleft()
+        i = y * w + x
+        if outside[i] or a[x, y] >= 128:
+            continue
+        outside[i] = 1
+        if x > 0:
+            q.append((x - 1, y))
+        if x < w - 1:
+            q.append((x + 1, y))
+        if y > 0:
+            q.append((x, y - 1))
+        if y < h - 1:
+            q.append((x, y + 1))
+    # Holes: transparent and not reachable from the border. Grow the mask by
+    # 2 px so the anti-aliased rim is composited over white too.
+    hole = Image.new("L", (w, h), 0)
+    hp = hole.load()
+    for y in range(h):
+        for x in range(w):
+            if x < x_max and a[x, y] < 128 and not outside[y * w + x]:
+                hp[x, y] = 255
+    from PIL import ImageFilter
+
+    hole = hole.filter(ImageFilter.MaxFilter(5))
+    white = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+    white.alpha_composite(im)
+    out = im.copy()
+    out.paste(white, (0, 0), hole)
+    return out
+
+
+def dark_variant(im, text_x):
+    """Recolours the navy "Med" (and a grey tagline) right of `text_x`."""
+    out = im.copy()
+    px = out.load()
+    w, h = out.size
+    for y in range(h):
+        for x in range(text_x, w):
+            r, g, b, al = px[x, y]
+            if al == 0:
+                continue
+            if b - r > 35 and b > g + 12 and g < 110:  # navy: "Med" (teal has g > 120)
+                px[x, y] = (*LIGHT_TEXT, al)
+            elif abs(r - g) < 22 and abs(g - b) < 22 and r < 170:  # grey tagline
+                px[x, y] = (*LIGHT_TAGLINE, al)
+    return out
+
+
+def crop(im):
+    return im.crop(im.getchannel("A").getbbox())
+
+
+def at_height(im, h):
     w = round(im.width * h / im.height)
     return im.resize((w, h), Image.LANCZOS)
 
 
-# Horizontal logo: cropped to its ink, 3x the 28 px topbar height (crisp on
-# HiDPI) and 2x the 64 px sign-in/about size.
-h = Image.open(H_TRANSPARENT).convert("RGBA")
-h = h.crop(h.getbbox())
-save_png(fit_height(h, 96), "healthymind-logo-horizontal.png")
-save_png(fit_height(h, 192), "healthymind-logo-horizontal@2x.png")
-hw = Image.open(H_WHITE).convert("RGB")
-hw.thumbnail((1024, 1024), Image.LANCZOS)
-hw.save(OUT / "healthymind-logo-horizontal-white.jpg", quality=88, optimize=True)
-
-# Square logo: 240 px (120 px displayed, 2x).
-s = Image.open(S_TRANSPARENT).convert("RGBA")
-s = s.crop(s.getbbox())
-save_png(fit_height(s, 240), "healthymind-logo-square.png")
-sw = Image.open(S_WHITE).convert("RGBA")
-sw.thumbnail((480, 480), Image.LANCZOS)
-save_png(sw, "healthymind-logo-square-white.png")
-
-# Heart mark: the left part of the horizontal logo (everything left of the
-# wordmark), padded to a square.
-full = Image.open(H_TRANSPARENT).convert("RGBA")
-alpha = full.getchannel("A")
-# The wordmark starts at the first fully transparent column run after the
-# heart; find the first gap column wider than 20 px.
-cols = [any(alpha.getpixel((x, y)) > 16 for y in range(0, full.height, 2)) for x in range(full.width)]
-start = next(i for i, c in enumerate(cols) if c)
-x = start
-gap = 0
-while x < full.width:
-    gap = gap + 1 if not cols[x] else 0
-    if gap > 20:
-        break
-    x += 1
-mark = full.crop((0, 0, x - gap, full.height))
-mark = mark.crop(mark.getbbox())
-side = max(mark.size)
-pad = round(side * 0.06)
-sq = Image.new("RGBA", (side + 2 * pad, side + 2 * pad), (0, 0, 0, 0))
-sq.paste(mark, ((sq.width - mark.width) // 2, (sq.height - mark.height) // 2), mark)
-for size, name in [(32, "favicon-32.png"), (180, "apple-touch-icon-180.png"),
-                   (192, "icon-192.png"), (512, "icon-512.png"), (64, "mark-64.png")]:
-    save_png(sq.resize((size, size), Image.LANCZOS), name)
-# Apple touch / maskable icons want an opaque background.
-for size, name in [(180, "apple-touch-icon-180.png"), (512, "icon-maskable-512.png")]:
-    bg = Image.new("RGBA", (size, size), (255, 255, 255, 255))
-    inner = round(size * 0.78)
-    m = sq.resize((inner, inner), Image.LANCZOS)
-    bg.paste(m, ((size - inner) // 2, (size - inner) // 2), m)
-    save_png(bg.convert("RGB"), name)
-
-# ---- trace the mark to SVG -------------------------------------------------
-N = 256
-small = sq.resize((N, N), Image.LANCZOS).getchannel("A")
-inside = [[small.getpixel((x, y)) >= 128 for x in range(N)] for y in range(N)]
+def save(im, path):
+    im.save(path, optimize=True)
+    print(f"{path.relative_to(ROOT)}  {im.width}x{im.height}  {path.stat().st_size} B")
 
 
-def cell(x, y):
-    return 0 <= x < N and 0 <= y < N and inside[y][x]
-
-
-# Edges between inside and outside pixels, oriented so the inside is on the
-# left; then chain them into loops.
-edges = {}
-for y in range(N + 1):
-    for x in range(N + 1):
-        pass
-for y in range(N):
-    for x in range(N):
-        if not inside[y][x]:
-            continue
-        if not cell(x, y - 1):
-            edges[(x + 1, y)] = (x, y)          # top edge, right->left
-        if not cell(x, y + 1):
-            edges[(x, y + 1)] = (x + 1, y + 1)  # bottom edge, left->right
-        if not cell(x - 1, y):
-            edges[(x, y)] = (x, y + 1)          # left edge, top->bottom
-        if not cell(x + 1, y):
-            edges[(x + 1, y + 1)] = (x + 1, y)  # right edge, bottom->top
-# Edges may share start points at diagonal pinches; keep a multimap.
-multi = {}
-for y in range(N):
-    for x in range(N):
-        if not inside[y][x]:
-            continue
-        if not cell(x, y - 1):
-            multi.setdefault((x + 1, y), []).append((x, y))
-        if not cell(x, y + 1):
-            multi.setdefault((x, y + 1), []).append((x + 1, y + 1))
-        if not cell(x - 1, y):
-            multi.setdefault((x, y), []).append((x, y + 1))
-        if not cell(x + 1, y):
-            multi.setdefault((x + 1, y + 1), []).append((x + 1, y))
-loops = []
-while multi:
-    startp = next(iter(multi))
-    loop = [startp]
-    p = startp
-    while True:
-        nxt = multi[p].pop()
-        if not multi[p]:
-            del multi[p]
-        if nxt == startp:
+def text_start(im):
+    """First x of the wordmark: the first wide transparent gap after the icon."""
+    a = im.getchannel("A")
+    cols = [a.crop((x, 0, x + 1, im.height)).getbbox() is not None for x in range(im.width)]
+    x = next(i for i, c in enumerate(cols) if c)
+    gap = 0
+    while x < im.width:
+        gap = gap + 1 if not cols[x] else 0
+        if gap > 12:
             break
-        loop.append(nxt)
-        p = nxt
-        if p not in multi:
-            break
-    if len(loop) > 8:
-        loops.append(loop)
+        x += 1
+    while x < im.width and not cols[x]:
+        x += 1
+    return x
 
 
-def smooth(pts, k=2):
-    n = len(pts)
-    out = []
-    for i in range(n):
-        sx = sy = 0
-        for j in range(-k, k + 1):
-            px, py = pts[(i + j) % n]
-            sx += px
-            sy += py
-        out.append((sx / (2 * k + 1), sy / (2 * k + 1)))
-    return out
+# ---- icon ------------------------------------------------------------------
+icon = crop(fill_cross(load("7.png")))
+# Sidebar rail / topbar: 28 px tall.
+for scale in (1, 2, 3):
+    suffix = "" if scale == 1 else f"@{scale}x"
+    save(at_height(icon, 28 * scale), UI / f"medweave-mark{suffix}.png")
 
 
-def rdp(pts, eps):
-    if len(pts) < 3:
-        return pts
-    a, b = pts[0], pts[-1]
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    norm = math.hypot(dx, dy) or 1e-9
-    best, idx = -1, 0
-    for i in range(1, len(pts) - 1):
-        d = abs(dy * pts[i][0] - dx * pts[i][1] + b[0] * a[1] - b[1] * a[0]) / norm
-        if d > best:
-            best, idx = d, i
-    if best > eps:
-        return rdp(pts[: idx + 1], eps)[:-1] + rdp(pts[idx:], eps)
-    return [a, b]
+def square(im, size, pad=0.06, bg=None):
+    side = max(im.size)
+    p = round(side * pad)
+    sq = Image.new("RGBA", (side + 2 * p, side + 2 * p), bg or (0, 0, 0, 0))
+    sq.alpha_composite(im, ((sq.width - im.width) // 2, (sq.height - im.height) // 2))
+    return sq.resize((size, size), Image.LANCZOS)
 
 
-paths = []
-for loop in loops:
-    pts = smooth(loop, 2)
-    half = len(pts) // 2
-    simp = rdp(pts[: half + 1], 0.45)[:-1] + rdp(pts[half:] + [pts[0]], 0.45)[:-1]
-    scale = 64 / N
-    d = "M" + " L".join(f"{px * scale:.2f} {py * scale:.2f}" for px, py in simp) + "Z"
-    paths.append(d)
-svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HealthyMind">
-<defs><linearGradient id="hm" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#0AEAFF"/><stop offset=".5" stop-color="#3EADFF"/><stop offset="1" stop-color="#756DFF"/>
-</linearGradient></defs>
-<path fill="url(#hm)" fill-rule="evenodd" d="{' '.join(paths)}"/>
-</svg>
-"""
-(OUT / "favicon.svg").write_text(svg)
-(OUT / "manifest.webmanifest").write_text(json.dumps({
-    "name": "HealthyMind FHIR Server Manager",
-    "short_name": "HealthyMind FHIR",
+for size in (16, 32, 48):
+    save(square(icon, size, pad=0.02), UI / f"favicon-{size}.png")
+ico = square(icon, 256, pad=0.02)
+ico.save(UI / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+print("crates/ui/assets/brand/favicon.ico", (UI / "favicon.ico").stat().st_size, "B")
+save(square(icon, 192), UI / "icon-192.png")
+save(square(icon, 512), UI / "icon-512.png")
+# Apple touch / maskable icons want an opaque background and a safe zone.
+save(square(icon, 180, pad=0.14, bg=(255, 255, 255, 255)).convert("RGB"), UI / "apple-touch-icon-180.png")
+save(square(icon, 512, pad=0.22, bg=(255, 255, 255, 255)).convert("RGB"), UI / "icon-maskable-512.png")
+
+# ---- horizontal logos ------------------------------------------------------
+
+
+def horizontal(name):
+    raw = load(name)
+    x = text_start(raw)
+    im = fill_cross(raw, x)
+    dark = dark_variant(im, x)
+    box = im.getchannel("A").getbbox()
+    return im.crop(box), dark.crop(box), x
+
+
+logo, logo_dark, wx = horizontal("5.png")
+# Wordmark alone (no icon): the expanded sidebar sets it beside the icon,
+# 16 px tall (1x-3x).
+raw = load("5.png")
+wm = crop(raw.crop((wx, 0, raw.width, raw.height)))
+wm_dark = crop(dark_variant(raw, wx).crop((wx, 0, raw.width, raw.height)))
+for scale in (1, 2, 3):
+    suffix = "" if scale == 1 else f"@{scale}x"
+    save(at_height(wm, 16 * scale), UI / f"medweave-wordmark{suffix}.png")
+    save(at_height(wm_dark, 16 * scale), UI / f"medweave-wordmark-dark{suffix}.png")
+tag, tag_dark, _ = horizontal("6.webp")
+
+# Console: the sign-in card shows it 40 px tall, the About page 56 px;
+# 48/96/144 covers both at 1x-3x.
+for scale in (1, 2, 3):
+    suffix = "" if scale == 1 else f"@{scale}x"
+    save(at_height(logo, 48 * scale), UI / f"medweave-logo{suffix}.png")
+    save(at_height(logo_dark, 48 * scale), UI / f"medweave-logo-dark{suffix}.png")
+# README: the tagline version, 1040 px wide (shown at 520).
+save(tag.resize((1040, round(tag.height * 1040 / tag.width)), Image.LANCZOS), DOCS / "medweave-logo-tagline.png")
+save(tag_dark.resize((1040, round(tag.height * 1040 / tag.width)), Image.LANCZOS), DOCS / "medweave-logo-tagline-dark.png")
+
+(UI / "manifest.webmanifest").write_text(json.dumps({
+    "name": "MedWeave",
+    "short_name": "MedWeave",
+    "description": "FHIR Native Healthcare Data Infrastructure",
     "start_url": "/ui",
     "scope": "/ui",
     "display": "standalone",
@@ -203,7 +221,5 @@ svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img"
         {"src": "/ui/assets/brand/icon-192.png", "sizes": "192x192", "type": "image/png"},
         {"src": "/ui/assets/brand/icon-512.png", "sizes": "512x512", "type": "image/png"},
         {"src": "/ui/assets/brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
-        {"src": "/ui/assets/brand/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
     ],
 }, indent=2) + "\n")
-print("loops", len(loops), "svg bytes", len(svg))
