@@ -2104,6 +2104,10 @@ fn mount_ui(
     // IG Packages page and nav entry follow the same switch as the
     // `/admin/packages` API (`HFS_ADMIN_UI`).
     helios_ui::set_package_admin(config.packages.admin_ui);
+    // CQL logic pages compile CQL-only libraries through this sidecar.
+    if let Err(e) = helios_ui::set_cql_engine_url(config.cql_engine_url.as_deref()) {
+        warn!("HFS_CQL_ENGINE_URL ignored: {e}");
+    }
     // The Terminology section of the console (`/ui/terminology`, one
     // sign-in with the rest of it): in-process over the embedded
     // terminology service, else over the configured terminology server.

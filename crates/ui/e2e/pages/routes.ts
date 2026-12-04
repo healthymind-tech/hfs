@@ -35,6 +35,9 @@ export const ROUTES = [
   // Without the manager this renders its "not available" card; with it,
   // the start form, settings preview and the newest scan.
   "/ui/validation-scan",
+  // The CQL logic content map; with no knowledge artifacts seeded it shows
+  // its empty table and graph notice.
+  "/ui/cql",
 ];
 
 // The bulk-import detail page only exists with a submission behind it. Seed

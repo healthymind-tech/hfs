@@ -19268,3 +19268,621 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     gap: 8px;
   }
 }
+
+/* CQL logic console (/ui/cql…, cql-viz.js). Node kinds reuse the chart
+   series and status tokens, so both themes follow without new tokens. */
+@layer pages {
+  .cql-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px 16px;
+    align-items: end;
+  }
+
+  .cql-filter__actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cql-filter__q {
+    min-width: 0;
+  }
+
+  .cql-lib {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-width: 0;
+  }
+
+  @media (max-width: 900px) {
+    .cql-filter {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .cql-engine-note {
+    margin: 12px 0 0;
+    font-size: var(--fs-sm);
+  }
+
+  .cql-canonical {
+    overflow-wrap: anywhere;
+  }
+
+  .cql-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
+
+  .cql-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cql-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 2px solid var(--cql-kind, var(--muted));
+    background: color-mix(in srgb, var(--cql-kind, var(--muted)) 18%, var(--surface));
+  }
+
+  .cql-swatch--library,
+  .cql-node--library,
+  .cql-swatch--define,
+  .cql-node--define {
+    --cql-kind: var(--series-1);
+  }
+
+  .cql-swatch--measure,
+  .cql-node--measure,
+  .cql-swatch--function,
+  .cql-node--function {
+    --cql-kind: var(--series-2);
+  }
+
+  .cql-swatch--plan,
+  .cql-node--plan,
+  .cql-swatch--retrieve,
+  .cql-node--retrieve {
+    --cql-kind: var(--series-3);
+  }
+
+  .cql-swatch--activity,
+  .cql-node--activity,
+  .cql-swatch--external,
+  .cql-node--external {
+    --cql-kind: var(--series-4);
+  }
+
+  .cql-swatch--missing,
+  .cql-node--missing {
+    --cql-kind: var(--series-6);
+  }
+
+  .cql-graph {
+    position: relative;
+    max-height: 560px;
+    overflow: auto;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r-md);
+    background: var(--bg-content);
+    overscroll-behavior: contain;
+  }
+
+  .cql-graph > p {
+    margin: 0;
+    padding: 16px;
+  }
+
+  .cql-svg {
+    display: block;
+  }
+
+  .cql-edge {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 1.4;
+  }
+
+  .cql-edge.is-related {
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+
+  .cql-edge.is-dim {
+    opacity: 0.25;
+  }
+
+  .cql-node {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .cql-node rect {
+    fill: color-mix(in srgb, var(--cql-kind, var(--muted)) 14%, var(--surface));
+    stroke: var(--cql-kind, var(--muted));
+    stroke-width: 1.5;
+  }
+
+  .cql-node--missing rect {
+    stroke-dasharray: 4 3;
+  }
+
+  .cql-node text {
+    fill: var(--text);
+    font-size: 12px;
+    pointer-events: none;
+  }
+
+  .cql-node:hover rect,
+  .cql-node:focus-visible rect {
+    stroke-width: 3;
+  }
+
+  .cql-node:focus-visible rect {
+    stroke: var(--color-focus-ring);
+  }
+
+  .cql-node.is-selected rect {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+
+  .cql-node.is-related rect {
+    stroke-width: 2.5;
+  }
+
+  .cql-node.is-dim {
+    opacity: 0.35;
+  }
+
+  .cql-graph-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px 24px;
+    margin-bottom: 12px;
+  }
+
+  .cql-graph-tools__pick {
+    flex: 0 1 360px;
+    min-width: 0;
+  }
+
+  .cql-graph-tools .cql-legend {
+    margin: 0;
+  }
+
+  .cql-messages-list {
+    margin: 0 0 12px;
+    font-size: var(--fs-sm);
+  }
+
+  .cql-messages-list ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+  }
+
+  .cql-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 1100px) {
+    .cql-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .cql-split__logic,
+  .cql-split__source {
+    min-width: 0;
+  }
+
+  .cql-logic-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cql-source {
+    max-height: 640px;
+    margin: 0;
+    padding: 8px 0;
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    background: var(--bg-content);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r-md);
+  }
+
+  .cql-line {
+    display: block;
+    padding-right: 12px;
+    white-space: pre;
+  }
+
+  .cql-line.is-hl {
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .cql-ln {
+    display: inline-block;
+    width: 4.5em;
+    padding-right: 1em;
+    text-align: right;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .cql-k { color: var(--sql-keyword); font-weight: 600; }
+  .cql-t { color: var(--sql-type); }
+  .cql-s { color: var(--sql-string); }
+  .cql-q { color: var(--sql-variable); }
+  .cql-n { color: var(--sql-number); }
+  .cql-c { color: var(--sql-comment); font-style: italic; }
+  .cql-o { color: var(--sql-operator); }
+
+  .cql-details {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+  }
+
+  .cql-details__kind {
+    margin: 0 0 6px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .cql-details__list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .cql-details__row {
+    display: grid;
+    grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .cql-details__row dt {
+    color: var(--muted);
+  }
+
+  .cql-details__row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cql-tree {
+    font-size: var(--fs-sm);
+    overflow-x: auto;
+  }
+
+  .cql-group {
+    margin: 2px 0;
+    padding-left: 10px;
+    border-left: 3px solid var(--cql-op, var(--border-strong));
+  }
+
+  .cql-group--and { --cql-op: var(--series-3); }
+  .cql-group--or { --cql-op: var(--series-1); }
+  .cql-group--not,
+  .cql-group--except { --cql-op: var(--danger); }
+  .cql-group--exists,
+  .cql-group--op,
+  .cql-group--call { --cql-op: var(--series-2); }
+  .cql-group--query,
+  .cql-group--source,
+  .cql-group--union,
+  .cql-group--intersect { --cql-op: var(--series-4); }
+  .cql-group--if,
+  .cql-group--case,
+  .cql-group--when { --cql-op: var(--series-5); }
+
+  .cql-group__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 4px 0;
+  }
+
+  .cql-group__label {
+    overflow-wrap: anywhere;
+  }
+
+  .cql-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 4px 0 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .cql-toggle::before {
+    content: "▾";
+    color: var(--muted);
+  }
+
+  .cql-toggle[aria-expanded="false"]::before {
+    content: "▸";
+  }
+
+  .cql-op {
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .cql-count {
+    padding: 0 7px;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cql-group__kids {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cql-group__kid {
+    position: relative;
+  }
+
+  .cql-join {
+    display: block;
+    margin: 0 0 0 2px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .cql-leaf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    padding: 4px 0;
+  }
+
+  .cql-leaf--expr,
+  .cql-leaf--call,
+  .cql-leaf--ref,
+  .cql-leaf--retrieve {
+    min-width: 0;
+  }
+
+  .cql-leaf--retrieve .cql-leaf__text {
+    color: var(--ok-text);
+  }
+
+  .cql-leaf__text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .cql-leaf__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .cql-leaf__link:hover code,
+  .cql-leaf__link:focus-visible code {
+    text-decoration: underline;
+  }
+
+  .cql-role {
+    padding: 0 6px;
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  .cql-lines {
+    padding: 0 6px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r-full);
+    background: none;
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    cursor: pointer;
+  }
+
+  .cql-lines:hover,
+  .cql-lines:focus-visible {
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+
+  .cql-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .cql-chip {
+    max-width: 100%;
+    padding: 1px 8px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r-full);
+    background: var(--surface);
+    color: var(--accent-text);
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .cql-decl-head {
+    margin: 16px 0 6px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .cql-decl-head:first-of-type {
+    margin-top: 0;
+  }
+
+  .cql-decl {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+  }
+
+  .cql-decl li {
+    overflow-wrap: anywhere;
+  }
+
+  .cql-decl__name {
+    font-weight: 600;
+  }
+
+  .cql-decl__action {
+    margin-left: 6px;
+  }
+
+  .cql-inline-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cql-prose {
+    margin: 0 0 12px;
+    white-space: pre-line;
+  }
+
+  .cql-define-link {
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+  }
+
+  .cql-actions {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cql-action {
+    padding: 10px 12px;
+    border: 1px solid var(--surface-border);
+    border-left: 3px solid var(--series-3);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+
+  .cql-action--d0 { margin-left: 0; }
+  .cql-action--d1 { margin-left: 20px; }
+  .cql-action--d2 { margin-left: 40px; }
+  .cql-action--d3 { margin-left: 60px; }
+  .cql-action--d4 { margin-left: 80px; }
+  .cql-action--d5 { margin-left: 100px; }
+  .cql-action--d6 { margin-left: 120px; }
+
+  @media (max-width: 700px) {
+    .cql-action--d1,
+    .cql-action--d2,
+    .cql-action--d3,
+    .cql-action--d4,
+    .cql-action--d5,
+    .cql-action--d6 {
+      margin-left: 10px;
+    }
+  }
+
+  .cql-action__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+
+  .cql-action__title {
+    overflow-wrap: anywhere;
+  }
+
+  .cql-action .cql-prose {
+    margin: 6px 0 0;
+  }
+
+  .cql-exprs {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0 0;
+  }
+
+  .cql-exprs__row {
+    display: grid;
+    grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+    gap: 10px;
+    font-size: var(--fs-sm);
+  }
+
+  .cql-exprs__row dt {
+    color: var(--muted);
+  }
+
+  .cql-exprs__row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 700px) {
+    .cql-exprs__row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+  }
+
+  .cql-action__def {
+    margin: 8px 0 0;
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+  }
+}

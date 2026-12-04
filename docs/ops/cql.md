@@ -133,3 +133,37 @@ Engine (`cql-engine`, branch `hfs-integration`)
   `/evaluate-measure` (see REPORT.md for the recommendation).
 - The engine is cqf 2.6.0 (2023); CQL 1.5 / FHIR 4.0.1 libraries. QI-Core 6 /
   newer eCQM content may need a newer translator.
+
+## 7. CQL logic console (`/ui/cql`)
+
+The web console shows the CQL inside an endpoint's implementation guides
+(Library / Measure / PlanDefinition / ActivityDefinition), read through the
+endpoint's own FHIR API with the caller's credentials — the same console
+role (viewer) as every other resource-reading page.
+
+| Page | What it shows |
+|---|---|
+| `/ui/e/{ep}/data/cql` | Content map: every artifact, filter by name/URL, type and installed package (`?package=name#version`, linked from the package detail page); relationship graph (Library `relatedArtifact` depends-on, `Measure.library`, `PlanDefinition.library`, action `definitionCanonical`) |
+| `…/cql/library/{id}` | CQL source (highlighted), declarations (value sets → terminology console browser, codes → `$lookup`), define dependency graph (defines, included-library definitions, one node per Retrieve with its data type, code path and value set/codes), and a logic tree per define (And/Or/Not/Exists/If/Case/Query/…, FHIRHelpers conversions folded away; leaf text is the CQL itself when the ELM has locators) |
+| `…/cql/library/{id}/analysis` | The JSON the Library page draws from |
+| `…/cql/measure/{id}` | Scoring, improvement notation, groups → populations → criteria linked to the define |
+| `…/cql/plan/{id}` | Action tree: applicability conditions, dynamic values, definitions (ActivityDefinition / nested PlanDefinition) |
+
+ELM source, in order:
+
+1. `Library.content` `application/elm+json`, when published (CPG, cqfmeasures, fhir.cqf.common).
+2. The engine sidecar, `HFS_CQL_ENGINE_URL` (e.g. `http://cql-engine:8080`): the
+   library and the libraries it includes, resolved on the same endpoint (by
+   `relatedArtifact` canonical, else by `Library.name`, preferring the
+   requested version), are sent to `POST {url}/compile-all` (10 s timeout).
+   Includes not found are listed on the page. Compiled ELM is cached in
+   memory (64 entries, keyed by tenant, FHIR version, library url, version
+   and the SHA-256 of its CQL; a change to an *included* library alone shows
+   after eviction or restart). The cql-engine compiles without locators, so
+   define lines come from the CQL text and leaf labels are rendered from ELM.
+3. Neither: the page shows the source and declarations with "ELM unavailable:
+   engine not configured".
+
+The engine URL is read only from configuration; the client follows no
+redirects. Libraries published only as `application/elm+xml` (WHO SMART
+immunizations) need the engine.
