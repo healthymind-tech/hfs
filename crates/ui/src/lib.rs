@@ -863,13 +863,13 @@ impl Status {
         helios_ui_chrome::BrandLinks {
             home: helios_ui_chrome::HFS_CONSOLE_PATH,
             assets: "/ui/assets",
-            product_line: "FHIR Server Manager",
+            product_line: "FHIR Server",
             version,
             home_key: "nav-home",
         }
     }
 
-    /// The HealthyMind sidebar brand, shared with HTS (design §10.2).
+    /// The MedWeave sidebar brand, shared with HTS (design §10.2).
     pub(crate) fn brand(&self, i18n: &I18n) -> Result<String, askama::Error> {
         let version = format!("v{}", self.version);
         helios_ui_chrome::brand(i18n, self.brand_links(&version))
@@ -11267,12 +11267,16 @@ mod tests {
             .render()
             .expect("index renders");
 
-        assert!(html.contains("HealthyMind FHIR Server Manager"));
+        assert!(
+            html.contains("<title>MedWeave</title>") || html.contains("— MedWeave</title>"),
+            "title"
+        );
+        assert!(!html.contains("HealthyMind"));
         // The upstream attribution stays in the footer (design §10.2).
         assert!(html.contains("Based on Helios FHIR Server"));
         assert!(html.contains("1.2.3"));
         assert!(html.contains(
-            r#"<link rel="icon" type="image/svg+xml" href="/ui/assets/brand/favicon.svg">"#
+            r#"<link rel="icon" href="/ui/assets/brand/favicon.ico" sizes="16x16 32x32 48x48">"#
         ));
         assert!(html.contains(&format!("{}/htmx.min.js", shell::asset_base())));
         // No runtime CDN dependency.

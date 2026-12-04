@@ -298,14 +298,14 @@
      is what `design-system.spec.ts` and the contrast guard in
      `bulk-import.spec.ts` exist to catch. */
 
-  /* HealthyMind brand tokens (docs/design/fhir-server-manager.md §10.2).
+  /* MedWeave brand tokens (docs/design/fhir-server-manager.md §10.2).
      The raw logo gradient is decorative only; every text/control colour below
      clears WCAG 2.2 AA on --surface and --bg-content (asserted by
      crates/ui-chrome/src/tokens.rs). */
-  --brand-gradient: linear-gradient(135deg, #0aeaff 0%, #3eadff 50%, #756dff 100%);
-  --brand-cyan: #0aeaff;
-  --brand-mid: #3eadff;
-  --brand-violet: #756dff;
+  --brand-gradient: linear-gradient(135deg, #1e9bff 0%, #14aed0 50%, #2ad3b0 100%);
+  --brand-cyan: #1e9bff; /* first stop: the ribbon's blue */
+  --brand-mid: #14aed0;
+  --brand-violet: #2ad3b0; /* last stop: the ribbon's teal (name kept) */
   --color-primary: #2f5be0;
   --color-on-primary: #ffffff;
   --on-accent-strong: #ffffff;
@@ -10074,7 +10074,7 @@ body.app-shell .pane {
 }
 
 /* ==========================================================================
-   HealthyMind manager console (design §10, package P5)
+   MedWeave manager console (design §10, package P5)
    Primitives in `components`, page compositions and the shell refresh in
    `pages` (the later layer, so they override the older shell rules).
    ========================================================================== */
@@ -10902,10 +10902,9 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 /* ---------- Shell refresh: brand, pinned sidebar, footer ---------- */
 
 /* ---------- Brand block: sidebar + phone/tablet topbar ----------
-   Shared markup: helios-ui-chrome partials/brand.html. The official heart
-   mark (30px, 1x/2x/3x from the transparent square English logo) and the
-   wordmark as real text: "HealthyMind" semibold over the muted product
-   line. The sidebar block is exactly as tall as the topbar (the sidebar has
+   Shared markup: helios-ui-chrome partials/brand.html. The MedWeave icon
+   (38x28, 1x/2x/3x) and the "MedWeave" wordmark image (16px tall, a light
+   and a dark cut, see .theme-img below) over the muted product line. The sidebar block is exactly as tall as the topbar (the sidebar has
    no top padding) so both read on one centre line, and its left padding
    equals a nav item's (padding + 1px border) so the mark's left edge lines
    up with the nav icons below. */
@@ -10931,8 +10930,30 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 .brand__mark {
   display: block;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: auto;
+  height: 28px;
+}
+
+.brand__wordmark {
+  display: block;
+  width: auto;
+  height: 16px;
+}
+
+/* Theme-cut images (the MedWeave wordmark and logo): the light cut by
+   default and with JS off (the page is light then), the dark cut under the
+   effective dark theme, which theme.js / the boot script stamp on <html> for
+   the toggle and for "follow system" alike. */
+:root .theme-img--dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-img--light {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-img--dark {
+  display: block;
 }
 
 .brand__text {
@@ -11795,7 +11816,8 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 }
 
 .about-hero__logo {
-  width: 120px;
+  width: 234px;
+  max-width: 100%;
   height: auto;
 }
 
@@ -11955,7 +11977,7 @@ body.auth-page {
 .auth-logo__img {
   display: block;
   width: auto;
-  height: 80px;
+  height: 40px;
 }
 
 .auth-logo__name {
@@ -12512,7 +12534,7 @@ body.auth-page {
   }
 
   .auth-logo__img {
-    height: 64px;
+    height: 36px;
   }
 
   .auth-title {
@@ -13785,7 +13807,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   }
 
   .brand__mark {
-    width: 28px;
+    width: auto;
     height: 28px;
   }
 
@@ -14129,7 +14151,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
 
     .topbar__brand .brand__mark {
-      width: 26px;
+      width: auto;
       height: 26px;
     }
 
@@ -17586,7 +17608,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
         transform var(--dur-3) var(--ease-out), opacity var(--dur-2) var(--ease-std);
     }
 
-    /* Brand: the heart mark alone, centred. */
+    /* Brand: the MedWeave icon alone, centred. */
     :root[data-sb="collapsed"] .sidebar .brand {
       justify-content: center;
       padding: 0;

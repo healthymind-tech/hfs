@@ -7,15 +7,15 @@
 
 ## Marke / gemeinsame Begriffe
 
--app-name = HealthyMind FHIR Server Manager
+-app-name = MedWeave
 -org-name = HealthyMind Tech
 
 ## Seitenstruktur
 
 app-title = { -app-name }
-app-short-name = HealthyMind FHIR
-app-product-line = FHIR Server Manager
-app-tagline = Viele FHIR-Endpunkte, ein Manager — basierend auf Helios FHIR Server
+app-short-name = MedWeave
+app-product-line = FHIR Server
+app-tagline = FHIR-native Infrastruktur für Gesundheitsdaten
 
 nav-dashboard = Übersicht
 nav-terminology = Terminologie
@@ -1320,7 +1320,7 @@ sql-param-default = Standardwert
 ## Seitennavigation und den Dashboard-Platzhalter der Phase-1-Blocker-Slice ab.
 ## Sie müssen paritätisch zu en/es/main.ftl bleiben.
 
--hts-app-name = HealthyMind Terminologieserver
+-hts-app-name = MedWeave Terminologieserver
 
 
 
@@ -1852,7 +1852,7 @@ vscan-lede = Prüfen Sie jede bereits gespeicherte Ressource dieses Endpunkts ge
 vscan-validate-one = Eine Ressource validieren
 vscan-endpoint-settings = Validierungseinstellungen
 vscan-unavailable-title = Validierungsläufe sind nicht verfügbar
-vscan-unavailable = Validierungsläufe benötigen den FHIR-Server-Manager (HFS_MANAGER=on).
+vscan-unavailable = Validierungsläufe benötigen die Endpunktverwaltung (HFS_MANAGER=on).
 vscan-start-title = Lauf starten
 vscan-types = Ressourcentypen
 vscan-types-hint = Lassen Sie alle Kästchen leer, um alle Typen zu prüfen.

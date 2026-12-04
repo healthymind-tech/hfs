@@ -227,6 +227,6 @@ mod tests {
             "於 2026-01-02 允許"
         );
         // The brand stays English in every language.
-        assert_eq!(zh.t("idp-brand"), "HealthyMind");
+        assert_eq!(zh.t("idp-brand"), "MedWeave");
     }
 }

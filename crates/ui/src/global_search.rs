@@ -777,7 +777,7 @@ pub const SPOTS: &[Spot] = &[
         "about",
         "attr-title",
         "mgr-about-attribution",
-        "credits,helios,healthymind,attribution",
+        "credits,helios,medweave,healthymind,attribution",
     ),
     sec(
         "about",

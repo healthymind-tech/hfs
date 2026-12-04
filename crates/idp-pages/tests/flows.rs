@@ -889,7 +889,9 @@ async fn hosted_pages_refuse_framing_and_inline_script() {
         );
     }
     // Brand: English, no CJK in the card's brand line.
-    assert!(html.contains("HealthyMind"));
+    assert!(html.contains("MedWeave"));
+    assert!(html.contains("/ui/assets/brand/medweave-logo-dark@2x.png 2x"));
+    assert!(!html.contains("HealthyMind"));
 
     // A realm allowing an EHR to embed it.
     let e = env_with(json!({"frameAncestors": ["https://ehr.example", "*"]})).await;
@@ -996,7 +998,10 @@ async fn pages_speak_traditional_chinese_with_an_english_brand() {
         "{html}"
     );
     assert!(html.contains("auth-logo__name\">安全登入<"));
-    assert!(html.contains("HealthyMind Tech"), "brand stays English");
+    assert!(
+        html.contains("<span>MedWeave</span>"),
+        "brand stays English"
+    );
     assert!(!html.contains("療心"), "no Chinese brand");
     assert!(b.jar.get("hfs_lang").is_some_and(|v| v == "zh-Hant"));
 }

@@ -1,6 +1,7 @@
 {
-  "name": "HealthyMind FHIR Server Manager",
-  "short_name": "HealthyMind FHIR",
+  "name": "MedWeave",
+  "short_name": "MedWeave",
+  "description": "FHIR Native Healthcare Data Infrastructure",
   "start_url": "/ui",
   "scope": "/ui",
   "display": "standalone",
@@ -22,11 +23,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "/ui/assets/brand/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
     }
   ]
 }

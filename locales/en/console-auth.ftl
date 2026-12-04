@@ -2,8 +2,8 @@
 # console_settings,console_users}.rs). en is the source; zh-Hant must define
 # the same keys (checked by a test); de and es fall back to en.
 
-console-product = FHIR Server Manager
-console-product-short = HealthyMind FHIR
+console-product = FHIR Server Console
+console-product-short = MedWeave
 console-login-title = Sign in
 console-login-lede-oidc = Sign in with your organization's account.
 console-login-lede-local = Sign in with your console account.

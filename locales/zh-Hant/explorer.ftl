@@ -1,4 +1,4 @@
-# 術語視覺化瀏覽器（HealthyMind）— crates/hts-ui/src/explore.rs、
+# 術語視覺化瀏覽器（MedWeave）— crates/hts-ui/src/explore.rs、
 # crates/ui/assets/term-explorer.js。所有語系定義相同的鍵。
 
 tx-explore-action = 視覺化

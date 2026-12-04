@@ -169,17 +169,25 @@ async fn every_manager_page_renders_in_en_and_zh_hant_without_missing_keys() {
                 "{page}"
             );
             assert!(html.contains("Helios FHIR Server"), "{page} attribution");
-            assert!(html.contains("/ui/assets/brand/heart-mark.png"), "{page}");
+            assert!(
+                html.contains("/ui/assets/brand/medweave-mark.png"),
+                "{page}"
+            );
+            // The company name appears only in the About page's credits.
+            if *page != "/ui/about" {
+                assert!(!html.contains("HealthyMind"), "{page} [{lang}] old brand");
+            }
             assert!(!html.contains("logo-horizontal"), "{page} [{lang}]");
         }
     }
     let (_, zh) = get_lang(&f.app, "/ui", "zh-Hant").await;
     // The brand block is English in every language (it is the wordmark);
-    // the localized company name stays in the attribution footer.
-    assert!(zh.contains(r#"<span class="brand__product">FHIR Server Manager</span>"#));
-    assert!(zh.contains("療心智能 HealthyMind Tech"));
+    // the footer names the product and its upstream.
+    assert!(zh.contains(r#"<span class="brand__product">FHIR Server</span>"#));
+    assert!(zh.contains("<span>MedWeave</span>"), "footer brand");
     let (_, en) = get_lang(&f.app, "/ui", "en").await;
-    assert!(en.contains("HealthyMind FHIR Server Manager"));
+    assert!(en.contains("MedWeave"));
+    assert!(en.contains("Based on Helios FHIR Server"));
 }
 
 #[tokio::test]
@@ -497,7 +505,9 @@ async fn data_pages_are_scoped_to_their_endpoint() {
 async fn about_names_the_brand_and_the_upstream_license() {
     let f = fixture().await;
     let (_, html) = get(&f.app, "/ui/about").await;
-    assert!(html.contains("/ui/assets/brand/healthymind-logo-en@2x.png"));
+    assert!(html.contains("/ui/assets/brand/medweave-logo@2x.png"));
+    assert!(html.contains("/ui/assets/brand/medweave-logo-dark@2x.png"));
+    assert!(html.contains("MedWeave is based on Helios FHIR Server by Helios Software (MIT)"));
     assert!(html.contains("MIT"));
     assert!(html.contains("github.com/HeliosSoftware/hfs"));
 }
@@ -506,16 +516,29 @@ async fn about_names_the_brand_and_the_upstream_license() {
 async fn brand_assets_are_served() {
     let f = fixture().await;
     for asset in [
-        "/ui/assets/brand/favicon.svg",
+        "/ui/assets/brand/favicon.ico",
+        "/ui/assets/brand/favicon-16.png",
         "/ui/assets/brand/favicon-32.png",
-        "/ui/assets/brand/healthymind-logo-horizontal.png",
-        "/ui/assets/brand/healthymind-logo-square.png",
-        "/ui/assets/brand/healthymind-logo-en.png",
-        "/ui/assets/brand/healthymind-logo-en@2x.png",
-        "/ui/assets/brand/healthymind-logo-en@3x.png",
-        "/ui/assets/brand/heart-mark.png",
-        "/ui/assets/brand/heart-mark@2x.png",
-        "/ui/assets/brand/heart-mark@3x.png",
+        "/ui/assets/brand/favicon-48.png",
+        "/ui/assets/brand/apple-touch-icon-180.png",
+        "/ui/assets/brand/icon-192.png",
+        "/ui/assets/brand/icon-512.png",
+        "/ui/assets/brand/icon-maskable-512.png",
+        "/ui/assets/brand/medweave-mark.png",
+        "/ui/assets/brand/medweave-mark@2x.png",
+        "/ui/assets/brand/medweave-mark@3x.png",
+        "/ui/assets/brand/medweave-wordmark.png",
+        "/ui/assets/brand/medweave-wordmark@2x.png",
+        "/ui/assets/brand/medweave-wordmark@3x.png",
+        "/ui/assets/brand/medweave-wordmark-dark.png",
+        "/ui/assets/brand/medweave-wordmark-dark@2x.png",
+        "/ui/assets/brand/medweave-wordmark-dark@3x.png",
+        "/ui/assets/brand/medweave-logo.png",
+        "/ui/assets/brand/medweave-logo@2x.png",
+        "/ui/assets/brand/medweave-logo@3x.png",
+        "/ui/assets/brand/medweave-logo-dark.png",
+        "/ui/assets/brand/medweave-logo-dark@2x.png",
+        "/ui/assets/brand/medweave-logo-dark@3x.png",
         "/ui/assets/brand/manifest.webmanifest",
         "/ui/assets/manager.js",
         "/ui/assets/request-busy.js",
@@ -533,30 +556,38 @@ fn element<'a>(html: &'a str, class: &str) -> &'a str {
     &html[start..end]
 }
 
-/// The sidebar brand and its topbar twin: heart mark + English wordmark in
-/// every language, linking home, no version line, no Chinese characters
-/// (user feedback: no horizontal logo with 療心智能 in the console chrome).
+/// The sidebar brand and its topbar twin: MedWeave icon + wordmark (light
+/// and dark cut) in every language, linking home, no version line, no
+/// Chinese characters.
 #[tokio::test]
-async fn brand_block_is_the_heart_mark_and_an_english_wordmark_in_every_language() {
+async fn brand_block_is_the_icon_and_the_wordmark_in_every_language() {
     let f = fixture().await;
     for lang in ["en", "zh-Hant"] {
         let (_, html) = get_lang(&f.app, "/ui", lang).await;
         for class in ["brand", "topbar__brand"] {
             let a = element(&html, class);
             assert!(a.contains(r#"href="/ui""#), "{class} [{lang}]: {a}");
-            assert!(a.contains("/ui/assets/brand/heart-mark.png"), "{a}");
-            assert!(a.contains("/ui/assets/brand/heart-mark@2x.png 2x"), "{a}");
+            assert!(a.contains("/ui/assets/brand/medweave-mark.png"), "{a}");
             assert!(
-                a.contains(r#"<span class="brand__name">HealthyMind</span>"#),
+                a.contains("/ui/assets/brand/medweave-mark@2x.png 2x"),
+                "{a}"
+            );
+            assert!(a.contains("/ui/assets/brand/medweave-wordmark.png"), "{a}");
+            assert!(
+                a.contains("/ui/assets/brand/medweave-wordmark-dark.png"),
                 "{a}"
             );
             assert!(
-                a.contains(r#"<span class="brand__product">FHIR Server Manager</span>"#),
+                a.contains(r#"<span class="visually-hidden">MedWeave</span>"#),
+                "{a}"
+            );
+            assert!(
+                a.contains(r#"<span class="brand__product">FHIR Server</span>"#),
                 "{a}"
             );
             assert!(!a.contains("brand__version"), "version left the block: {a}");
             // Only the screen-reader-only "Home" hint follows the language.
-            let visible = match a.find(r#"<span class="visually-hidden">"#) {
+            let visible = match a.find(r#"<span class="visually-hidden"> — "#) {
                 Some(i) => &a[..i],
                 None => a,
             };

@@ -1,4 +1,4 @@
-# HealthyMind FHIR Server Manager — manager console catalog (package P5)
+# MedWeave — manager console catalog (package P5)
 # Locale: English (en) — SOURCE LOCALE. zh-Hant must define the same keys
 # (checked by crates/ui tests); de and es fall back to English.
 
@@ -30,7 +30,7 @@ mgr-endpoint-count = { $count ->
 }
 mgr-breadcrumb = Breadcrumb
 mgr-skip-to-content = Skip to content
-mgr-footer-brand = HealthyMind Tech
+mgr-footer-brand = MedWeave
 mgr-footer-based-on = Based on Helios FHIR Server (MIT License) by Helios Software
 mgr-copied = Copied to clipboard
 mgr-back = Back
@@ -428,7 +428,7 @@ mgr-about-version = Version
 mgr-about-default-fhir = Default FHIR version
 mgr-about-endpoints = Endpoints
 mgr-about-attribution = Attribution
-mgr-about-attribution-text = HealthyMind FHIR Server Manager by HealthyMind Tech is based on Helios FHIR Server by Helios Software, used under the MIT License. The original copyright notice is kept in the bundled LICENSE.md.
+mgr-about-attribution-text = MedWeave is based on Helios FHIR Server by Helios Software (MIT). MedWeave is developed by HealthyMind Tech; the original Helios copyright notice and the MIT License text are kept in the bundled LICENSE.md.
 mgr-about-licenses = Open-source components
 mgr-about-component = Component
 mgr-about-license = License

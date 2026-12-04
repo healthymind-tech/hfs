@@ -1,7 +1,10 @@
 # Operations documentation
 
-For running HFS (FHIR server) and HTS (terminology server) on PostgreSQL in a
-hospital production environment.
+For running MedWeave (FHIR Native Healthcare Data Infrastructure; based on
+Helios FHIR Server by Helios Software, MIT) in a hospital production
+environment on PostgreSQL. The binaries and settings keep their technical
+names: `hfs` (FHIR server) and `hts` (terminology server), configured with
+`HFS_*` / `HTS_*` variables.
 
 | Page | For |
 |---|---|

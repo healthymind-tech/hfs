@@ -1,4 +1,4 @@
-# 療心智能 FHIR 伺服器管理平台 — 管理主控台訊息目錄（工作包 P5）
+# MedWeave — 管理主控台訊息目錄（工作包 P5）
 # 語系：繁體中文（台灣）。鍵名與 en/manager.ftl 完全相同（crates/ui 測試檢查）。
 
 ## Navigation
@@ -26,7 +26,7 @@ mgr-all-endpoints = 所有端點
 mgr-endpoint-count = { $count } 個端點
 mgr-breadcrumb = 導覽路徑
 mgr-skip-to-content = 跳到主要內容
-mgr-footer-brand = 療心智能 HealthyMind Tech
+mgr-footer-brand = MedWeave
 mgr-footer-based-on = 基於 Helios Software 的 Helios FHIR Server（MIT 授權）
 mgr-copied = 已複製到剪貼簿
 mgr-back = 上一步
@@ -412,7 +412,7 @@ mgr-about-version = 版本
 mgr-about-default-fhir = 預設 FHIR 版本
 mgr-about-endpoints = 端點數量
 mgr-about-attribution = 授權與致謝
-mgr-about-attribution-text = 療心智能 FHIR 伺服器管理平台（HealthyMind FHIR Server Manager）由療心智能 HealthyMind Tech 開發，基於 Helios Software 的 Helios FHIR Server，依 MIT 授權使用。原始著作權聲明保留於隨附的 LICENSE.md。
+mgr-about-attribution-text = MedWeave 基於 Helios Software 的 Helios FHIR Server（MIT 授權）。MedWeave 由療心智能 HealthyMind Tech 開發；Helios 原始著作權聲明與 MIT 授權全文保留於隨附的 LICENSE.md。
 mgr-about-licenses = 開放原始碼元件
 mgr-about-component = 元件
 mgr-about-license = 授權

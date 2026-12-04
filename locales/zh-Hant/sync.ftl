@@ -1,4 +1,4 @@
-# 同步主控台頁面（FHIR 伺服器管理平台 P6）。鍵值須與 en/sync.ftl 一致。
+# 同步主控台頁面（FHIR server manager P6）。鍵值須與 en/sync.ftl 一致。
 sync-title = 同步工作
 sync-lede = 在本伺服器的端點與外部 FHIR 伺服器之間進行單向複製。
 sync-new = 新增同步工作

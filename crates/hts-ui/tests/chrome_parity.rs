@@ -110,7 +110,7 @@ async fn figtree_woff2_is_served_under_hts_assets() {
 #[tokio::test]
 async fn sidebar_renders_brand_logo() {
     // Reviewer complaint: HTS sidebar was missing the brand logo. Both
-    // consoles render the shared HealthyMind brand (helios_ui_chrome::brand).
+    // consoles render the shared MedWeave brand (helios_ui_chrome::brand).
     let response = app()
         .oneshot(Request::get("/ui/hts").body(Body::empty()).unwrap())
         .await
@@ -118,10 +118,11 @@ async fn sidebar_renders_brand_logo() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(
-        html.contains(r#"<img class="brand__mark" src="/ui/hts/assets/brand/heart-mark.png""#),
-        "sidebar must render the heart mark under /ui/hts/assets/ (HFS parity)",
+        html.contains(r#"<img class="brand__mark" src="/ui/hts/assets/brand/medweave-mark.png""#),
+        "sidebar must render the MedWeave icon under /ui/hts/assets/ (HFS parity)",
     );
-    assert!(html.contains(r#"<span class="brand__name">HealthyMind</span>"#));
+    assert!(html.contains("/ui/hts/assets/brand/medweave-wordmark-dark.png"));
+    assert!(html.contains(r#"<span class="visually-hidden">MedWeave</span>"#));
     assert!(html.contains(r#"<span class="brand__product">Terminology Server</span>"#));
     assert!(html.contains(r#"<a class="topbar__brand" href="/ui/hts""#));
     assert!(!html.contains("logo-horizontal"), "no horizontal logo");

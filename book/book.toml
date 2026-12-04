@@ -1,12 +1,12 @@
 [book]
-title = "The Helios FHIR Server"
-authors = ["Helios Software"]
+title = "MedWeave: FHIR Native Healthcare Data Infrastructure"
+authors = ["HealthyMind Tech", "Helios Software"]
 language = "en"
 src = "src"
 
 [output.html]
 site-url = "/hfs/"
-git-repository-url = "https://github.com/HeliosSoftware/hfs"
-edit-url-template = "https://github.com/HeliosSoftware/hfs/edit/main/book/src/{path}"
+git-repository-url = "https://github.com/healthymind-tech/hfs"
+edit-url-template = "https://github.com/healthymind-tech/hfs/edit/hm/main/book/src/{path}"
 
 [preprocessor.links]

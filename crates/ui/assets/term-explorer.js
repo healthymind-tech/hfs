@@ -1,5 +1,5 @@
 /*
- * Terminology explorers (HealthyMind) — the browser half of
+ * Terminology explorers (MedWeave fork) — the browser half of
  * crates/hts-ui/src/explore.rs. Vanilla JS, no dependencies.
  *
  * One explorer per kind of code system (config.kind):

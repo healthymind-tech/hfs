@@ -1,16 +1,18 @@
 {#
   SHARED CHROME -- the brand link of both consoles (design §10.2), in the
   sidebar (class `brand`) and, below the drawer breakpoint, in the topbar
-  (class `topbar__brand`): the official HealthyMind heart mark (cut from the
-  transparent square English logo, 1x/2x/3x) followed by the wordmark as real
-  text in the console's own font -- "HealthyMind" over the product line. The
-  wordmark is English in every UI language (it is the brand, not UI copy);
-  the link's name is that visible text plus a screen-reader-only "Home". The
+  (class `topbar__brand`): the MedWeave icon (1x/2x/3x) followed by the
+  "MedWeave" wordmark image over the product line. Together the icon and the
+  wordmark are the horizontal logo; the collapsed rail keeps the icon alone.
+  The wordmark comes in a light-theme (navy "Med") and a dark-theme (white
+  "Med") cut; app.css shows the one that matches <html data-theme>, so the
+  theme toggle switches it live. The brand is English in every UI language;
+  the link's name is the screen-reader-only product name plus "Home". The
   version is a tooltip here; the footer and the About page show it.
-#}    <a class="{{ class }}" href="{{ links.home }}" title="HealthyMind {{ links.product_line }} {{ links.version }}">
-      <img class="brand__mark" src="{{ links.assets }}/brand/heart-mark.png" srcset="{{ links.assets }}/brand/heart-mark@2x.png 2x, {{ links.assets }}/brand/heart-mark@3x.png 3x" alt="" width="30" height="30">
+#}    <a class="{{ class }}" href="{{ links.home }}" title="MedWeave {{ links.product_line }} {{ links.version }}">
+      <img class="brand__mark" src="{{ links.assets }}/brand/medweave-mark.png" srcset="{{ links.assets }}/brand/medweave-mark@2x.png 2x, {{ links.assets }}/brand/medweave-mark@3x.png 3x" alt="" width="38" height="28">
       <span class="brand__text">
-        <span class="brand__name">HealthyMind</span>
+        <span class="brand__name"><img class="brand__wordmark theme-img--light" src="{{ links.assets }}/brand/medweave-wordmark.png" srcset="{{ links.assets }}/brand/medweave-wordmark@2x.png 2x, {{ links.assets }}/brand/medweave-wordmark@3x.png 3x" alt="" width="112" height="16"><img class="brand__wordmark theme-img--dark" src="{{ links.assets }}/brand/medweave-wordmark-dark.png" srcset="{{ links.assets }}/brand/medweave-wordmark-dark@2x.png 2x, {{ links.assets }}/brand/medweave-wordmark-dark@3x.png 3x" alt="" width="112" height="16"><span class="visually-hidden">MedWeave</span></span>
         <span class="brand__product">{{ links.product_line }}</span>
       </span>
       <span class="visually-hidden"> — {{ i18n.t(links.home_key) }}</span>
