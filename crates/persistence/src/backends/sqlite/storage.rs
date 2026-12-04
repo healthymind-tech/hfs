@@ -6773,17 +6773,32 @@ mod tests {
     /// `BEGIN IMMEDIATE … COMMIT`, not one commit per statement.
     #[tokio::test]
     async fn create_commits_once() {
-        thread_local! {
-            static STMTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
-        }
+        // Process-wide, not thread-local: the create may run its SQLite work
+        // on another thread than the one that installed the trace. Only this
+        // test's single connection carries the trace hook.
+        static STMTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
         fn record(event: rusqlite::trace::TraceEvent<'_>) {
             if let rusqlite::trace::TraceEvent::Stmt(statement, _) = event
                 && let Some(sql) = statement.expanded_sql()
             {
-                STMTS.with(|s| s.borrow_mut().push(sql));
+                STMTS.lock().unwrap().push(sql);
             }
         }
-        let backend = create_test_backend();
+        // A one-connection pool, so the traced connection is the one the
+        // create checks out (a larger in-memory pool may hand back another).
+        let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|p| p.join("data"))
+            .unwrap_or_else(|| PathBuf::from("data"));
+        let config = SqliteBackendConfig {
+            data_dir: Some(data_dir),
+            max_connections: 1,
+            min_connections: 1,
+            ..Default::default()
+        };
+        let backend = SqliteBackend::with_config(":memory:", config).unwrap();
+        backend.init_schema().unwrap();
         let tenant = create_test_tenant();
         let mut conn = backend.get_connection().unwrap();
         conn.trace_v2(
@@ -6792,8 +6807,6 @@ mod tests {
         )
         .unwrap();
         drop(conn);
-        // The in-memory pool may hand the same connection back; if not, the
-        // trace is on another and the assertion below says so.
         backend
             .create(
                 &tenant,
@@ -6807,7 +6820,9 @@ mod tests {
         // the COMMIT runs, and r2d2_sqlite's checkout health check is a bare
         // `SELECT 1;`; only the application's statements count here.
         let log: Vec<String> = STMTS
-            .with(|s| s.borrow().clone())
+            .lock()
+            .unwrap()
+            .clone()
             .into_iter()
             .filter(|s| !s.starts_with("--") && s != "SELECT 1;")
             // The tenant's stored-SearchParameter registry load (first write of
