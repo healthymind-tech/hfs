@@ -138,26 +138,26 @@
       if (i < 0) return document.createTextNode(text);
       var span = document.createElement("span");
       span.appendChild(document.createTextNode(text.slice(0, i)));
-      span.appendChild(el("mark", { class: "tx-hl" }, text.slice(i, i + q.length)));
+      span.appendChild(el("mark", { class: "ds-tx-hl" }, text.slice(i, i + q.length)));
       span.appendChild(document.createTextNode(text.slice(i + q.length)));
       return span;
     }
     function skeletonRows(n) {
       var out = [];
       for (var i = 0; i < n; i++) {
-        out.push(el("li", { class: "tx-row tx-row--skel", "aria-hidden": "true" },
-          el("span", { class: "tx-ex-skel", style: { width: (62 - i * 12) + "%" } })));
+        out.push(el("li", { class: "ds-tx-row ds-tx-row--skel", "aria-hidden": "true" },
+          el("span", { class: "ds-tx-ex-skel", style: { width: (62 - i * 12) + "%" } })));
       }
       return out;
     }
     function errorBox(retry) {
-      return el("div", { class: "tx-err", role: "alert" }, t("tx-explore-error"),
+      return el("div", { class: "ds-tx-err", role: "alert" }, t("tx-explore-error"),
         retry ? el("button", { type: "button", onclick: retry }, t("tx-explore-retry")) : null);
     }
     function toast(msg) {
-      var old = root.querySelector(".tx-toast");
+      var old = root.querySelector(".ds-tx-toast");
       if (old) old.remove();
-      var n = el("div", { class: "tx-toast", role: "status" }, msg);
+      var n = el("div", { class: "ds-tx-toast", role: "status" }, msg);
       root.appendChild(n);
       setTimeout(function () { n.remove(); }, 1600);
     }
@@ -180,7 +180,7 @@
       ta.remove();
     }
     function palette(i) {
-      return "var(--tx-c" + ((((i % 12) + 12) % 12) + 1) + ")";
+      return "var(--ds-tx-c" + ((((i % 12) + 12) % 12) + 1) + ")";
     }
     // Greedy circle packing: largest first, each circle at the first free spot
     // on an outward elliptical spiral (wider than tall, `aspect` = width/height).
@@ -279,9 +279,9 @@
     /* ---------- search box ---------- */
 
     function SearchBox(opts) {
-      var wrap = el("div", { class: "tx-search" });
+      var wrap = el("div", { class: "ds-tx-search" });
       var input = el("input", {
-        class: "tx-search__input",
+        class: "ds-tx-search__input",
         type: "search",
         placeholder: t("tx-explore-search-placeholder"),
         "aria-label": t("tx-explore-search-placeholder"),
@@ -291,7 +291,7 @@
         "aria-autocomplete": "list"
       });
       var ic = icon("search");
-      ic.setAttribute("class", "tx-search__icon");
+      ic.setAttribute("class", "ds-tx-search__icon");
       wrap.appendChild(ic);
       wrap.appendChild(input);
       var pop = null;
@@ -308,7 +308,7 @@
       }
       function busy(on) {
         if (on && !spin) {
-          spin = el("span", { class: "tx-search__spin", "aria-hidden": "true" });
+          spin = el("span", { class: "ds-tx-search__spin", "aria-hidden": "true" });
           wrap.appendChild(spin);
         } else if (!on && spin) {
           spin.remove();
@@ -317,7 +317,7 @@
       }
       function show(nodes) {
         if (!pop) {
-          pop = el("div", { class: "tx-pop", role: "listbox" });
+          pop = el("div", { class: "ds-tx-pop", role: "listbox" });
           wrap.appendChild(pop);
         }
         clear(pop);
@@ -328,27 +328,27 @@
         items = list;
         active = list.length ? 0 : -1;
         if (!list.length) {
-          show(el("div", { class: "tx-pop__msg" }, t("tx-explore-no-results")));
+          show(el("div", { class: "ds-tx-pop__msg" }, t("tx-explore-no-results")));
           return;
         }
         show(list.map(function (it, i) {
           var sub = it.alt || it.designation || "";
           return el("button", {
             type: "button",
-            class: "tx-pop__item",
+            class: "ds-tx-pop__item",
             role: "option",
             "aria-selected": i === active ? "true" : "false",
             onmousedown: function (e) { e.preventDefault(); },
             onclick: function () { pick(i); }
           },
-          el("span", { class: "tx-pop__code" }, it.code),
-          el("span", { class: "tx-pop__label" }, highlight(it.display || it.code, q)),
-          sub ? el("span", { class: "tx-pop__sub" }, highlight(sub, q)) : null);
+          el("span", { class: "ds-tx-pop__code" }, it.code),
+          el("span", { class: "ds-tx-pop__label" }, highlight(it.display || it.code, q)),
+          sub ? el("span", { class: "ds-tx-pop__sub" }, highlight(sub, q)) : null);
         }));
       }
       function mark() {
         if (!pop) return;
-        var opts2 = pop.querySelectorAll(".tx-pop__item");
+        var opts2 = pop.querySelectorAll(".ds-tx-pop__item");
         for (var i = 0; i < opts2.length; i++) {
           opts2[i].setAttribute("aria-selected", i === active ? "true" : "false");
           if (i === active) opts2[i].scrollIntoView({ block: "nearest" });
@@ -369,7 +369,7 @@
         }
         var my = ++seq;
         busy(true);
-        show(el("div", { class: "tx-pop__msg" }, t("tx-explore-searching")));
+        show(el("div", { class: "ds-tx-pop__msg" }, t("tx-explore-searching")));
         opts.search(q).then(function (list) {
           if (my !== seq) return;
           busy(false);
@@ -377,7 +377,7 @@
         }, function () {
           if (my !== seq) return;
           busy(false);
-          show(el("div", { class: "tx-pop__msg" }, t("tx-explore-error")));
+          show(el("div", { class: "ds-tx-pop__msg" }, t("tx-explore-error")));
         });
       }
       input.addEventListener("input", function () {
@@ -430,7 +430,7 @@
       }
       function frame() {
         if (!card) {
-          card = el("aside", { class: "tx-card tx-panel", "aria-label": t("tx-explore-details") });
+          card = el("aside", { class: "ds-tx-card ds-tx-panel", "aria-label": t("tx-explore-details") });
           shell.appendChild(card);
           shell.classList.add("has-panel");
           if (motion) motion.enter(card, { dx: 16, duration: 200 });
@@ -438,7 +438,7 @@
         return card;
       }
       function relList(list, system) {
-        return el("div", { class: "tx-rel" }, list.map(function (r) {
+        return el("div", { class: "ds-tx-rel" }, list.map(function (r) {
           return el("button", {
             type: "button",
             onclick: function () { if (opts.onNavigate) opts.onNavigate(r.code, r.display, system); }
@@ -446,25 +446,25 @@
         }));
       }
       function section(title, body) {
-        return el("section", null, el("h4", { class: "tx-sec__title" }, title), body);
+        return el("section", null, el("h4", { class: "ds-tx-sec__title" }, title), body);
       }
       function show(c) {
         // c: {system, code, display, version, fallbackSystem}
         var my = ++token;
         var box = frame();
         clear(box);
-        var head = el("div", { class: "tx-card__head" }, t("tx-explore-details"),
+        var head = el("div", { class: "ds-tx-card__head" }, t("tx-explore-details"),
           el("button", {
             type: "button",
-            class: "tx-iconbtn tx-panel__close",
+            class: "ds-tx-iconbtn ds-tx-panel__close",
             "aria-label": t("tx-explore-close"),
             onclick: close
           }, icon("close")));
-        var body = el("div", { class: "tx-panel__body" },
-          el("div", { class: "tx-panel__code" }, c.code),
-          c.display ? el("p", { class: "tx-panel__display" }, c.display) : null,
-          el("span", { class: "tx-ex-skel", style: { width: "70%" } }),
-          el("span", { class: "tx-ex-skel", style: { width: "45%" } }));
+        var body = el("div", { class: "ds-tx-panel__body" },
+          el("div", { class: "ds-tx-panel__code" }, c.code),
+          c.display ? el("p", { class: "ds-tx-panel__display" }, c.display) : null,
+          el("span", { class: "ds-tx-ex-skel", style: { width: "70%" } }),
+          el("span", { class: "ds-tx-ex-skel", style: { width: "45%" } }));
         append(box, [head, body]);
         var load = function (system) {
           return conceptDetail(system, c.code, system === cfg.system ? cfg.version : undefined);
@@ -479,8 +479,8 @@
         }, function () {
           if (my !== token || !card) return;
           clear(body);
-          append(body, [el("div", { class: "tx-panel__code" }, c.code),
-            c.display ? el("p", { class: "tx-panel__display" }, c.display) : null,
+          append(body, [el("div", { class: "ds-tx-panel__code" }, c.code),
+            c.display ? el("p", { class: "ds-tx-panel__display" }, c.display) : null,
             errorBox(function () { show(c); })]);
         });
         if (window.matchMedia("(max-width: 1100px)").matches) {
@@ -500,21 +500,21 @@
         if (d.version) coding.version = d.version;
         if (display) coding.display = display;
         var chips = [];
-        if (d.inactive === true) chips.push(el("span", { class: "tx-badge", style: { "--c": "var(--tx-c11)" } }, t("tx-explore-inactive")));
-        if (d.inactive === false) chips.push(el("span", { class: "tx-badge", style: { "--c": "var(--tx-c3)" } }, t("tx-explore-active")));
-        if (d.abstract) chips.push(el("span", { class: "tx-badge", style: { "--c": "var(--tx-c8)" } }, t("tx-explore-abstract")));
+        if (d.inactive === true) chips.push(el("span", { class: "ds-tx-badge", style: { "--c": "var(--ds-tx-c11)" } }, t("tx-explore-inactive")));
+        if (d.inactive === false) chips.push(el("span", { class: "ds-tx-badge", style: { "--c": "var(--ds-tx-c3)" } }, t("tx-explore-active")));
+        if (d.abstract) chips.push(el("span", { class: "ds-tx-badge", style: { "--c": "var(--ds-tx-c8)" } }, t("tx-explore-abstract")));
         append(body, [
           el("div", null,
-            el("div", { class: "tx-panel__code" }, d.code || c.code),
-            chips.length ? el("div", { class: "tx-focus__badges", style: { "margin-top": "6px" } }, chips) : null),
-          display ? el("p", { class: "tx-panel__display" }, display) : null,
-          zhText ? el("p", { class: "tx-zh-line", lang: "zh-Hant" }, zhText) : null,
-          el("div", { class: "tx-actions" },
+            el("div", { class: "ds-tx-panel__code" }, d.code || c.code),
+            chips.length ? el("div", { class: "ds-tx-focus__badges", style: { "margin-top": "6px" } }, chips) : null),
+          display ? el("p", { class: "ds-tx-panel__display" }, display) : null,
+          zhText ? el("p", { class: "ds-tx-zh-line", lang: "zh-Hant" }, zhText) : null,
+          el("div", { class: "ds-tx-actions" },
             el("button", { type: "button", class: "btn btn--sm", onclick: function () { copy(coding.code); } }, t("tx-explore-copy-code")),
             el("button", { type: "button", class: "btn btn--sm", onclick: function () { copy(JSON.stringify(coding, null, 2)); } }, t("tx-explore-copy-coding")),
             d.permalink ? el("a", { class: "btn btn--sm", href: d.permalink }, t("tx-explore-open-concept")) : null)
         ]);
-        if (d.definition) body.appendChild(section(t("tx-explore-definition"), el("p", { class: "tx-def" }, d.definition)));
+        if (d.definition) body.appendChild(section(t("tx-explore-definition"), el("p", { class: "ds-tx-def" }, d.definition)));
         if (d.parents && d.parents.length) body.appendChild(section(t("tx-explore-parents"), relList(d.parents, d.system)));
         if (d.children && d.children.length) {
           var more = d.childCount > d.children.length ? " (" + fmt(d.childCount) + ")" : "";
@@ -522,24 +522,24 @@
         }
         if (designations.length) {
           var sorted = zh.concat(designations.filter(function (x) { return zh.indexOf(x) < 0; }));
-          body.appendChild(section(t("tx-explore-designations"), el("ul", { class: "tx-dlist" }, sorted.map(function (x) {
+          body.appendChild(section(t("tx-explore-designations"), el("ul", { class: "ds-tx-dlist" }, sorted.map(function (x) {
             return el("li", { class: /^zh/i.test(x.language || "") ? "is-zh" : "" },
-              el("span", { class: "tx-lang" }, x.language || "—"),
-              el("span", null, el("span", { class: "tx-dlist__v", lang: x.language || null }, x.value),
-                x.use ? el("span", { class: "tx-dlist__use" }, USE_NAMES[x.use] || x.use) : null));
+              el("span", { class: "ds-tx-lang" }, x.language || "—"),
+              el("span", null, el("span", { class: "ds-tx-dlist__v", lang: x.language || null }, x.value),
+                x.use ? el("span", { class: "ds-tx-dlist__use" }, USE_NAMES[x.use] || x.use) : null));
           }))));
         }
         var props = (d.properties || []).filter(function (p) {
           return p.code !== "parent" && p.code !== "child" && !(opts.hideProperty && opts.hideProperty(p));
         });
         if (props.length) {
-          body.appendChild(section(t("tx-explore-properties"), el("div", { class: "tx-props" }, props.map(function (p) {
-            return el("span", { class: "tx-prop" }, el("b", null, p.code), el("span", null, p.value));
+          body.appendChild(section(t("tx-explore-properties"), el("div", { class: "ds-tx-props" }, props.map(function (p) {
+            return el("span", { class: "ds-tx-prop" }, el("b", null, p.code), el("span", null, p.value));
           }))));
         }
         // Mappings load after the identity (ConceptMap element index).
-        var mapBox = el("div", { class: "tx-maps", "aria-busy": "true" },
-          el("span", { class: "tx-ex-skel", style: { width: "60%" } }));
+        var mapBox = el("div", { class: "ds-tx-maps", "aria-busy": "true" },
+          el("span", { class: "ds-tx-ex-skel", style: { width: "60%" } }));
         body.appendChild(section(t("tx-explore-mappings"), mapBox));
         var mySys = d.system || c.system || cfg.system;
         var myToken = token;
@@ -548,21 +548,21 @@
           mapBox.removeAttribute("aria-busy");
           clear(mapBox);
           if (!maps.length) {
-            mapBox.appendChild(el("p", { class: "tx-def", style: { color: "var(--muted)" } }, t("tx-explore-mappings-none")));
+            mapBox.appendChild(el("p", { class: "ds-tx-def", style: { color: "var(--muted)" } }, t("tx-explore-mappings-none")));
             return;
           }
           maps.forEach(function (m) {
-            mapBox.appendChild(el("div", { class: "tx-map", "data-dir": m.direction },
-              el("span", { class: "tx-map__rel" }, (m.direction === "reverse" ? t("tx-explore-mapped-from") : t("tx-explore-maps-to")) +
+            mapBox.appendChild(el("div", { class: "ds-tx-map", "data-dir": m.direction },
+              el("span", { class: "ds-tx-map__rel" }, (m.direction === "reverse" ? t("tx-explore-mapped-from") : t("tx-explore-maps-to")) +
                 (m.relationship ? "\u00a0·\u00a0" + m.relationship : "")),
-              el("span", null, el("span", { class: "tx-map__code" }, m.code), " ", m.display || ""),
-              el("span", { class: "tx-map__sys" }, m.system + (m.map ? " — " + (m.mapTitle || m.map) : ""))));
+              el("span", null, el("span", { class: "ds-tx-map__code" }, m.code), " ", m.display || ""),
+              el("span", { class: "ds-tx-map__sys" }, m.system + (m.map ? " — " + (m.mapTitle || m.map) : ""))));
           });
         }, function () {
           if (myToken !== token) return;
           mapBox.removeAttribute("aria-busy");
           clear(mapBox);
-          mapBox.appendChild(el("p", { class: "tx-def", style: { color: "var(--muted)" } }, t("tx-explore-error")));
+          mapBox.appendChild(el("p", { class: "ds-tx-def", style: { color: "var(--muted)" } }, t("tx-explore-error")));
         });
         if (opts.onDetail) opts.onDetail(d);
       }
@@ -587,7 +587,7 @@
     function Tree(opts) {
       // opts: load(code|null, offset) -> Promise<{items,total}>, row(item) -> {code,label,alt,altMissing,count,dot}
       //       onSelect(item), rootCode, bilingual
-      var list = el("ul", { class: "tx-tree" + (opts.bilingual ? " tx-tree--bilingual" : ""), role: "tree", tabindex: "0" });
+      var list = el("ul", { class: "ds-tx-tree" + (opts.bilingual ? " ds-tx-tree--bilingual" : ""), role: "tree", tabindex: "0" });
       var selected = null;
       var focused = null;
       var PAGE = opts.page || 100;
@@ -595,21 +595,21 @@
       function makeNode(item, depth, delay) {
         var r = opts.row(item);
         var hasKids = (item.children || 0) > 0;
-        var li = el("li", { class: "tx-node", role: "none", "data-code": item.code });
+        var li = el("li", { class: "ds-tx-node", role: "none", "data-code": item.code });
         var chev = el("button", {
           type: "button",
-          class: "tx-row__chev",
+          class: "ds-tx-row__chev",
           tabindex: "-1",
           "aria-hidden": "true",
           "data-leaf": hasKids ? null : "1",
           onclick: function (e) { e.stopPropagation(); toggle(li); }
         }, icon("chev"));
-        var text = el("span", { class: "tx-row__text" },
-          el("span", { class: "tx-row__label", title: r.label || null }, r.label),
-          r.alt ? el("span", { class: "tx-row__alt" + (r.altPlain ? " tx-row__alt--plain" : ""), lang: r.altPlain ? null : "zh-Hant" }, r.alt)
-            : r.altMissing ? el("span", { class: "tx-row__alt tx-row__alt--missing" }, r.altMissing) : null);
+        var text = el("span", { class: "ds-tx-row__text" },
+          el("span", { class: "ds-tx-row__label", title: r.label || null }, r.label),
+          r.alt ? el("span", { class: "ds-tx-row__alt" + (r.altPlain ? " ds-tx-row__alt--plain" : ""), lang: r.altPlain ? null : "zh-Hant" }, r.alt)
+            : r.altMissing ? el("span", { class: "ds-tx-row__alt ds-tx-row__alt--missing" }, r.altMissing) : null);
         var row = el("div", {
-          class: "tx-row",
+          class: "ds-tx-row",
           role: "treeitem",
           tabindex: "-1",
           title: opts.hideCode ? r.code + " — " + (item.display || "") : null,
@@ -620,17 +620,17 @@
           onclick: function () { select(li, true); },
           ondblclick: function () { if (hasKids) toggle(li); }
         }, chev,
-        r.dot ? el("span", { class: "tx-row__dot", style: { "--c": r.dot }, title: r.dotTitle || null }) : null,
-        opts.hideCode ? null : el("span", { class: "tx-row__code" }, r.code),
+        r.dot ? el("span", { class: "ds-tx-row__dot", style: { "--c": r.dot }, title: r.dotTitle || null }) : null,
+        opts.hideCode ? null : el("span", { class: "ds-tx-row__code" }, r.code),
         text,
-        hasKids && r.count !== false ? el("span", { class: "tx-row__count", title: t("tx-explore-children") }, fmt(r.count != null ? r.count : item.children)) : null);
+        hasKids && r.count !== false ? el("span", { class: "ds-tx-row__count", title: t("tx-explore-children") }, fmt(r.count != null ? r.count : item.children)) : null);
         li.appendChild(row);
         li._item = item;
         li._depth = depth;
         li._row = row;
         if (hasKids) {
           var ul = el("ul", { role: "group" });
-          li.appendChild(el("div", { class: "tx-tree__wrap" }, ul));
+          li.appendChild(el("div", { class: "ds-tx-tree__wrap" }, ul));
           li._group = ul;
         }
         return li;
@@ -651,12 +651,12 @@
           if (shown < total) {
             var more = el("li", { role: "none" }, el("button", {
               type: "button",
-              class: "btn tx-more",
+              class: "btn ds-tx-more",
               onclick: function () { more.remove(); fill(container, parentCode, depth, shown); }
             }, t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", total - shown)));
             container.appendChild(more);
           }
-          if (res.note) container.appendChild(el("li", { role: "none" }, el("div", { class: "tx-note" }, res.note)));
+          if (res.note) container.appendChild(el("li", { role: "none" }, el("div", { class: "ds-tx-note" }, res.note)));
           return res;
         }, function () {
           skel.forEach(function (s) { s.remove(); });
@@ -706,10 +706,10 @@
         if (user && opts.onSelect) opts.onSelect(li._item, li);
       }
       function visibleRows() {
-        return Array.prototype.filter.call(list.querySelectorAll("li.tx-node"), function (li) {
+        return Array.prototype.filter.call(list.querySelectorAll("li.ds-tx-node"), function (li) {
           var p = li.parentElement;
           while (p && p !== list) {
-            if (p.classList.contains("tx-node") && !p.classList.contains("is-open")) return false;
+            if (p.classList.contains("ds-tx-node") && !p.classList.contains("is-open")) return false;
             p = p.parentElement;
           }
           return true;
@@ -728,13 +728,13 @@
         else if (e.key === "ArrowRight") {
           if (cur._group && !cur.classList.contains("is-open")) expand(cur);
           else if (cur._group) {
-            var first = cur._group.querySelector(":scope > li.tx-node");
+            var first = cur._group.querySelector(":scope > li.ds-tx-node");
             if (first) focusKey(first);
           }
         } else if (e.key === "ArrowLeft") {
           if (cur.classList.contains("is-open")) collapse(cur);
           else {
-            var parent = cur.parentElement && cur.parentElement.closest("li.tx-node");
+            var parent = cur.parentElement && cur.parentElement.closest("li.ds-tx-node");
             if (parent) focusKey(parent);
           }
         } else if (e.key === "Enter" || e.key === " ") select(cur, true);
@@ -743,7 +743,7 @@
       });
       list.addEventListener("focus", function () {
         if (!focused) {
-          var first = list.querySelector("li.tx-node");
+          var first = list.querySelector("li.ds-tx-node");
           if (first) focusRow(first);
         }
       });
@@ -754,7 +754,7 @@
         focused = null;
         return fill(list, opts.rootCode || null, 0, 0).then(function (res) {
           if (opts.autoExpand) {
-            var tops = Array.prototype.slice.call(list.querySelectorAll(":scope > li.tx-node"));
+            var tops = Array.prototype.slice.call(list.querySelectorAll(":scope > li.ds-tx-node"));
             if (tops.length && tops.length <= 3) {
               return Promise.all(tops.filter(function (li) { return li._group; }).map(expand)).then(function () { return res; });
             }
@@ -799,18 +799,18 @@
           });
         }
         Array.prototype.forEach.call(list.querySelectorAll(".is-onpath"), function (r) { r.classList.remove("is-onpath"); });
-        var ready = list.querySelector("li.tx-node") ? Promise.resolve() : (list._starting || Promise.resolve());
+        var ready = list.querySelector("li.ds-tx-node") ? Promise.resolve() : (list._starting || Promise.resolve());
         return ready.then(step);
       }
       function selectCode(code) {
-        var li = list.querySelector('li.tx-node[data-code="' + cssEsc(code) + '"]');
+        var li = list.querySelector('li.ds-tx-node[data-code="' + cssEsc(code) + '"]');
         if (li) select(li, false);
       }
       return { el: list, start: function () { list._starting = start(); return list._starting; }, reveal: reveal, selectCode: selectCode };
     }
     // Centre `row` inside its scrolling card without moving the page.
     function scrollWithin(row) {
-      var box = row.closest(".tx-card__body");
+      var box = row.closest(".ds-tx-card__body");
       if (!box || box.scrollHeight <= box.clientHeight + 2) {
         var r = row.getBoundingClientRect();
         if (r.top < 0 || r.bottom > window.innerHeight) row.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
@@ -833,11 +833,11 @@
     function crumbs(container, path, onPick) {
       clear(container);
       path.forEach(function (p, i) {
-        if (i) container.appendChild(el("span", { class: "tx-crumbs__sep", "aria-hidden": "true" }, "›"));
+        if (i) container.appendChild(el("span", { class: "ds-tx-crumbs__sep", "aria-hidden": "true" }, "›"));
         var last = i === path.length - 1;
         container.appendChild(el("button", {
           type: "button",
-          class: "tx-crumbs__item",
+          class: "ds-tx-crumbs__item",
           title: p.code + (p.display ? " — " + p.display : ""),
           "aria-current": last ? "true" : null,
           style: { "animation-delay": (reduced ? 0 : i * 40) + "ms" },
@@ -847,10 +847,10 @@
     }
 
     function card(title, meta, body, extraClass) {
-      var metaEl = el("span", { class: "tx-card__meta" }, meta || "");
-      var c = el("section", { class: "tx-card" + (extraClass ? " " + extraClass : "") },
-        el("div", { class: "tx-card__head" }, title, metaEl),
-        el("div", { class: "tx-card__body" }, body));
+      var metaEl = el("span", { class: "ds-tx-card__meta" }, meta || "");
+      var c = el("section", { class: "ds-tx-card" + (extraClass ? " " + extraClass : "") },
+        el("div", { class: "ds-tx-card__head" }, title, metaEl),
+        el("div", { class: "ds-tx-card__body" }, body));
       c._meta = metaEl;
       c._body = c.lastChild;
       return c;
@@ -870,7 +870,7 @@
     ];
     function tagColor(tag) {
       if (!tag) return "var(--accent)";
-      for (var i = 0; i < TAGS.length; i++) if (TAGS[i][0] === tag) return "var(--tx-c" + TAGS[i][1] + ")";
+      for (var i = 0; i < TAGS.length; i++) if (TAGS[i][0] === tag) return "var(--ds-tx-c" + TAGS[i][1] + ")";
       return palette(hashIndex(tag));
     }
 
@@ -879,10 +879,10 @@
       var history = [];
       var hpos = -1;
       var current = null;
-      var bar = el("div", { class: "tx-ex-bar" });
-      var crumbEl = el("nav", { class: "tx-crumbs", "aria-label": t("tx-explore-path") });
-      var shell = el("div", { class: "tx-shell tx-shell--sn" });
-      var graph = el("div", { class: "tx-graph" });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var crumbEl = el("nav", { class: "ds-tx-crumbs", "aria-label": t("tx-explore-path") });
+      var shell = el("div", { class: "ds-tx-shell ds-tx-shell--sn" });
+      var graph = el("div", { class: "ds-tx-graph" });
       var graphCard = card(t("tx-explore-focus"), "", graph);
       graphCard._body.style.padding = "0";
       var panel = Panel(shell, { onNavigate: function (code) { focus(code, true); }, hideProperty: function (p) { return /^\d+$/.test(p.code); } });
@@ -897,14 +897,14 @@
         autoExpand: true,
         hideCode: true
       });
-      var treeCard = card(t("tx-explore-hierarchy"), "", tree.el, "tx-card--tree");
+      var treeCard = card(t("tx-explore-hierarchy"), "", tree.el, "ds-tx-card--tree");
       shell.appendChild(treeCard);
-      shell.appendChild(el("div", { class: "tx-main" }, graphCard));
+      shell.appendChild(el("div", { class: "ds-tx-main" }, graphCard));
 
-      var back = el("button", { type: "button", class: "tx-iconbtn", "aria-label": t("tx-explore-back"), title: t("tx-explore-back"), disabled: true, onclick: function () { go(-1); } }, icon("back"));
-      var fwd = el("button", { type: "button", class: "tx-iconbtn", "aria-label": t("tx-explore-forward"), title: t("tx-explore-forward"), disabled: true, onclick: function () { go(1); } }, icon("fwd"));
-      var home = el("button", { type: "button", class: "tx-iconbtn", "aria-label": t("tx-explore-home"), title: t("tx-explore-home"), onclick: function () { focus(ROOT, true); } }, icon("home"));
-      var treeBtn = el("button", { type: "button", class: "tx-iconbtn", "aria-label": t("tx-explore-hierarchy"), title: t("tx-explore-hierarchy"), "aria-pressed": "true", onclick: function () {
+      var back = el("button", { type: "button", class: "ds-tx-iconbtn", "aria-label": t("tx-explore-back"), title: t("tx-explore-back"), disabled: true, onclick: function () { go(-1); } }, icon("back"));
+      var fwd = el("button", { type: "button", class: "ds-tx-iconbtn", "aria-label": t("tx-explore-forward"), title: t("tx-explore-forward"), disabled: true, onclick: function () { go(1); } }, icon("fwd"));
+      var home = el("button", { type: "button", class: "ds-tx-iconbtn", "aria-label": t("tx-explore-home"), title: t("tx-explore-home"), onclick: function () { focus(ROOT, true); } }, icon("home"));
+      var treeBtn = el("button", { type: "button", class: "ds-tx-iconbtn", "aria-label": t("tx-explore-hierarchy"), title: t("tx-explore-hierarchy"), "aria-pressed": "true", onclick: function () {
         var wide = !window.matchMedia("(max-width: 1100px)").matches;
         if (wide) {
           shell.classList.toggle("no-tree");
@@ -917,7 +917,7 @@
       append(bar, [SearchBox({
         search: defaultSearch(),
         onPick: function (it) { focus(it.code, true, true); }
-      }), el("span", { class: "tx-ex-bar__spacer" }), treeBtn, back, fwd, home]);
+      }), el("span", { class: "ds-tx-ex-bar__spacer" }), treeBtn, back, fwd, home]);
       append(root, [bar, crumbEl, shell]);
 
       function go(d) {
@@ -935,16 +935,16 @@
         opts = opts || {};
         var b = el("button", {
           type: "button",
-          class: "tx-gnode",
+          class: "ds-tx-gnode",
           "data-code": it.code,
           "data-inactive": it.active === false ? "1" : null,
           style: { "--accent-c": opts.color || tagColor(it.tag), "--d": (opts.delay || 0) + "ms" },
           title: it.code + " — " + (it.display || ""),
           onclick: opts.onclick || function () { focus(it.code, true, false, b); }
         },
-        opts.label ? el("span", { class: "tx-gnode__label" }, opts.label) : null,
-        el("span", { class: "tx-gnode__term" }, it.display || it.code),
-        el("span", { class: "tx-gnode__meta" },
+        opts.label ? el("span", { class: "ds-tx-gnode__label" }, opts.label) : null,
+        el("span", { class: "ds-tx-gnode__term" }, it.display || it.code),
+        el("span", { class: "ds-tx-gnode__meta" },
           el("code", null, it.code),
           it.tag ? el("span", null, it.tag) : null,
           it.children ? el("span", null, "▾ " + fmt(it.children)) : null,
@@ -1001,7 +1001,7 @@
           var len = Math.hypot(b.x - a.x, b.y - a.y) * 1.4 + 40;
           var path = document.createElementNS(SVGNS, "path");
           path.setAttribute("d", d);
-          path.setAttribute("class", "tx-edge");
+          path.setAttribute("class", "ds-tx-edge");
           path.setAttribute("data-kind", e.kind || "isa");
           path.style.setProperty("--len", Math.round(len));
           path.style.setProperty("--d", (reduced ? 0 : Math.min(i, 20) * 25) + "ms");
@@ -1009,7 +1009,7 @@
           if (e.flow && !reduced) {
             var f = document.createElementNS(SVGNS, "path");
             f.setAttribute("d", d);
-            f.setAttribute("class", "tx-edge-flow");
+            f.setAttribute("class", "ds-tx-edge-flow");
             edgesSvg.appendChild(f);
           }
         });
@@ -1033,15 +1033,15 @@
         }
         updateNav();
         setParam("code", code === ROOT ? null : code);
-        graph.classList.add("tx-loading-dim");
+        graph.classList.add("ds-tx-loading-dim");
         api({ mode: "node", code: code, count: 24 }).then(function (n) {
           if (my !== focusToken) return;
-          graph.classList.remove("tx-loading-dim");
+          graph.classList.remove("ds-tx-loading-dim");
           var paint = function () { renderFocus(n); };
           if (document.startViewTransition && !reduced && fromEl) {
-            var oldFocus = graph.querySelector(".tx-focus");
+            var oldFocus = graph.querySelector(".ds-tx-focus");
             if (oldFocus) oldFocus.style.viewTransitionName = "none";
-            fromEl.style.viewTransitionName = "tx-focus";
+            fromEl.style.viewTransitionName = "ds-tx-focus";
             document.startViewTransition(function () { paint(); });
           } else paint();
           if (fromSearch || !current) tree.reveal(n.path || []);
@@ -1052,7 +1052,7 @@
           }
         }, function () {
           if (my !== focusToken) return;
-          graph.classList.remove("tx-loading-dim");
+          graph.classList.remove("ds-tx-loading-dim");
           clear(graph);
           graph.appendChild(errorBox(function () { focus(code, false); }));
         });
@@ -1062,34 +1062,34 @@
         clear(graph);
         edgeSpecs = [];
         edgesSvg = document.createElementNS(SVGNS, "svg");
-        edgesSvg.setAttribute("class", "tx-edges");
+        edgesSvg.setAttribute("class", "ds-tx-edges");
         edgesSvg.setAttribute("aria-hidden", "true");
         graph.appendChild(edgesSvg);
         crumbs(crumbEl, (n.path || []).map(function (p) { return { code: p.code, display: p.display }; }), function (p) { focus(p.code, true); });
 
         var accent = tagColor(n.tag);
         var focusCard = el("div", {
-          class: "tx-focus",
+          class: "ds-tx-focus",
           "data-inactive": n.active === false ? "1" : null,
-          style: { "--accent-c": accent, "view-transition-name": reduced ? null : "tx-focus" }
+          style: { "--accent-c": accent, "view-transition-name": reduced ? null : "ds-tx-focus" }
         },
-        el("span", { class: "tx-pulse", "aria-hidden": "true" }),
-        el("div", { class: "tx-focus__badges" },
-          n.tag ? el("span", { class: "tx-badge", style: { "--c": accent } }, n.tag) : null,
-          el("span", { class: "tx-badge", style: { "--c": n.active === false ? "var(--tx-c11)" : "var(--tx-c3)" } }, n.active === false ? t("tx-explore-inactive") : t("tx-explore-active")),
-          el("span", { class: "tx-badge", title: n.primitive ? t("tx-explore-primitive") : t("tx-explore-defined") }, n.primitive ? "⊑ " + t("tx-explore-primitive") : "≡ " + t("tx-explore-defined"))),
-        el("h2", { class: "tx-focus__term" }, n.display || n.code),
-        n.fsn && n.fsn !== n.display ? el("p", { class: "tx-focus__fsn" }, n.fsn) : null,
-        el("div", { class: "tx-focus__foot" },
-          el("span", { class: "tx-focus__code" }, n.code),
+        el("span", { class: "ds-tx-pulse", "aria-hidden": "true" }),
+        el("div", { class: "ds-tx-focus__badges" },
+          n.tag ? el("span", { class: "ds-tx-badge", style: { "--c": accent } }, n.tag) : null,
+          el("span", { class: "ds-tx-badge", style: { "--c": n.active === false ? "var(--ds-tx-c11)" : "var(--ds-tx-c3)" } }, n.active === false ? t("tx-explore-inactive") : t("tx-explore-active")),
+          el("span", { class: "ds-tx-badge", title: n.primitive ? t("tx-explore-primitive") : t("tx-explore-defined") }, n.primitive ? "⊑ " + t("tx-explore-primitive") : "≡ " + t("tx-explore-defined"))),
+        el("h2", { class: "ds-tx-focus__term" }, n.display || n.code),
+        n.fsn && n.fsn !== n.display ? el("p", { class: "ds-tx-focus__fsn" }, n.fsn) : null,
+        el("div", { class: "ds-tx-focus__foot" },
+          el("span", { class: "ds-tx-focus__code" }, n.code),
           el("button", { type: "button", class: "btn btn--sm", onclick: function () { copy(n.code); } }, t("tx-explore-copy-code")),
           el("button", { type: "button", class: "btn btn--sm", onclick: function () { panel.show({ system: cfg.system, code: n.code, display: n.display }); } }, t("tx-explore-details"))));
 
         // Parents
         var parents = n.parents || [];
         if (parents.length) {
-          graph.appendChild(el("div", { class: "tx-tier-label" }, t("tx-explore-parents") + "\u00a0·\u00a0IS-A (" + fmt(parents.length) + ")"));
-          var ptier = el("div", { class: "tx-tier" });
+          graph.appendChild(el("div", { class: "ds-tx-tier-label" }, t("tx-explore-parents") + "\u00a0·\u00a0IS-A (" + fmt(parents.length) + ")"));
+          var ptier = el("div", { class: "ds-tx-tier" });
           parents.slice(0, 10).forEach(function (p, i) {
             var g = gnode(p, { delay: reduced ? 0 : i * 50 });
             ptier.appendChild(g);
@@ -1103,16 +1103,16 @@
         (n.attributes || []).forEach(function (a) {
           (groups[a.group] = groups[a.group] || []).push(a);
         });
-        var left = el("div", { class: "tx-side" });
-        var right = el("div", { class: "tx-side tx-side--right" });
+        var left = el("div", { class: "ds-tx-side" });
+        var right = el("div", { class: "ds-tx-side ds-tx-side--right" });
         Object.keys(groups).sort(function (a, b) { return a - b; }).forEach(function (g, gi) {
-          var box = el("div", { class: "tx-attrgroup", style: { "--d": (reduced ? 0 : gi * 60) + "ms" } },
-            el("div", { class: "tx-attrgroup__title" }, g === "0" ? t("tx-explore-attributes") : t("tx-explore-group") + " " + g));
+          var box = el("div", { class: "ds-tx-attrgroup", style: { "--d": (reduced ? 0 : gi * 60) + "ms" } },
+            el("div", { class: "ds-tx-attrgroup__title" }, g === "0" ? t("tx-explore-attributes") : t("tx-explore-group") + " " + g));
           groups[g].forEach(function (a) {
             if (a.concrete) {
-              box.appendChild(el("div", { class: "tx-gnode", style: { "--accent-c": "var(--tx-c2)", cursor: "default" } },
-                el("span", { class: "tx-gnode__label" }, a.typeDisplay || a.type),
-                el("span", { class: "tx-gnode__term" }, a.value)));
+              box.appendChild(el("div", { class: "ds-tx-gnode", style: { "--accent-c": "var(--ds-tx-c2)", cursor: "default" } },
+                el("span", { class: "ds-tx-gnode__label" }, a.typeDisplay || a.type),
+                el("span", { class: "ds-tx-gnode__term" }, a.value)));
             } else {
               box.appendChild(gnode({ code: a.value, display: a.valueDisplay, tag: a.valueTag }, { label: a.typeDisplay || a.type }));
             }
@@ -1120,17 +1120,17 @@
           right.appendChild(box);
           edgeSpecs.push({ from: focusCard, to: box, shape: "side", kind: "attr" });
         });
-        var row = el("div", { class: "tx-focusrow" }, left, focusCard, right);
+        var row = el("div", { class: "ds-tx-focusrow" }, left, focusCard, right);
         graph.appendChild(row);
         // Mappings (from the concept detail) arrive later.
         mappingsOf(cfg.system, n.code).then(function (all) {
           if (!current || current.code !== n.code) return;
           var maps = all.slice(0, 6);
           maps.forEach(function (m, i) {
-            var g = el("div", { class: "tx-gnode", style: { "--accent-c": "var(--tx-c3)", "--d": (reduced ? 0 : i * 60) + "ms", cursor: "default" }, title: m.system },
-              el("span", { class: "tx-gnode__label", style: { color: "var(--tx-c3)" } }, (m.direction === "reverse" ? t("tx-explore-mapped-from") : t("tx-explore-maps-to"))),
-              el("span", { class: "tx-gnode__term" }, (m.display || m.code)),
-              el("span", { class: "tx-gnode__meta" }, el("code", null, m.code), el("span", null, shortSystem(m.system))));
+            var g = el("div", { class: "ds-tx-gnode", style: { "--accent-c": "var(--ds-tx-c3)", "--d": (reduced ? 0 : i * 60) + "ms", cursor: "default" }, title: m.system },
+              el("span", { class: "ds-tx-gnode__label", style: { color: "var(--ds-tx-c3)" } }, (m.direction === "reverse" ? t("tx-explore-mapped-from") : t("tx-explore-maps-to"))),
+              el("span", { class: "ds-tx-gnode__term" }, (m.display || m.code)),
+              el("span", { class: "ds-tx-gnode__meta" }, el("code", null, m.code), el("span", null, shortSystem(m.system))));
             left.appendChild(g);
             edgeSpecs.push({ from: focusCard, to: g, shape: "side", kind: "map", flow: true });
           });
@@ -1140,8 +1140,8 @@
         // Children
         var kids = n.children || { total: 0, items: [] };
         if (kids.total) {
-          graph.appendChild(el("div", { class: "tx-tier-label" }, t("tx-explore-children") + " (" + fmt(kids.total) + ")"));
-          var ctier = el("div", { class: "tx-tier" });
+          graph.appendChild(el("div", { class: "ds-tx-tier-label" }, t("tx-explore-children") + " (" + fmt(kids.total) + ")"));
+          var ctier = el("div", { class: "ds-tx-tier" });
           var addKids = function (items, start) {
             items.forEach(function (c, i) {
               var g = gnode(c, { delay: reduced ? 0 : Math.min(i, 24) * 22 });
@@ -1151,7 +1151,7 @@
             var shown = start + items.length;
             if (shown < kids.total) {
               if (!moreBtn) {
-                moreBtn = el("button", { type: "button", class: "btn tx-more", style: { margin: "0" } });
+                moreBtn = el("button", { type: "button", class: "btn ds-tx-more", style: { margin: "0" } });
               }
               moreBtn.textContent = t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", kids.total - shown);
               moreBtn.onclick = function () {
@@ -1175,7 +1175,7 @@
         [n].concat(parents, kids.items || []).forEach(function (x) { if (x.tag) seen[x.tag] = 1; });
         var tags = Object.keys(seen);
         if (tags.length) {
-          graph.appendChild(el("div", { class: "tx-legend" }, tags.map(function (tg) {
+          graph.appendChild(el("div", { class: "ds-tx-legend" }, tags.map(function (tg) {
             return el("span", null, el("i", { style: { "--c": tagColor(tg) } }), tg);
           })));
         }
@@ -1225,15 +1225,15 @@
       // Chinese name leads; otherwise English leads with Chinese beside it.
       var altLeads = useStructure;
       var isCM = structure === "http://hl7.org/fhir/sid/icd-10-cm";
-      var bar = el("div", { class: "tx-ex-bar" });
-      var crumbEl = el("nav", { class: "tx-crumbs", "aria-label": t("tx-explore-path") });
-      var chapters = el("div", { class: "tx-chapters", role: "group", "aria-label": t("tx-explore-chapters") });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var crumbEl = el("nav", { class: "ds-tx-crumbs", "aria-label": t("tx-explore-path") });
+      var chapters = el("div", { class: "ds-tx-chapters", role: "group", "aria-label": t("tx-explore-chapters") });
       var chapCard = card(t("tx-explore-chapters"), t("tx-explore-chapter-hint"), chapters);
       chapCard._body.style.padding = "0";
-      var shell = el("div", { class: "tx-shell" });
-      var main = el("div", { class: "tx-main" });
+      var shell = el("div", { class: "ds-tx-shell" });
+      var main = el("div", { class: "ds-tx-main" });
       var treeHost = el("div");
-      var treeCard = card(t("tx-explore-tree"), "", treeHost, "tx-card--tree");
+      var treeCard = card(t("tx-explore-tree"), "", treeHost, "ds-tx-card--tree");
       var panel = Panel(shell, {
         onNavigate: function (code) { revealCode(code); }
       });
@@ -1347,15 +1347,15 @@
       }
       function markChapter() {
         chapters.classList.toggle("has-active", !!activeChapter);
-        Array.prototype.forEach.call(chapters.querySelectorAll(".tx-chap"), function (b) {
+        Array.prototype.forEach.call(chapters.querySelectorAll(".ds-tx-chap"), function (b) {
           b.setAttribute("aria-pressed", b.getAttribute("data-code") === activeChapter ? "true" : "false");
         });
         treeCard._meta.textContent = activeChapter ? "" : t("tx-explore-all-chapters");
       }
 
       // Overview: the root's children are the chapters.
-      chapters.appendChild(el("div", { class: "tx-ex__boot", style: { border: "0", width: "100%" } },
-        el("span", { class: "tx-ex-skel", style: { width: "70%" } }), el("span", { class: "tx-ex-skel", style: { width: "40%" } })));
+      chapters.appendChild(el("div", { class: "ds-tx-ex__boot", style: { border: "0", width: "100%" } },
+        el("span", { class: "ds-tx-ex-skel", style: { width: "70%" } }), el("span", { class: "ds-tx-ex-skel", style: { width: "40%" } })));
       var rootsP = cfg.root
         ? Promise.resolve({ items: [{ code: cfg.root, children: 1 }] })
         : api({ mode: "children", count: 50 }, sys);
@@ -1387,7 +1387,7 @@
           var w = Math.max(0.7, Math.round(Math.sqrt(n / max) * 7 * 10) / 10);
           var b = el("button", {
             type: "button",
-            class: "tx-chap",
+            class: "ds-tx-chap",
             "data-code": it.code,
             "aria-pressed": "false",
             style: { "--c": palette(i), "--w": String(w), "--d": (reduced ? 0 : i * 30) + "ms" },
@@ -1405,11 +1405,11 @@
               if (window.matchMedia("(max-width: 760px)").matches) treeCard.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
             }
           },
-          el("span", { class: "tx-chap__no" }, /^CH:/.test(it.code) ? (zhUi ? "第 " + no + " 章" : "Chapter " + no) : it.code),
-          altLeads && zh ? el("span", { class: "tx-chap__title", lang: "zh-Hant" }, zh) : el("span", { class: "tx-chap__title" }, title),
-          zh && zh !== title ? (altLeads ? el("span", { class: "tx-chap__en" }, title) : el("span", { class: "tx-chap__zh", lang: "zh-Hant" }, zh)) : null,
-          el("span", { class: "tx-chap__foot" },
-            el("span", { class: "tx-chap__range" }, range),
+          el("span", { class: "ds-tx-chap__no" }, /^CH:/.test(it.code) ? (zhUi ? "第 " + no + " 章" : "Chapter " + no) : it.code),
+          altLeads && zh ? el("span", { class: "ds-tx-chap__title", lang: "zh-Hant" }, zh) : el("span", { class: "ds-tx-chap__title" }, title),
+          zh && zh !== title ? (altLeads ? el("span", { class: "ds-tx-chap__en" }, title) : el("span", { class: "ds-tx-chap__zh", lang: "zh-Hant" }, zh)) : null,
+          el("span", { class: "ds-tx-chap__foot" },
+            el("span", { class: "ds-tx-chap__range" }, range),
             el("span", null, fmt(n) + " " + t("tx-explore-codes"))));
           chapters.appendChild(b);
         });
@@ -1429,8 +1429,8 @@
 
     var AXES = ["CLASSTYPE", "CLASS", "COMPONENT", "SYSTEM", "PROPERTY", "TIME_ASPCT", "SCALE_TYP", "METHOD_TYP"];
     var AXIS_COLOR = {
-      CLASSTYPE: "var(--tx-c10)", CLASS: "var(--tx-c9)", COMPONENT: "var(--tx-c1)", SYSTEM: "var(--tx-c3)",
-      PROPERTY: "var(--tx-c6)", TIME_ASPCT: "var(--tx-c2)", SCALE_TYP: "var(--tx-c8)", METHOD_TYP: "var(--tx-c5)"
+      CLASSTYPE: "var(--ds-tx-c10)", CLASS: "var(--ds-tx-c9)", COMPONENT: "var(--ds-tx-c1)", SYSTEM: "var(--ds-tx-c3)",
+      PROPERTY: "var(--ds-tx-c6)", TIME_ASPCT: "var(--ds-tx-c2)", SCALE_TYP: "var(--ds-tx-c8)", METHOD_TYP: "var(--ds-tx-c5)"
     };
 
     function loinc() {
@@ -1439,29 +1439,29 @@
       var termsOffset = 0;
       var PAGE = 25;
       var valueQ = "";
-      var bar = el("div", { class: "tx-ex-bar" });
-      var axisbar = el("div", { class: "tx-axisbar", role: "group", "aria-label": t("tx-explore-group-by") });
-      var filterbar = el("div", { class: "tx-filters", "aria-label": t("tx-explore-filters") });
-      var clusters = el("div", { class: "tx-clusters" });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var axisbar = el("div", { class: "ds-tx-axisbar", role: "group", "aria-label": t("tx-explore-group-by") });
+      var filterbar = el("div", { class: "ds-tx-filters", "aria-label": t("tx-explore-filters") });
+      var clusters = el("div", { class: "ds-tx-clusters" });
       var valueInput = el("input", { type: "search", placeholder: t("tx-explore-filter-values"), "aria-label": t("tx-explore-filter-values") });
-      var clusterNote = el("div", { class: "tx-note tx-clusters__note" });
+      var clusterNote = el("div", { class: "ds-tx-note ds-tx-clusters__note" });
       var clusterCard = card(t("tx-explore-clusters"), "", el("div", null, clusters));
-      clusterCard.querySelector(".tx-card__head").appendChild(el("span", { class: "tx-valuesearch" }, valueInput));
+      clusterCard.querySelector(".ds-tx-card__head").appendChild(el("span", { class: "ds-tx-valuesearch" }, valueInput));
       clusterCard._body.style.padding = "0";
       clusterCard._body.firstChild.appendChild(clusterNote);
-      var terms = el("div", { class: "tx-terms" });
-      var pager = el("div", { class: "tx-pager" });
+      var terms = el("div", { class: "ds-tx-terms" });
+      var pager = el("div", { class: "ds-tx-pager" });
       var termsCard = card(t("tx-explore-terms"), "", el("div", null, terms, pager));
       termsCard._body.style.padding = "0";
-      var shell = el("div", { class: "tx-shell" });
-      var main = el("div", { class: "tx-main" }, clusterCard, termsCard);
+      var shell = el("div", { class: "ds-tx-shell" });
+      var main = el("div", { class: "ds-tx-main" }, clusterCard, termsCard);
       shell.appendChild(main);
       var panel = Panel(shell, { onNavigate: function (code) { panel.show({ system: cfg.system, code: code }); } });
       // Second view: the LOINC multiaxial hierarchy (parts), as a lazy tree.
       var hierHost = el("div");
-      var hierCard = card(t("tx-explore-hierarchy"), "", hierHost, "tx-card--tree");
+      var hierCard = card(t("tx-explore-hierarchy"), "", hierHost, "ds-tx-card--tree");
       var hierTree = null;
-      var seg = el("div", { class: "tx-seg", role: "group" });
+      var seg = el("div", { class: "ds-tx-seg", role: "group" });
       function view(which) {
         Array.prototype.forEach.call(seg.children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-v") === which ? "true" : "false"); });
         var clusters = which === "clusters";
@@ -1491,7 +1491,7 @@
       append(bar, [SearchBox({
         search: defaultSearch(),
         onPick: function (it) { panel.show({ system: cfg.system, code: it.code, display: it.display }); }
-      }), el("span", { class: "tx-ex-bar__spacer" }), seg]);
+      }), el("span", { class: "ds-tx-ex-bar__spacer" }), seg]);
       append(root, [bar, axisbar, filterbar, shell]);
 
       var timer = null;
@@ -1517,11 +1517,11 @@
       }
       function renderAxes() {
         clear(axisbar);
-        axisbar.appendChild(el("span", { class: "tx-axisbar__label" }, t("tx-explore-group-by")));
+        axisbar.appendChild(el("span", { class: "ds-tx-axisbar__label" }, t("tx-explore-group-by")));
         AXES.forEach(function (a) {
           axisbar.appendChild(el("button", {
             type: "button",
-            class: "tx-axis",
+            class: "ds-tx-axis",
             style: { "--c": AXIS_COLOR[a] },
             "aria-pressed": a === groupBy ? "true" : "false",
             disabled: filtered(a) ? true : null,
@@ -1533,7 +1533,7 @@
         clear(filterbar);
         if (!filters.length) return;
         filters.forEach(function (f, i) {
-          filterbar.appendChild(el("span", { class: "tx-fchip", style: { "--c": AXIS_COLOR[f.p] } },
+          filterbar.appendChild(el("span", { class: "ds-tx-fchip", style: { "--c": AXIS_COLOR[f.p] } },
             el("b", null, axisLabel(f.p)), el("span", { title: f.label }, f.label),
             el("button", { type: "button", "aria-label": t("tx-explore-close") + " " + f.label, onclick: function () {
               filters.splice(i, 1);
@@ -1541,7 +1541,7 @@
               refresh();
             } }, icon("x"))));
         });
-        filterbar.appendChild(el("button", { type: "button", class: "tx-linkbtn", onclick: function () {
+        filterbar.appendChild(el("button", { type: "button", class: "ds-tx-linkbtn", onclick: function () {
           filters = [];
           groupBy = "CLASSTYPE";
           refresh();
@@ -1589,7 +1589,7 @@
           var y = 12 + (c.y - minY) * scale - r;
           clusters.appendChild(el("button", {
             type: "button",
-            class: "tx-cluster",
+            class: "ds-tx-cluster",
             title: label + " — " + fmt(v.count),
             style: {
               "--c": groupBy === "CLASSTYPE" ? palette(c.i) : AXIS_COLOR[groupBy],
@@ -1607,7 +1607,7 @@
               valueInput.value = "";
               refresh(e.currentTarget);
             }
-          }, nameSpan(label, r * 2), el("span", { class: "tx-cluster__n" }, fmt(v.count))));
+          }, nameSpan(label, r * 2), el("span", { class: "ds-tx-cluster__n" }, fmt(v.count))));
         });
       }
       // The label's font shrinks until its longest word fits the bubble.
@@ -1616,7 +1616,7 @@
         var longest = String(label).split(/\s+/).reduce(function (m, w) { return Math.max(m, w.length); }, 1);
         var size = Math.max(9.5, Math.min(15, diameter / 10, inner / (longest * 0.62)));
         return el("span", {
-          class: "tx-cluster__name",
+          class: "ds-tx-cluster__name",
           style: { "font-size": size.toFixed(1) + "px" },
           "data-break": inner / (longest * 0.62) < 9.5 ? "1" : null
         }, label);
@@ -1626,7 +1626,7 @@
         var rt = null;
         new ResizeObserver(function () {
           var w = clusters.clientWidth;
-          if (Math.abs(w - lastW) < 8 || !lastValues.length || !clusters.querySelector(".tx-cluster:not(.tx-cluster--skel)")) { lastW = w; return; }
+          if (Math.abs(w - lastW) < 8 || !lastValues.length || !clusters.querySelector(".ds-tx-cluster:not(.ds-tx-cluster--skel)")) { lastW = w; return; }
           lastW = w;
           clearTimeout(rt);
           rt = setTimeout(function () { drawBubbles(lastValues, false); }, 120);
@@ -1651,7 +1651,7 @@
           clear(clusters);
           clusters.style.height = "";
           for (var i = 0; i < 6; i++) {
-            clusters.appendChild(el("span", { class: "tx-cluster tx-cluster--skel", "aria-hidden": "true", style: { "--s": (150 - i * 14) + "px", "--d": i * 60 + "ms" } }));
+            clusters.appendChild(el("span", { class: "ds-tx-cluster ds-tx-cluster--skel", "aria-hidden": "true", style: { "--s": (150 - i * 14) + "px", "--d": i * 60 + "ms" } }));
           }
           clusterCard._meta.textContent = t("tx-explore-loading");
         }, 260);
@@ -1668,7 +1668,7 @@
               lastValues = [];
               clusterNote.textContent = "";
               clusters.style.height = "";
-              clusters.appendChild(el("div", { class: "tx-empty" }, t("tx-explore-no-results")));
+              clusters.appendChild(el("div", { class: "ds-tx-empty" }, t("tx-explore-no-results")));
               return;
             }
             lastValues = values;
@@ -1690,13 +1690,13 @@
           clear(terms);
           clear(pager);
           termsCard._meta.textContent = "";
-          terms.appendChild(el("div", { class: "tx-empty" }, t("tx-explore-pick-cluster")));
+          terms.appendChild(el("div", { class: "ds-tx-empty" }, t("tx-explore-pick-cluster")));
           return;
         }
-        terms.classList.add("tx-loading-dim");
+        terms.classList.add("ds-tx-loading-dim");
         api({ mode: "members", filter: filterParams(), show: AXES.slice(1).join(","), count: PAGE, offset: termsOffset }).then(function (r) {
           if (my !== termToken) return;
-          terms.classList.remove("tx-loading-dim");
+          terms.classList.remove("ds-tx-loading-dim");
           clear(terms);
           termsCard._meta.textContent = countLabel(r.total, r.capped);
           (r.items || []).forEach(function (it, i) {
@@ -1707,7 +1707,7 @@
             }).filter(Boolean);
             terms.appendChild(el("button", {
               type: "button",
-              class: "tx-term",
+              class: "ds-tx-term",
               "data-code": it.code,
               style: { "--d": (reduced ? 0 : i * 18) + "ms" },
               onclick: function (e) {
@@ -1715,20 +1715,20 @@
                 e.currentTarget.setAttribute("aria-selected", "true");
                 panel.show({ system: cfg.system, code: it.code, display: it.display });
               }
-            }, el("span", { class: "tx-term__code" }, it.code), el("span", { class: "tx-term__name" }, it.display),
-            chips.length ? el("span", { class: "tx-mini" }, chips) : null));
+            }, el("span", { class: "ds-tx-term__code" }, it.code), el("span", { class: "ds-tx-term__name" }, it.display),
+            chips.length ? el("span", { class: "ds-tx-mini" }, chips) : null));
           });
           clear(pager);
           var total = r.total || 0;
           var from = total ? termsOffset + 1 : 0;
           var to = Math.min(total, termsOffset + PAGE);
           append(pager, [el("span", null, fmt(from) + "–" + fmt(to) + " / " + countLabel(total, r.capped)),
-            el("span", { class: "tx-pager__btns" },
-              el("button", { type: "button", class: "tx-iconbtn", "aria-label": t("tx-explore-back"), disabled: termsOffset === 0 ? true : null, onclick: function () { termsOffset = Math.max(0, termsOffset - PAGE); loadTerms(); } }, icon("back")),
-              el("button", { type: "button", class: "tx-iconbtn", "aria-label": t("tx-explore-forward"), disabled: to >= total ? true : null, onclick: function () { termsOffset += PAGE; loadTerms(); } }, icon("fwd")))]);
+            el("span", { class: "ds-tx-pager__btns" },
+              el("button", { type: "button", class: "ds-tx-iconbtn", "aria-label": t("tx-explore-back"), disabled: termsOffset === 0 ? true : null, onclick: function () { termsOffset = Math.max(0, termsOffset - PAGE); loadTerms(); } }, icon("back")),
+              el("button", { type: "button", class: "ds-tx-iconbtn", "aria-label": t("tx-explore-forward"), disabled: to >= total ? true : null, onclick: function () { termsOffset += PAGE; loadTerms(); } }, icon("fwd")))]);
         }, function () {
           if (my !== termToken) return;
-          terms.classList.remove("tx-loading-dim");
+          terms.classList.remove("ds-tx-loading-dim");
           clear(terms);
           terms.appendChild(errorBox(loadTerms));
         });
@@ -1762,15 +1762,15 @@
 
     function ndc() {
       var ROOT = "NDC";
-      var bar = el("div", { class: "tx-ex-bar" });
-      var crumbEl = el("nav", { class: "tx-crumbs", "aria-label": t("tx-explore-path") });
-      var cards = el("div", { class: "tx-cards" });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var crumbEl = el("nav", { class: "ds-tx-crumbs", "aria-label": t("tx-explore-path") });
+      var cards = el("div", { class: "ds-tx-cards" });
       var stage = card("", "", cards);
       stage._body.style.padding = "0";
       var foot = el("div");
       stage._body.appendChild(foot);
-      var shell = el("div", { class: "tx-shell" });
-      shell.appendChild(el("div", { class: "tx-main" }, stage));
+      var shell = el("div", { class: "ds-tx-shell" });
+      shell.appendChild(el("div", { class: "ds-tx-main" }, stage));
       var panel = Panel(shell, { onNavigate: function (code) { panel.show({ system: cfg.system, code: code }); } });
       var stack = [];
       append(bar, [SearchBox({
@@ -1808,13 +1808,13 @@
         clear(cards);
         clear(foot);
         for (var i = 0; i < 6; i++) {
-          cards.appendChild(el("div", { class: "tx-ccard", style: { cursor: "default" } },
-            el("span", { class: "tx-ex-skel", style: { width: "40%" } }), el("span", { class: "tx-ex-skel", style: { width: "80%" } })));
+          cards.appendChild(el("div", { class: "ds-tx-ccard", style: { cursor: "default" } },
+            el("span", { class: "ds-tx-ex-skel", style: { width: "40%" } }), el("span", { class: "ds-tx-ex-skel", style: { width: "80%" } })));
         }
       }
       function moreButton(label, onClick) {
         clear(foot);
-        foot.appendChild(el("div", { style: { padding: "0 12px 12px" } }, el("button", { type: "button", class: "btn tx-more", style: { margin: "0" }, onclick: onClick }, label)));
+        foot.appendChild(el("div", { style: { padding: "0 12px 12px" } }, el("button", { type: "button", class: "btn ds-tx-more", style: { margin: "0" }, onclick: onClick }, label)));
       }
       function show(level, back, fromEl) {
         renderCrumbs();
@@ -1855,11 +1855,11 @@
         }
       };
       function typeCard(kicker, title, n, max, i, label, onclick) {
-        return el("button", { type: "button", class: "tx-ccard", style: { "--c": palette(i), "--d": (reduced ? 0 : i * 40) + "ms" }, onclick: onclick },
-          el("span", { class: "tx-ccard__kicker" }, kicker),
-          el("span", { class: "tx-ccard__title" }, title),
-          el("span", { class: "tx-ccard__bar" }, el("i", { style: { "--w": Math.max(3, Math.round(Math.log10(n + 1) / Math.log10(max + 1) * 100)) + "%", "--d": (reduced ? 0 : i * 40 + 120) + "ms" } })),
-          el("span", { class: "tx-ccard__n" }, (label || fmt(n)) + " " + t("tx-explore-ndc-products").toLowerCase()));
+        return el("button", { type: "button", class: "ds-tx-ccard", style: { "--c": palette(i), "--d": (reduced ? 0 : i * 40) + "ms" }, onclick: onclick },
+          el("span", { class: "ds-tx-ccard__kicker" }, kicker),
+          el("span", { class: "ds-tx-ccard__title" }, title),
+          el("span", { class: "ds-tx-ccard__bar" }, el("i", { style: { "--w": Math.max(3, Math.round(Math.log10(n + 1) / Math.log10(max + 1) * 100)) + "%", "--d": (reduced ? 0 : i * 40 + 120) + "ms" } })),
+          el("span", { class: "ds-tx-ccard__n" }, (label || fmt(n)) + " " + t("tx-explore-ndc-products").toLowerCase()));
       }
       function titleCase(s) {
         return /^[A-Z0-9 \-]+$/.test(s) ? s.toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }).replace(/\bOtc\b/, "OTC") : s;
@@ -1881,15 +1881,15 @@
                 items.forEach(function (b, i) {
                   cards.appendChild(el("button", {
                     type: "button",
-                    class: "tx-ccard",
+                    class: "ds-tx-ccard",
                     style: { "--c": palette(hashIndex(b.key)), "--d": (reduced ? 0 : Math.min(i, 16) * 14) + "ms" },
                     onclick: function (e) { push(productsLevel(parent, b.key, b.sample && b.sample.display), e.currentTarget); }
                   },
-                  el("span", { class: "tx-ccard__kicker" }, t("tx-explore-ndc-labeler")),
-                  el("span", { class: "tx-ccard__title" }, b.key),
-                  b.sample ? el("span", { class: "tx-ccard__sub" }, t("tx-explore-ndc-sample") + " " + productName(b.sample.display) + "\u00a0·\u00a0" + b.sample.code) : null,
-                  el("span", { class: "tx-ccard__bar" }, el("i", { style: { "--w": Math.max(3, Math.round(b.count / max * 100)) + "%", "--d": (reduced ? 0 : Math.min(i, 16) * 14 + 100) + "ms" } })),
-                  el("span", { class: "tx-ccard__n" }, fmt(b.count) + " " + t("tx-explore-ndc-products").toLowerCase())));
+                  el("span", { class: "ds-tx-ccard__kicker" }, t("tx-explore-ndc-labeler")),
+                  el("span", { class: "ds-tx-ccard__title" }, b.key),
+                  b.sample ? el("span", { class: "ds-tx-ccard__sub" }, t("tx-explore-ndc-sample") + " " + productName(b.sample.display) + "\u00a0·\u00a0" + b.sample.code) : null,
+                  el("span", { class: "ds-tx-ccard__bar" }, el("i", { style: { "--w": Math.max(3, Math.round(b.count / max * 100)) + "%", "--d": (reduced ? 0 : Math.min(i, 16) * 14 + 100) + "ms" } })),
+                  el("span", { class: "ds-tx-ccard__n" }, fmt(b.count) + " " + t("tx-explore-ndc-products").toLowerCase())));
                 });
                 offset += items.length;
                 stage._meta.textContent = fmt(r.total) + " " + t("tx-explore-ndc-labelers").toLowerCase() + "\u00a0·\u00a0" + fmt(r.members) + " " + t("tx-explore-ndc-products").toLowerCase();
@@ -1918,17 +1918,17 @@
                 (r.items || []).forEach(function (it, i) {
                   cards.appendChild(el("button", {
                     type: "button",
-                    class: "tx-ccard",
+                    class: "ds-tx-ccard",
                     style: { "--c": palette(hashIndex(productName(it.display))), "--d": (reduced ? 0 : Math.min(i, 16) * 14) + "ms" },
                     onclick: function (e) {
                       panel.show({ system: cfg.system, code: it.code, display: it.display });
                       if (it.children) push(packagesLevel(it), e.currentTarget);
                     }
                   },
-                  el("span", { class: "tx-ccard__kicker" }, it.code),
-                  el("span", { class: "tx-ccard__title" }, productName(it.display)),
-                  el("span", { class: "tx-ccard__sub" }, (it.display || "").replace(productName(it.display), "").trim()),
-                  el("span", { class: "tx-ccard__n" }, fmt(it.children || 0) + " " + (it.children === 1 ? t("tx-explore-ndc-package") : t("tx-explore-ndc-packages")).toLowerCase())));
+                  el("span", { class: "ds-tx-ccard__kicker" }, it.code),
+                  el("span", { class: "ds-tx-ccard__title" }, productName(it.display)),
+                  el("span", { class: "ds-tx-ccard__sub" }, (it.display || "").replace(productName(it.display), "").trim()),
+                  el("span", { class: "ds-tx-ccard__n" }, fmt(it.children || 0) + " " + (it.children === 1 ? t("tx-explore-ndc-package") : t("tx-explore-ndc-packages")).toLowerCase())));
                 });
                 offset += (r.items || []).length;
                 stage._meta.textContent = fmt(r.total) + " " + t("tx-explore-ndc-products").toLowerCase();
@@ -1954,7 +1954,7 @@
                 var m = /,\s*(.*?)\s*\(([^)]+)\)\s*$/.exec(it.display || "");
                 cards.appendChild(el("button", {
                   type: "button",
-                  class: "tx-ccard",
+                  class: "ds-tx-ccard",
                   style: { "--c": palette(i + 3), "--d": (reduced ? 0 : i * 30) + "ms" },
                   onclick: function (e) {
                     Array.prototype.forEach.call(cards.querySelectorAll("[aria-selected]"), function (x) { x.removeAttribute("aria-selected"); });
@@ -1962,9 +1962,9 @@
                     panel.show({ system: cfg.system, code: it.code, display: it.display });
                   }
                 },
-                el("span", { class: "tx-ccard__kicker" }, it.code),
-                el("span", { class: "tx-ccard__title" }, m ? m[1] : it.display),
-                el("span", { class: "tx-ccard__sub" }, productName(it.display))));
+                el("span", { class: "ds-tx-ccard__kicker" }, it.code),
+                el("span", { class: "ds-tx-ccard__title" }, m ? m[1] : it.display),
+                el("span", { class: "ds-tx-ccard__sub" }, productName(it.display))));
               });
               stage._meta.textContent = fmt(r.total) + " " + t("tx-explore-ndc-packages").toLowerCase();
             }, function () { clear(cards); cards.appendChild(errorBox(function () { show(stack[stack.length - 1], false); })); });
@@ -2027,21 +2027,21 @@
     };
 
     function ucum() {
-      var bar = el("div", { class: "tx-ex-bar" });
-      var filter = el("input", { class: "tx-search__input", type: "search", placeholder: t("tx-explore-search-placeholder"), "aria-label": t("tx-explore-search-placeholder") });
-      var fwrap = el("div", { class: "tx-search" });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var filter = el("input", { class: "ds-tx-search__input", type: "search", placeholder: t("tx-explore-search-placeholder"), "aria-label": t("tx-explore-search-placeholder") });
+      var fwrap = el("div", { class: "ds-tx-search" });
       var ic = icon("search");
-      ic.setAttribute("class", "tx-search__icon");
+      ic.setAttribute("class", "ds-tx-search__icon");
       append(fwrap, [ic, filter]);
-      var groupsEl = el("div", { class: "tx-groups" });
-      var strip = el("div", { class: "tx-axisbar tx-axisbar--strip", "aria-label": t("tx-explore-ucum-dimension") });
-      var shell = el("div", { class: "tx-shell" });
-      shell.appendChild(el("div", { class: "tx-main" }, strip, groupsEl));
+      var groupsEl = el("div", { class: "ds-tx-groups" });
+      var strip = el("div", { class: "ds-tx-axisbar ds-tx-axisbar--strip", "aria-label": t("tx-explore-ucum-dimension") });
+      var shell = el("div", { class: "ds-tx-shell" });
+      shell.appendChild(el("div", { class: "ds-tx-main" }, strip, groupsEl));
       var panel = Panel(shell, {});
       append(bar, [fwrap]);
       append(root, [bar, shell]);
       var all = [];
-      groupsEl.appendChild(el("div", { class: "tx-ex__boot" }, el("span", { class: "tx-ex-skel", style: { width: "60%" } }), el("span", { class: "tx-ex-skel", style: { width: "30%" } })));
+      groupsEl.appendChild(el("div", { class: "ds-tx-ex__boot" }, el("span", { class: "ds-tx-ex-skel", style: { width: "60%" } }), el("span", { class: "ds-tx-ex-skel", style: { width: "30%" } })));
       var rootP = api({ mode: "children", count: 5 }).then(function (r) {
         var top = r.items || [];
         if (top.length === 1 && top[0].children) return api({ mode: "children", code: top[0].code, count: 500 });
@@ -2082,11 +2082,11 @@
           return groups[b].length - groups[a].length || (a < b ? -1 : 1);
         });
         clear(strip);
-        strip.appendChild(el("span", { class: "tx-axisbar__label" }, t("tx-explore-ucum-dimension")));
+        strip.appendChild(el("span", { class: "ds-tx-axisbar__label" }, t("tx-explore-ucum-dimension")));
         keys.forEach(function (k) {
           strip.appendChild(el("button", {
             type: "button",
-            class: "tx-axis",
+            class: "ds-tx-axis",
             style: { "--c": palette(hashIndex(k || "special")) },
             onclick: function () {
               var g = groupsEl.querySelector('[data-dim="' + cssEsc(k) + '"]');
@@ -2095,29 +2095,29 @@
           }, dimName(k) + "\u00a0·\u00a0" + fmt(groups[k].length)));
         });
         if (!keys.length) {
-          groupsEl.appendChild(el("div", { class: "tx-empty" }, t("tx-explore-no-results")));
+          groupsEl.appendChild(el("div", { class: "ds-tx-empty" }, t("tx-explore-no-results")));
           return;
         }
         keys.forEach(function (k, i) {
           var units = groups[k];
           var color = palette(hashIndex(k || "special"));
-          groupsEl.appendChild(el("section", { class: "tx-group", "data-dim": k, style: { "--c": color, "--d": (reduced ? 0 : Math.min(i, 20) * 30) + "ms" } },
-            el("div", { class: "tx-group__head" },
-              el("span", { class: "tx-group__title" }, dimName(k)),
-              k && k !== "1" && k !== "_other" ? el("span", { class: "tx-group__dim", title: t("tx-explore-ucum-dimension") }, "[" + k + "]") : null,
-              el("span", { class: "tx-group__n" }, fmt(units.length) + " " + t("tx-explore-ucum-units"))),
-            el("div", { class: "tx-units" }, units.map(function (u) {
+          groupsEl.appendChild(el("section", { class: "ds-tx-group", "data-dim": k, style: { "--c": color, "--d": (reduced ? 0 : Math.min(i, 20) * 30) + "ms" } },
+            el("div", { class: "ds-tx-group__head" },
+              el("span", { class: "ds-tx-group__title" }, dimName(k)),
+              k && k !== "1" && k !== "_other" ? el("span", { class: "ds-tx-group__dim", title: t("tx-explore-ucum-dimension") }, "[" + k + "]") : null,
+              el("span", { class: "ds-tx-group__n" }, fmt(units.length) + " " + t("tx-explore-ucum-units"))),
+            el("div", { class: "ds-tx-units" }, units.map(function (u) {
               return el("button", {
                 type: "button",
-                class: "tx-unit",
+                class: "ds-tx-unit",
                 title: u.display || u.code,
                 onclick: function (e) {
-                  Array.prototype.forEach.call(groupsEl.querySelectorAll(".tx-unit[aria-selected]"), function (x) { x.removeAttribute("aria-selected"); });
+                  Array.prototype.forEach.call(groupsEl.querySelectorAll(".ds-tx-unit[aria-selected]"), function (x) { x.removeAttribute("aria-selected"); });
                   e.currentTarget.setAttribute("aria-selected", "true");
                   panel.show({ system: cfg.system, code: u.code, display: u.display });
                 }
               }, el("code", null, u.code), el("span", null, u.display || ""),
-                k === "_other" && u.canonical ? el("small", { class: "tx-unit__dim" }, "[" + u.canonical + "]") : null);
+                k === "_other" && u.canonical ? el("small", { class: "ds-tx-unit__dim" }, "[" + u.canonical + "]") : null);
             }))));
         });
       }
@@ -2132,9 +2132,9 @@
     }
 
     function genericTree() {
-      var bar = el("div", { class: "tx-ex-bar" });
-      var crumbEl = el("nav", { class: "tx-crumbs", "aria-label": t("tx-explore-path") });
-      var shell = el("div", { class: "tx-shell" });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var crumbEl = el("nav", { class: "ds-tx-crumbs", "aria-label": t("tx-explore-path") });
+      var shell = el("div", { class: "ds-tx-shell" });
       var extra = hasZh() ? { lang: "zh" } : {};
       var tree = Tree({
         load: function (code, offset) {
@@ -2150,8 +2150,8 @@
         onSelect: function (it) { select(it); },
         autoExpand: true
       });
-      var treeCard = card(t("tx-explore-tree"), cfg.concepts ? fmt(cfg.concepts) + " " + t("tx-explore-concepts").toLowerCase() : "", tree.el, "tx-card--tree");
-      shell.appendChild(el("div", { class: "tx-main" }, treeCard));
+      var treeCard = card(t("tx-explore-tree"), cfg.concepts ? fmt(cfg.concepts) + " " + t("tx-explore-concepts").toLowerCase() : "", tree.el, "ds-tx-card--tree");
+      shell.appendChild(el("div", { class: "ds-tx-main" }, treeCard));
       var panel = Panel(shell, { onNavigate: function (code) { reveal(code); } });
       append(bar, [SearchBox({ search: defaultSearch(extra), onPick: function (it) { reveal(it.code); } })]);
       append(root, [bar, crumbEl, shell]);
@@ -2176,12 +2176,12 @@
     }
 
     function genericFlat() {
-      var bar = el("div", { class: "tx-ex-bar" });
-      var shell = el("div", { class: "tx-shell" });
+      var bar = el("div", { class: "ds-tx-ex-bar" });
+      var shell = el("div", { class: "ds-tx-shell" });
       var body = el("div");
       var listCard = card(t("tx-explore-list"), cfg.concepts ? fmt(cfg.concepts) + " " + t("tx-explore-concepts").toLowerCase() : "", body);
       listCard._body.style.padding = "0";
-      shell.appendChild(el("div", { class: "tx-main" }, listCard));
+      shell.appendChild(el("div", { class: "ds-tx-main" }, listCard));
       var panel = Panel(shell, {});
       var extra = hasZh() ? { lang: "zh" } : {};
       append(bar, [SearchBox({ search: defaultSearch(extra), onPick: function (it) { open(it); } })]);
@@ -2196,7 +2196,7 @@
       }
       function row(it, i) {
         var r = el("div", {
-          class: "tx-row",
+          class: "ds-tx-row",
           role: "button",
           tabindex: "0",
           "aria-selected": "false",
@@ -2204,27 +2204,27 @@
           onclick: function () { open(it, r); },
           onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(it, r); } }
         },
-        el("span", { class: "tx-row__code", style: { "padding-left": "6px" } }, it.code),
-        el("span", { class: "tx-row__text" },
-          el("span", { class: "tx-row__label" }, it.display || ""),
-          it.designation ? el("span", { class: "tx-row__alt", lang: "zh-Hant" }, it.designation) : null));
+        el("span", { class: "ds-tx-row__code", style: { "padding-left": "6px" } }, it.code),
+        el("span", { class: "ds-tx-row__text" },
+          el("span", { class: "ds-tx-row__label" }, it.display || ""),
+          it.designation ? el("span", { class: "ds-tx-row__alt", lang: "zh-Hant" }, it.designation) : null));
         return r;
       }
       function pagedList(container, params) {
         var offset = 0;
         var page = function () {
-          var sk = el("div", { style: { padding: "6px" } }, el("span", { class: "tx-ex-skel", style: { width: "50%" } }));
+          var sk = el("div", { style: { padding: "6px" } }, el("span", { class: "ds-tx-ex-skel", style: { width: "50%" } }));
           container.appendChild(sk);
           api(Object.assign({ count: 100, offset: offset }, extra, params)).then(function (r) {
             sk.remove();
             (r.items || []).forEach(function (it, i) { container.appendChild(row(it, i)); });
             offset += (r.items || []).length;
             if (offset < (r.total || 0)) {
-              var b = el("button", { type: "button", class: "btn tx-more", onclick: function () { b.remove(); page(); } },
+              var b = el("button", { type: "button", class: "btn ds-tx-more", onclick: function () { b.remove(); page(); } },
                 t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", r.total - offset));
               container.appendChild(b);
             }
-            if (!r.items || !r.items.length) container.appendChild(el("div", { class: "tx-empty" }, t("tx-explore-no-results")));
+            if (!r.items || !r.items.length) container.appendChild(el("div", { class: "ds-tx-empty" }, t("tx-explore-no-results")));
           }, function () { sk.remove(); container.appendChild(errorBox(page)); });
         };
         page();
@@ -2237,7 +2237,7 @@
       props.sort(function (a, b) { return b.concepts - a.concepts || a.distinct - b.distinct; });
       var prop = props[0];
       if (!prop) {
-        var list = el("div", { class: (cfg.concepts || 0) <= 400 ? "tx-flatgrid" : "", style: { padding: "6px" } });
+        var list = el("div", { class: (cfg.concepts || 0) <= 400 ? "ds-tx-flatgrid" : "", style: { padding: "6px" } });
         body.appendChild(list);
         pagedList(list, { mode: "children", order: "code" });
         return;
@@ -2247,14 +2247,14 @@
         var values = r.values || [];
         var max = values.length ? values[0].count : 1;
         values.forEach(function (v, i) {
-          var inner = el("div", { class: "tx-fold__body" });
-          var det = el("details", { class: "tx-fold", style: { "--c": palette(i) } },
+          var inner = el("div", { class: "ds-tx-fold__body" });
+          var det = el("details", { class: "ds-tx-fold", style: { "--c": palette(i) } },
             el("summary", null,
-              el("span", { class: "tx-row__chev", "aria-hidden": "true" }, icon("chev")),
-              el("span", { class: "tx-row__dot", style: { "--c": palette(i) } }),
+              el("span", { class: "ds-tx-row__chev", "aria-hidden": "true" }, icon("chev")),
+              el("span", { class: "ds-tx-row__dot", style: { "--c": palette(i) } }),
               el("span", null, v.display || v.value),
-              el("span", { class: "tx-row__count" }, fmt(v.count)),
-              el("span", { class: "tx-fold__bar" }, el("i", { style: { "--w": Math.round(v.count / max * 100) + "%", "--c": palette(i) } }))),
+              el("span", { class: "ds-tx-row__count" }, fmt(v.count)),
+              el("span", { class: "ds-tx-fold__bar" }, el("i", { style: { "--w": Math.round(v.count / max * 100) + "%", "--c": palette(i) } }))),
             inner);
           det.addEventListener("toggle", function () {
             if (det.open && !det._loaded) {

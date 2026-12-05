@@ -98,7 +98,7 @@ test("tester: the wildcard target fans out across member types", async ({ compar
 // round-trip restores the captured seed after testing the standalone editor.
 test("the definition tab offers New, Edit, and Delete", async ({ page, compartments }) => {
   await compartments.goto();
-  await expect(page.locator(".page-head__actions a.btn--primary")).toHaveAttribute(
+  await expect(page.locator(".ds-ws-actions a.btn--primary")).toHaveAttribute(
     "href",
     /^\/ui\/editor\?type=CompartmentDefinition&return_to=/,
   );

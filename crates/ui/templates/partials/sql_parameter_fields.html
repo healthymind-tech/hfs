@@ -1,6 +1,6 @@
 <!--
   Shared parameter-value fields (#837): one `.field` per declared
-  `Library.parameter[use=in]` entry, laid out three to a row (`.param-grid`)
+  `Library.parameter[use=in]` entry, laid out three to a row (`.ds-param-grid`)
   in the form's own plain `.field` voice — a `:name&nbsp;·&nbsp;type` label (plus
   `· default {value}` when the
   declaration carries one) over an input picked by FHIR type. This is the
@@ -49,15 +49,15 @@
   reach the span through that attribute on a fresh page.
 -->
 {% macro fields(prefix, params, form="") %}
-<div class="param-grid">
+<div class="ds-param-grid">
   {% for p in params %}
   <label class="field" data-param-name="{{ p.name }}"{% if let Some(default) = p.default %} data-default="{{ default }}"{% endif %}>
     <span class="field__label"><code>:{{ p.name }}</code>&nbsp;·&nbsp;{{ p.type_code }}{% if let Some(default) = p.default %}&nbsp;·&nbsp;{{ i18n.t("sql-param-default") }} {{ default }}{% endif %}</span>
     {% match p.type_code.as_str() %}
     {% when "integer" | "positiveInt" | "unsignedInt" | "integer64" %}
-    <input class="field__input field__input--number" type="number" step="1" name="{{ prefix }}:{{ p.name }}" value="{{ p.value }}"{% if !form.is_empty() %} form="{{ form }}"{% endif %}{% if p.required %} required{% endif %}{% if p.error.is_some() %} aria-invalid="true" aria-describedby="{{ prefix }}:{{ p.name }}-error"{% endif %}>
+    <input class="field__input ds-field__input--number" type="number" step="1" name="{{ prefix }}:{{ p.name }}" value="{{ p.value }}"{% if !form.is_empty() %} form="{{ form }}"{% endif %}{% if p.required %} required{% endif %}{% if p.error.is_some() %} aria-invalid="true" aria-describedby="{{ prefix }}:{{ p.name }}-error"{% endif %}>
     {% when "decimal" %}
-    <input class="field__input field__input--number" type="number" step="any" name="{{ prefix }}:{{ p.name }}" value="{{ p.value }}"{% if !form.is_empty() %} form="{{ form }}"{% endif %}{% if p.required %} required{% endif %}{% if p.error.is_some() %} aria-invalid="true" aria-describedby="{{ prefix }}:{{ p.name }}-error"{% endif %}>
+    <input class="field__input ds-field__input--number" type="number" step="any" name="{{ prefix }}:{{ p.name }}" value="{{ p.value }}"{% if !form.is_empty() %} form="{{ form }}"{% endif %}{% if p.required %} required{% endif %}{% if p.error.is_some() %} aria-invalid="true" aria-describedby="{{ prefix }}:{{ p.name }}-error"{% endif %}>
     {% when "date" %}
     <input class="field__input" type="date" name="{{ prefix }}:{{ p.name }}" value="{{ p.value }}"{% if !form.is_empty() %} form="{{ form }}"{% endif %}{% if p.required %} required{% endif %}{% if p.error.is_some() %} aria-invalid="true" aria-describedby="{{ prefix }}:{{ p.name }}-error"{% endif %}>
     {% when "boolean" %}

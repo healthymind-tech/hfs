@@ -934,7 +934,7 @@ test.describe("SQL live preview running indicator (#1750)", () => {
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-  const busy = (page: Page) => page.locator(".run-busy");
+  const busy = (page: Page) => page.locator(".ds-run-busy");
   const meta = (page: Page) => page.locator("#run-results-meta");
   const notice = (page: Page) => page.locator("#run-notice > *");
 
@@ -961,7 +961,7 @@ test.describe("SQL live preview running indicator (#1750)", () => {
       );
       await waitSearchable(request, "Library", id);
       await page.goto(`/ui/sql/queries?lib=${id}`);
-      await expect(page.locator("#run-notice .notice")).toBeVisible();
+      await expect(page.locator("#run-notice .ds-alert")).toBeVisible();
       const gate = await gateRun(page, "/ui/sql/queries/run");
       await page.locator("#lib-params input[name='param:p']").fill("x");
       await expect.poll(() => gate.seen()).toBeGreaterThanOrEqual(1);
@@ -971,7 +971,7 @@ test.describe("SQL live preview running indicator (#1750)", () => {
       gate.releaseAll();
       await expect(busy(page)).toBeHidden();
       await expect(meta(page)).toContainText(/rows/);
-      await expect(page.locator("#run-results .run-busy")).toHaveCount(1);
+      await expect(page.locator("#run-results .ds-run-busy")).toHaveCount(1);
       await expect(busy(page)).toHaveCount(1);
     } finally {
       await deleteByNamePrefix(request, "Library", name);
@@ -1047,7 +1047,7 @@ test.describe("SQL live preview running indicator (#1750)", () => {
       await expect(busy(page)).toBeVisible();
       gate.releaseAll();
       await expect(busy(page)).toBeHidden();
-      await expect(page.locator("#run-notice .notice--warn")).toBeVisible();
+      await expect(page.locator("#run-notice .ds-alert--warn")).toBeVisible();
     } finally {
       await deleteByNamePrefix(request, "Library", name);
     }

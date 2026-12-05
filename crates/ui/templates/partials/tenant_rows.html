@@ -39,18 +39,18 @@
     <tr>
       <td class="col-tenant" data-label="{{ i18n.t("tenants-col-tenant") }}">
         <span class="avatar" aria-hidden="true">{{ row.initials() }}</span>
-        <span class="tenant-id">
-          <span class="tenant-id__name">
+        <span class="ds-tenant-id">
+          <span class="ds-tenant-id__name">
             {% match row.display_name %}{% when Some(name) %}{{ name }}{% when None %}{{ row.id }}{% endmatch %}
             {% if !row.registered && !row.provisioning && row.failed.is_none() %}{% call ds::badge("muted", i18n.t("tenants-unregistered")) %}{% endcall %}{% endif %}
           </span>
-          <span class="tenant-id__slug">{{ row.id }}</span>
+          <span class="ds-tenant-id__slug">{{ row.id }}</span>
         </span>
       </td>
       {% if row.provisioning %}
       <td class="col-num num ds-num" data-label="{{ i18n.t("tenants-col-resources") }}">
-        <span class="busy-status" role="status">
-          <span class="spinner" aria-hidden="true"></span>
+        <span class="ds-busy-status" role="status">
+          <span class="ds-spinner" aria-hidden="true"></span>
           {{ i18n.t("tenants-row-provisioning") }}
         </span>
       </td>
@@ -102,13 +102,13 @@
                 (pattern), tenants.js sends the DELETE from the issuer outside the
                 rows, which carries the search term, the target and the sync. -#}
             <form data-tenant-delete="/ui/tenants/{{ row.id }}">
-              <p class="tenant-delete__impact">{{ i18n.t_arg2("tenants-delete-impact", "id", row.id.clone(), "count", row.impact_count(i18n)) }}</p>
-              <label class="mfield ds-field">
+              <p class="ds-tenant-delete__impact">{{ i18n.t_arg2("tenants-delete-impact", "id", row.id.clone(), "count", row.impact_count(i18n)) }}</p>
+              <label class="ds-field">
                 <span class="ds-field__label">{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}</span>
                 <input class="ds-field__control ds-mono" name="confirm" type="text" required autocomplete="off" spellcheck="false"
                        pattern="{{ row.id }}" title="{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}" data-addbox-initial-focus>
               </label>
-              <div class="addbox__actions">
+              <div class="ds-addbox__actions">
                 <button type="button" class="btn btn--ghost ds-btn" data-ds-dialog-close>{{ i18n.t("batch-cancel") }}</button>
                 <button type="submit" class="btn btn--danger ds-btn">{{ i18n.t("tenants-delete-submit") }}</button>
               </div>

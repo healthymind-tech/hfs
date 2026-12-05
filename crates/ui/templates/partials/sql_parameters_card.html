@@ -46,15 +46,15 @@
   panel's own button carries `name="op" value="add-parameter"` instead,
   alongside the panel's own `param_name`/`param_type` fields.
 #}
-<section class="card ds-card" id="lib-params"{% if oob %} hx-swap-oob="outerHTML"{% endif %}{% if let Some(document) = data_document %} data-document="{{ document }}"{% endif %} hx-post="{{ run_href }}" data-busy-region=".run-busy" hx-trigger="input delay:500ms" hx-include="#lib-editor-form" hx-target="#run-notice" hx-swap="outerHTML">
+<section class="card ds-card" id="lib-params"{% if oob %} hx-swap-oob="outerHTML"{% endif %}{% if let Some(document) = data_document %} data-document="{{ document }}"{% endif %} hx-post="{{ run_href }}" data-busy-region=".ds-run-busy" hx-trigger="input delay:500ms" hx-include="#lib-editor-form" hx-target="#run-notice" hx-swap="outerHTML">
   <div class="card-head ds-card__head">
     <h3 class="ds-card__title">
       <span class="icon">{% include "icons/sliders.svg" %}</span>
       {{ i18n.t("lib-params-heading") }}
-      <span class="toolbar__count">{{ i18n.num(fields.len()) }}</span>
+      <span class="ds-toolbar__count">{{ i18n.num(fields.len()) }}</span>
     </h3>
     <div class="card-head__tools ds-card__actions">
-      <span class="card-head__meta">{{ i18n.t("lib-params-meta") }}</span>
+      <span class="ds-card-head__meta">{{ i18n.t("lib-params-meta") }}</span>
     </div>
   </div>
   <div class="card__body ds-card__body">
@@ -68,7 +68,7 @@
     {% endif %}
 
     {% for hint in hints %}
-    <div class="lib-params-hint">
+    <div class="ds-lib-params-hint">
       <span>{{ i18n.t_arg("lib-params-hint", "name", hint.clone()) }}</span>
       <button type="submit" class="btn" form="lib-editor-form" formaction="{{ document_href }}"
               hx-post="{{ document_href }}" hx-include="#lib-editor-form"
@@ -83,7 +83,7 @@
     <details class="editor-add"{% if add_open %} open{% endif %}>
       <summary class="editor-add__toggle">+ {{ i18n.t("lib-params-add-toggle") }}</summary>
       <div class="editor-add__panel">
-        <div class="lib-params-add__fields">
+        <div class="ds-lib-params-add__fields">
           <label class="field">
             <span class="field__label">{{ i18n.t("lib-params-add-name-label") }}</span>
             <input class="field__input" type="text" name="param_name" form="lib-editor-form"

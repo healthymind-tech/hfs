@@ -1071,10 +1071,7 @@ async fn the_export_page_uses_form_panels_with_name_and_all_resources_up_top() {
 
     // The scope choices are the designed radio-card row (#735), and nothing
     // borrows the sticky .detail sidebar layout (#608).
-    assert_eq!(
-        html.matches(r#"class="radio-card ds-radio-card"#).count(),
-        3
-    );
+    assert_eq!(html.matches(r#"<label class="ds-radio-card"#).count(), 3);
     assert!(!html.contains("card detail"));
 
     // The Name field comes before the scope radios in the first panel.
@@ -2464,7 +2461,7 @@ async fn terminal_cards_have_an_accessible_no_js_delete_disclosure() {
     assert!(html.contains(&format!(r#"action="{card_path}/delete""#)));
     assert!(html.contains(r#"href="/ui/bulk-export">Keep export"#));
     assert!(html.contains("and its output files from the server? This cannot be undone."));
-    assert!(!html.contains("notice--warn"), "{html}");
+    assert!(!html.contains("ds-alert--warn"), "{html}");
 }
 
 #[tokio::test]

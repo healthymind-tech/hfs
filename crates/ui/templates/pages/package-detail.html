@@ -34,9 +34,9 @@
 
 {% block main %}
 {% if enabled %}
-<div id="pkg-detail" class="pkg ds-sections" data-name="{{ name }}" data-version="{{ version }}">
-  <p class="busy-status" id="pkg-detail-busy" role="status"><span class="spinner" aria-hidden="true"></span><span>{{ i18n.t("packages-detail-loading") }}</span></p>
-  <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-detail-error" hidden></div>
+<div id="pkg-detail" class="ds-pkg ds-sections" data-name="{{ name }}" data-version="{{ version }}">
+  <p class="ds-busy-status" id="pkg-detail-busy" role="status"><span class="ds-spinner" aria-hidden="true"></span><span>{{ i18n.t("packages-detail-loading") }}</span></p>
+  <div class="ds-alert ds-alert--warn" id="pkg-detail-error" hidden></div>
 
   <div id="pkg-detail-body" class="ds-sections" hidden>
     {% call ds::grid(2) %}
@@ -59,17 +59,17 @@
   </div>
 
   <dialog class="pkg-dialog" id="pkg-remove-dialog" aria-labelledby="pkg-remove-title">
-    <form method="dialog" class="pkg-dialog__form" id="pkg-remove-form" novalidate>
-      <h2 class="pkg-dialog__title" id="pkg-remove-title"></h2>
+    <form method="dialog" class="ds-pkg-dialog__form" id="pkg-remove-form" novalidate>
+      <h2 class="ds-pkg-dialog__title" id="pkg-remove-title"></h2>
       <p>{{ i18n.t("packages-remove-lede") }}</p>
       <div class="notice notice--warn" id="pkg-remove-blocked" hidden></div>
       <label class="field">
         <span class="field__label" id="pkg-remove-label"></span>
         <input class="field__input" type="text" id="pkg-remove-input" autocomplete="off" spellcheck="false" autocapitalize="off">
       </label>
-      <p class="busy-status" id="pkg-remove-status" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
+      <p class="ds-busy-status" id="pkg-remove-status" role="status" hidden><span class="ds-spinner" aria-hidden="true"></span><span data-busy-label></span></p>
       <div class="notice notice--warn" id="pkg-remove-error" hidden></div>
-      <div class="pkg-dialog__actions">
+      <div class="ds-pkg-dialog__actions">
         <button type="button" class="btn" id="pkg-remove-cancel">{{ i18n.t("packages-cancel") }}</button>
         <button type="submit" class="btn btn--danger" id="pkg-remove-submit" disabled>{{ i18n.t("packages-remove-submit") }}</button>
       </div>

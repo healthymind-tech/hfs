@@ -91,7 +91,7 @@
       </div>
     </div>
 
-    <p class="notice notice--danger ds-alert ds-alert--danger" id="batch-upload-error" role="alert" hidden></p>
+    <p class="ds-alert ds-alert--danger" id="batch-upload-error" role="alert" hidden></p>
 
     <div class="ds-cluster ds-gap-sm ds-justify-end" id="batch-paste-actions" hidden>
       <span class="muted batch-check__blocked" id="batch-continue-blocked" hidden>{{ i18n.t("batch-check-blocked") }}</span>
@@ -110,15 +110,15 @@
          must not push the only actions below the fold. -->
     <div class="batch-footer batch-footer--top ds-cluster ds-gap-sm ds-justify-end">
       <button type="button" class="btn ds-btn" id="batch-cancel-top">{{ i18n.t("batch-cancel") }}</button>
-      <button type="button" class="btn btn--primary btn--busy-slot ds-btn" id="batch-execute-top">{{ i18n.t("batch-execute") }}</button>
+      <button type="button" class="btn btn--primary ds-btn--busy-slot ds-btn" id="batch-execute-top">{{ i18n.t("batch-execute") }}</button>
     </div>
 
     <!-- Server-side validation without importing (#p1): $validate on the
          whole Bundle, optionally on every entry against its own
          meta.profile. Nothing is stored. -->
     <div class="ds-cluster ds-gap-md">
-      <button type="button" class="btn btn--busy-slot ds-btn" id="batch-validate"><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-run") }}</button>
-      <div class="mcheck ds-check">
+      <button type="button" class="btn ds-btn--busy-slot ds-btn" id="batch-validate"><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-run") }}</button>
+      <div class="ds-check">
         <input type="checkbox" class="ds-check__input" id="batch-validate-per-entry" aria-describedby="batch-validate-hint">
         <label class="ds-check__label" for="batch-validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
       </div>
@@ -132,11 +132,11 @@
 
     <!-- The point of the preflight: say what is about to run, and how the
          server will treat failures — all-or-nothing vs. entry-by-entry. -->
-    <p class="notice notice--info ds-alert ds-alert--info" id="batch-semantics"></p>
+    <p class="ds-alert ds-alert--info" id="batch-semantics"></p>
 
     <!-- A failed execute reports here, above the plan (#730) — on a long
          plan the page may be scrolled anywhere when the attempt fails. -->
-    <p class="notice notice--danger ds-alert ds-alert--danger" id="batch-execute-error" role="alert" hidden></p>
+    <p class="ds-alert ds-alert--danger" id="batch-execute-error" role="alert" hidden></p>
 
     <!-- Warnings from the client-side check stay visible next to the plan;
          they do not block Execute. -->
@@ -149,7 +149,7 @@
     {% call ds::card() %}
       {% call ds::card_head(i18n.t("validate-result-heading")) %}{% endcall %}
       {% call ds::card_body() %}
-      <p class="busy-status" id="batch-validation-progress" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
+      <p class="ds-busy-status" id="batch-validation-progress" role="status" hidden><span class="ds-spinner" aria-hidden="true"></span><span data-busy-label></span></p>
       <div class="validate-results" id="batch-validation-results"></div>
       {% endcall %}
     {% endcall %}
@@ -195,7 +195,7 @@
   <!-- #679: the shared busy region, shipped in the shell so the live region
        exists before it is ever labelled. One instance serves the parse and
        execute phases; busy.js reveals it and writes [data-busy-label]. -->
-  <p class="busy-status batch-busy" id="batch-busy" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
+  <p class="ds-busy-status batch-busy" id="batch-busy" role="status" hidden><span class="ds-spinner" aria-hidden="true"></span><span data-busy-label></span></p>
 
   <!-- Cloned by batch.js into each row's disclosure control (#674). -->
   <template id="batch-chevron"><span class="icon">{% include "icons/chevron-down.svg" %}</span></template>

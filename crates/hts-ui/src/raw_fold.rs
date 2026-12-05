@@ -269,7 +269,7 @@ mod tests {
         fold.highlight(&i18n());
 
         assert!(fold.request_json.contains("json-view"));
-        assert!(fold.response_json.contains(r#"class="jt--key""#));
+        assert!(fold.response_json.contains(r#"class="ds-jt--key""#));
     }
 
     #[test]

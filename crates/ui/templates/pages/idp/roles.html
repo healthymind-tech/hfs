@@ -93,10 +93,10 @@
         {% call ds::field_select(i18n.t("idpc-group-parent"), "group_parent", self.parent_opts(), error=self.err("group_parent")) %}{% endcall %}
         {% call ds::field_input(i18n.t("idpc-role-description"), "group_description", self.gv("group_description"), error=self.err("group_description")) %}{% endcall %}
       {% endcall %}
-      <fieldset class="checks" id="f-group_realm_roles">
+      <fieldset class="ds-idp-fieldset ds-checks" id="f-group_realm_roles">
         <legend class="ds-field__label">{{ i18n.t("idpc-group-realm-roles") }}</legend>
         {% if group_roles.is_empty() %}<p class="ds-field__hint">{{ i18n.t("idpc-roles-empty") }}</p>{% endif %}
-        {% call ds::cluster("lg") %}{% for r in group_roles %}<div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="idp-group-role-{{ r.value }}" name="group_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="ds-check__label" for="idp-group-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
+        {% call ds::cluster("lg") %}{% for r in group_roles %}<div class="ds-check"><input type="checkbox" class="ds-check__input" id="idp-group-role-{{ r.value }}" name="group_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="ds-check__label" for="idp-group-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
       </fieldset>
       {% call ds::field_input(i18n.t("idpc-group-client-roles"), "group_client_roles", self.gv("group_client_roles"), hint=i18n.t("idpc-group-client-roles-hint"), error=self.err("group_client_roles"), placeholder="grafana:Viewer", mono=true) %}{% endcall %}
     {% endcall %}
@@ -152,7 +152,7 @@
         {% call ds::field_checkbox(i18n.t("idpc-mapper-full-path"), "mapper_full_path", self.mv("mapper_full_path") == "on") %}{% endcall %}
         {% call ds::field_checkbox(i18n.t("idpc-mapper-multivalued"), "mapper_multivalued", self.mv("mapper_multivalued") == "on") %}{% endcall %}
       {% endcall %}
-      <fieldset class="checks"><legend class="ds-field__label">{{ i18n.t("idpc-mapper-targets") }}</legend>
+      <fieldset class="ds-idp-fieldset ds-checks"><legend class="ds-field__label">{{ i18n.t("idpc-mapper-targets") }}</legend>
         {% call ds::cluster("lg") %}
         {% call ds::field_checkbox(i18n.t("idpc-mapper-at"), "mapper_at", self.mv("mapper_at") == "on") %}{% endcall %}
         {% call ds::field_checkbox(i18n.t("idpc-mapper-id"), "mapper_id", self.mv("mapper_id") == "on") %}{% endcall %}

@@ -34,14 +34,14 @@ test.describe("tenants", () => {
     const resourcesHeader = tenants.page.locator(".data-table th.col-num");
     const resourcesCell = row.locator("td.col-num");
     await expect(resourcesHeader).toHaveCSS("text-align", "left");
-    await expect(row.locator(".spinner")).toBeVisible();
+    await expect(row.locator(".ds-spinner")).toBeVisible();
     await expect(resourcesCell).toHaveCSS("text-align", "left");
     await expect(resourcesCell).toHaveCSS("font-variant-numeric", "tabular-nums");
     await tenants.page.reload();
-    await expect(tenants.row(id).locator(".spinner")).toBeVisible();
+    await expect(tenants.row(id).locator(".ds-spinner")).toBeVisible();
     // Eventually the job settles into a normal row.
     await expect(tenants.deleteButton(id)).toBeVisible({ timeout: 240_000 });
-    await expect(tenants.row(id).locator(".spinner")).toHaveCount(0);
+    await expect(tenants.row(id).locator(".ds-spinner")).toHaveCount(0);
     await expect(resourcesCell).toHaveCSS("text-align", "left");
     await expect(resourcesCell).toHaveCSS("font-variant-numeric", "tabular-nums");
     // Loading counts is its own state (#1851): a status line, never the
@@ -49,7 +49,7 @@ test.describe("tenants", () => {
     await tenants.waitCountsSettled();
     await expect(tenants.countsState).toBeVisible();
     await expect(tenants.page.locator("#tenant-counts-status")).toHaveAttribute("role", "status");
-    await expect(tenants.page.locator("#tenant-counts-status .busy-status")).toHaveCount(0);
+    await expect(tenants.page.locator("#tenant-counts-status .ds-busy-status")).toHaveCount(0);
     await expect(resourcesCell).toHaveAttribute("data-count-state", /.+/);
   });
 
@@ -110,7 +110,7 @@ test.describe("tenants", () => {
   test("typing a display name mirrors a slug into the tenant id", async ({ tenants }) => {
     await tenants.addToggle.click();
     const actionMetrics = await readButtonGeometries(
-      tenants.addForm.locator(".addbox__actions .btn"),
+      tenants.addForm.locator(".ds-addbox__actions .btn"),
     );
     expect(actionMetrics).toHaveLength(2);
     for (const geometry of actionMetrics) expect(geometry).toEqual(CANONICAL_BUTTON_GEOMETRY);

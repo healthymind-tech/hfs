@@ -518,7 +518,7 @@ async fn new_page_renders_the_builder_structure() {
 
     // The table's tools and the header select-all render, but stay hidden
     // and inert until a later enhancement reveals them.
-    assert!(html.contains(r#"class="card-head__tools--subjects ds-cluster ds-gap-sm" hidden"#));
+    assert!(html.contains(r#"class="ds-card-head__tools--subjects ds-cluster ds-gap-sm" hidden"#));
     assert!(html.contains(r#"aria-label="Select all" hidden"#));
     assert_eq!(html.matches(r#"class="seg__btn""#).count(), 4);
     assert!(html.contains(r#"type="search""#));
@@ -1911,25 +1911,28 @@ async fn new_page_shows_parameter_chips_and_open_values_rows_only_for_parameteri
     // ViewDefinition. No `data-open` (#837): nothing is checked, let alone
     // in error, on a bare `GET /new`.
     assert!(html.contains(
-        r#"<tr class="row--params" id="sql-export-params-Library-q1" data-subject="Library/q1">"#
+        r#"<tr class="ds-row--params" id="sql-export-params-Library-q1" data-subject="Library/q1">"#
     ));
     assert!(html.contains(
-        r#"<tr class="row--params" id="sql-export-params-Library-q2" data-subject="Library/q2">"#
+        r#"<tr class="ds-row--params" id="sql-export-params-Library-q2" data-subject="Library/q2">"#
     ));
     assert!(!html.contains(r#"data-subject="Library/q3""#));
-    assert_eq!(html.matches(r#"class="row--params""#).count(), 2);
+    assert_eq!(html.matches(r#"class="ds-row--params""#).count(), 2);
 
     // #837: the row-toggle chevron and the collapsed-summary span render
     // for each parameterized query, both server-`hidden` (revealed only by
     // sql-export-form.js for a checked query), pointing at their own values
     // row by id.
     assert!(html.contains(
-        r#"<button type="button" class="btn btn--icon btn--ghost row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q1""#
+        r#"<button type="button" class="btn btn--icon btn--ghost ds-row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q1""#
     ));
     assert!(html.contains(
-        r#"<button type="button" class="btn btn--icon btn--ghost row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q2""#
+        r#"<button type="button" class="btn btn--icon btn--ghost ds-row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q2""#
     ));
-    assert_eq!(html.matches(r#"class="param-summary" hidden"#).count(), 2);
+    assert_eq!(
+        html.matches(r#"class="ds-param-summary" hidden"#).count(),
+        2
+    );
 
     // Fields named `param:{reference}:{name}`, `days` prefilled from its
     // declared default, `from` and `ward` blank.
@@ -1967,7 +1970,7 @@ async fn numeric_parameter_fields_preserve_steps_defaults_required_and_native_su
         ("big", "1", "9007199254740993", false),
     ] {
         let field = dom.one(&format!("input[name='param:Library/numeric:{name}']"));
-        assert!(field.has_class("field__input--number"));
+        assert!(field.has_class("ds-field__input--number"));
         assert_eq!(field.attr("type"), Some("number"));
         assert_eq!(field.attr("step"), Some(step));
         assert_eq!(field.attr("value"), Some(value));
@@ -2000,7 +2003,7 @@ async fn new_page_renders_each_parameter_fields_error_span_hidden_inside_its_fie
         ("Library/q2", "from"),
     ] {
         let field = dom.one(&format!(
-            r#"tr.row--params[data-subject="{reference}"] label.field[data-param-name="{name}"]"#
+            r#"tr.ds-row--params[data-subject="{reference}"] label.field[data-param-name="{name}"]"#
         ));
         let control = field.one(&format!(r#"[name="param:{reference}:{name}"]"#));
         assert!(
@@ -2145,7 +2148,7 @@ async fn a_missing_required_parameter_rerenders_with_an_inline_error_and_no_kick
     // sql-export-form.js's cue to keep it expanded and focus the field —
     // independent of whatever fold state it would otherwise start in.
     assert!(html.contains(
-        r#"<tr class="row--params" id="sql-export-params-Library-q1" data-subject="Library/q1" data-open>"#
+        r#"<tr class="ds-row--params" id="sql-export-params-Library-q1" data-subject="Library/q1" data-open>"#
     ));
     assert!(
         source.export_calls().is_empty(),

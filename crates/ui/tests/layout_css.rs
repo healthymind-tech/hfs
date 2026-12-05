@@ -80,25 +80,33 @@ fn fieldsets_draw_no_browser_frame() {
     for decl in ["border: 0", "padding: 0", "margin: 0", "min-width: 0"] {
         assert!(fieldset.contains(decl), "{decl} on fieldsets");
     }
-    assert!(rule(".idp-provider").contains("margin: 4px 0 20px"));
+    // C7 F3: the IdP provider fieldset spacing lives in ds.css now.
+    let ds = include_str!("../assets/ds.css");
+    assert!(ds.contains(".ds-idp-provider { margin: var(--s1) 0 calc(var(--s4) + var(--s1)); }"));
 }
 
 #[test]
 fn workspace_rail_is_narrower_and_collapses() {
-    // hm/vd-layout: the 280px rail left most of its column empty on View
-    // Definitions; it is 232px and collapses to a 44px strip.
-    let two = rule(".filter-layout--two");
-    assert!(two.contains("--rail-w: 232px"), "{two}");
-    assert!(two.contains("grid-template-columns: var(--rail-w) minmax(0, 1fr)"));
-    assert!(CSS.contains("--rail-w: 44px;"));
+    // hm/vd-layout, C7: the workspace is the page template's rail + column
+    // (`data-ws` on `.ds-pg-list`, workspace.js); the rail collapses to a
+    // 44px strip, remembered (`data-rail` / `:root[data-ws-rail]`).
+    let ds = include_str!("../assets/ds.css");
+    let at = ds
+        .find("C7 F2 — the workspace on the page templates")
+        .expect("the C7 F2 workspace block in ds.css");
+    let ws = &ds[at..];
+    assert!(
+        ws.contains("html.js .ds-pg-list[data-ws][data-rail=\"collapsed\"] > .ds-pg-list__rail,")
+    );
+    assert!(ws.contains("width: 44px;"));
     // The editor/form split and the view modes.
-    assert!(CSS.contains("flex: var(--ws-split, 50) 1 0;"));
-    assert!(CSS.contains("flex: calc(100 - var(--ws-split, 50)) 1 0;"));
-    assert!(CSS.contains(
-        r#"html[data-ws-view="json"] .editor__grid--stretch[data-ws-pair] > .editor-form"#
+    assert!(ds.contains("flex: var(--ws-split, 50) 1 0;"));
+    assert!(ds.contains("flex: calc(100 - var(--ws-split, 50)) 1 0;"));
+    assert!(ds.contains(
+        r#"html[data-ws-view="json"] .ds-editor__grid--stretch[data-ws-pair] > .editor-form"#
     ));
-    assert!(CSS.contains(
-        ".editor__grid--stretch[data-ws-pair=\"fill\"] {\n    height: var(--ws-fill, 70vh);"
+    assert!(ds.contains(
+        ".ds-editor__grid--stretch[data-ws-pair=\"fill\"] {\n    height: var(--ws-fill, 70vh);"
     ));
 }
 
@@ -163,18 +171,13 @@ fn master_detail_shows_no_detail_column_until_selected() {
     // hm/md-detail: with nothing selected the list spans the detail track
     // (no empty placeholder column); the open detail clips while its track
     // animates; the list's columns follow its own width, never a scrollbar.
+    // The page layout itself is the List template's (`.ds-pg-md`, ds.css);
+    // the C2-era `.filter-layout[data-md]` track rules matched nothing after
+    // search-parameters moved onto it and were dropped in C7.
     let css = block("Master-detail: detail column only when selected (hm/md-detail)");
-    assert!(css.contains(
-        ".filter-layout[data-md]:not([data-md-open]) > [data-md-list] {\n    grid-column: 2 / -1;"
-    ));
-    // Only side by side: the stacked layout (<= 1250px) keeps one column.
-    let span = css.find("grid-column: 2 / -1").unwrap();
-    assert!(css[..span].contains("@media (min-width: 1251px)"));
-    assert!(css.contains(".filter-layout[data-md].md-resizing {\n  overflow: clip;"));
     assert!(
         css.contains("[data-md] > [data-md-list] > .card {\n  container: md-list / inline-size;")
     );
-    assert!(css.contains("width: var(--md-list-w, auto);"));
     for (width, col) in [
         ("720px", ".md-col-expr"),
         ("560px", ".md-col-base"),

@@ -141,15 +141,15 @@ fn selection_notice_is_hidden(html: &str) -> bool {
 /// after the row's leading icon — or `None` when nothing is selected.
 fn vd_title_name(html: &str) -> Option<&str> {
     let row = html
-        .split(r#"<h2 class="page-head__title page-head__title--kind">"#)
+        .split(r#"<h2 class="page-head__title ds-page-head__title--kind">"#)
         .nth(1)?;
     let row = row.split("</h2>").next()?;
-    // hm/vd-layout: the name sits in its own truncating `.ws-title__name`.
+    // hm/vd-layout: the name sits in its own truncating `.ds-ws-title__name`.
     Some(
         row.split("</span>")
             .nth(1)?
             .trim()
-            .trim_start_matches(r#"<span class="ws-title__name">"#),
+            .trim_start_matches(r#"<span class="ds-ws-title__name">"#),
     )
 }
 
@@ -1085,9 +1085,9 @@ async fn sql_libraries_restore_record_prune_and_never_cross_contaminate() {
     // #839: the title row's h2 also carries the type icon and the type/
     // status chips, so this checks the selected name inside that element
     // rather than an exact `<h2>...</h2>` match.
-    assert!(html.contains(r#"<h2 class="page-head__title page-head__title--kind">"#));
+    assert!(html.contains(r#"<h2 class="page-head__title ds-page-head__title--kind">"#));
     let title_row = html
-        .split(r#"<h2 class="page-head__title page-head__title--kind">"#)
+        .split(r#"<h2 class="page-head__title ds-page-head__title--kind">"#)
         .nth(1)
         .and_then(|s| s.split("</h2>").next())
         .expect("a title row h2");
@@ -1158,7 +1158,7 @@ async fn sql_libraries_restore_record_prune_and_never_cross_contaminate() {
     // Queries' selections — it opens on its own fallback (its first entry).
     let html = get_ok_html(lib_app_with(store.clone(), libs), "/ui/sql/views").await;
     assert!(
-        html.split(r#"<h2 class="page-head__title page-head__title--kind">"#)
+        html.split(r#"<h2 class="page-head__title ds-page-head__title--kind">"#)
             .nth(1)
             .and_then(|s| s.split("</h2>").next())
             .is_some_and(|title_row| title_row.contains("flat_patients"))
@@ -1361,7 +1361,7 @@ async fn view_definitions_filter_overrides_a_stored_last_it_excludes() {
     )
     .await;
     assert_eq!(vd_title_name(&html), None);
-    assert!(html.contains(r#"<p class="filter-rail__empty" id="sql-rail-empty">"#));
+    assert!(html.contains(r#"<p class="ds-filter-rail__empty" id="sql-rail-empty">"#));
     assert!(html.contains(r#"href="/ui/sql/view-definitions">Clear the filter</a>"#));
     let doc = store.peek("l2:").expect("settings stored");
     assert_eq!(stored_rail(&doc, "viewDefinitions")["last"], "vd1");
@@ -1387,7 +1387,7 @@ async fn sql_queries_filter_overrides_a_stored_last_it_excludes() {
             "type": {"coding": [{"system": system, "code": "sql-query"}]}}),
     ];
     let title_row = |html: &str| -> Option<String> {
-        html.split(r#"<h2 class="page-head__title page-head__title--kind">"#)
+        html.split(r#"<h2 class="page-head__title ds-page-head__title--kind">"#)
             .nth(1)
             .and_then(|s| s.split("</h2>").next())
             .map(str::to_string)
@@ -1418,7 +1418,7 @@ async fn sql_queries_filter_overrides_a_stored_last_it_excludes() {
     )
     .await;
     assert!(title_row(&html).is_none());
-    assert!(html.contains(r#"<p class="filter-rail__empty" id="sql-rail-empty">"#));
+    assert!(html.contains(r#"<p class="ds-filter-rail__empty" id="sql-rail-empty">"#));
     assert!(html.contains(r#"href="/ui/sql/queries">Clear the filter</a>"#));
     let doc = store.peek("l2:").expect("settings stored");
     assert_eq!(stored_rail(&doc, "sqlQueries")["last"], "q1");

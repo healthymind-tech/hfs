@@ -445,7 +445,7 @@ test("every values row renders open with no chevron, and a missing required valu
 
   await card.getByRole("link", { name: queryName }).click();
   await expect(page).toHaveURL(/\/ui\/sql\/export\/[^/]+$/);
-  await expect(page.locator(".job-detail__subjects")).toContainText(":ward = W1");
+  await expect(page.locator(".ds-job-detail__subjects")).toContainText(":ward = W1");
 });
 
 test("Retry on a failed job's detail page works without JavaScript", async ({

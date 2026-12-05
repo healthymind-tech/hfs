@@ -38,7 +38,7 @@
   var hoveredItem = null;
   var focusedItem = null;
   var focusedTrigger = null;
-  tooltip.className = "filter-rail__tooltip";
+  tooltip.className = "filter-rail__tooltip ds-floating";
   tooltip.id = "filter-rail-tooltip";
   tooltip.setAttribute("role", "tooltip");
   tooltip.hidden = true;

@@ -60,7 +60,7 @@
    empty (not polling, not finished) form. The detail page renders the same
    host, filled, so a hard reload shows it too. #}
 {% if !status_error.is_empty() %}
-<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert" hx-swap-oob="true"><p class="ds-alert__text">{{ status_error }}</p></div>
+<div id="submission-error" class="ds-alert ds-alert--danger" role="alert" hx-swap-oob="true"><p class="ds-alert__text">{{ status_error }}</p></div>
 {% else %}
 <div id="submission-error" hx-swap-oob="true"></div>
 {% endif %}

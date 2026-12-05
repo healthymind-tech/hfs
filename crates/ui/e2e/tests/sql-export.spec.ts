@@ -935,7 +935,7 @@ test.describe("SQL Export builder job-wide filters (#836)", () => {
     // #1716: "Advanced" carries no summary meta text and holds only the
     // format-independent tracking id — the header switch lives under the
     // Format choices instead, so nothing there hints at a CSV dependency.
-    await expect(sqlExport.advancedDetails.locator(".card-head__meta")).toHaveCount(0);
+    await expect(sqlExport.advancedDetails.locator(".ds-card-head__meta")).toHaveCount(0);
     await expect(sqlExport.advancedDetails.locator('input[name="client_tracking_id"]')).toHaveCount(1);
     await expect(sqlExport.advancedDetails.locator('input[name="header"]')).toHaveCount(0);
     await expect(sqlExport.advancedDetails.locator("input, select, textarea")).toHaveCount(1);

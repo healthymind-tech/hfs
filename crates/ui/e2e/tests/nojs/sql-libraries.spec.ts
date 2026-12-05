@@ -237,7 +237,7 @@ test("with JavaScript disabled, Add table with a typed ViewDefinition reference 
   // The whole page re-rendered with the updated (still unsaved) document.
   const jsonField = page.locator("textarea[name='json']");
   await expect(jsonField).toHaveValue(new RegExp(`"resource": "${canonical.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
-  await expect(page.locator("#lib-tables .lib-tables__row", { hasText: "patients" })).toBeVisible();
+  await expect(page.locator("#lib-tables .ds-lib-tables__row", { hasText: "patients" })).toBeVisible();
   expect((await readResource(request, "Library", libId)).relatedArtifact).toBeUndefined();
 
   await page.locator("#lib-editor-form button[name='action'][value='save']").click();
@@ -295,10 +295,10 @@ test("with JavaScript disabled, saving a SQL that reads an unknown table shows t
 
   await expect(page.locator(".notice--warn")).toContainText("Unknown table vv");
   const tablesCard = page.locator("#lib-tables");
-  const row = tablesCard.locator(".lib-tables__row", { hasText: "vv" });
+  const row = tablesCard.locator(".ds-lib-tables__row", { hasText: "vv" });
   await expect(row.locator(".tag--failed")).toHaveText("Unknown table");
   await expect(page.locator("input[name='table_alias']")).toHaveValue("vv");
-  await expect(page.locator("#lib-tables .lib-tables__add")).toBeVisible();
+  await expect(page.locator("#lib-tables .ds-lib-tables__add")).toBeVisible();
 
   // Still never saved — the lint is a live/render-time notice only.
   const untouched = await readResource(request, "Library", libId);
@@ -327,8 +327,8 @@ for (const [code, route, railKey] of [
       await page.reload();
       await expect(page.locator(`#lib-rail-recent [data-type='${gone}']`)).toHaveCount(0);
       await expect(page.locator(`#lib-rail-recent [data-type='${keep}']`)).toBeVisible();
-      await expect(page.locator(".filter-center")).toContainText("Select a query or view");
-      await expect(page.locator(".filter-center")).not.toContainText(/No SQL (queries|views) yet/);
+      await expect(page.locator(".ds-pg-main")).toContainText("Select a query or view");
+      await expect(page.locator(".ds-pg-main")).not.toContainText(/No SQL (queries|views) yet/);
       const settings = await (await request.get("/_user/settings")).json();
       expect(settings.rails[railKey].recent.map((entry: { id: string }) => entry.id)).toEqual([keep]);
     } finally {

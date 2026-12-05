@@ -79,7 +79,7 @@ for (const action of ["rail", "create", "filter"] as const) {
       const navigated = page.waitForRequest(r => r.isNavigationRequest() && r.method() === "GET");
       page.on("request", r => { if (r.isNavigationRequest() && r.method() === "GET") destinations++; });
       if (action === "rail") await page.locator(`#vd-rail-list a[data-type='${second}']`).click();
-      else if (action === "create") await page.locator(".page-head__actions a[data-editor-link]").click();
+      else if (action === "create") await page.locator(".ds-ws-actions a[data-editor-link]").click();
       else {
         const filter = page.locator("form.filter-rail__search input[name='filter']");
         await filter.fill("issue1880");
@@ -301,7 +301,7 @@ for (const section of ["queries", "views"] as const) {
     await page.keyboard.insertText("{invalid");
     await expect(page.locator("#lib-editor-form .tag--unsaved")).toBeVisible();
     await page.locator("#lib-editor-form button[value='save']").click();
-    await expect(page.locator(".notice--warn:not(#run-notice *)")).toContainText(/JSON|json/);
+    await expect(page.locator(".ds-alert--warn:not(#run-notice *)")).toContainText(/JSON|json/);
     await expect(page.locator("#lib-editor-form")).toHaveAttribute("data-unsaved-draft", "");
     await expect(page.locator("textarea[name='json']")).toHaveValue("{invalid");
     await expect(page.locator("#lib-editor-form .tag--unsaved")).toBeVisible();

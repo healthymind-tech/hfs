@@ -555,7 +555,7 @@ test("every exercised detail field gets external spacing from its direct parent"
     await page.goto("/ui/compartments", { waitUntil: "networkidle" });
     await expectDetailFieldSpacing(page, "Compartments definition");
     await page.locator(".ds-card__head .ds-segmented .segmented__item").last().click();
-    const tester = page.locator("form.tester");
+    const tester = page.locator("form.ds-tester");
     await expect(tester).toBeVisible();
     // Phase B composes the tester from ds fields; the .detail__field
     // vocabulary this sweep guards is gone there.
@@ -584,7 +584,7 @@ test("every exercised detail field gets external spacing from its direct parent"
 test("Capability cards share edge-to-edge headers and compact interaction spacing", async ({ page }) => {
   await page.goto("/ui/capability-statement", { waitUntil: "networkidle" });
 
-  for (const selector of [".cap-operations-card", ".cap-resource-card"]) {
+  for (const selector of [".ds-cap-operations-card", ".ds-cap-resource-card"]) {
     const geometry = await page.locator(selector).evaluate((card) => {
       const surface = card.querySelector<HTMLElement>(":scope > section.ds-card")!;
       const header = surface.querySelector<HTMLElement>(":scope > .card-head")!;
@@ -602,7 +602,7 @@ test("Capability cards share edge-to-edge headers and compact interaction spacin
     expect(geometry.headingFont).toBe("16px");
   }
 
-  const interactions = page.locator(".cap-interaction-tags");
+  const interactions = page.locator(".ds-cap-interaction-tags");
   await expect(interactions).toHaveCSS("display", "flex");
   await expect(interactions).toHaveCSS("margin-top", "0px");
   await expect(interactions).toHaveCSS("margin-left", "0px");

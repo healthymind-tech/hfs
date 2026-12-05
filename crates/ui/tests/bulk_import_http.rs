@@ -1020,7 +1020,9 @@ async fn a_failed_abort_persists_an_error_banner_across_polls() {
     // A hard reload shows it: the page renders the banner host filled.
     let (_, html) = get(&ctx, &detail_path).await;
     assert!(
-        html.contains(r#"<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert">"#),
+        html.contains(
+            r#"<div id="submission-error" class="ds-alert ds-alert--danger" role="alert">"#
+        ),
         "{html}"
     );
     assert!(html.contains(BANNER), "{html}");
@@ -1038,7 +1040,7 @@ async fn a_failed_abort_persists_an_error_banner_across_polls() {
         assert_eq!(status, StatusCode::OK);
         assert!(
             fragment.contains(
-                r#"<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert" hx-swap-oob="true">"#
+                r#"<div id="submission-error" class="ds-alert ds-alert--danger" role="alert" hx-swap-oob="true">"#
             ),
             "poll {poll}: {fragment}"
         );
@@ -1454,7 +1456,9 @@ async fn an_unreachable_recipient_fails_the_status_change() {
     // the press has to leave a banner on the submission, not just a log line.
     assert!(html.contains(BANNER), "{html}");
     assert!(
-        html.contains(r#"<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert">"#),
+        html.contains(
+            r#"<div id="submission-error" class="ds-alert ds-alert--danger" role="alert">"#
+        ),
         "{html}"
     );
     let (_, fragment) = get(&ctx, &format!("{detail_path}/status")).await;

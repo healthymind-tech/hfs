@@ -374,8 +374,8 @@ pub struct EditorFormPane {
     /// crate's own `POST /ui/editor/render` (`pane=form`) hands back, so a
     /// consumer whose page does not run `theme.js`'s `<html class="js">`
     /// marker before rendering this card server-side — the Resources modal,
-    /// the standalone editor, today — never renders a card `.needs-js` can
-    /// leave permanently hidden. See `app.css`'s `.needs-js` for the reveal
+    /// the standalone editor, today — never renders a card `.ds-needs-js` can
+    /// leave permanently hidden. See `app.css`'s `.ds-needs-js` for the reveal
     /// rule this flag ultimately controls.
     pub needs_js: bool,
     /// See [`EditorBody::show_all`].

@@ -926,17 +926,17 @@
     var data = document.body.dataset;
     main.innerHTML = "";
     var box = document.createElement("div");
-    box.className = "error-page";
+    box.className = "ds-error-page";
     box.id = "nav-error";
     var h = document.createElement("h1");
     h.className = "page-head__title";
     h.tabIndex = -1;
     h.textContent = data.msgNavError || "This page could not be loaded.";
     var p = document.createElement("p");
-    p.className = "error-page__text";
+    p.className = "ds-error-page__text";
     p.textContent = message;
     var actions = document.createElement("div");
-    actions.className = "error-page__actions";
+    actions.className = "ds-error-page__actions";
     var retry = document.createElement("a");
     retry.className = "btn btn--primary";
     retry.href = retryUrl;
@@ -1345,7 +1345,7 @@
   // (after `ms`, default 2 s).
   function toast(message, ms) {
     var t = document.createElement("div");
-    t.className = "toast";
+    t.className = "ds-toast";
     t.setAttribute("role", "status");
     t.textContent = message;
     document.body.appendChild(t);

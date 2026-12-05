@@ -24,7 +24,7 @@
     var ids = (input.getAttribute("aria-describedby") || "").split(/\s+/);
     for (var i = 0; i < ids.length; i++) {
       var el = ids[i] && document.getElementById(ids[i]);
-      if (el && el.classList.contains("auth-msg")) return el;
+      if (el && el.classList.contains("ds-auth-msg")) return el;
     }
     return null;
   }
@@ -36,8 +36,8 @@
     var error = input.getAttribute("data-error") || "";
     var caps = input.getAttribute("data-caps-on") === "true" ? input.getAttribute("data-caps") || "" : "";
     slot.textContent = error || caps;
-    slot.classList.toggle("auth-msg--error", !!error);
-    slot.classList.toggle("auth-msg--caps", !error && !!caps);
+    slot.classList.toggle("ds-auth-msg--error", !!error);
+    slot.classList.toggle("ds-auth-msg--caps", !error && !!caps);
   }
 
   function setError(input, text) {
@@ -90,7 +90,7 @@
 
   /* ---- password policy ---------------------------------------------- */
   function policy(form) {
-    var list = form.querySelector(".auth-policy");
+    var list = form.querySelector(".ds-auth-policy");
     var pw = form.querySelector("[data-pw-new]");
     var confirm = form.querySelector("[data-pw-confirm]");
     if (!list || !pw) return;
@@ -195,12 +195,12 @@
   onPage("auth-form", "form[data-auth-form]", function (form) { init(form); });
   // Server-side field errors: keep them when the user starts typing
   // elsewhere, clear them on the field itself (input handler above).
-  onPage("auth-errors", ".auth-msg--error", function (slot) {
+  onPage("auth-errors", ".ds-auth-msg--error", function (slot) {
     var input = document.querySelector('[aria-describedby~="' + slot.id + '"]');
     if (input && slot.textContent.trim()) input.setAttribute("data-error", slot.textContent.trim());
   });
   // The "show password" buttons are useless without this script.
-  document.documentElement.classList.add("auth-js");
+  document.documentElement.classList.add("ds-auth-js");
 
   // Back from the next page (bfcache): the form is usable again.
   window.addEventListener("pageshow", function (event) {

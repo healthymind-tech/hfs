@@ -10,7 +10,7 @@
 {% block head_sub %}
 {% call ds::page_meta() %}
   {%- if self.v("disabled") == "on" %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}
-  <span class="copy" title="{{ client_id }}"><span class="ds-page-meta__muted">{{ i18n.t("idpc-client-id") }}&nbsp;</span><code class="copy__value">{{ client_id }}</code><button type="button" class="copy__btn" data-copy="{{ client_id }}" aria-label="{{ i18n.t("idpc-copy") }}" title="{{ i18n.t("idpc-copy") }}">{% call ui::icon("copy") %}{% endcall %}</button></span>
+  <span class="ds-copy-inline" title="{{ client_id }}"><span class="ds-page-meta__muted">{{ i18n.t("idpc-client-id") }}&nbsp;</span><code class="ds-copy-inline__value">{{ client_id }}</code><button type="button" class="ds-copy-inline__btn" data-copy="{{ client_id }}" aria-label="{{ i18n.t("idpc-copy") }}" title="{{ i18n.t("idpc-copy") }}">{% call ui::icon("copy") %}{% endcall %}</button></span>
   <span>{{ i18n.t(kind_key) }}</span>
 {% endcall %}
 {% endblock %}
@@ -37,13 +37,13 @@
   {% if chips.is_empty() %}
   <p class="ds-page-meta__muted">{{ i18n.t("idps-effective-none") }}</p>
   {% else %}
-  <div class="scope-chips__groups">
+  <div class="ds-scope-chips__groups">
     {% for g in chips %}
     <div class="scope-chips__group">
-      <h3 class="scope-chips__gtitle">{{ g.title }}</h3>
-      <p class="scope-chips__ghint">{{ g.hint }}</p>
-      <ul class="scope-chips__list">
-        {% for ch in g.chips %}<li class="scope-chip{% if ch.off %} scope-chip--off{% endif %}" title="{{ ch.scope }}{% if ch.off %} — {{ i18n.t("idps-not-offered") }}{% endif %}"><span class="scope-chip__label">{{ ch.label }}</span><code class="scope-chip__code">{{ ch.scope }}</code>{% if ch.off %}<span class="visually-hidden"> ({{ i18n.t("idps-not-offered") }})</span>{% endif %}</li>{% endfor %}
+      <h3 class="ds-scope-chips__gtitle">{{ g.title }}</h3>
+      <p class="ds-scope-chips__ghint">{{ g.hint }}</p>
+      <ul class="ds-scope-chips__list">
+        {% for ch in g.chips %}<li class="ds-scope-chip{% if ch.off %} ds-scope-chip--off{% endif %}" title="{{ ch.scope }}{% if ch.off %} — {{ i18n.t("idps-not-offered") }}{% endif %}"><span class="ds-scope-chip__label">{{ ch.label }}</span><code class="ds-scope-chip__code">{{ ch.scope }}</code>{% if ch.off %}<span class="visually-hidden"> ({{ i18n.t("idps-not-offered") }})</span>{% endif %}</li>{% endfor %}
       </ul>
     </div>
     {% endfor %}
@@ -61,8 +61,8 @@
     <fieldset id="f-launchTypes">
       <legend class="ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
       {% call ds::cluster("lg") %}
-      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
-      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
+      <div class="ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
+      <div class="ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
       {% endcall %}
     </fieldset>
     {% if uses_key %}
@@ -75,7 +75,7 @@
   {#- The scope builder folds away: the summary card above lists what the
       app can get (G5-12); it opens on a scope error or a #smart-how link. -#}
   {% call ds::card() %}
-    <details class="disclosure idp-add" id="client-scopes"{% if !sb.error.is_empty() %} open{% endif %}>
+    <details class="disclosure ds-idp-add" id="client-scopes"{% if !sb.error.is_empty() %} open{% endif %}>
       <summary class="disclosure__summary">{% call ds::icon("sliders") %}{% endcall %}<span>{{ i18n.t("idpc-client-scopes-edit") }}</span></summary>
       <div class="disclosure__body">{% include "partials/idp/scope-builder.html" %}</div>
     </details>

@@ -1,9 +1,9 @@
 {% extends "idp/layout.html" %}
 {% block title %}{{ shell.i18n.t("idp-apps-title") }}{% endblock %}
 {% block card %}
-          <header class="auth-head">
-            <h1 class="auth-title" id="auth-title">{{ shell.i18n.t("idp-apps-title") }}</h1>
-            <p class="auth-lede">{{ lede }}</p>
+          <header class="ds-auth-head">
+            <h1 class="ds-auth-title" id="auth-title">{{ shell.i18n.t("idp-apps-title") }}</h1>
+            <p class="ds-auth-lede">{{ lede }}</p>
           </header>
           {%- if let Some(b) = notice %}
           {% include "idp/banner.html" %}
@@ -29,5 +29,5 @@
             {%- endfor %}
           </ul>
           {%- endif %}
-          <p class="auth-aside"><a href="{{ logout_href }}" id="idp-apps-signout">{{ shell.i18n.t("idp-apps-signout") }}</a></p>
+          <p class="ds-auth-aside"><a href="{{ logout_href }}" id="idp-apps-signout">{{ shell.i18n.t("idp-apps-signout") }}</a></p>
 {% endblock %}

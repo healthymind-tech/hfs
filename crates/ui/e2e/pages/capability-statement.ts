@@ -14,7 +14,7 @@ export class CapabilityStatementPage {
   }
 
   get resourceFilterVersion(): Locator {
-    return this.page.locator('.cap-resource-filter input[name="version"]');
+    return this.page.locator('.ds-cap-resource-filter input[name="version"]');
   }
 
   get resourceTable(): Locator {
@@ -83,7 +83,7 @@ export class CapabilityStatementPage {
 
   jsonNode(scope: Locator, key: string): Locator {
     return scope
-      .locator("summary.capability-json-row")
+      .locator("summary.ds-capability-json-row")
       .filter({ hasText: `"${key}":` })
       .locator("..")
       .first();

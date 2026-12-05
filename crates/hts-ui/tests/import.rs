@@ -399,11 +399,11 @@ async fn import_post_200_renders_success_summary() {
         &html[..html.len().min(400)],
     );
     assert!(
-        html.contains(r#"class="notice notice--ok ds-alert ds-alert--ok""#),
+        html.contains(r#"class="ds-alert ds-alert--ok""#),
         "success must render the ok alert",
     );
     assert!(
-        !html.contains("notice notice--warn"),
+        !(html.contains("ds-alert ds-alert--warn") || html.contains("notice notice--warn")),
         "success must NOT render the amber warn notice",
     );
     assert!(
@@ -463,11 +463,11 @@ async fn import_post_207_renders_partial_success_with_issue_list() {
     // success — amber notice + a muted tag, not the plain notice + green
     // tag the 200 arm renders.
     assert!(
-        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
+        html.contains(r#"class="ds-alert ds-alert--warn""#),
         "207 must render the amber warn alert",
     );
     assert!(
-        !html.contains("notice--ok"),
+        !html.contains("ds-alert--ok"),
         "207 must NOT reuse the success (green) alert",
     );
     assert!(
@@ -517,7 +517,7 @@ async fn import_post_400_renders_outcome_partial() {
         "400 must render the rejected status marker",
     );
     assert!(
-        html.contains(r#"class="notice notice--danger ds-alert ds-alert--danger""#),
+        html.contains(r#"class="ds-alert ds-alert--danger""#),
         "400 must render the danger alert",
     );
     assert!(
@@ -559,7 +559,7 @@ async fn import_post_413_renders_too_large_guidance() {
         "413 must render the too-large status marker",
     );
     assert!(
-        html.contains(r#"class="notice notice--danger ds-alert ds-alert--danger""#),
+        html.contains(r#"class="ds-alert ds-alert--danger""#),
         "413 must render the danger alert",
     );
     assert!(

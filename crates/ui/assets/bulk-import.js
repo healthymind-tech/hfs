@@ -25,6 +25,6 @@
 
   onPage("bulk-import-edit", "dialog.ds-dialog form[action$='/edit']", function (form) {
     if (!window.HfsUnsaved) return;
-    window.HfsUnsaved.track({ root: form, cue: form.querySelector(".addbox__actions") });
+    window.HfsUnsaved.track({ root: form, cue: form.querySelector(".ds-addbox__actions") });
   });
 })();

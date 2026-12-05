@@ -85,7 +85,7 @@ test("Duplicate assigns two ViewDefinition copies their own canonicals and prese
     await expect(page.locator("#run-results-meta")).toHaveText(/^0 rows · [\d,]+ ms$/);
 
     await page.goto(`/ui/sql/views?lib=${dependentId}`);
-    const row = page.locator("#lib-tables .lib-tables__row").filter({ has: page.locator(".lib-tables__alias", { hasText: /^pd$/ }) });
+    const row = page.locator("#lib-tables .ds-lib-tables__row").filter({ has: page.locator(".ds-lib-tables__alias", { hasText: /^pd$/ }) });
     await expect(row.locator("a")).toHaveText(name);
     await expect(row.locator("a")).toHaveAttribute("href", `/ui/sql/view-definitions?vd=${originalId}&return_to=${encodeURIComponent(`/ui/sql/views?lib=${dependentId}`)}`);
     await expect(page.locator("#run-results-meta")).toHaveText(/^1 rows · [\d,]+ ms$/);
@@ -667,7 +667,7 @@ test("a long name clipped by the rail shows an accessible tooltip on keyboard fo
 });
 
 // #843: the guided-form card beside the editor — server-rendered on first
-// paint (`.editor__grid--stretch`), driven by `editor-form.js` +
+// paint (`.ds-editor__grid--stretch`), driven by `editor-form.js` +
 // `vd-editor.js`, synced with the CodeMirror-mounted editor in both
 // directions. `Editor`, the same page object `editor-controls.spec.ts` uses
 // for the Resources modal and the standalone editor, works here unmodified:

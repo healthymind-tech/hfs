@@ -1541,7 +1541,7 @@ test("a persisted pageshow clears the restored Start Export busy state", async (
 
   await expect(bulkExport.startButton).toHaveAttribute("aria-busy", "true");
   await expect(bulkExport.startButton).toBeDisabled();
-  // The ring's room is reserved at rest (.btn--busy-slot, #1253 review): the
+  // The ring's room is reserved at rest (.ds-btn--busy-slot, #1253 review): the
   // label stays and Start Export keeps its width while busy.
   await expect(bulkExport.startButton).toHaveText("Start Export");
   expect(
@@ -2371,12 +2371,12 @@ test("patient lookup shows a loading footer while the next page loads", async ({
   await expect(footer).toHaveText("38 matches · scroll for more");
   await listbox.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await expect(footer).toHaveClass(/combobox__footer--loading/);
-  await expect(footer.locator(".spinner")).toHaveCount(1);
+  await expect(footer.locator(".ds-spinner")).toHaveCount(1);
   await expect(footer).toHaveText("Loading more matches…");
   await expect(listbox.locator('[data-value="Patient/p-9"]')).toHaveCount(1);
   await expect(footer).toHaveText("38 matches · scroll for more");
   await expect(footer).not.toHaveClass(/combobox__footer--loading/);
-  await expect(footer.locator(".spinner")).toHaveCount(0);
+  await expect(footer.locator(".ds-spinner")).toHaveCount(0);
 });
 
 test("patient lookup keeps the wheel inside the list at its end", async ({ page, bulkExport }) => {

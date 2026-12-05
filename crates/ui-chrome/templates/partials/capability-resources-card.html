@@ -21,12 +21,12 @@
   empty row that spans the wrong number of columns stops spanning the table.
 #}
 {% import "ds/macros.html" as ds %}
-<div class="cap-resource-card">
+<div class="ds-cap-resource-card">
 {% call ds::card(flush=true) %}
   {% call ds::card_head(i18n.t("cap-resources-heading"), "R read · V vread · U update · P patch · D delete · Hi history-instance · Ht history-type · C create · S search-type") %}
     {%- if let Some(filter) = filter %}
     <!-- Server-side narrowing: a plain GET form, so it works without JS. -->
-    <form class="cap-resource-filter" method="get" action="{{ filter.action }}" role="search">
+    <form class="ds-cap-resource-filter" method="get" action="{{ filter.action }}" role="search">
       <input type="hidden" name="version" value="{{ filter.version }}">
       <label class="ds-search">
         <span class="ds-visually-hidden">{{ i18n.t("cap-filter-placeholder") }}</span>

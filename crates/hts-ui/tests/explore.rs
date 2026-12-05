@@ -153,7 +153,8 @@ async fn page_picks_the_kind_and_embeds_the_config() {
     assert_eq!(status, StatusCode::OK, "{html}");
     assert!(html.contains(r#"data-kind="snomed""#), "{html}");
     assert!(html.contains("term-explorer.js"));
-    assert!(html.contains("term-explorer.css"));
+    // The explorer styles are ds components (ds.css), no own stylesheet.
+    assert!(!html.contains("term-explorer.css"));
     assert!(html.contains("SNOMED CT"));
     let start = html.find(r#"id="tx-explorer-config">"#).unwrap();
     let rest = &html[start + r#"id="tx-explorer-config">"#.len()..];

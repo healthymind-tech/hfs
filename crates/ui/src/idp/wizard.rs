@@ -1359,7 +1359,7 @@ pub(crate) async fn smart_preview(Path(realm): Path<String>, body: Bytes) -> Res
         String::new()
     } else {
         format!(
-            "<p class=\"mfield__error\" role=\"alert\">{}</p>",
+            "<p class=\"ds-field__error\" role=\"alert\">{}</p>",
             esc(&problem)
         )
     };

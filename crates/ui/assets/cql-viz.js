@@ -151,7 +151,7 @@
       });
     }
     var svg = s("svg", {
-      class: "cql-svg",
+      class: "ds-cql-svg",
       width: String(width),
       height: String(height),
       viewBox: "0 0 " + width + " " + height,
@@ -198,7 +198,7 @@
         var mid = (x1 + x2) / 2;
         d = "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2;
       }
-      var path = s("path", { class: "cql-edge", d: d });
+      var path = s("path", { class: "ds-cql-edge", d: d });
       path.dataset.from = e.from;
       path.dataset.to = e.to;
       edgeLayer.appendChild(path);
@@ -209,7 +209,7 @@
     graph.nodes.forEach(function (n) {
       var p = pos[n.id];
       var g = s("g", {
-        class: "cql-node cql-node--" + kindClass(n.kind),
+        class: "ds-cql-node ds-cql-node--" + kindClass(n.kind),
         transform: "translate(" + p.x + "," + p.y + ")",
         tabindex: "0",
         role: "button",
@@ -269,13 +269,13 @@
       Object.keys(nodeEls).forEach(function (k) {
         var el = nodeEls[k];
         el.classList.toggle("is-selected", k === id);
-        el.classList.toggle("is-related", !!id && related[k] === true && k !== id);
-        el.classList.toggle("is-dim", !!id && !related[k]);
+        el.classList.toggle("ds-is-related", !!id && related[k] === true && k !== id);
+        el.classList.toggle("ds-is-dim", !!id && !related[k]);
       });
       edgeEls.forEach(function (el) {
         var on = !!id && related[el.dataset.from] && related[el.dataset.to];
-        el.classList.toggle("is-related", !!on);
-        el.classList.toggle("is-dim", !!id && !on);
+        el.classList.toggle("ds-is-related", !!on);
+        el.classList.toggle("ds-is-dim", !!id && !on);
       });
       if (id && scroll && nodeEls[id]) {
         var p = pos[id];
@@ -334,15 +334,15 @@
 
     function highlight(lines, scroll) {
       if (!source) return;
-      source.querySelectorAll(".cql-line.is-hl").forEach(function (l) {
-        l.classList.remove("is-hl");
+      source.querySelectorAll(".ds-cql-line.ds-is-hl").forEach(function (l) {
+        l.classList.remove("ds-is-hl");
       });
       if (!lines) return;
       var first = null;
       for (var n = lines[0]; n <= lines[1] && n - lines[0] < 2000; n++) {
         var line = document.getElementById("L" + n);
         if (line) {
-          line.classList.add("is-hl");
+          line.classList.add("ds-is-hl");
           if (!first) first = line;
         }
       }
@@ -354,7 +354,7 @@
     function linesButton(lines) {
       return h("button", {
         type: "button",
-        class: "cql-lines",
+        class: "ds-cql-lines",
         text: M("lines", { start: lines[0], end: lines[1] }),
         onclick: function (ev) {
           ev.stopPropagation();
@@ -370,11 +370,11 @@
         details.hidden = true;
         return;
       }
-      details.appendChild(h("p", { class: "cql-details__kind", text: M("kind-" + node.kind) }));
-      var dl = h("dl", { class: "cql-details__list" });
+      details.appendChild(h("p", { class: "ds-cql-details__kind", text: M("kind-" + node.kind) }));
+      var dl = h("dl", { class: "ds-cql-details__list" });
       items.forEach(function (m) {
         var value = safeHref(m.href) ? h("a", { href: m.href, text: m.value }) : h("span", { text: m.value });
-        dl.appendChild(h("div", { class: "cql-details__row" }, [
+        dl.appendChild(h("div", { class: "ds-cql-details__row" }, [
           h("dt", { text: M("meta-" + String(m.key).toLowerCase()) }),
           h("dd", null, [value]),
         ]));
@@ -394,7 +394,7 @@
     function chip(r) {
       return h("button", {
         type: "button",
-        class: "cql-chip",
+        class: "ds-cql-chip",
         text: r.label,
         onclick: function (ev) {
           ev.stopPropagation();
@@ -404,18 +404,18 @@
     }
 
     function roleTag(node) {
-      return node.role ? h("span", { class: "cql-role", text: M("role-" + node.role) }) : null;
+      return node.role ? h("span", { class: "ds-cql-role", text: M("role-" + node.role) }) : null;
     }
 
     function renderNode(node) {
       var isGroup = node.children && node.children.length > 0;
       if (!isGroup) {
-        var leaf = h("div", { class: "cql-leaf cql-leaf--" + node.kind }, [roleTag(node)]);
-        var label = h("code", { class: "cql-leaf__text", text: node.label });
+        var leaf = h("div", { class: "ds-cql-leaf ds-cql-leaf--" + node.kind }, [roleTag(node)]);
+        var label = h("code", { class: "ds-cql-leaf__text", text: node.label });
         if (node.target) {
           leaf.appendChild(h("button", {
             type: "button",
-            class: "cql-leaf__link",
+            class: "ds-cql-leaf__link",
             onclick: function () { go(node.target, true); },
           }, [label]));
         } else {
@@ -423,41 +423,41 @@
         }
         if (node.lines) leaf.appendChild(linesButton(node.lines));
         if (node.refs && node.refs.length) {
-          leaf.appendChild(h("span", { class: "cql-chips" }, node.refs.map(chip)));
+          leaf.appendChild(h("span", { class: "ds-cql-chips" }, node.refs.map(chip)));
         }
         return leaf;
       }
-      var box = h("div", { class: "cql-group cql-group--" + node.kind });
-      var list = h("ol", { class: "cql-group__kids" });
+      var box = h("div", { class: "ds-cql-group ds-cql-group--" + node.kind });
+      var list = h("ol", { class: "ds-cql-group__kids" });
       var toggle = h("button", {
         type: "button",
-        class: "cql-toggle",
+        class: "ds-cql-toggle",
         "aria-expanded": "true",
         onclick: function () {
           setOpen(box, toggle.getAttribute("aria-expanded") !== "true");
         },
-      }, [h("span", { class: "cql-op", text: M(GROUP_LABEL[node.kind] || "op") })]);
-      var head = h("div", { class: "cql-group__head" }, [roleTag(node), toggle]);
+      }, [h("span", { class: "ds-cql-op", text: M(GROUP_LABEL[node.kind] || "op") })]);
+      var head = h("div", { class: "ds-cql-group__head" }, [roleTag(node), toggle]);
       if (node.label) {
         if (node.target) {
           head.appendChild(h("button", {
             type: "button",
-            class: "cql-leaf__link",
+            class: "ds-cql-leaf__link",
             onclick: function () { go(node.target, true); },
           }, [h("code", { text: node.label })]));
         } else {
-          head.appendChild(h("code", { class: "cql-group__label", text: node.label }));
+          head.appendChild(h("code", { class: "ds-cql-group__label", text: node.label }));
         }
       }
       if ((node.kind === "and" || node.kind === "or" || node.kind === "union") && node.children.length > 1) {
-        head.appendChild(h("span", { class: "cql-count", text: num(node.children.length) }));
+        head.appendChild(h("span", { class: "ds-cql-count", text: num(node.children.length) }));
       }
       if (node.lines) head.appendChild(linesButton(node.lines));
       box.appendChild(head);
       var joiner = node.kind === "and" ? M("join-and") : node.kind === "or" ? M("join-or") : null;
       node.children.forEach(function (c, i) {
-        var li = h("li", { class: "cql-group__kid" });
-        if (joiner && i > 0) li.appendChild(h("span", { class: "cql-join", text: joiner }));
+        var li = h("li", { class: "ds-cql-group__kid" });
+        if (joiner && i > 0) li.appendChild(h("span", { class: "ds-cql-join", text: joiner }));
         li.appendChild(renderNode(c));
         list.appendChild(li);
       });
@@ -466,8 +466,8 @@
     }
 
     function setOpen(group, open) {
-      var t = group.querySelector(":scope > .cql-group__head > .cql-toggle");
-      var kids = group.querySelector(":scope > .cql-group__kids");
+      var t = group.querySelector(":scope > .ds-cql-group__head > .ds-cql-toggle");
+      var kids = group.querySelector(":scope > .ds-cql-group__kids");
       if (t) t.setAttribute("aria-expanded", open ? "true" : "false");
       if (kids) kids.hidden = !open;
     }
@@ -517,10 +517,10 @@
       back.hidden = history.length === 0;
     });
     document.getElementById("cql-tree-expand").addEventListener("click", function () {
-      treeEl.querySelectorAll(".cql-group").forEach(function (g) { setOpen(g, true); });
+      treeEl.querySelectorAll(".ds-cql-group").forEach(function (g) { setOpen(g, true); });
     });
     document.getElementById("cql-tree-collapse").addEventListener("click", function () {
-      treeEl.querySelectorAll(".cql-group").forEach(function (g, i) { setOpen(g, i === 0); });
+      treeEl.querySelectorAll(".ds-cql-group").forEach(function (g, i) { setOpen(g, i === 0); });
     });
 
     function render(data) {

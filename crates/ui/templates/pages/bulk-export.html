@@ -25,8 +25,8 @@
   {% call ds::card() %}
     {% call ds::card_head(i18n.t("bulk-export-basics")) %}{% endcall %}
     {% call ds::card_body() %}
-    <div class="mfield ds-field bulk-export-form__name">
-      <label class="ds-field__label" for="bulk-export-name">{{ i18n.t("bulk-export-field-name") }} <span class="mfield__req" aria-hidden="true">*</span></label>
+    <div class="ds-field bulk-export-form__name">
+      <label class="ds-field__label" for="bulk-export-name">{{ i18n.t("bulk-export-field-name") }} <span class="ds-field__req" aria-hidden="true">*</span></label>
       <input class="ds-field__control" id="bulk-export-name" type="text" name="name" required autocomplete="off"
              value="{{ form.name }}"
              {% if name_error.is_some() %}autofocus aria-invalid="true" aria-describedby="bulk-export-name-error"{% endif %}
@@ -38,7 +38,7 @@
     {% call ds::radio_cards("scope", i18n.t("bulk-export-scope"), scope_opts) %}{% endcall %}
 
     <div class="field--group-id">
-    <div class="mfield ds-field">
+    <div class="ds-field">
       <label class="ds-field__label" for="bulk-export-group-id">{{ i18n.t("bulk-export-field-group-id") }}</label>
       <input class="ds-field__control ds-mono" id="bulk-export-group-id" type="text" name="group_id" autocomplete="off"
              value="{{ form.group_id }}" aria-describedby="bulk-export-group-id-hint">
@@ -74,10 +74,10 @@
       <!-- Keep the individual inputs enabled in server-rendered HTML so a
            no-JavaScript client can uncheck All Resources and narrow the export.
            With JavaScript the grid folds away while All Resources is on (G3-23). -->
-      <div class="mcheck ds-check">
+      <div class="ds-check">
         <input type="checkbox" class="ds-check__input" id="bulk-export-all-types" name="all_types"{% if form.all_types %} checked{% endif %} aria-describedby="bulk-export-all-types-hint">
         <label class="ds-check__label" for="bulk-export-all-types">{{ i18n.t("bulk-export-all-resources") }}</label>
-        <p class="mcheck__hint ds-check__hint" id="bulk-export-all-types-hint">{{ i18n.t_arg("bulk-export-all-types-hint", "count", resource_types.len()) }}</p>
+        <p class="ds-check__hint" id="bulk-export-all-types-hint">{{ i18n.t_arg("bulk-export-all-types-hint", "count", resource_types.len()) }}</p>
       </div>
       <div class="typegrid">
         {% for t in resource_types %}
@@ -94,12 +94,12 @@
     {% call ds::card_head(i18n.t("bulk-export-narrow")) %}{% endcall %}
     {% call ds::card_body() %}
       {% call ds::grid(2) %}
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" for="bulk-export-elements">{{ i18n.t("bulk-export-field-elements") }}</label>
           <input class="ds-field__control ds-mono" id="bulk-export-elements" type="text" name="elements" autocomplete="off"
                  value="{{ form.elements }}" placeholder="id,meta,name">
         </div>
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" for="bulk-export-type-filter">{{ i18n.t("bulk-export-field-type-filter") }}</label>
           <input class="ds-field__control ds-mono" id="bulk-export-type-filter" type="text" name="type_filter" autocomplete="off"
                  value="{{ form.type_filter }}" placeholder="Patient?active=true">
@@ -109,7 +109,7 @@
           ["", "day", "week", "month", "custom"],
           [i18n.t("bulk-export-since-all"), i18n.t("bulk-export-since-day"), i18n.t("bulk-export-since-week"), i18n.t("bulk-export-since-month"), i18n.t("bulk-export-since-custom")]
         ) %}{% endcall %}
-        <div class="mfield ds-field" data-since-custom-field>
+        <div class="ds-field" data-since-custom-field>
           <label class="ds-field__label" for="bulk-export-since-custom">{{ i18n.t("bulk-export-field-since-custom") }}</label>
           <input class="ds-field__control ds-mono" id="bulk-export-since-custom" type="text" name="since_custom" autocomplete="off"
                  value="{{ form.since_custom }}"
@@ -121,7 +121,7 @@
         <!-- Until has no natural preset list the way Since does, so it is a
              single instant input. Left empty it is simply not sent, which keeps
              today's open-ended behaviour. -->
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" for="bulk-export-until">{{ i18n.t("bulk-export-field-until") }}</label>
           <input class="ds-field__control ds-mono" id="bulk-export-until" type="text" name="until" autocomplete="off"
                  value="{{ form.until }}"
@@ -136,7 +136,7 @@
   {% endcall %}
 
   {% call ds::card_foot() %}
-    <button type="submit" class="btn btn--primary btn--busy-slot ds-btn">
+    <button type="submit" class="btn btn--primary ds-btn--busy-slot ds-btn">
       <span class="icon">{% include "icons/export.svg" %}</span>
       {{ i18n.t("bulk-export-start") }}
     </button>

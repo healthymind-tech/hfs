@@ -33,9 +33,9 @@
   <div class="card-head ds-card__head">
     <h3 class="ds-card__title">{{ chrome.i18n.t("hts-concept-relations-heading") }}</h3>
   </div>
-  <p class="query-empty" aria-live="polite">{{ chrome.i18n.t("hts-concept-panel-loading") }}</p>
+  <p class="ds-query-empty" aria-live="polite">{{ chrome.i18n.t("hts-concept-panel-loading") }}</p>
   <noscript>
-    <p class="query-empty"><a href="{{ view.relations_url() }}">{{ chrome.i18n.t("hts-concept-panel-open") }}</a></p>
+    <p class="ds-query-empty"><a href="{{ view.relations_url() }}">{{ chrome.i18n.t("hts-concept-panel-open") }}</a></p>
   </noscript>
 </section>
 {% else %}
@@ -45,7 +45,7 @@
   </div>
   <div class="card__body ds-card__body">
 
-  <p class="query-empty">{{ chrome.i18n.t("hts-concept-relations-lede") }}</p>
+  <p class="ds-query-empty">{{ chrome.i18n.t("hts-concept-relations-lede") }}</p>
 
   {% if let Some(outcome) = view.compare_problem() %}
     {% include "partials/hts-outcome.html" %}

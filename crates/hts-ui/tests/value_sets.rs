@@ -638,7 +638,7 @@ async fn expand_tab_htmx_returns_full_page_for_region_swap() {
         "htmx tab load now returns the full page so htmx can hx-select the region",
     );
     assert!(
-        html.contains("notice--warn"),
+        html.contains("ds-alert--warn") || html.contains("notice--warn"),
         "closed-loopback upstream must surface the degraded banner (Connect) or outcome banner (NotFound)",
     );
 }
@@ -1121,7 +1121,7 @@ async fn browser_renders_v2_top_strip_shell() {
         );
     }
     assert!(
-        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
+        html.contains(r#"class="ds-alert ds-alert--warn""#),
         "the degraded banner must use the shared `.notice.notice--warn` skin",
     );
 }
@@ -1291,8 +1291,8 @@ fn vs_detail_templates_never_fold_behind_a_bare_field_label_summary() {
 }
 
 /// The detail page follows the console's detail-page pattern (CQL library,
-/// package detail): a `.page-head--row` with a `.page-head__back` link and
-/// `.page-head__actions`, then `.detail-split` — the work area beside one
+/// package detail): a `.ds-page-head--row` with a `.page-head__back` link and
+/// `.ds-ws-actions`, then `.detail-split` — the work area beside one
 /// `.card.panel` of facts (`.kv-grid--facts`, every field visible) — and the
 /// operation tabs on the console's in-page tab control (`.batch-tabs`).
 #[test]

@@ -22,10 +22,10 @@
 
   /* ---- toast with an action ------------------------------------------- */
   function toast(message, action) {
-    var old = document.querySelector(".toast.access-toast");
+    var old = document.querySelector(".ds-toast.ds-access-toast");
     if (old) old.remove();
     var t = document.createElement("div");
-    t.className = "toast access-toast";
+    t.className = "ds-toast ds-access-toast";
     t.setAttribute("role", "status");
     var span = document.createElement("span");
     span.textContent = message;
@@ -39,7 +39,7 @@
     if (action) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "btn btn--ghost access-toast__btn";
+      b.className = "btn btn--ghost ds-access-toast__btn";
       b.textContent = action.label;
       b.addEventListener("click", function () { leave(); action.run(); });
       t.appendChild(b);
@@ -163,7 +163,7 @@
     var qs = this.query();
     var seq = ++this.seq;
     this.tableBox.setAttribute("aria-busy", "true");
-    this.tableBox.classList.add("is-loading");
+    this.tableBox.classList.add("ds-is-loading");
     return fetch(this.base + (qs ? "?" + qs : ""), { credentials: "same-origin", headers: { "HX-Request": "true" } })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
       .then(function (html) {
@@ -182,7 +182,7 @@
       .then(function () {
         if (seq !== self.seq) return;
         self.tableBox.removeAttribute("aria-busy");
-        self.tableBox.classList.remove("is-loading");
+        self.tableBox.classList.remove("ds-is-loading");
       });
   };
 
@@ -433,7 +433,7 @@
     if (!d) return;
     if (typeof d.showModal === "function") { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
     var m = motion();
-    if (m) m.enter(d.querySelector(".access-dialog__form") || d, { dy: 8 });
+    if (m) m.enter(d.querySelector(".ds-access-dialog__form") || d, { dy: 8 });
   }
   function closeDialog(d) {
     if (!d) return;
@@ -524,8 +524,8 @@
     var q = $("[data-access-pick-q]", d).value.trim();
     var seq = (this.searchSeq = (this.searchSeq || 0) + 1);
     results.setAttribute("aria-busy", "true");
-    results.classList.add("is-loading");
-    if (!results.firstChild) results.innerHTML = '<p class="access-pick__msg">' + this.msg("searching") + "</p>";
+    results.classList.add("ds-is-loading");
+    if (!results.firstChild) results.innerHTML = '<p class="ds-access-pick__msg">' + this.msg("searching") + "</p>";
     fetch(this.base + "/search?" + new URLSearchParams({ ep: ep, type: type, q: q }).toString(), { credentials: "same-origin", headers: { "HX-Request": "true" } })
       .then(okText)
       .then(function (html) {
@@ -538,8 +538,8 @@
         if (first) self.activate(first); else $("[data-access-pick-q]", d).removeAttribute("aria-activedescendant");
         if (motion()) motion().stagger($$('[role="option"]', results), { max: 12, total: 200 });
       })
-      .catch(function () { if (seq === self.searchSeq) results.innerHTML = '<p class="access-pick__msg">' + self.msg("error") + "</p>"; })
-      .then(function () { results.removeAttribute("aria-busy"); results.classList.remove("is-loading"); });
+      .catch(function () { if (seq === self.searchSeq) results.innerHTML = '<p class="ds-access-pick__msg">' + self.msg("error") + "</p>"; })
+      .then(function () { results.removeAttribute("aria-busy"); results.classList.remove("ds-is-loading"); });
   };
 
   Card.prototype.openAdd = function () {

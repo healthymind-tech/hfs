@@ -261,7 +261,7 @@ test("ds::dialog opens without JavaScript and keeps canonical actions", async ({
   await expect(dialog).toBeVisible();
   expect(await trigger.boundingBox()).toEqual(before);
 
-  const actionMetrics = await readButtonGeometries(dialog.locator(".addbox__actions .btn"));
+  const actionMetrics = await readButtonGeometries(dialog.locator(".ds-addbox__actions .btn"));
   expect(actionMetrics).toHaveLength(2);
   for (const geometry of actionMetrics) expect(geometry).toEqual(CANONICAL_BUTTON_GEOMETRY);
 });
@@ -780,7 +780,7 @@ test("the tenants page refreshes its counts without JavaScript", async ({ page }
         const current = await state.getAttribute("data-counts-state");
         if (current === "pending" || current === "refreshing") {
           // The no-JS way forward: a real link back to this page.
-          const refresh = status.locator("a.counts-status__refresh");
+          const refresh = status.locator("a.ds-counts-status__refresh");
           await expect(refresh).toHaveAttribute("href", /^\/ui\/tenants/);
           await refresh.click();
           await expect(table).toBeVisible();
@@ -791,6 +791,6 @@ test("the tenants page refreshes its counts without JavaScript", async ({ page }
     )
     .toMatch(/^(ready|partial|stale|unavailable|unsupported)$/);
   // Settled: no Refresh link, the table and both cards still rendered.
-  await expect(status.locator("a.counts-status__refresh")).toHaveCount(0);
+  await expect(status.locator("a.ds-counts-status__refresh")).toHaveCount(0);
   await expect(page.locator("#tenant-stats .stat")).toHaveCount(2);
 });

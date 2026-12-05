@@ -560,7 +560,7 @@ async fn upstream_failure_degrades_instead_of_erroring() {
     // timed out), so assert on the banner and the reason family, not one
     // sentence.
     assert!(
-        html.contains("notice notice--warn"),
+        html.contains("ds-alert ds-alert--warn") || html.contains("notice notice--warn"),
         "an unreachable upstream must render the degraded banner; got:\n{html}",
     );
     assert!(

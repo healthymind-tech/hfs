@@ -41,11 +41,11 @@
     {% call ds::card_body() %}
   <form class="history__locate" id="history-locate" method="get" action="/ui/history">
     <div class="ds-cluster ds-gap-sm ds-align-end">
-      <div class="mfield ds-field">
+      <div class="ds-field">
         <label class="ds-field__label" for="history-type">{{ i18n.t("history-type-label") }}</label>
         <input class="ds-field__control ds-mono" id="history-type" name="type" value="{{ self.type_value() }}" spellcheck="false" autocomplete="off">
       </div>
-      <div class="mfield ds-field ds-grow">
+      <div class="ds-field ds-grow">
         <label class="ds-field__label" for="history-id">{{ i18n.t("history-id-label") }}</label>
         <input class="ds-field__control ds-mono" id="history-id" name="id" value="{{ resource_id }}" placeholder="{{ i18n.t("history-id-placeholder") }}"
                spellcheck="false" required autocomplete="off">
@@ -94,16 +94,16 @@
       <!-- Comparison controls: which two versions, and whether to show the
            metadata churn (versionId/lastUpdated move on every version). -->
       <div class="ds-cluster ds-gap-md ds-align-end" id="history-controls" hidden>
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" id="history-from-label" for="history-from">{{ i18n.t("history-from") }}</label>
           <select class="ds-field__control ds-field__select" id="history-from" aria-labelledby="history-from-label" data-combobox-select></select>
         </div>
         <span class="history__arrow" aria-hidden="true">→</span>
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" id="history-to-label" for="history-to">{{ i18n.t("history-to") }}</label>
           <select class="ds-field__control ds-field__select" id="history-to" aria-labelledby="history-to-label" data-combobox-select></select>
         </div>
-        <div class="mcheck ds-check">
+        <div class="ds-check">
           <input type="checkbox" class="ds-check__input" id="history-show-metadata">
           <label class="ds-check__label" for="history-show-metadata">{{ i18n.t("history-show-metadata") }}</label>
         </div>

@@ -37,25 +37,21 @@
     <input type="hidden" name="revision" value="{{ head.revision }}">
     <fieldset class="ep-delete__choices"{% if self.bad("data") %} aria-describedby="f-data-err"{% endif %}>
       <legend class="ep-delete__heading">{{ i18n.t("mgr-delete-choice-legend") }}</legend>
-      <label class="mcheck mcheck--card ep-delete__choice">
+      <label class="ds-check ds-check--card ep-delete__choice">
         <input class="ds-check__input" type="radio" name="data" value="purge" id="f-data-purge"{% if d.choice == "purge" %} checked{% endif %}{% if !d.purge_allowed() %} disabled{% endif %} aria-describedby="f-data-purge-hint">
-        <span class="ep-delete__choice-text">
-          <span class="ds-check__label">{{ i18n.t("mgr-delete-choice-purge") }}</span>
-          <span class="mcheck__hint" id="f-data-purge-hint">{% if !d.shared_with.is_empty() %}{{ i18n.t_arg("mgr-delete-purge-shared", "endpoints", d.shared_with.clone()) }}{% else if !d.purge_supported %}{{ i18n.t("mgr-delete-purge-unsupported") }}{% else if d.counted && d.total == 0 %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-empty", "tenant", d.tenant.clone()) }}{% else if d.counted %}{{ i18n.t_arg2("mgr-delete-choice-purge-hint", "count", i18n.num(d.total), "tenant", d.tenant.clone()) }}{% else %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-unknown", "tenant", d.tenant.clone()) }}{% endif %}</span>
-        </span>
+        <span class="ds-check__label">{{ i18n.t("mgr-delete-choice-purge") }}</span>
+        <span class="ds-check__hint" id="f-data-purge-hint">{% if !d.shared_with.is_empty() %}{{ i18n.t_arg("mgr-delete-purge-shared", "endpoints", d.shared_with.clone()) }}{% else if !d.purge_supported %}{{ i18n.t("mgr-delete-purge-unsupported") }}{% else if d.counted && d.total == 0 %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-empty", "tenant", d.tenant.clone()) }}{% else if d.counted %}{{ i18n.t_arg2("mgr-delete-choice-purge-hint", "count", i18n.num(d.total), "tenant", d.tenant.clone()) }}{% else %}{{ i18n.t_arg("mgr-delete-choice-purge-hint-unknown", "tenant", d.tenant.clone()) }}{% endif %}</span>
       </label>
-      <label class="mcheck mcheck--card ep-delete__choice">
+      <label class="ds-check ds-check--card ep-delete__choice">
         <input class="ds-check__input" type="radio" name="data" value="keep" id="f-data-keep"{% if d.choice == "keep" %} checked{% endif %} aria-describedby="f-data-keep-hint">
-        <span class="ep-delete__choice-text">
-          <span class="ds-check__label">{{ i18n.t("mgr-delete-choice-keep") }}</span>
-          <span class="mcheck__hint" id="f-data-keep-hint">{{ i18n.t_arg("mgr-delete-choice-keep-hint", "tenant", d.tenant.clone()) }}</span>
-        </span>
+        <span class="ds-check__label">{{ i18n.t("mgr-delete-choice-keep") }}</span>
+        <span class="ds-check__hint" id="f-data-keep-hint">{{ i18n.t_arg("mgr-delete-choice-keep-hint", "tenant", d.tenant.clone()) }}</span>
       </label>
-      {% if self.bad("data") %}<p class="mfield__error" id="f-data-err">{{ self.err("data") }}</p>{% endif %}
+      {% if self.bad("data") %}<p class="ds-field__error" id="f-data-err">{{ self.err("data") }}</p>{% endif %}
     </fieldset>
     <label class="ds-field__label" for="f-delete-confirm">{{ i18n.t_arg("mgr-danger-type-name", "endpoint", head.name.clone()) }}</label>
     <input class="ds-field__control ds-mono" id="f-delete-confirm" name="confirm" autocomplete="off" spellcheck="false"{% if self.bad("confirm") %} aria-invalid="true" aria-describedby="f-delete-confirm-err"{% endif %}>
-    {% if self.bad("confirm") %}<p class="mfield__error" id="f-delete-confirm-err">{{ self.err("confirm") }}</p>{% endif %}
+    {% if self.bad("confirm") %}<p class="ds-field__error" id="f-delete-confirm-err">{{ self.err("confirm") }}</p>{% endif %}
     <div class="ep-delete__actions">
       <a class="btn btn--ghost ds-btn" href="/ui/e/{{ head.name }}/config" hx-boost="false" data-dialog-close>{{ i18n.t("action-cancel") }}</a>
       <button type="submit" class="btn btn--danger ds-btn" data-typed-confirm-submit data-busy-label="{{ i18n.t("mgr-delete-busy") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-delete-submit") }}</button>

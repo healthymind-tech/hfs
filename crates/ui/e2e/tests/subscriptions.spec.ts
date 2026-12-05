@@ -33,7 +33,7 @@ test("the page renders its cards and empty table when the engine is on", async (
   test.skip(unavailable > 0, "hfs built without the subscriptions feature");
   await expect(page.locator("h1.page-head__title")).toHaveText(/subscriptions/i);
   await expect(page.locator(".card.stat")).toHaveCount(4);
-  await expect(page.locator(".card.stat .stat__value").first()).toHaveText("0");
+  await expect(page.locator(".card.stat .ds-stat__value").first()).toHaveText("0");
   await expect(page.locator(".data-table__empty")).toBeVisible();
 });
 

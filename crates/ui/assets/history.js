@@ -94,7 +94,7 @@
         versionsEl.textContent = "";
         controls.hidden = true;
         diffEl.innerHTML =
-          '<div class="notice notice--danger ds-alert ds-alert--danger" role="alert"><p class="ds-alert__text">' +
+          '<div class="ds-alert ds-alert--danger" role="alert"><p class="ds-alert__text">' +
           (error.message === "not-found" ? messages.msgNotFound : messages.msgLoadError) +
           "</p></div>";
       });

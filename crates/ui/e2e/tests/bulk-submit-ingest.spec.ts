@@ -110,7 +110,7 @@ test("a manifest submitted from the Import page ingests, and its counters only e
         page.waitForURL(/\/ui\/bulk-import\/[^/]+$/),
         // The dialog's own action, not the auth fieldset's Test authentication,
         // which is also a type=submit inside the panel.
-        page.locator(".addbox__actions button[type='submit']").click(),
+        page.locator(".ds-addbox__actions button[type='submit']").click(),
       ]);
     });
 

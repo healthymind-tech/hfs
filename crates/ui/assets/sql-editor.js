@@ -103,19 +103,19 @@
      */
     var sqlHighlightStyle = CM.HighlightStyle.define(
       [
-        { tag: CM.tags.keyword, class: "cmt-sql-keyword" },
-        { tag: CM.tags.typeName, class: "cmt-sql-type" },
-        { tag: CM.tags.string, class: "cmt-sql-string" },
-        { tag: CM.tags.number, class: "cmt-sql-number" },
-        { tag: CM.tags.operator, class: "cmt-sql-operator" },
+        { tag: CM.tags.keyword, class: "ds-cmt-sql-keyword" },
+        { tag: CM.tags.typeName, class: "ds-cmt-sql-type" },
+        { tag: CM.tags.string, class: "ds-cmt-sql-string" },
+        { tag: CM.tags.number, class: "ds-cmt-sql-number" },
+        { tag: CM.tags.operator, class: "ds-cmt-sql-operator" },
         // SpecialVar (`:ward`, SQLite dialect) - a bound parameter token.
-        { tag: CM.tags.special(CM.tags.name), class: "cmt-sql-variable" },
-        { tag: CM.tags.comment, class: "cmt-sql-comment" },
+        { tag: CM.tags.special(CM.tags.name), class: "ds-cmt-sql-variable" },
+        { tag: CM.tags.comment, class: "ds-cmt-sql-comment" },
         {
           tag: [CM.tags.punctuation, CM.tags.paren, CM.tags.brace, CM.tags.squareBracket],
-          class: "cmt-sql-punct",
+          class: "ds-cmt-sql-punct",
         },
-        { tag: [CM.tags.bool, CM.tags.null], class: "cmt-sql-literal" },
+        { tag: [CM.tags.bool, CM.tags.null], class: "ds-cmt-sql-literal" },
       ],
       { scope: sqlLanguage.language }
     );
@@ -136,7 +136,7 @@
      * only by an explicit effect" - see the state.md line-highlight recipe
      * this mirrors. */
     var errorLineEffect = CM.StateEffect.define();
-    var errorLineMark = CM.Decoration.line({ attributes: { class: "sql-editor__error-line" } });
+    var errorLineMark = CM.Decoration.line({ attributes: { class: "ds-sql-editor__error-line" } });
     var errorLineField = CM.StateField.define({
       create: function () {
         return CM.Decoration.none;

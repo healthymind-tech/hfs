@@ -30,26 +30,26 @@
           <fieldset class="vscan-group-field">
             <legend class="ds-field__label">{{ i18n.t("vscan-exclude-legend") }}</legend>
             <input type="hidden" name="excludes" value="1">
-            <div class="mcheck">
+            <div class="ds-check">
               <input type="checkbox" class="ds-check__input" name="exclude_packages" value="1" id="vscan-exclude-packages" aria-describedby="vscan-exclude-packages-hint" checked>
               <label class="ds-check__label" for="vscan-exclude-packages">{{ i18n.t("vscan-exclude-packages") }}</label>
-              <p class="mcheck__hint" id="vscan-exclude-packages-hint">{{ i18n.t("vscan-exclude-packages-hint") }}</p>
+              <p class="ds-check__hint" id="vscan-exclude-packages-hint">{{ i18n.t("vscan-exclude-packages-hint") }}</p>
             </div>
-            <div class="mcheck">
+            <div class="ds-check">
               <input type="checkbox" class="ds-check__input" name="exclude_audit" value="1" id="vscan-exclude-audit" aria-describedby="vscan-exclude-audit-hint" checked>
               <label class="ds-check__label" for="vscan-exclude-audit">{{ i18n.t("vscan-exclude-audit") }}</label>
-              <p class="mcheck__hint" id="vscan-exclude-audit-hint">{{ i18n.t("vscan-exclude-audit-hint") }}</p>
+              <p class="ds-check__hint" id="vscan-exclude-audit-hint">{{ i18n.t("vscan-exclude-audit-hint") }}</p>
             </div>
           </fieldset>
           <details class="vscan-advanced disclosure">
             <summary class="disclosure__summary"><span class="icon disclosure__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>{{ i18n.t("vscan-advanced") }}</summary>
             <p class="ds-field__hint">{{ i18n.t("vscan-defaults") }} {{ defaults }}</p>
             <div class="vscan-advanced__row">
-              <div class="mfield">
+              <div class="ds-field">
                 <label class="ds-field__label" for="vscan-concurrency">{{ i18n.t("vscan-concurrency") }}</label>
                 <input class="ds-field__control ds-field__control--short" type="number" min="1" max="16" name="concurrency" id="vscan-concurrency" inputmode="numeric" placeholder="{{ default_concurrency }}">
               </div>
-              <div class="mfield">
+              <div class="ds-field">
                 <label class="ds-field__label" for="vscan-rate">{{ i18n.t("vscan-rate") }}</label>
                 <input class="ds-field__control ds-field__control--short" type="number" min="0" max="100000" name="max_per_second" id="vscan-rate" inputmode="numeric" aria-describedby="vscan-rate-hint" placeholder="{{ default_rate }}">
                 <p class="ds-field__hint" id="vscan-rate-hint">{{ i18n.t("vscan-rate-hint") }}</p>
@@ -65,7 +65,7 @@
               {% endfor %}
             </dl>
           </details>
-          <div class="addbox__actions vscan-start__actions">
+          <div class="ds-addbox__actions vscan-start__actions">
             {% if !can_run %}
             <p class="ds-field__hint">{{ i18n.t("vscan-needs-admin") }}</p>
             {% else if active_scan %}

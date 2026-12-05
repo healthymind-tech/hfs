@@ -192,7 +192,7 @@
     status.textContent = text || "";
     // An error is a design-system danger alert (G6-29), not plain text.
     status.className = "editor__status" + (kind ? " editor__status--" + kind : "") +
-      (kind === "error" && text ? " notice notice--danger ds-alert ds-alert--danger" : "");
+      (kind === "error" && text ? " ds-alert ds-alert--danger" : "");
   }
 
   /* A successful save is confirmed by the "Unsaved changes" pill going away,

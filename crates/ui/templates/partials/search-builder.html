@@ -46,14 +46,14 @@
              data-msg-recent-group="{{ i18n.t("queries-recent") }}"></div>
       </div>
     </details>
-    <button class="btn btn--primary btn--busy-slot" type="submit" data-intent="run">{{ i18n.t("queries-run") }}</button>
+    <button class="btn btn--primary ds-btn--busy-slot" type="submit" data-intent="run">{{ i18n.t("queries-run") }}</button>
   </div>
 
   <div class="query-search-state">
-    <span class="busy-status" id="query-search-status" role="status" hidden
+    <span class="ds-busy-status" id="query-search-status" role="status" hidden
           data-msg-searching="{{ i18n.t("queries-searching") }}"
           data-msg-elapsed="{{ i18n.t_arg("queries-search-elapsed", "seconds", "{seconds}".to_string()) }}">
-      <span class="spinner" aria-hidden="true"></span>
+      <span class="ds-spinner" aria-hidden="true"></span>
       <span data-busy-label></span>
     </span>
     <span id="query-search-elapsed" role="timer" aria-live="off" hidden></span>

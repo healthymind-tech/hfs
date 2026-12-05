@@ -616,7 +616,7 @@
       loadingStarted = Date.now();
       var doc = root.ownerDocument;
       var spinner = doc.createElement("span");
-      spinner.className = "spinner";
+      spinner.className = "ds-spinner";
       spinner.setAttribute("aria-hidden", "true");
       footer.classList.add("combobox__footer--loading");
       footer.replaceChildren(spinner);

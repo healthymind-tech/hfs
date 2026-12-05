@@ -108,7 +108,7 @@ fn fields_wire_labels_hints_and_errors() {
     assert!(html.contains(r#"for="f-name""#));
     assert!(html.contains(r#"aria-invalid="true""#));
     assert!(html.contains(r#"aria-describedby="f-name-hint f-name-err""#));
-    assert!(html.contains(r#"<p class="mfield__error ds-field__error" id="f-name-err">"#));
+    assert!(html.contains(r#"<p class="ds-field__error" id="f-name-err">"#));
     assert!(html.contains(r#"required aria-required="true""#));
     // No hint, no error: no dangling aria-describedby.
     let plain = html.split(r#"id="f-plain""#).nth(1).unwrap();
@@ -124,11 +124,9 @@ fn fields_wire_labels_hints_and_errors() {
     assert!(html.contains(r#"<option value="a" selected>A</option>"#));
     assert!(html.contains(r#"<option value="b" disabled>B</option>"#));
     assert!(html.contains(r#"id="custom-id" name="on" value="on" checked"#));
-    assert!(html.contains(
-        r#"<fieldset class="radio-cards ds-radio-cards" aria-describedby="rc-mode-hint">"#
-    ));
+    assert!(html.contains(r#"<fieldset class="ds-radio-cards" aria-describedby="rc-mode-hint">"#));
     assert!(html.contains(r#"<input type="radio" name="mode" value="a" checked>"#));
-    assert!(html.contains(r#"<span class="radio-card__desc">First</span>"#));
+    assert!(html.contains(r#"<span class="ds-radio-card__desc">First</span>"#));
 }
 
 #[derive(Template)]
@@ -180,9 +178,9 @@ fn every_other_macro_renders() {
     }
     // Danger is announced, everything else is a status; never colour alone.
     assert!(
-        html.contains(r#"class="notice notice--danger ds-alert ds-alert--danger" role="alert""#)
+        html.contains(r#"class="ds-alert ds-alert--danger" role="alert""#)
     );
-    assert!(html.contains(r#"class="notice notice--ok ds-alert ds-alert--ok" role="status""#));
+    assert!(html.contains(r#"class="ds-alert ds-alert--ok" role="status""#));
     assert!(html.contains(r#"<a class="card kpi ds-kpi ds-kpi--link" href="/ui">"#));
     assert!(html.contains(r#"<div class="card kpi ds-kpi ds-kpi--danger">"#));
     assert!(html.contains(r#"<p class="ds-empty__title">Nothing</p>"#));

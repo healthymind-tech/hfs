@@ -99,7 +99,7 @@
         {% call ds::td_num(r.concepts.clone().unwrap_or("—".to_string()), chrome.i18n.t("hts-term-col-concepts")) %}{% endcall %}
         {% call ds::td_num(r.size_label(), chrome.i18n.t("hts-term-col-size")) %}{% endcall %}
         {% call ds::td_actions(chrome.i18n.t("hts-term-col-actions")) %}
-          {% if r.first_of_system && r.version_count > 1 %}<button type="button" class="versions-toggle" data-versions-toggle aria-expanded="false">{{ chrome.i18n.t_arg("hts-term-older", "count", (r.version_count - 1).to_string()) }}</button>{% endif %}
+          {% if r.first_of_system && r.version_count > 1 %}<button type="button" class="ds-versions-toggle" data-versions-toggle aria-expanded="false">{{ chrome.i18n.t_arg("hts-term-older", "count", (r.version_count - 1).to_string()) }}</button>{% endif %}
           {% if r.has_concepts() %}{% call ds::link_button(chrome.i18n.t("tx-explore-action"), r.explore_href(), "ghost") %}{% endcall %}{% endif %}
           {% if let Some(j) = r.job_id %}
           <a class="btn btn--ghost btn--icon ds-btn" href="{{ crate::paths::ui() }}/jobs/{{ j|urlencode_strict }}" aria-label="{{ r.import_label(chrome.i18n) }}" title="{{ r.import_label(chrome.i18n) }}">{% call ds::icon("info") %}{% endcall %}</a>

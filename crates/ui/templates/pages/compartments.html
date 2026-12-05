@@ -18,7 +18,7 @@
 {% block head_sub %}
 {% if view.versions.len() > 1 %}
 {% call ds::page_meta() %}
-  <nav class="version-switch" id="cmp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
+  <nav class="ds-version-switch" id="cmp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
     {% for v in view.versions %}
     <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
     {% endfor %}
@@ -31,7 +31,7 @@
 
 {% block rail %}
   <aside class="filter-rail ds-rail" id="ws-rail" aria-label="{{ i18n.t("cmp-rail-label") }}">
-    <div class="filter-rail__top">
+    <div class="ds-filter-rail__top">
       <div class="filter-rail__heading">{{ i18n.t("cmp-rail-heading") }}</div>
       {% call ws::rail_toggle("ws-rail") %}{% endcall %}
     </div>
@@ -43,14 +43,14 @@
       </a>
       {% endfor %}
     </div>
-    <p class="filter-rail__note">{{ i18n.t("cmp-rail-note") }}</p>
+    <p class="ds-filter-rail__note">{{ i18n.t("cmp-rail-note") }}</p>
   </aside>
 {% endblock %}
 
 {% block toolbar %}
       {% call ds::card_head(view.def.code, view.def.url) %}
         {#- Phones hide the rail; this opens it as a sheet (workspace.js). -#}
-        <button type="button" class="rail-toggle ws-title__rail btn btn--icon btn--ghost" data-rail-toggle aria-controls="ws-rail" aria-expanded="false"
+        <button type="button" class="ds-rail-toggle ds-ws-title__rail btn btn--icon btn--ghost" data-rail-toggle aria-controls="ws-rail" aria-expanded="false"
                 aria-label="{{ i18n.t("ws-rail-expand") }}" title="{{ i18n.t("ws-rail-expand") }}"
                 data-label-collapse="{{ i18n.t("ws-rail-collapse") }}" data-label-expand="{{ i18n.t("ws-rail-expand") }}">
           <span class="icon" aria-hidden="true">{% include "icons/panel-left.svg" %}</span>
@@ -86,7 +86,7 @@
       {% if !view.def.id.is_empty() %}
       <div class="ds-cluster ds-gap-sm">
         <a class="btn ds-btn" href="{{ self.editor_href(view.def.id) }}" data-editor-link>{{ i18n.t("cmp-edit") }}</a>
-        <button type="button" class="btn btn--danger btn--busy-slot ds-btn" data-crud-delete
+        <button type="button" class="btn btn--danger ds-btn--busy-slot ds-btn" data-crud-delete
                 data-type="CompartmentDefinition" data-id="{{ view.def.id }}"
                 data-confirm="{{ i18n.t("cmp-delete-confirm") }}"
                 data-failed="{{ i18n.t("crud-delete-failed") }}"
@@ -118,15 +118,15 @@
       {% else %}
       <!-- Tester: resolves against the same codegen'd table the compartment
            handler consults, so the answer here is the answer the API gives. -->
-      <form class="tester ds-cluster ds-gap-sm ds-align-end" method="get" action="/ui/compartments">
+      <form class="ds-tester ds-cluster ds-gap-sm ds-align-end" method="get" action="/ui/compartments">
         {% for field in view.hidden_fields %}
         <input type="hidden" name="{{ field.0 }}" value="{{ field.1 }}">
         {% endfor %}
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" for="cmp-tester-id">{{ i18n.t("cmp-tester-id") }}</label>
           <input class="ds-field__control ds-mono" id="cmp-tester-id" name="id" value="{{ view.tester.id }}" autocomplete="off">
         </div>
-        <div class="mfield ds-field">
+        <div class="ds-field">
           <label class="ds-field__label" for="cmp-tester-target">{{ i18n.t("cmp-tester-target") }}</label>
           <input class="ds-field__control" id="cmp-tester-target" name="target" value="{{ view.tester.target }}" list="cmp-type-options" autocomplete="off">
         </div>
@@ -137,7 +137,7 @@
         <button class="btn btn--primary ds-btn" type="submit">{{ i18n.t("cmp-tester-run") }}</button>
       </form>
 
-      <div class="tester-result ds-stack ds-gap-sm">
+      <div class="ds-tester-result ds-stack ds-gap-sm">
         {% if view.tester.kind == "member" %}
         {% call ds::alert("ok", i18n.t_arg("cmp-result-member", "params", view.tester.params.clone()), i18n.t("cmp-result-member-note")) %}{% endcall %}
         <pre class="detail__code">{{ view.tester.route }}

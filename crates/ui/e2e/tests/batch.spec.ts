@@ -421,7 +421,7 @@ test("execute busies the whole footer, ignores re-entrant clicks, and lands focu
   // The default-motion busy button (#1253): the label stays readable in its
   // resting color and the animated ring sits beside it in the flex row, not
   // over an emptied pill. The ring's room was reserved before the click
-  // (.btn--busy-slot), so the button keeps its width. The filled primary
+  // (.ds-btn--busy-slot), so the button keeps its width. The filled primary
   // gets the explicit white ring (accent-on-accent vanishes in dark theme).
   await expect(page.locator("#batch-execute-top")).toHaveText("Execute");
   const busyStyle = await page.locator("#batch-execute-top").evaluate((button) => ({

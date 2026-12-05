@@ -353,7 +353,7 @@ fn chart_geometry_matches_hfs() {
     // piece of work, so `crates/hts-ui/src/chart.rs` is a *copy* of HFS's
     // chart geometry rather than a shared dependency. That copy is only
     // safe while it stays identical: both charts render against the same
-    // `.chart` / `.grid-line` / `.axis-label` rules in the one shared
+    // `.ds-chart` / `.ds-grid-line` / `.ds-axis-label` rules in the one shared
     // `crates/ui/assets/app.css`, so a plot box that drifts on one side
     // would silently mis-render on the other.
     //
@@ -443,7 +443,8 @@ fn home_chart_uses_only_classes_that_exist_in_the_shared_stylesheet() {
     // The HTS UI adds no CSS of its own — it embeds `crates/ui/assets`
     // wholesale. A class with no rule there is dead markup, so every class
     // the chart partial emits must be greppable in app.css.
-    let css = std::fs::read_to_string("../ui/assets/app.css").expect("shared app.css");
+    let css = std::fs::read_to_string("../ui/assets/app.css").expect("shared app.css")
+        + &std::fs::read_to_string("../ui/assets/ds.css").expect("shared ds.css");
     // Strip `{# … #}` template comments first: this file documents *why* two
     // HFS classes are omitted, and naming them in prose must not read as
     // emitting them.
@@ -451,15 +452,22 @@ fn home_chart_uses_only_classes_that_exist_in_the_shared_stylesheet() {
     let template = template.as_str();
     // Phase B: the card, its head, the window picker and the series switch
     // are ds macros now (ds::card / card_head / segmented); the plot keeps
-    // the shared `.chart` rules.
-    for class in ["chart-scroll", "chart", "grid-line", "axis-label", "series"] {
+    // the shared `.ds-chart` rules.
+    // C7: the chart is a ds component (ds.css).
+    for class in [
+        "ds-chart-scroll",
+        "ds-chart",
+        "ds-grid-line",
+        "ds-axis-label",
+        "ds-series",
+    ] {
         assert!(
             template.contains(class),
             "the chart partial must still emit `{class}`",
         );
         assert!(
             css.contains(&format!(".{class}")),
-            "`{class}` has no rule in crates/ui/assets/app.css — no new CSS is allowed",
+            "`{class}` has no rule in crates/ui/assets/ds.css or app.css — no new CSS is allowed",
         );
     }
 

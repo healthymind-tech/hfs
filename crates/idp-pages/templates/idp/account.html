@@ -2,9 +2,9 @@
 {% block title %}{{ shell.i18n.t("idp-acc-title") }}{% endblock %}
 {% block body_class %} idp-page--wide{% endblock %}
 {% block card %}
-          <header class="auth-head">
-            <h1 class="auth-title" id="auth-title">{{ shell.i18n.t("idp-acc-title") }}</h1>
-            <p class="auth-lede">{{ shell.i18n.t_arg2("idp-acc-lede", "user", full_name.clone(), "realm", shell.realm_display.clone()) }}</p>
+          <header class="ds-auth-head">
+            <h1 class="ds-auth-title" id="auth-title">{{ shell.i18n.t("idp-acc-title") }}</h1>
+            <p class="ds-auth-lede">{{ shell.i18n.t_arg2("idp-acc-lede", "user", full_name.clone(), "realm", shell.realm_display.clone()) }}</p>
           </header>
           <nav class="idp-acc-nav" aria-label="{{ shell.i18n.t("idp-acc-title") }}">
             <a href="#profile">{{ shell.i18n.t("idp-acc-profile") }}</a>
@@ -33,21 +33,21 @@
             </form>
             {%- endif %}
             {%- if edit_profile %}
-            <form method="post" action="/idp/{{ realm_name }}/account/profile" id="idp-acc-profile-form" class="auth-form">
+            <form method="post" action="/idp/{{ realm_name }}/account/profile" id="idp-acc-profile-form" class="ds-auth-form">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <div class="idp-acc-grid">
-                <div class="mfield ds-field">
-                  <label class="mfield__label ds-field__label" for="idp-acc-given">{{ shell.i18n.t("idp-given-name") }}</label>
-                  <input class="mfield__input ds-field__control" id="idp-acc-given" type="text" name="given_name" value="{{ given_name }}" autocomplete="given-name" maxlength="100">
+                <div class="ds-field">
+                  <label class="ds-field__label" for="idp-acc-given">{{ shell.i18n.t("idp-given-name") }}</label>
+                  <input class="ds-field__input ds-field__control" id="idp-acc-given" type="text" name="given_name" value="{{ given_name }}" autocomplete="given-name" maxlength="100">
                 </div>
-                <div class="mfield ds-field">
-                  <label class="mfield__label ds-field__label" for="idp-acc-family">{{ shell.i18n.t("idp-family-name") }}</label>
-                  <input class="mfield__input ds-field__control" id="idp-acc-family" type="text" name="family_name" value="{{ family_name }}" autocomplete="family-name" maxlength="100">
+                <div class="ds-field">
+                  <label class="ds-field__label" for="idp-acc-family">{{ shell.i18n.t("idp-family-name") }}</label>
+                  <input class="ds-field__input ds-field__control" id="idp-acc-family" type="text" name="family_name" value="{{ family_name }}" autocomplete="family-name" maxlength="100">
                 </div>
               </div>
-              <div class="mfield ds-field">
-                <label class="mfield__label ds-field__label" for="idp-acc-email-in">{{ shell.i18n.t("idp-email") }}</label>
-                <input class="mfield__input ds-field__control" id="idp-acc-email-in" type="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254">
+              <div class="ds-field">
+                <label class="ds-field__label" for="idp-acc-email-in">{{ shell.i18n.t("idp-email") }}</label>
+                <input class="ds-field__input ds-field__control" id="idp-acc-email-in" type="email" name="email" value="{{ email }}" autocomplete="email" maxlength="254">
               </div>
               <button class="btn btn--primary ds-btn ds-btn--block" type="submit" id="idp-acc-profile-save">{{ shell.i18n.t("idp-acc-save") }}</button>
             </form>
@@ -58,20 +58,20 @@
             <h2 id="idp-acc-security-h">{{ shell.i18n.t("idp-acc-security") }}</h2>
             <details class="idp-acc-row" id="idp-acc-password">
               <summary class="idp-acc-row__name">{{ shell.i18n.t("idp-acc-change-password") }}</summary>
-              <form method="post" action="/idp/{{ realm_name }}/account/password" id="idp-acc-password-form" class="auth-form">
+              <form method="post" action="/idp/{{ realm_name }}/account/password" id="idp-acc-password-form" class="ds-auth-form">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
-                <div class="mfield ds-field">
-                  <label class="mfield__label ds-field__label" for="idp-acc-pw-current">{{ shell.i18n.t("idp-pw-current") }}</label>
-                  <input class="mfield__input ds-field__control" id="idp-acc-pw-current" type="password" name="current" autocomplete="current-password" required maxlength="256">
+                <div class="ds-field">
+                  <label class="ds-field__label" for="idp-acc-pw-current">{{ shell.i18n.t("idp-pw-current") }}</label>
+                  <input class="ds-field__input ds-field__control" id="idp-acc-pw-current" type="password" name="current" autocomplete="current-password" required maxlength="256">
                 </div>
-                <div class="mfield ds-field">
-                  <label class="mfield__label ds-field__label" for="idp-acc-pw-new">{{ shell.i18n.t("idp-pw-new") }}</label>
-                  <input class="mfield__input ds-field__control" id="idp-acc-pw-new" type="password" name="new_password" autocomplete="new-password" required minlength="{{ min_length }}" maxlength="256" aria-describedby="idp-acc-pw-rules">
-                  <p class="auth-msg" id="idp-acc-pw-rules">{{ pw_rules }}</p>
+                <div class="ds-field">
+                  <label class="ds-field__label" for="idp-acc-pw-new">{{ shell.i18n.t("idp-pw-new") }}</label>
+                  <input class="ds-field__input ds-field__control" id="idp-acc-pw-new" type="password" name="new_password" autocomplete="new-password" required minlength="{{ min_length }}" maxlength="256" aria-describedby="idp-acc-pw-rules">
+                  <p class="ds-auth-msg" id="idp-acc-pw-rules">{{ pw_rules }}</p>
                 </div>
-                <div class="mfield ds-field">
-                  <label class="mfield__label ds-field__label" for="idp-acc-pw-confirm">{{ shell.i18n.t("idp-pw-confirm") }}</label>
-                  <input class="mfield__input ds-field__control" id="idp-acc-pw-confirm" type="password" name="confirm" autocomplete="new-password" required minlength="{{ min_length }}" maxlength="256">
+                <div class="ds-field">
+                  <label class="ds-field__label" for="idp-acc-pw-confirm">{{ shell.i18n.t("idp-pw-confirm") }}</label>
+                  <input class="ds-field__input ds-field__control" id="idp-acc-pw-confirm" type="password" name="confirm" autocomplete="new-password" required minlength="{{ min_length }}" maxlength="256">
                 </div>
                 <button class="btn btn--primary ds-btn ds-btn--block" type="submit" id="idp-acc-pw-save">{{ shell.i18n.t("idp-acc-change-password") }}</button>
               </form>
@@ -101,11 +101,11 @@
             {%- if !factors.is_empty() %}
             <details class="idp-acc-row" id="idp-acc-mfa-manage">
               <summary class="idp-acc-row__name">{{ shell.i18n.t("idp-acc-2fa-manage") }}</summary>
-              <form method="post" class="auth-form" id="idp-acc-mfa-form">
+              <form method="post" class="ds-auth-form" id="idp-acc-mfa-form">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
-                <div class="mfield ds-field">
-                  <label class="mfield__label ds-field__label" for="idp-acc-mfa-pw">{{ shell.i18n.t("idp-pw-current") }}</label>
-                  <input class="mfield__input ds-field__control" id="idp-acc-mfa-pw" type="password" name="current" autocomplete="current-password" required maxlength="256">
+                <div class="ds-field">
+                  <label class="ds-field__label" for="idp-acc-mfa-pw">{{ shell.i18n.t("idp-pw-current") }}</label>
+                  <input class="ds-field__input ds-field__control" id="idp-acc-mfa-pw" type="password" name="current" autocomplete="current-password" required maxlength="256">
                 </div>
                 <div class="idp-actions">
                   <button class="btn" type="submit" formaction="/idp/{{ realm_name }}/account/recovery" id="idp-acc-recovery-new">{{ shell.i18n.t("idp-acc-recovery-new") }}</button>

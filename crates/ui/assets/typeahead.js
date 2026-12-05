@@ -91,7 +91,9 @@
     input.setAttribute("autocomplete", "off");
     input.removeAttribute("list");
 
-    listbox.className = "typeahead__listbox";
+    // .ds-floating: the popup lives under <body>, outside the page template
+    // that scopes its styles (ds.css, C7 F1).
+    listbox.className = "typeahead__listbox ds-floating";
     listbox.setAttribute("role", "listbox");
     listbox.id = id;
     listbox.hidden = true;

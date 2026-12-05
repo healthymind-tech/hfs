@@ -557,7 +557,7 @@ async fn interactions_appear_when_declared_and_one_failure_degrades_only_its_car
         .await;
     let html = get_page(&app).await;
     assert!(
-        html.contains("notice notice--warn"),
+        html.contains("ds-alert ds-alert--warn") || html.contains("notice notice--warn"),
         "the failed card should carry a warning notice",
     );
     assert!(

@@ -32,7 +32,7 @@
     the box; this partial stacks `<p>` rows instead, so it needs the
     paragraph reset and the gap to preceding content that the primitive
     deliberately does not carry. -#}
-<aside class="hts-outcome notice notice--warn" data-severity="{{ outcome.severity }}"
+<aside class="ds-hts-outcome notice notice--warn" data-severity="{{ outcome.severity }}"
        role="{% if outcome.severity == "fatal" || outcome.severity == "error" %}alert{% else %}status{% endif %}"
        aria-live="polite">
   <p class="field__label">
@@ -47,7 +47,7 @@
   <p>{{ outcome.diagnostics }}</p>
   {% endif %}
   {% if !outcome.location.is_empty() %}
-  <ul class="hts-outcome__locations">
+  <ul class="ds-hts-outcome__locations">
     {% for loc in outcome.location %}
     <li><code>{{ loc }}</code></li>
     {% endfor %}

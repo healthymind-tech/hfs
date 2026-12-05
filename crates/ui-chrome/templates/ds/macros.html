@@ -332,7 +332,7 @@
       (role="alert"), the rest are role="status". Slot: extra content or
       actions (may be empty). Never colour alone: icon + text. -#}
 {% macro alert(tone, title="", text="") %}
-<div class="notice notice--{{ tone }} ds-alert ds-alert--{{ tone }}" role="{% if tone == "danger" %}alert{% else %}status{% endif %}">
+<div class="ds-alert ds-alert--{{ tone }}" role="{% if tone == "danger" %}alert{% else %}status{% endif %}">
   {%- if tone == "ok" %}{% call icon("check-circle") %}{% endcall %}
   {%- else if tone == "warn" %}{% call icon("alert") %}{% endcall %}
   {%- else if tone == "danger" %}{% call icon("x-circle") %}{% endcall %}
@@ -448,8 +448,8 @@
 -#}
 {% macro field_input(label, name, value="", kind="text", hint="", error="", required=false, placeholder="", disabled=false, mono=false, id="", autocomplete="off", short=false) %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
-<div class="mfield ds-field{% if !error.is_empty() %} mfield--error ds-field--error{% endif %}">
-  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
+<div class="ds-field ds-field{% if !error.is_empty() %} ds-field--error ds-field--error{% endif %}">
+  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="ds-field__req" aria-hidden="true">*</span>{% endif %}</label>
   <input class="ds-field__control ds-field__control{% if mono %} ds-mono{% endif %}{% if short %} ds-field__control--short{% endif %}" id="{{ fid }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}" autocomplete="{{ autocomplete }}"
     {%- if required %} required aria-required="true"{% endif %}
     {%- if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}
@@ -460,15 +460,15 @@
   <p class="ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
   {%- if !error.is_empty() %}
-  <p class="mfield__error ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
+  <p class="ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
   {%- endif %}
 </div>
 {% endmacro %}
 
 {% macro field_select(label, name, options, hint="", error="", required=false, disabled=false, id="") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
-<div class="mfield ds-field{% if !error.is_empty() %} mfield--error ds-field--error{% endif %}">
-  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
+<div class="ds-field ds-field{% if !error.is_empty() %} ds-field--error ds-field--error{% endif %}">
+  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="ds-field__req" aria-hidden="true">*</span>{% endif %}</label>
   <select class="ds-field__control ds-field__select" id="{{ fid }}" name="{{ name }}"
     {%- if required %} required aria-required="true"{% endif %}
     {%- if disabled %} disabled{% endif %}
@@ -482,15 +482,15 @@
   <p class="ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
   {%- if !error.is_empty() %}
-  <p class="mfield__error ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
+  <p class="ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
   {%- endif %}
 </div>
 {% endmacro %}
 
 {% macro field_textarea(label, name, value="", rows=4, hint="", error="", required=false, placeholder="", disabled=false, mono=false, id="") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
-<div class="mfield ds-field{% if !error.is_empty() %} mfield--error ds-field--error{% endif %}">
-  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
+<div class="ds-field ds-field{% if !error.is_empty() %} ds-field--error ds-field--error{% endif %}">
+  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="ds-field__req" aria-hidden="true">*</span>{% endif %}</label>
   <textarea class="ds-field__area ds-field__control ds-field__area{% if mono %} ds-mono{% endif %}" id="{{ fid }}" name="{{ name }}" rows="{{ rows }}"
     {%- if required %} required aria-required="true"{% endif %}
     {%- if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}
@@ -501,18 +501,18 @@
   <p class="ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
   {%- if !error.is_empty() %}
-  <p class="mfield__error ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
+  <p class="ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
   {%- endif %}
 </div>
 {% endmacro %}
 
 {% macro field_checkbox(label, name, checked=false, hint="", disabled=false, id="", value="on") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
-<div class="mcheck ds-check">
+<div class="ds-check">
   <input type="checkbox" class="ds-check__input" id="{{ fid }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
   <label class="ds-check__label" for="{{ fid }}">{{ label }}</label>
   {%- if !hint.is_empty() %}
-  <p class="mcheck__hint ds-check__hint" id="{{ fid }}-hint">{{ hint }}</p>
+  <p class="ds-check__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
 </div>
 {% endmacro %}
@@ -522,15 +522,15 @@
       validation mode). Opt.desc is the explanation. For short choices use
       field_select or segmented instead. -#}
 {% macro radio_cards(name, legend, options, hint="") %}
-<fieldset class="radio-cards ds-radio-cards"{% if !hint.is_empty() %} aria-describedby="rc-{{ name }}-hint"{% endif %}>
+<fieldset class="ds-radio-cards"{% if !hint.is_empty() %} aria-describedby="rc-{{ name }}-hint"{% endif %}>
   <legend class="ds-field__label">{{ legend }}</legend>
   {%- if !hint.is_empty() %}<p class="ds-field__hint" id="rc-{{ name }}-hint">{{ hint }}</p>{% endif %}
-  <div class="radio-cards__grid ds-radio-cards__grid">
+  <div class="ds-radio-cards__grid">
     {%- for o in options.iter() %}
-    <label class="radio-card ds-radio-card{% if o.disabled %} ds-radio-card--disabled{% endif %}">
+    <label class="ds-radio-card{% if o.disabled %} ds-radio-card--disabled{% endif %}">
       <input type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.selected %} checked{% endif %}{% if o.disabled %} disabled{% endif %}>
-      <span class="radio-card__title">{{ o.label }}</span>
-      {%- if !o.desc.is_empty() %}<span class="radio-card__desc">{{ o.desc }}</span>{% endif %}
+      <span class="ds-radio-card__title">{{ o.label }}</span>
+      {%- if !o.desc.is_empty() %}<span class="ds-radio-card__desc">{{ o.desc }}</span>{% endif %}
     </label>
     {%- endfor %}
   </div>
@@ -817,7 +817,7 @@
 </ol>
 {% endmacro %}
 
-{% macro save_bar(label) %}<div class="save-bar ds-save-bar" role="region" aria-label="{{ label }}">{{ caller() }}</div>{% endmacro %}
+{% macro save_bar(label) %}<div class="ds-save-bar" role="region" aria-label="{{ label }}">{{ caller() }}</div>{% endmacro %}
 
 {% macro copy_value(value, label) %}
 <span class="ds-copy" title="{{ value }}"><code class="ds-copy__value">{{ value }}</code><button type="button" class="btn btn--ghost btn--icon ds-btn ds-copy__btn" data-copy="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{% include "ds/icons/copy.svg" %}</button></span>

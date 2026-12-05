@@ -90,7 +90,7 @@ function mount({ serverError = false, describedBy } = {}) {
   });
 
   const paramsRow = element({
-    classList: { contains: (name) => name === "row--params" },
+    classList: { contains: (name) => name === "ds-row--params" },
     selectAll: { ".field[data-param-name]": [field] },
     hasAttribute: (name) => name === "data-open" && serverError,
   });
@@ -104,8 +104,8 @@ function mount({ serverError = false, describedBy } = {}) {
     dataset: { kind: "sql-query", name: "ward_query" },
     nextElementSibling: paramsRow,
     select: {
-      ".row-toggle": toggle,
-      ".param-summary": summary,
+      ".ds-row-toggle": toggle,
+      ".ds-param-summary": summary,
       'input[name="subject"]': box,
     },
   });
@@ -121,13 +121,13 @@ function mount({ serverError = false, describedBy } = {}) {
   });
 
   const tableSelect = { "[data-msg-count]": countHint };
-  if (serverError) tableSelect[".row--params[data-open] [aria-invalid='true']"] = control;
+  if (serverError) tableSelect[".ds-row--params[data-open] [aria-invalid='true']"] = control;
   const table = element({
     select: tableSelect,
     selectAll: { "tbody tr[data-kind]": [row] },
   });
 
-  const form = element({ select: { ".table-card": table } });
+  const form = element({ select: { "[data-subjects-card]": table } });
 
   const document = {
     querySelector: (selector) => (selector === "form.bulk-export-form" ? form : null),

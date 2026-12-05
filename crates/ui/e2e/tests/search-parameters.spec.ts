@@ -277,7 +277,7 @@ test("a stored parameter can be created, offers Edit, and deletes", async ({
   await searchParameters.goto(`?refresh=1&sel=${encodeURIComponent(url)}`);
   // The primary action sits in the page-head row next to the title (the
   // Resources pattern), not in a standalone actions block under the lede.
-  await expect(page.locator(".page-head--row > a.btn--primary")).toHaveAttribute(
+  await expect(page.locator(".ds-page-head--row > a.btn--primary")).toHaveAttribute(
     "href",
     /^\/ui\/editor\?type=SearchParameter&return_to=/,
   );

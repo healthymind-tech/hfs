@@ -276,7 +276,7 @@ async fn saving_a_section_validates_then_persists() {
     assert!(stored.spec.cors.is_none());
 
     let (_, html) = get(&f.app, "/ui/e/twcore/security?saved=1").await;
-    assert!(html.contains("notice--ok"));
+    assert!(html.contains("ds-alert--ok"));
     // The page now reflects the override and the new revision.
     assert!(html.contains(r#"value="https://idp.example/r""#));
     let (_, history) = get(&f.app, "/ui/e/twcore/history").await;
@@ -300,7 +300,7 @@ async fn a_stale_revision_shows_the_conflict_banner() {
     )
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
-    assert!(html.contains("notice--warn"));
+    assert!(html.contains("ds-alert--warn"));
     assert!(
         html.contains(r#"name="revision" value="2""#),
         "overwrite button"
@@ -367,7 +367,7 @@ async fn creating_an_endpoint_end_to_end() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(html.contains("notice--danger"));
+    assert!(html.contains("ds-alert--danger"));
 }
 
 #[tokio::test]
@@ -388,7 +388,7 @@ async fn availability_check_and_new_preview() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(preview.contains("json-preview"));
-    assert!(preview.contains("notice--warn"), "no-audience warning");
+    assert!(preview.contains("ds-alert--warn"), "no-audience warning");
 }
 
 #[tokio::test]
@@ -624,14 +624,13 @@ async fn layout_loads_the_request_busy_indicator() {
     let f = fixture().await;
     let (_, html) = get(&f.app, "/ui").await;
     assert!(html.contains(r#"/request-busy.js" defer></script>"#));
-    let css = include_str!("../assets/app.css");
+    let css = include_str!("../assets/ds.css");
     for needle in [
-        ".is-loading {",
-        ".is-loading > * {",
-        ".is-loading::after {",
-        "form.is-requesting .toolbar__search:has(> svg)::before {",
+        ".ds-is-loading {",
+        ".ds-is-loading > * {",
+        ".ds-is-loading::after {",
     ] {
-        assert!(css.contains(needle), "{needle} in app.css");
+        assert!(css.contains(needle), "{needle} in ds.css");
     }
     let js = include_str!("../assets/request-busy.js");
     for needle in [

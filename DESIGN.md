@@ -332,7 +332,10 @@ route tab names the page.
 - **Detail** — `notices` · **the summary panel, emitted by the layout**:
   `summary` holds the key facts (`ds::summary`, `ds::dl` or `ds-facts`; all
   render as one 4 / 2 / 1-column fact grid there) · `views` (optional
-  `ds::segmented`) · `main` (the workbench: a stack of cards).
+  `ds::segmented`) · `main` (the workbench: a stack of cards). An optional
+  `rail` (260 px, left, at the List rail's x 280) sits beside that column —
+  the SQL on FHIR workbenches put their artifact rail there; the column
+  (`.ds-pg-col`, `data-ws-center`) holds the summary, views and main.
 - **Settings** — `notices` · `sections` (a stack of `ds::settings_section`:
   a 280 px label column, then a field area that is a two-column grid on
   wide screens — a short field (one input / select) takes a column,
@@ -355,7 +358,15 @@ Every type uses the same content width: the whole column between the
 `.content` gutters (x 280 → 1408 at 1440). A page needing an extra class on
 `<main>` fills `content_extra`; a List page whose rail and card share a
 master-detail / workspace container puts its data hooks in `list_attrs`
-(attributes only) and the card's in `card_attrs`. Pages never
+(attributes only) and the card's in `card_attrs`; a Detail page with a
+rail does the same with `list_attrs`. **The workspace** (`data-ws`,
+workspace.js) is that container on either type: the rail collapses to a
+44 px strip and back (its `[data-rail-toggle]`; remembered as
+`hfs-ws-rail`, `data-rail-few` starts a short rail collapsed), an editor /
+form pairing gets a draggable, keyboard-operable split (`hfs-ws-split`)
+and a JSON / form / both view switch (`hfs-ws-view`); the page scrolls
+like any other — no full-height app shell. Asserted by
+`crates/ui/e2e/tests/workspace-split.spec.ts` (manager leg). Pages never
 add page CSS: a variant the slots cannot express is a change to the layout
 (and its guard), reviewed like any component.
 

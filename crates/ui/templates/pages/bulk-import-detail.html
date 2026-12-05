@@ -20,7 +20,7 @@
           {% let token_url_value = token_url.as_str() %}
           {% let test_auth_result_id = "edit-test-auth-result" %}
           {% include "partials/bulk_import_auth_fieldset.html" %}
-          <div class="addbox__actions">
+          <div class="ds-addbox__actions">
             <button type="button" class="btn" data-ds-dialog-close>{{ i18n.t("ui-cancel") }}</button>
             <button type="submit" class="btn btn--primary">{{ i18n.t("bulk-import-edit-submit") }}</button>
           </div>
@@ -46,7 +46,7 @@
    id and markup must match that fragment's. Empty renders a bare div: no
    `.alert`, so it costs no space until there is something to say. #}
 {% if !status_error.is_empty() %}
-<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert"><p class="ds-alert__text">{{ status_error }}</p></div>
+<div id="submission-error" class="ds-alert ds-alert--danger" role="alert"><p class="ds-alert__text">{{ status_error }}</p></div>
 {% else %}
 <div id="submission-error"></div>
 {% endif %}

@@ -58,7 +58,7 @@ export class SqlExportPage {
 
   /** A subject row, by its own reference — unlike `subjectRow`, keyed the
    * same way the values row below it is (`param:{reference}:...` fields,
-   * `.row--params[data-subject]`), which is what #837's own locators need. */
+   * `.ds-row--params[data-subject]`), which is what #837's own locators need. */
   private subjectRowByReference(reference: string): Locator {
     return this.page.locator(".table-card tbody tr[data-kind]").filter({
       has: this.page.locator(`input[name="subject"][value="${reference}"]`),
@@ -72,18 +72,18 @@ export class SqlExportPage {
    * hidden by the server, revealed by sql-export-form.js only once the
    * query is checked. */
   rowToggle(reference: string): Locator {
-    return this.subjectRowByReference(reference).locator(".row-toggle");
+    return this.subjectRowByReference(reference).locator(".ds-row-toggle");
   }
 
   /** The collapsed-summary chip strip next to the chevron, filled in only
    * while the values row is folded. */
   paramSummary(reference: string): Locator {
-    return this.subjectRowByReference(reference).locator(".param-summary");
+    return this.subjectRowByReference(reference).locator(".ds-param-summary");
   }
 
   /** The values row itself, right under the subject's own row. */
   paramsRow(reference: string): Locator {
-    return this.page.locator(`.table-card tbody tr.row--params[data-subject="${reference}"]`);
+    return this.page.locator(`.table-card tbody tr.ds-row--params[data-subject="${reference}"]`);
   }
 
   /** One parameter's own input/select inside its subject's values row. */
@@ -107,7 +107,7 @@ export class SqlExportPage {
   // JavaScript-only enhancement (sql-export-form.js) over the plain table. ---
 
   get subjectTypeSwitch(): Locator {
-    return this.page.locator(".card-head__tools--subjects .seg");
+    return this.page.locator(".ds-card-head__tools--subjects .seg");
   }
 
   subjectTypeButton(kind: "all" | "view-definition" | "sql-query" | "sql-view"): Locator {
@@ -115,11 +115,11 @@ export class SqlExportPage {
   }
 
   get subjectFilterInput(): Locator {
-    return this.page.locator(".card-head__tools--subjects input[type='search']");
+    return this.page.locator(".ds-card-head__tools--subjects input[type='search']");
   }
 
   get subjectSelectAll(): Locator {
-    return this.page.locator(".table-card thead .col-check input[type='checkbox']");
+    return this.page.locator(".table-card thead .ds-col-check input[type='checkbox']");
   }
 
   get subjectsEmptyRow(): Locator {
@@ -279,6 +279,6 @@ export class SqlExportPage {
    * which is submission order, not necessarily the order a test happens to
    * list its expectations in. */
   get detailSubjects(): Locator {
-    return this.detailField("Subjects").locator(".job-detail__subjects");
+    return this.detailField("Subjects").locator(".ds-job-detail__subjects");
   }
 }

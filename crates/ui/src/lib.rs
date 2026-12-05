@@ -1179,8 +1179,8 @@ struct ChartSeriesView {
     color: usize,
     /// `"x,y x,y â€¦"` coordinate list for the `<polyline>`.
     polyline: String,
-    /// Class suffix under a legend focus (#602): `" series--focused"`,
-    /// `" series--receded"`, or empty when nothing is focused.
+    /// Class suffix under a legend focus (#602): `" ds-series--focused"`,
+    /// `" ds-series--receded"`, or empty when nothing is focused.
     emphasis: &'static str,
     /// The same focus/unfocus link the legend entry carries (#602): the line
     /// itself is clickable, as a native SVG `<a>`. `None` while only one
@@ -10802,8 +10802,8 @@ fn build_chart(
                     .join(" "),
                 emphasis: match focus {
                     None => "",
-                    Some(f) if f == s.resource_type => " series--focused",
-                    Some(_) => " series--receded",
+                    Some(f) if f == s.resource_type => " ds-series--focused",
+                    Some(_) => " ds-series--receded",
                 },
                 // build_dashboard fills the focus link in; geometry stays the
                 // only concern here.
@@ -11350,9 +11350,9 @@ mod tests {
         assert_eq!(dash.chart.series.len(), unfocused.chart.series.len());
         for s in &dash.chart.series {
             if s.resource_type == "Patient" {
-                assert_eq!(s.emphasis, " series--focused");
+                assert_eq!(s.emphasis, " ds-series--focused");
             } else {
-                assert_eq!(s.emphasis, " series--receded");
+                assert_eq!(s.emphasis, " ds-series--receded");
             }
         }
         let top = |d: &DashboardView| d.chart.y_ticks.first().map(|t| t.label.clone()).unwrap();
@@ -12615,7 +12615,7 @@ mod tests {
         );
         assert_eq!(html.matches("Retry now").count(), 1);
         assert!(html.contains("Waiting for the live figures"));
-        assert!(!html.contains(r#"<svg class="chart""#));
+        assert!(!html.contains(r#"<svg class="ds-chart""#));
     }
 
     #[test]

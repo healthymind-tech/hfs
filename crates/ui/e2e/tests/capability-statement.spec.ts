@@ -291,8 +291,8 @@ test("typing filters resource capabilities live", async ({ capabilityStatement }
 test("the resource filter stacks inside the card at phone width", async ({ page, capabilityStatement }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await capabilityStatement.goto();
-  const header = page.locator(".cap-resource-card > .card-head");
-  const filter = page.locator(".cap-resource-filter");
+  const header = page.locator(".ds-cap-resource-card > .card-head");
+  const filter = page.locator(".ds-cap-resource-filter");
   await expect(header).toHaveCSS("flex-direction", "column");
   const headerBox = await header.boundingBox();
   const filterBox = await filter.boundingBox();

@@ -1,7 +1,7 @@
 {#- Registry search results (htmx fragment for the Import page). -#}
 <div id="hts-registry-results" aria-live="polite">
   {% if let Some(e) = error %}<p class="notice notice--danger" role="alert">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>
-  {% else if searched && packages.is_empty() %}<p class="query-empty">{{ chrome.i18n.t("hts-reg-none") }}</p>
+  {% else if searched && packages.is_empty() %}<p class="ds-query-empty">{{ chrome.i18n.t("hts-reg-none") }}</p>
   {% else %}
   <ul class="query-list">
     {% for (name, fv, desc) in packages %}

@@ -15,7 +15,7 @@
   ever fills `#editor-body` from `editor.js`'s own client-side fetch, so a
   card hidden here would have no page left to reveal it.
 -->
-<section class="card editor-form{% if needs_js %} needs-js{% endif %}">
+<section class="card editor-form{% if needs_js %} ds-needs-js{% endif %}">
   <div class="card-head">
     <h3><span class="icon">{% include "icons/sliders.svg" %}</span> {{ i18n.t("editor-view-form") }}</h3>
     <!--

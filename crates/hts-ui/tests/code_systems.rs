@@ -154,7 +154,7 @@ async fn browser_rejects_over_max_count_partial_shape_too() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(
-        html.contains("notice--warn"),
+        html.contains("ds-alert--warn") || html.contains("notice--warn"),
         "rows fragment over-max _count must render the outcome partial",
     );
 }
@@ -282,7 +282,7 @@ async fn lookup_input_hx_returns_full_page_for_region_swap() {
     // skin (the old `.hts-degraded*` hooks had no rule in app.css), so
     // match on that or on the outcome partial's own class.
     assert!(
-        html.contains("notice--warn"),
+        html.contains("ds-alert--warn") || html.contains("notice--warn"),
         "closed-loopback upstream must surface the degraded banner (Connect) or outcome banner (NotFound) in place of the workbench",
     );
 }
@@ -391,7 +391,7 @@ async fn browser_degraded_banner_uses_the_shared_notice_primitive() {
         .unwrap();
     let html = body_text(response).await;
     assert!(
-        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
+        html.contains(r#"class="ds-alert ds-alert--warn""#),
         "the degraded banner must use the shared `.notice.notice--warn` skin",
     );
     assert!(
@@ -611,7 +611,7 @@ fn strip_template_comments(template: &str) -> String {
 /// pass ships zero new CSS, so a class with no rule is either a typo or a
 /// reintroduced HTS-only style hook.
 ///
-/// Interpolated values (`class="tag tag--{{ summary.status }}"`) are
+/// Interpolated values (`class="tag tag--{{ summary.ds-state }}"`) are
 /// skipped: the concrete status tokens are enumerated in app.css, but the
 /// template source cannot be matched literally.
 #[test]
@@ -674,8 +674,8 @@ fn cs_detail_templates_only_use_classes_that_exist_in_app_css() {
 }
 
 /// The detail page follows the console's detail-page pattern (CQL library,
-/// package detail): a `.page-head--row` with a `.page-head__back` link and
-/// `.page-head__actions`, then `.detail-split` — the work area beside one
+/// package detail): a `.ds-page-head--row` with a `.page-head__back` link and
+/// `.ds-ws-actions`, then `.detail-split` — the work area beside one
 /// `.card.panel` of facts (`.kv-grid--facts`, every field visible) — and the
 /// operation tabs on the console's in-page tab control (`.batch-tabs`).
 #[test]
@@ -831,7 +831,7 @@ async fn raw_fold_reads_as_a_control_and_highlights_both_payloads() {
     // 1. The card-shaped JSON fold idiom (#898): a `.card .json-fold` with
     //    `.card-head` summary carrying a chevron icon.
     assert!(
-        html.contains(r#"<details class="card json-fold""#)
+        html.contains(r#"<details class="card ds-json-fold""#)
             && html.contains(r#"<summary class="card-head">"#)
             && html.contains(r#"<span class="icon">"#),
         "the fold must render the card json-fold idiom; got:\n{html}",
@@ -861,7 +861,7 @@ async fn raw_fold_reads_as_a_control_and_highlights_both_payloads() {
         "each pane carries its own expand/collapse controls; got:\n{html}",
     );
     assert!(
-        html.contains(r#"class="jt--key""#),
+        html.contains(r#"class="ds-jt--key""#),
         "tokens must be coloured"
     );
 
@@ -910,7 +910,7 @@ async fn a_failed_lookup_still_shows_the_response_payload() {
         "the structured outcome must still render above the fold",
     );
     assert!(
-        html.contains(r#"<details class="card json-fold""#),
+        html.contains(r#"<details class="card ds-json-fold""#),
         "a failed lookup must still render the fold; got:\n{html}",
     );
     assert!(
@@ -942,7 +942,7 @@ async fn a_submit_rejected_before_sending_renders_no_fold() {
     let html = body_text(response).await;
 
     assert!(
-        !html.contains(r#"<details class="card json-fold""#),
+        !html.contains(r#"<details class="card ds-json-fold""#),
         "got:\n{html}"
     );
 }

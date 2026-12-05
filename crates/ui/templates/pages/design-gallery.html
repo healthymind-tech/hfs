@@ -496,7 +496,7 @@
       <form method="dialog" class="ds-stack ds-gap-md">
         {% call ds::field_input("Display name", "gallery_dialog_name", "", "text", "Shown in the tenant list.") %}{% endcall %}
         {% call ds::field_input("Tenant id", "gallery_dialog_id", "acme-health", "text", "", "", true, "", false, true) %}{% endcall %}
-        <div class="addbox__actions">
+        <div class="ds-addbox__actions">
           <button type="button" class="btn btn--ghost ds-btn" data-ds-dialog-close>Cancel</button>
           <button type="submit" class="btn btn--primary ds-btn">Add tenant</button>
         </div>

@@ -76,13 +76,12 @@
 
 {% block title %}{{ i18n.t(title_key) }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block body_class %}app-shell{% endblock %}
-{% block content_extra %} content--app{% endblock %}
 
 {#- Detail page template (a SQL on FHIR workbench): the head names the
-    sidebar entry, the route tabs the page; the workbench — artifact rail,
-    editor / guided form, live results — is the `main` slot, laid out by
-    workspace.js (`data-ws`), filling the window (`content--app`). -#}
+    sidebar entry, the route tabs the page; the artifact rail is the `rail`
+    slot (collapsible, `data-rail-few` starts it as a strip) and the editor /
+    guided form / live results the `main` slot, laid out by workspace.js
+    (`data-ws` on the layout via `list_attrs`). -#}
 {% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
 {% block head_title %}{{ i18n.t("mgr-nav-group-sql") }}{% endblock %}
 {% block head_sub %}{{ i18n.t(lede_key) }}{% endblock %}
@@ -96,14 +95,15 @@
 {% endif %}
 {% endblock %}
 
-{% block main %}
+{% block list_attrs %} hx-history="false" data-ws{% if rail.len() <= 3 && filter.is_empty() %} data-rail-few{% endif %}{% endblock %}
+
+{% block rail %}
 
 {#- `hx-history="false"`: the rail filter replaces the URL (#1275); htmx must not
     snapshot this page — editor text, `$sql-run` rows — into localStorage for it. -#}
 {#- `data-ws`/`data-rail-few`: see `sql-view-definitions.html` (hm/vd-layout). -#}
-<div class="filter-layout filter-layout--two" hx-history="false" data-ws{% if rail.len() <= 3 && filter.is_empty() %} data-rail-few{% endif %}>
-  <aside class="filter-rail" id="ws-rail" aria-label="{{ i18n.t(title_key) }}">
-    <div class="filter-rail__top">
+  <aside class="filter-rail ds-rail" id="ws-rail" aria-label="{{ i18n.t(title_key) }}">
+    <div class="ds-filter-rail__top">
       <div class="filter-rail__heading">{{ i18n.t(title_key) }}</div>
       {% call ws::rail_toggle("ws-rail") %}{% endcall %}
     </div>
@@ -139,28 +139,29 @@
       </a>
       {% endfor %}
       {% if rail.is_empty() %}
-      <p class="filter-rail__empty" id="sql-rail-empty">{% if collection_unverified %}{{ i18n.t("sql-library-unavailable-lede") }}{% else if filter.is_empty() %}{{ i18n.t(rail_empty_key) }}{% else %}{{ i18n.t_arg("sql-rail-no-match", "filter", filter.clone()) }}{% endif %}</p>
+      <p class="ds-filter-rail__empty" id="sql-rail-empty">{% if collection_unverified %}{{ i18n.t("sql-library-unavailable-lede") }}{% else if filter.is_empty() %}{{ i18n.t(rail_empty_key) }}{% else %}{{ i18n.t_arg("sql-rail-no-match", "filter", filter.clone()) }}{% endif %}</p>
       {% endif %}
     </div>
   </aside>
+{% endblock %}
 
-  <div class="filter-center">
+{% block main %}
     {% if let Some(sel) = selected %}
     {#- The title row (#839): icon + name + type/status chips on the left,
         actions on the right. Duplicate submits the form below with its own
         intent, so it stays inside the form via the `form` attribute;
         nothing here is a rename control. -#}
-    <section class="page-head page-head--row ws-head">
-      <div class="ws-title">
-      <h2 class="page-head__title page-head__title--kind">
+    <section class="page-head ds-page-head--row ds-ws-head">
+      <div class="ds-ws-title">
+      <h2 class="page-head__title ds-page-head__title--kind">
         <span class="icon" aria-hidden="true">{{ icon_svg|safe }}</span>
-        <span class="ws-title__name">{% if is_new %}{{ i18n.t(new_title_key) }}{% else %}{{ sel.name }}{% endif %}</span>
+        <span class="ds-ws-title__name">{% if is_new %}{{ i18n.t(new_title_key) }}{% else %}{{ sel.name }}{% endif %}</span>
         <span class="tag tag--type">{{ i18n.t(chip_key) }}</span>
         <span class="tag tag--{{ sel.status_class }}">{{ sel.status }}</span>
       </h2>
       {% call ws::switcher("ws-rail", i18n.t("ws-switch-lib")) %}{% endcall %}
       </div>
-      <div class="page-head__actions">
+      <div class="ds-ws-actions">
         {#- Implicit-submission guard (#1754). Enter in a one-line field of the
             editor form clicks the form's *default button*: its first submit
             button in document order, counting buttons that reach it through
@@ -171,10 +172,10 @@
             `!is_new` block so the new-item screen is covered too. -#}
         <button type="submit" form="lib-editor-form" disabled hidden tabindex="-1" aria-hidden="true" data-implicit-submit-guard></button>
         {% if !is_new %}
-        <button type="submit" class="btn btn--busy-slot" form="lib-editor-form" name="action" value="duplicate">
+        <button type="submit" class="btn ds-btn--busy-slot" form="lib-editor-form" name="action" value="duplicate">
           <span class="icon">{% include "icons/copy.svg" %}</span> {{ i18n.t("vd-duplicate") }}
         </button>
-        <button type="button" class="btn btn--danger btn--busy-slot" data-crud-delete
+        <button type="button" class="btn btn--danger ds-btn--busy-slot" data-crud-delete
                 data-type="Library" data-id="{{ sel.id }}"
                 data-confirm="{{ i18n.t_arg("lib-delete-confirm", "name", sel.name.to_string()) }}"
                 data-failed="{{ i18n.t("lib-delete-failed") }}"
@@ -200,7 +201,7 @@
         Resource Editor and View Definitions already share (right,
         `details`, built server-side by `crate::render_lib_details_pane`
         with `hidden=content`). Both cards grow together up to a 70vh cap
-        (`.editor__grid--stretch`, same as View Definitions' own pairing);
+        (`.ds-editor__grid--stretch`, same as View Definitions' own pairing);
         `details` carries `needs-js` so the grid collapses to the JSON card
         alone until `sql-library-details.js` wires the pairing up. The JSON
         textarea's `form="lib-editor-form"` attribute is what makes it
@@ -212,14 +213,14 @@
         below reading as one document live, in both directions, on top of
         both editors above — typing in either updates the other, with no
         Save or Run needed to see it. -#}
-    <div class="ws-pane-head">
-      <h2 class="form-legend">{{ i18n.t("lib-details-heading") }}</h2>
+    <div class="ds-ws-pane-head">
+      <h2 class="ds-form-legend">{{ i18n.t("lib-details-heading") }}</h2>
       {% call ws::pane_switch("lib-details-grid") %}{% endcall %}
     </div>
     {% if is_new %}
     {% call ds::alert("info", "", i18n.t("lib-details-new-lede")) %}{% endcall %}
     {% endif %}
-    <div class="editor__grid editor__grid--stretch" id="lib-details-grid" data-ws-pair
+    <div class="editor__grid ds-editor__grid--stretch" id="lib-details-grid" data-ws-pair
          data-ws-split-label="{{ i18n.t("ws-split-label") }}">
       {% call ds::card() %}
         {% call ds::card_head(i18n.t("lib-details-json-heading"), "", "", 3) %}
@@ -236,7 +237,7 @@
               a stale response settling after a fresher one. -#}
           <textarea class="json-editor" name="json" form="lib-editor-form" spellcheck="false"
                     hx-post="{{ run_href }}"
-                    data-busy-region=".run-busy"
+                    data-busy-region=".ds-run-busy"
                     hx-trigger="input changed delay:500ms"
                     hx-include="#lib-editor-form"
                     hx-target="#run-notice" hx-swap="outerHTML"
@@ -282,7 +283,7 @@
             see that textarea's own comment for why. -#}
         <textarea class="json-editor" name="sql" spellcheck="false"
                   hx-post="{{ run_href }}"
-                  data-busy-region=".run-busy"
+                  data-busy-region=".ds-run-busy"
                   hx-trigger="input changed delay:500ms"
                   hx-target="#run-notice" hx-swap="outerHTML"
                   hx-sync="#lib-editor-form:replace"
@@ -298,7 +299,7 @@
         {% endmatch %}
         <div class="form-actions ds-cluster ds-gap-sm ds-justify-end">
           <a class="btn ds-btn" id="lib-editor-cancel" href="{{ navigation.cancel_href }}" hx-boost="false">{{ i18n.t("action-cancel") }}</a>
-          <button type="submit" class="btn btn--primary btn--busy-slot ds-btn" name="action" value="save">{{ i18n.t("vd-save") }}</button>
+          <button type="submit" class="btn btn--primary ds-btn--busy-slot ds-btn" name="action" value="save">{{ i18n.t("vd-save") }}</button>
         </div>
       </form>
     {% endcall %}
@@ -368,8 +369,6 @@
     {% endcall %}
     </div>
     {% endif %}
-  </div>
-</div>
 
 <script src="/ui/assets/resource-filter.js" defer data-swap-safe></script>
 <script src="/ui/assets/conformance-crud.js" defer data-swap-safe></script>

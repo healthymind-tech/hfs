@@ -425,7 +425,7 @@ async fn validation_scan_page_end_to_end() {
     // The enforce hint now names the scan.
     let (_, _, hint) = send(&app, get("/ui/validation-scan/hint")).await;
     assert!(hint.contains("10 invalid of 34"), "{hint}");
-    assert!(hint.contains("notice--danger"), "{hint}");
+    assert!(hint.contains("ds-alert--danger"), "{hint}");
 
     // Pause (queued) → resume → cancel.
     let (_, h, _) = send(

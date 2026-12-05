@@ -50,7 +50,7 @@ export class CompartmentsPage {
 
   // Tester form.
   get tester(): Locator {
-    return this.page.locator("form.tester");
+    return this.page.locator("form.ds-tester");
   }
   get idInput(): Locator {
     return this.tester.locator("[name=id]");
@@ -62,7 +62,7 @@ export class CompartmentsPage {
     return this.tester.locator("button[type=submit]");
   }
   get resultTitle(): Locator {
-    return this.page.locator(".tester-result .ds-alert");
+    return this.page.locator(".ds-tester-result .ds-alert");
   }
 
   async runTester(id: string, target: string): Promise<void> {

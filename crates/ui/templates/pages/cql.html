@@ -64,7 +64,7 @@
 {% endblock %}
 
 {% block foot %}
-<span class="cql-engine-note">{% if engine %}{{ i18n.t("cql-engine-on") }}{% else %}{{ i18n.t("cql-engine-off") }}{% endif %}</span>
+<span class="ds-cql-engine-note">{% if engine %}{{ i18n.t("cql-engine-on") }}{% else %}{{ i18n.t("cql-engine-off") }}{% endif %}</span>
 <span>{{ i18n.t_arg("cql-map-shown", "count", rows.len()) }}{% if rows_truncated %} · {{ i18n.t("cql-rows-truncated") }}{% endif %}</span>
 {% endblock %}
 
@@ -73,14 +73,14 @@
   {% call ds::card_head(i18n.t("cql-map-graph"), i18n.t_arg("cql-map-shown", "count", rows.len())) %}{% endcall %}
   {% if let Some(json) = graph_json %}
   {% call ds::card_body() %}
-  <ul class="cql-legend" aria-label="{{ i18n.t("cql-legend") }}">
-    <li><span class="cql-swatch cql-swatch--library" aria-hidden="true"></span>Library</li>
-    <li><span class="cql-swatch cql-swatch--measure" aria-hidden="true"></span>Measure</li>
-    <li><span class="cql-swatch cql-swatch--plan" aria-hidden="true"></span>PlanDefinition</li>
-    <li><span class="cql-swatch cql-swatch--activity" aria-hidden="true"></span>ActivityDefinition</li>
-    <li><span class="cql-swatch cql-swatch--missing" aria-hidden="true"></span>{{ i18n.t("cql-node-missing") }}</li>
+  <ul class="ds-cql-legend" aria-label="{{ i18n.t("cql-legend") }}">
+    <li><span class="ds-cql-swatch ds-cql-swatch--library" aria-hidden="true"></span>Library</li>
+    <li><span class="ds-cql-swatch ds-cql-swatch--measure" aria-hidden="true"></span>Measure</li>
+    <li><span class="ds-cql-swatch ds-cql-swatch--plan" aria-hidden="true"></span>PlanDefinition</li>
+    <li><span class="ds-cql-swatch ds-cql-swatch--activity" aria-hidden="true"></span>ActivityDefinition</li>
+    <li><span class="ds-cql-swatch ds-cql-swatch--missing" aria-hidden="true"></span>{{ i18n.t("cql-node-missing") }}</li>
   </ul>
-  <div class="cql-graph" id="cql-map-graph" data-graph="{{ json }}" data-mode="map" tabindex="0" role="region" aria-label="{{ i18n.t("cql-map-graph") }}">
+  <div class="ds-cql-graph" id="cql-map-graph" data-graph="{{ json }}" data-mode="map" tabindex="0" role="region" aria-label="{{ i18n.t("cql-map-graph") }}">
     <p class="muted">{{ i18n.t("cql-graph-needs-js") }}</p>
   </div>
   {% endcall %}

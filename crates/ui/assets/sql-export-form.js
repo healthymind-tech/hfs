@@ -27,7 +27,7 @@
      unmarked.
    - Fold: the chevron in the Subject cell (server-rendered `hidden`,
      revealed only for a checked query) toggles `aria-expanded` and, with
-     it, whether the values row or its `.param-summary` chip strip is the
+     it, whether the values row or its `.ds-param-summary` chip strip is the
      one actually shown — the summary is rebuilt from the fields' live
      values on every fold and on every `input`/`change` while folded.
    - Filter interplay: hiding a subject's own row (the type switch/text
@@ -173,12 +173,12 @@
     }
 
     var table = form.querySelector("[data-subjects-card]");
-    var tools = table && table.querySelector(".card-head__tools--subjects");
+    var tools = table && table.querySelector(".ds-card-head__tools--subjects");
     var typeButtons = tools
       ? Array.prototype.slice.call(tools.querySelectorAll("[data-subject-filter]"))
       : [];
     var filterInput = tools ? tools.querySelector('input[type="search"]') : null;
-    var selectAll = table && table.querySelector("thead .col-check input[type='checkbox']");
+    var selectAll = table && table.querySelector("thead .ds-col-check input[type='checkbox']");
     var rows = table
       ? Array.prototype.slice.call(table.querySelectorAll("tbody tr[data-kind]"))
       : [];
@@ -200,9 +200,9 @@
     var paramEntries = rows
       .map(function (row) {
         var next = row.nextElementSibling;
-        var paramsRow = next && next.classList.contains("row--params") ? next : null;
-        var toggle = row.querySelector(".row-toggle");
-        var summary = row.querySelector(".param-summary");
+        var paramsRow = next && next.classList.contains("ds-row--params") ? next : null;
+        var toggle = row.querySelector(".ds-row-toggle");
+        var summary = row.querySelector(".ds-param-summary");
         if (!paramsRow || !toggle || !summary) return null;
         return {
           row: row,
@@ -593,7 +593,7 @@
     // been opened by the `data-open` pass above and the initial
     // `applyFilter()` sync — ahead of anything else competing for focus on
     // load.
-    var invalidField = table.querySelector(".row--params[data-open] [aria-invalid='true']");
+    var invalidField = table.querySelector(".ds-row--params[data-open] [aria-invalid='true']");
     if (invalidField) invalidField.focus();
   });
 })();

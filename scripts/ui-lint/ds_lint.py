@@ -209,7 +209,8 @@ def scan_css(rel: str, text: str, out: list):
                 touch_layer = any("pointer: coarse" in p for p in ctx)
                 if layer == "ds-touch" and not touch_layer:
                     out.append((rel, "ds-css-scope", f"ds-touch outside @media (pointer: coarse) :: {item}", line))
-                if layer == "ds":
+                # ds and its sublayers (ds.f2: rules moved in from app.css)
+                if layer == "ds" or layer.startswith("ds."):
                     for sel in item.split(","):
                         if ".ds-" not in sel:
                             out.append((rel, "ds-css-scope", f"{media_of(ctx)} :: {norm(sel)}", line))

@@ -15,7 +15,8 @@
 #               crates/ui/e2e/ratchet-baseline.json by scripts/ui-lint/pw_ratchet.py;
 #             - page-templates.spec.ts against a second, manager-mode server
 #               (console sign-in, IdP, embedded terminology): every route's page
-#               type and its geometry (DESIGN.md § 6) — must pass;
+#               type and its geometry (DESIGN.md § 6) — must pass; plus the
+#               in-place-nav, mobile/geometry and workspace rail/split guards;
 #             - the full Playwright suite on demand (input `full_suite`),
 #               informational only.
 #
@@ -233,6 +234,15 @@ jobs:
         env:
           HFS_E2E_MANAGER_BASE_URL: http://127.0.0.1:8090
         run: npx playwright test tests/mobile-guard.spec.ts tests/geometry-guard.spec.ts --project=chromium --retries=1 --reporter=list
+      # Phase C (C7): the list-and-editor workspace — the template rail
+      # collapses / expands and the SQL on FHIR editor / form split drags,
+      # both remembered across a reload — must pass.
+      - name: Workspace rail + split guard (manager leg)
+        if: ${{ !cancelled() }}
+        working-directory: crates/ui/e2e
+        env:
+          HFS_E2E_MANAGER_BASE_URL: http://127.0.0.1:8090
+        run: npx playwright test tests/workspace-split.spec.ts --project=chromium --retries=1 --reporter=list
       - name: Ratchet against crates/ui/e2e/ratchet-baseline.json
         if: ${{ !cancelled() && steps.guards.outcome != 'skipped' }}
         run: python3 scripts/ui-lint/pw_ratchet.py ratchet-report.json

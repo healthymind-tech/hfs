@@ -18,7 +18,7 @@
 {% block head_sub %}
 {% if view.versions.len() > 1 %}
 {% call ds::page_meta() %}
-  <nav class="version-switch" id="sp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
+  <nav class="ds-version-switch" id="sp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
     {% for v in view.versions %}
     <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
     {% endfor %}
@@ -161,7 +161,7 @@
     {% if let Some(rid) = d.resource_id %}
     <div class="detail__actions">
       <a class="btn" href="{{ self.editor_href(rid) }}" data-editor-link>{{ i18n.t("sp-edit") }}</a>
-      <button type="button" class="btn btn--danger btn--busy-slot" data-crud-delete
+      <button type="button" class="btn btn--danger ds-btn--busy-slot" data-crud-delete
               data-type="SearchParameter" data-id="{{ rid }}"
               data-confirm="{{ i18n.t("sp-delete-confirm") }}"
               data-failed="{{ i18n.t("crud-delete-failed") }}"

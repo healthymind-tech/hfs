@@ -427,19 +427,19 @@
         [
           {
             tag: [CM.tags.variableName, CM.tags.special(CM.tags.variableName), CM.tags.typeName],
-            class: "cmt-fp-path",
+            class: "ds-cmt-fp-path",
           },
           {
             tag: [CM.tags.function(CM.tags.variableName), CM.tags.function(CM.tags.attributeName)],
-            class: "cmt-fp-function",
+            class: "ds-cmt-fp-function",
           },
-          { tag: CM.tags.keyword, class: "cmt-fp-keyword" },
+          { tag: CM.tags.keyword, class: "ds-cmt-fp-keyword" },
           // No dedicated FHIRPath punctuation variable (the palette below has 7 --fp-*
           // tokens, not 8): parens/brackets/commas read naturally as part of
           // "operators" here.
           {
             tag: [CM.tags.operator, CM.tags.paren, CM.tags.squareBracket, CM.tags.separator],
-            class: "cmt-fp-operator",
+            class: "ds-cmt-fp-operator",
           },
           {
             tag: [
@@ -449,10 +449,10 @@
               CM.tags.literal,
               CM.tags.special(CM.tags.literal),
             ],
-            class: "cmt-fp-literal",
+            class: "ds-cmt-fp-literal",
           },
-          { tag: CM.tags.constant(CM.tags.variableName), class: "cmt-fp-constant" },
-          { tag: CM.tags.comment, class: "cmt-fp-comment" },
+          { tag: CM.tags.constant(CM.tags.variableName), class: "ds-cmt-fp-constant" },
+          { tag: CM.tags.comment, class: "ds-cmt-fp-comment" },
         ],
         { scope: fhirpathLanguage }
       );
