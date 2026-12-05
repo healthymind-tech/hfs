@@ -41,17 +41,17 @@
     <button class="btn btn--primary" type="submit">{{ i18n.t("history-load") }}</button>
   </form>
 
-  <div class="tabs" role="tablist" aria-label="{{ i18n.t("history-tabs-label") }}">
-    <button type="button" role="tab" class="tab tab--on" id="history-tab-instance" data-tab="instance" aria-selected="true" aria-controls="history-panel-instance">{{ i18n.t("history-tab-instance") }}</button>
-    <button type="button" role="tab" class="tab" id="history-tab-type" data-tab="type" aria-selected="false" aria-controls="history-panel-feed" tabindex="-1">{{ i18n.t("history-tab-type") }}</button>
-    <button type="button" role="tab" class="tab" id="history-tab-system" data-tab="system" aria-selected="false" aria-controls="history-panel-feed" tabindex="-1">{{ i18n.t("history-tab-system") }}</button>
+  <div class="batch-tabs history-tabs" role="tablist" aria-label="{{ i18n.t("history-tabs-label") }}">
+    <button type="button" role="tab" class="batch-tab" id="history-tab-instance" data-tab="instance" aria-selected="true" aria-controls="history-panel-instance">{{ i18n.t("history-tab-instance") }}</button>
+    <button type="button" role="tab" class="batch-tab" id="history-tab-type" data-tab="type" aria-selected="false" aria-controls="history-panel-feed" tabindex="-1">{{ i18n.t("history-tab-type") }}</button>
+    <button type="button" role="tab" class="batch-tab" id="history-tab-system" data-tab="system" aria-selected="false" aria-controls="history-panel-feed" tabindex="-1">{{ i18n.t("history-tab-system") }}</button>
   </div>
 
   <!-- Type Feed and System Feed (#1674): /{type}/_history and /_history,
        newest first, one page at a time; each row links to that resource's
        instance view. -->
   <section class="card history__feed" id="history-panel-feed" role="tabpanel" aria-labelledby="history-feed-path" hidden>
-    <div class="history__rail-head">
+    <div class="card-head history__rail-head">
       <span class="icon">{% include "icons/history.svg" %}</span>
       <span id="history-feed-path"></span>
     </div>

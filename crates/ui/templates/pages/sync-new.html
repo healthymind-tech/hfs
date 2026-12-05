@@ -18,9 +18,13 @@
 <form method="post" action="/ui/sync/new" autocomplete="off" class="stack" data-unsaved-form>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
   {% call ui::form_section("sync-basics", i18n.t("sync-step-basics")) %}
+    <div class="form-grid">
     {% call ui::field_text(i18n.t("sync-col-name"), "name", v("name"), "", "", "text", true) %}{% endcall %}
     {% call ui::field_text(i18n.t("sync-description"), "description", v("description")) %}{% endcall %}
+    </div>
   {% endcall %}
+  {#- Source and target side by side at desktop width (one card each). -#}
+  <div class="form-pair">
   {% for side in ["source", "target"] %}
   {% call ui::form_section(side, side_title(side)) %}
     <div class="mfield">
@@ -62,6 +66,7 @@
     </div>
   {% endcall %}
   {% endfor %}
+  </div>
   {% call ui::form_section("sync-data", i18n.t("sync-step-data")) %}
     {% call ui::field_text(i18n.t("sync-resource-types"), "resource_types", v("resource_types"), "", i18n.t("sync-resource-types-hint"), "text", false, "Patient, Observation") %}{% endcall %}
     <div class="mfield">

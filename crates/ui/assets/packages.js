@@ -1121,7 +1121,7 @@
       show(cqlLink, !!(cqlLink && cqlLink.firstChild));
       Object.keys(resources).forEach(function (type) {
         var rows = resources[type];
-        var details = h("details", { class: "pkg-type" }, [
+        var details = h("details", { class: "pkg-type disclosure" }, [
           h("summary", null, [
             h("strong", { text: type }),
             " ",

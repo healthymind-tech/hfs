@@ -1852,6 +1852,7 @@ vscan-unavailable = Los análisis de validación requieren el gestor de endpoint
 vscan-start-title = Iniciar un análisis
 vscan-types = Tipos de recurso
 vscan-types-hint = Deje todas las casillas vacías para analizar todos los tipos.
+vscan-types-text-hint = Tipos de recurso separados por comas; déjelo vacío para analizar todos.
 vscan-types-total = { $total } recursos actuales en total.
 vscan-advanced = Límites de velocidad
 vscan-defaults = Valores del servidor:
@@ -1956,6 +1957,29 @@ vscan-skipped-packages = { $n ->
 vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent omitido
    *[other] { $count } AuditEvent omitidos
+}
+vscan-settings-label = Validador:
+vscan-tabs-label = Resultados del análisis
+vscan-history-tab = Historial
+vscan-group-errors = Errores
+vscan-group-warnings = Advertencias
+vscan-group-info = Información
+vscan-group-kinds = { $count ->
+    [one] { $count } tipo de problema
+   *[other] { $count } tipos de problema
+}
+vscan-show-more = Ver todo
+vscan-kpi-of = de { $planned } previstos
+vscan-kpi-invalid-sub = Rechazados por enforce al actualizar
+vscan-kpi-warnings-sub = Válidos, con advertencias
+vscan-kpi-skipped = Omitidos
+vscan-kpi-skipped-sub = Recursos de paquetes y AuditEvent
+vscan-types-show-all = Mostrar los { $count } tipos
+vscan-types-only-findings = Solo tipos con hallazgos
+vscan-types-all-clean = Todos los tipos analizados están limpios.
+vscan-types-hidden = { $count ->
+    [one] { $count } tipo sin hallazgos está oculto.
+   *[other] { $count } tipos sin hallazgos están ocultos.
 }
 
 ## Shared typed FHIR inputs (assets/fhir-inputs.js)

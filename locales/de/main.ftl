@@ -1856,6 +1856,7 @@ vscan-unavailable = Validierungsläufe benötigen die Endpunktverwaltung (HFS_MA
 vscan-start-title = Lauf starten
 vscan-types = Ressourcentypen
 vscan-types-hint = Lassen Sie alle Kästchen leer, um alle Typen zu prüfen.
+vscan-types-text-hint = Ressourcentypen durch Kommas getrennt; leer lassen, um alle zu scannen.
 vscan-types-total = Insgesamt { $total } aktuelle Ressourcen.
 vscan-advanced = Tempolimits
 vscan-defaults = Servervorgaben:
@@ -1960,6 +1961,29 @@ vscan-skipped-packages = { $n ->
 vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent übersprungen
    *[other] { $count } AuditEvents übersprungen
+}
+vscan-settings-label = Validator:
+vscan-tabs-label = Scan-Ergebnisse
+vscan-history-tab = Verlauf
+vscan-group-errors = Fehler
+vscan-group-warnings = Warnungen
+vscan-group-info = Hinweise
+vscan-group-kinds = { $count ->
+    [one] { $count } Problemart
+   *[other] { $count } Problemarten
+}
+vscan-show-more = Alles anzeigen
+vscan-kpi-of = von { $planned } geplant
+vscan-kpi-invalid-sub = Von Enforce beim Update abgelehnt
+vscan-kpi-warnings-sub = Gültig, mit Warnungen
+vscan-kpi-skipped = Übersprungen
+vscan-kpi-skipped-sub = Paketressourcen und AuditEvents
+vscan-types-show-all = Alle { $count } Typen anzeigen
+vscan-types-only-findings = Nur Typen mit Befunden
+vscan-types-all-clean = Alle gescannten Typen sind fehlerfrei.
+vscan-types-hidden = { $count ->
+    [one] { $count } Typ ohne Befund ist ausgeblendet.
+   *[other] { $count } Typen ohne Befund sind ausgeblendet.
 }
 
 ## Shared typed FHIR inputs (assets/fhir-inputs.js)

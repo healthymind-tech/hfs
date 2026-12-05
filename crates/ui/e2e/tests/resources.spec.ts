@@ -994,7 +994,7 @@ test("a long result id shows an 8-character chip on one line and a short id stay
 
   const longLink = page.locator(`#query-results-body a.result-id[data-resource-id='${longId}']`);
   await expect(longLink).toBeVisible();
-  await expect(longLink.locator(".result-id__text")).toHaveText(longId.slice(0, 8));
+  await expect(longLink.locator(".result-id__text")).toHaveText(`${longId.slice(0, 4)}\u2026${longId.slice(-4)}`);
   await expect(longLink).toHaveAccessibleName(longId);
   expect(await longLink.evaluate((el) => el.getClientRects().length)).toBe(1);
 

@@ -2984,10 +2984,12 @@
     return json.length > 60 ? json.slice(0, 60) + "…" : json;
   }
 
-  /* Keep long ids on one line as an 8-character chip; short ids stay whole
-   * (#1106). The full id is always the link's accessible name. */
+  /* Keep long ids on one line as a short chip; short ids stay whole
+   * (#1106). The chip keeps the head and the tail ("01a1…66f2"): UUIDv7 ids
+   * share their time prefix, so a prefix alone made sibling rows look
+   * identical. The full id is always the link's accessible name. */
   function abbreviateId(id) {
-    return id.length <= 12 ? id : id.slice(0, 8);
+    return id.length <= 12 ? id : id.slice(0, 4) + "\u2026" + id.slice(-4);
   }
 
   /* Copy-id button beside the id chip (#1106); gated on the Clipboard API so

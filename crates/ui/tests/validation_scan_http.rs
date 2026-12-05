@@ -285,18 +285,61 @@ async fn validation_scan_page_end_to_end() {
         attr(&html, "#vscan-status", "hx-trigger").is_empty(),
         "no polling once done"
     );
+    // The result tabs: by issue (the default), by type, failing
+    // resources, history — each a plain link that keeps the scan.
     assert_eq!(
-        attr(&html, "#vscan-by-type tbody tr", "data-type"),
+        attr(&html, "#vscan-tabs a", "data-tab"),
+        vec!["issues", "types", "failures", "history"]
+    );
+    assert_eq!(
+        attr(&html, "#vscan-tabs a[aria-current]", "data-tab"),
+        vec!["issues"]
+    );
+    assert_eq!(select(&html, "[data-kpi=invalid] .kpi__value"), vec!["10"]);
+    let issues = attr(&html, "#vscan-by-issue tbody tr", "data-severity");
+    assert_eq!(issues.len(), 3, "{issues:?}");
+    assert_eq!(issues[0], "error", "errors first: {issues:?}");
+    assert!(
+        select(&html, "#vscan-by-type").is_empty(),
+        "one panel at a time"
+    );
+    // By type: only the types with findings, worst first; all on demand.
+    let (_, _, types) = send(&app, get(&format!("{loc}&tab=types"))).await;
+    assert_eq!(
+        attr(&types, "#vscan-by-type tbody tr", "data-type"),
+        vec!["Patient"]
+    );
+    let (_, _, types) = send(&app, get(&format!("{loc}&tab=types&all=1"))).await;
+    assert_eq!(
+        attr(&types, "#vscan-by-type tbody tr", "data-type"),
         vec!["Observation", "Patient"]
     );
     assert_eq!(
-        attr(&html, "#vscan-by-type td[data-invalid]", "data-invalid"),
+        attr(&types, "#vscan-by-type td[data-invalid]", "data-invalid"),
         vec!["0", "10"]
     );
-    let issues = select(&html, "#vscan-by-issue tbody tr");
-    assert_eq!(issues.len(), 3, "{issues:?}");
-    assert!(issues[0].starts_with("error"), "errors first: {issues:?}");
+    // A type link opens the failing resources tab filtered to that type.
+    let type_link = attr(&types, "#vscan-by-type a", "href")[0].clone();
+    assert!(
+        type_link.contains("tab=failures") && type_link.contains("type=Patient"),
+        "{type_link}"
+    );
+    let (_, _, deep) = send(
+        &app,
+        get(&format!("/ui/validation-scan?scan={id}&type=Patient")),
+    )
+    .await;
+    assert_eq!(
+        attr(&deep, "#vscan-tabs a[aria-current]", "data-tab"),
+        vec!["failures"],
+        "a ?type= deep link lands on the failing resources"
+    );
+    assert_eq!(
+        attr(&deep, "#vscan-filter-type option[selected]", "value"),
+        vec!["Patient"]
+    );
     // The drill-down: 25 per page, links to the resource editor.
+    let (_, _, html) = send(&app, get(&format!("{loc}&tab=failures"))).await;
     let refs = attr(&html, ".vscan-item", "data-ref");
     assert_eq!(refs.len(), 10);
     assert_eq!(refs[0], "Patient/p00");
@@ -314,8 +357,10 @@ async fn validation_scan_page_end_to_end() {
         vec!["10 failing resources · page 1 of 1"]
     );
     // Filter by code (the issue row links there).
+    let (_, _, html) = send(&app, get(&loc)).await;
     let code_link = attr(&html, "#vscan-by-issue a", "href")[0].clone();
     assert!(code_link.contains("code="), "{code_link}");
+    assert!(code_link.contains("tab=failures"), "{code_link}");
     let (_, _, frag) = send(
         &app,
         get(&format!(
@@ -337,6 +382,7 @@ async fn validation_scan_page_end_to_end() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(h["hx-refresh"], "true");
     // History.
+    let (_, _, html) = send(&app, get(&format!("{loc}&tab=history"))).await;
     assert_eq!(select(&html, "#vscan-history tbody tr").len(), 1);
 
     // Downloads.
@@ -435,13 +481,14 @@ async fn validation_scan_page_end_to_end() {
         select(&html, "#vscan-skipped li"),
         vec!["2 package resources skipped", "3 AuditEvents skipped"]
     );
+    let (_, _, types) = send(&app, get(&format!("{loc3}&tab=types&all=1"))).await;
     assert_eq!(
-        attr(&html, "#vscan-by-type tbody tr", "data-type"),
+        attr(&types, "#vscan-by-type tbody tr", "data-type"),
         vec!["Observation", "Patient"],
         "AuditEvent is not planned"
     );
     assert_eq!(
-        attr(&html, "#vscan-by-type td[data-skipped]", "data-skipped"),
+        attr(&types, "#vscan-by-type td[data-skipped]", "data-skipped"),
         vec!["0", "2"]
     );
     let run = select(&html, ".vscan-run__settings dd").join(" | ");
@@ -456,7 +503,12 @@ async fn validation_scan_page_end_to_end() {
         vec!["Not safe to enable enforce yet: 10 invalid of 37."]
     );
     assert!(select(&html, "#vscan-skipped li").is_empty());
-    assert!(attr(&html, "#vscan-by-type td[data-skipped]", "data-skipped").is_empty());
+    let (_, _, types) = send(&app, get(&format!("{loc4}&tab=types&all=1"))).await;
+    assert_eq!(
+        attr(&types, "#vscan-by-type tbody tr", "data-type").len(),
+        3
+    );
+    assert!(attr(&types, "#vscan-by-type td[data-skipped]", "data-skipped").is_empty());
     let (_, _, zh) = send(&app, get(&format!("{loc3}&lang=zh-Hant"))).await;
     assert_eq!(
         select(&zh, "#vscan-skipped li"),

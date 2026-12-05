@@ -6,7 +6,12 @@
 //! endpoint is provisioning, whose percent the chip shows and links to).
 
 use askama::Template;
-use axum::{Router, response::Response, routing::get};
+use axum::{
+    Router,
+    http::HeaderMap,
+    response::{IntoResponse, Redirect, Response},
+    routing::get,
+};
 use helios_endpoints::sync::SyncRunState;
 
 use crate::i18n::{I18n, RequestLocale};
@@ -38,7 +43,7 @@ impl Chip {
     }
 }
 
-async fn chip(locale: RequestLocale) -> Response {
+async fn chip(locale: RequestLocale, headers: HeaderMap) -> Response {
     let imports = match crate::terminology_console::upstream() {
         Some(up) => helios_hts_ui::active_jobs(up).await.unwrap_or(0) as u32,
         None => 0,
@@ -82,6 +87,12 @@ async fn chip(locale: RequestLocale) -> Response {
     } else {
         "/ui/sync".to_string()
     };
+    // The chip is a fragment for the topbar's htmx refresh. A plain browser
+    // visit (typed URL, bookmark, a no-JS click) goes where the chip links
+    // instead of rendering the bare fragment as a page.
+    if !headers.contains_key("hx-request") {
+        return Redirect::to(&href).into_response();
+    }
     render(Chip {
         i18n: I18n::new(locale),
         imports,
