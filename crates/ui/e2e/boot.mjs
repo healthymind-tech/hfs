@@ -96,6 +96,32 @@ if (AUTH_MODE) {
   }
 }
 
+/*
+ * Manager leg (Phase C page-template guard, tests/page-templates.spec.ts):
+ * HFS_E2E_MANAGER=1 boots the FHIR server manager console as production
+ * runs it — console sign-in (break-glass password), the built-in IdP, the
+ * embedded terminology server with its admin UI — so every console page
+ * type exists. Everything lives in memory or in this run's throwaway dirs.
+ */
+let managerEnv = {};
+if (process.env.HFS_E2E_MANAGER === "1") {
+  const txDir = join(dbDir, `.hfs-e2e-${port}-hts`);
+  try { rmSync(txDir, { recursive: true, force: true }); } catch {}
+  managerEnv = {
+    HFS_MANAGER: "on",
+    HFS_CONSOLE_AUTH_MODE: "local",
+    HFS_CONSOLE_LOCKOUT_FAILURES: "100",
+    HFS_ADMIN_PASSWORD: process.env.HFS_E2E_ADMIN_PASSWORD || "e2e-breakglass-local-1",
+    HFS_ADMIN_UI: "true",
+    HFS_ADMIN_COOKIE_SECURE: "false",
+    HFS_IDP: "on",
+    HFS_TERMINOLOGY: "embedded",
+    HFS_TERMINOLOGY_ADMIN: "true",
+    HFS_TERMINOLOGY_DATA_DIR: txDir,
+    HFS_SECRET_KEYS: `k1:${Buffer.from("e2e-manager-key-material-32bytes").toString("base64")}`,
+  };
+}
+
 const child = spawn(bin, [], {
   stdio: "inherit",
   env: {
@@ -161,6 +187,7 @@ const child = spawn(bin, [], {
     HFS_DASHBOARD_REFRESH_SECS: process.env.HFS_DASHBOARD_REFRESH_SECS || "2",
     HFS_DASHBOARD_IDLE_REFRESH_SECS: process.env.HFS_DASHBOARD_IDLE_REFRESH_SECS || "3",
     ...authEnv,
+    ...managerEnv,
   },
 });
 

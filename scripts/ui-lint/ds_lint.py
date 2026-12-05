@@ -17,6 +17,10 @@ Rules
   tpl-card             hand-written card markup (class token `card`)
   tpl-tabs             hand-written tab markup (role="tablist" or a *tabs class)
   tpl-inline-style     style="…" attribute
+  tpl-page-layout      a console page template (crates/ui/templates/pages,
+                       crates/hts-ui/templates/pages) that does not extend one
+                       of the page-type layouts (ds/pages/*.html) or an auth
+                       layout — zero baseline (DESIGN.md § 6)
 
 ds.css and ds/ templates have a zero baseline: any finding there fails.
 
@@ -61,7 +65,21 @@ RULES = {
     "tpl-card": "hand-written card markup — use ds::card",
     "tpl-tabs": "hand-written tabs — use ds::tabs / ds::route_tabs / ds::segmented",
     "tpl-inline-style": "inline style attribute — use a ds macro or class",
+    "tpl-page-layout": "page template must extend a page-type layout (ds/pages/*.html) or an auth layout (DESIGN.md § 6)",
 }
+
+# Page templates: every one extends exactly one page-type layout.
+PAGE_ROOTS = ("crates/ui/templates/pages/", "crates/hts-ui/templates/pages/")
+PAGE_LAYOUT_RE = re.compile(r'\{%-?\s*extends\s+"(ds/pages/(?:list|detail|settings|dashboard|wizard|message)\.html|layouts/auth\.html)"')
+# Not pages: the developer gallery (declares data-page-type="gallery"), the
+# embedded-terminology host frame and the copy-me scaffold (not compiled).
+PAGE_EXEMPT = {
+    "crates/ui/templates/pages/design-gallery.html",
+    "crates/ui/templates/pages/shell-frame.html",
+    "crates/ui/templates/pages/_scaffold.html",
+}
+# Rules that may never grow, not even through --update.
+NO_GROWTH = ("css-page-selector",)
 
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
 PX_RE = re.compile(r"(?<![\w.-])(?!0px)\d*\.?\d+px\b")
@@ -219,6 +237,9 @@ def scan_template(rel: str, text: str, out: list):
     def line_at(pos: int) -> int:
         return text.count("\n", 0, pos) + 1
 
+    if rel.startswith(PAGE_ROOTS) and rel not in PAGE_EXEMPT and not PAGE_LAYOUT_RE.search(text):
+        out.append((rel, "tpl-page-layout", "extends", 1))
+
     for m in TABLE_RE.finditer(text):
         out.append((rel, "tpl-table", "<table>", line_at(m.start())))
     for m in TABLIST_RE.finditer(text):
@@ -274,7 +295,7 @@ def main() -> int:
     for f in findings:
         by_key[key(f)].append(f)
 
-    zero = [f for f in findings if f[0] in ZERO_BASELINE_CSS or f[1] == "ds-css-scope"]
+    zero = [f for f in findings if f[0] in ZERO_BASELINE_CSS or f[1] in ("ds-css-scope", "tpl-page-layout")]
 
     per_rule = Counter(f[1] for f in findings)
     if args.summary:
@@ -283,6 +304,11 @@ def main() -> int:
         return 0
 
     if args.update:
+        old_totals = json.loads(BASELINE.read_text(encoding="utf-8")).get("totals", {}) if BASELINE.exists() else {}
+        grown = [r for r in NO_GROWTH if per_rule.get(r, 0) > old_totals.get(r, per_rule.get(r, 0))]
+        if grown:
+            print(f"refusing to grow {', '.join(grown)}: page-specific CSS is banned outright (DESIGN.md § 7)")
+            return 1
         if zero:
             for f in zero:
                 print(f"{f[0]}:{f[3]}: {f[1]}: {f[2]}")

@@ -302,6 +302,8 @@ Playwright guards; existing violations are baselined, new ones fail.
 | Check | Local command | CI (`hm-ui.yml`) |
 |---|---|---|
 | CSS + template lint (ratchet) | `python3 scripts/ui-lint/ds_lint.py` (`--summary`, `--update` after fixing) | job "design lint" |
+| Page templates: every page template extends a page-type layout; page-specific CSS can never grow | `python3 scripts/ui-lint/ds_lint.py` (`tpl-page-layout`, zero baseline; `css-page-selector` refuses `--update` growth) | job "design lint" |
+| Page-type geometry on every route + "no route without a page type" | manager leg `HFS_E2E_PORT=8090 HFS_E2E_MANAGER=1 node boot.mjs`, then `HFS_E2E_MANAGER_BASE_URL=http://127.0.0.1:8090 npx playwright test tests/page-templates.spec.ts --project=chromium` | job "browser checks" (must pass) |
 | Macro rendering, density tokens | `cargo test -p helios-ui-chrome` | HealthyMind CI |
 | Gallery route + locales | `cargo test -p helios-ui design_gallery` | HealthyMind CI |
 | Gallery structure + visual regression | `npx playwright test tests/design-gallery.spec.ts --project=chromium` (in the Playwright container, see docs/ops/ci.md) | job "browser checks" |
