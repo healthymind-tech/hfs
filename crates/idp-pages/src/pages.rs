@@ -360,6 +360,9 @@ struct MessageTemplate {
     title: String,
     text: String,
     banner: Option<Banner>,
+    /// The way on (href, label): the realm's account page, so an error or
+    /// the signed-out page is never a dead end (G5-45).
+    action: Option<(String, String)>,
 }
 
 #[derive(Template)]
@@ -669,6 +672,12 @@ pub(crate) fn error_page(
         title: i18n.t("idp-error-title"),
         text: String::new(),
         banner: Some(Banner::danger(text, "idp-error")),
+        action: realm.map(|r| {
+            (
+                format!("/idp/{}/account", r.spec.name.as_str()),
+                i18n.t("idp-error-account"),
+            )
+        }),
         shell,
     };
     Page::new(t.render().unwrap_or_default(), nonce, realm)
@@ -2263,6 +2272,10 @@ fn logged_out_page(
         title: i18n.t("idp-logout-done-title"),
         text: i18n.t_arg("idp-logout-done", "realm", realm.spec.display_name.clone()),
         banner: None,
+        action: Some((
+            format!("/idp/{}/account", realm.spec.name.as_str()),
+            i18n.t("idp-sign-in-again"),
+        )),
         shell,
     };
     Page::new(t.render().unwrap_or_default(), nonce, Some(realm))

@@ -596,7 +596,6 @@
 {%- call segmented(items, label) %}{% endcall -%}
 </div>
 {% endmacro %}
-||||||| 3deed50d3
 
 {#- ======================================================= Segmented tablist
     segmented_tabs(label, id="")  the segmented look on a script-driven ARIA
@@ -655,3 +654,47 @@
 </header>
 {% endmacro %}
 
+{#- ============================================================ Action rows
+    action_row(title, desc="", id="")  (Phase B step 5)
+      One row of a list of standalone actions — a danger zone ("Delete
+      app", "Disable", "Emergency rotation"), key rotation, "Sign everyone
+      out": what it does on the left (title + one-line description), the
+      control on the right, centred against both lines (audit G5-31).
+      Rows stack with a divider; below 640px the control drops under the
+      text. Slot: the control (a form with a button, optionally a short
+      type-to-confirm input). Put rows in a card_body or settings_section.
+-#}
+{% macro action_row(title, desc="", id="") %}
+<div class="ds-action-row"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
+  <div class="ds-action-row__text">
+    <p class="ds-action-row__title">{{ title }}</p>
+    {%- if !desc.is_empty() %}<p class="ds-action-row__desc">{{ desc }}</p>{% endif %}
+  </div>
+  <div class="ds-action-row__control">{{ caller() }}</div>
+</div>
+{% endmacro %}
+
+{#- ======================================================== Linked wizard steps
+    steps_links(items, label, summary)  (Phase B step 5)
+      ds::steps whose done steps link back to their page (a wizard that
+      saves a draft per step). items: any list of structs with `label`,
+      `state` (done | current | todo) and `href` (String; empty = no link;
+      only done steps link). `summary` is the "Step 4 of 7 · Apps" line,
+      shown instead of the labels below 640px (audit G5-35). Links carry
+      no underline at rest, only on hover.
+-#}
+{% macro steps_links(items, label, summary) %}
+<div class="ds-steps-nav">
+<ol class="ds-steps" aria-label="{{ label }}">
+  {%- for s in items.iter() %}
+  <li class="ds-steps__step ds-steps__step--{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
+    {%- if s.state == "done" && !s.href.is_empty() %}<a class="ds-steps__link" href="{{ s.href }}">{% endif -%}
+    <span class="ds-steps__marker" aria-hidden="true">{% if s.state == "done" %}{% call icon("check") %}{% endcall %}{% else %}{{ loop.index }}{% endif %}</span>
+    <span class="ds-steps__label">{{ s.label }}</span>
+    {%- if s.state == "done" && !s.href.is_empty() %}</a>{% endif -%}
+  </li>
+  {%- endfor %}
+</ol>
+<p class="ds-steps-nav__summary" aria-hidden="true">{{ summary }}</p>
+</div>
+{% endmacro %}

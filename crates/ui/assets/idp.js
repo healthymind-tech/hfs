@@ -121,6 +121,8 @@
   function openHow() {
     var box = document.getElementById("smart-how");
     if (!box) return false;
+    // Open the folds around it too (the client page folds its scope builder).
+    for (var d = box.parentElement && box.parentElement.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true;
     box.open = true;
     box.scrollIntoView({ block: "start", behavior: window.HM && window.HM.motion && window.HM.motion.reduced ? "auto" : "smooth" });
     var s = box.querySelector("summary");

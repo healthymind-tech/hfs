@@ -1,35 +1,40 @@
-{#- Generic OpenID Connect / API settings of a client (gap analysis P0). Needs ClientPage. -#}
+{#- Generic OpenID Connect / API settings of a client (gap analysis P0). Needs ClientPage;
+    the includer wraps it in a ds::settings_section. -#}
 <input type="hidden" name="generic_form" value="1">
-{% call ui::form_section("client-generic", i18n.t("idpc-generic-title"), i18n.t("idpc-generic-desc")) %}
-  {% call ui::field_text(i18n.t("idpc-generic-defaults"), "defaultScopes", self.v("defaultScopes"), self.err("defaultScopes"), i18n.t("idpc-generic-defaults-hint"), "text", false, "openid profile email", false, true) %}{% endcall %}
+{% call ds::grid(2) %}
+  {% call ds::field_input(i18n.t("idpc-generic-defaults"), "defaultScopes", self.v("defaultScopes"), hint=i18n.t("idpc-generic-defaults-hint"), error=self.err("defaultScopes"), placeholder="openid profile email", mono=true) %}{% endcall %}
+  {% call ds::field_textarea(i18n.t("idpc-generic-post-logout"), "postLogoutRedirectUris", self.v("postLogoutRedirectUris"), rows=2, hint=i18n.t("idpc-generic-post-logout-hint"), error=self.err("postLogoutRedirectUris"), placeholder="https://app.example.org/signed-out", mono=true) %}{% endcall %}
+{% endcall %}
   <fieldset class="checks" id="f-resources">
     <legend class="mfield__label">{{ i18n.t("idpc-generic-resources") }}</legend>
     {% if resources.is_empty() %}
     <p class="mfield__hint">{{ i18n.t("idpc-generic-resources-none") }} <a href="/ui/idp/{{ head.name }}/apis">{{ i18n.t("idpc-tab-apis") }}</a></p>
     {% else %}
     <p class="mfield__hint">{{ i18n.t("idpc-generic-resources-hint") }}</p>
-    <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack">
-      <thead><tr><th scope="col">{{ i18n.t("idpc-api-name") }}</th><th scope="col">{{ i18n.t("idpc-api-identifier") }}</th><th scope="col">{{ i18n.t("idpc-generic-allowed") }}</th><th scope="col">{{ i18n.t("idpc-generic-included") }}</th></tr></thead>
-      <tbody>{% for r in resources %}<tr>
-        <td data-label="{{ i18n.t("idpc-api-name") }}">{{ r.name }}{% if !r.scopes.is_empty() %}<br><code class="idp-sub">{{ r.scopes }}</code>{% endif %}</td>
-        <td data-label="{{ i18n.t("idpc-api-identifier") }}"><code class="idp-wrap">{{ r.identifier }}</code></td>
+    {% call ds::table(crate::idp::cols(i18n, "idpc-api-name idpc-api-identifier idpc-generic-allowed idpc-generic-included"), i18n.t("idpc-generic-resources"), dense=true, stack=true) %}{% for r in resources %}<tr>
+        <td data-label="{{ i18n.t("idpc-api-name") }}">{{ r.name }}{% if !r.scopes.is_empty() %}<br><code class="ds-cell-sub">{{ r.scopes }}</code>{% endif %}</td>
+        {% call ds::td_trunc(r.identifier.clone(), i18n.t("idpc-api-identifier"), true) %}{% endcall %}
         <td data-label="{{ i18n.t("idpc-generic-allowed") }}"><div class="mcheck"><input type="checkbox" class="mcheck__input" id="f-res-{{ loop.index }}" name="resource" value="{{ r.identifier }}"{% if r.allowed %} checked{% endif %}><label class="mcheck__label" for="f-res-{{ loop.index }}">{{ i18n.t_arg("idpc-generic-allow-res", "name", r.name.clone()) }}</label></div></td>
         <td data-label="{{ i18n.t("idpc-generic-included") }}"><div class="mcheck"><input type="checkbox" class="mcheck__input" id="f-inc-{{ loop.index }}" name="included_audience" value="{{ r.identifier }}"{% if r.included %} checked{% endif %}><label class="mcheck__label" for="f-inc-{{ loop.index }}">{{ i18n.t_arg("idpc-generic-include-res", "name", r.name.clone()) }}</label></div></td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
+      </tr>{% endfor %}
+    {% endcall %}
     {% endif %}
     {% if !self.err("resources").is_empty() %}<p class="mfield__error">{% call ui::icon("alert") %}{% endcall %}<span>{{ self.err("resources") }}</span></p>{% endif %}
   </fieldset>
-  {% call ui::field_area(i18n.t("idpc-generic-post-logout"), "postLogoutRedirectUris", self.v("postLogoutRedirectUris"), self.err("postLogoutRedirectUris"), i18n.t("idpc-generic-post-logout-hint"), 2, "https://app.example.org/signed-out") %}{% endcall %}
-  <div class="notice notice--warn">
-    <p><strong>{{ i18n.t("idpc-generic-compat") }}</strong> {{ i18n.t("idpc-generic-compat-detail") }}</p>
-  </div>
-  {% call ui::field_area(i18n.t("idpc-generic-patterns"), "redirectUriPatterns", self.v("redirectUriPatterns"), self.err("redirectUriPatterns"), i18n.t("idpc-generic-patterns-hint"), 2, "https://app.example.org/callback/*") %}{% endcall %}
-  {% call ui::field_area(i18n.t("idpc-generic-post-logout-patterns"), "postLogoutRedirectUriPatterns", self.v("postLogoutRedirectUriPatterns"), self.err("postLogoutRedirectUriPatterns"), i18n.t("idpc-generic-patterns-hint"), 2, "https://app.example.org/*") %}{% endcall %}
+
+  <details class="disclosure" id="client-compat"{% if self.compat_open() %} open{% endif %}>
+    <summary class="disclosure__summary"><span>{{ i18n.t("idpc-generic-compat") }}</span></summary>
+    <div class="disclosure__body ds-stack ds-gap-md">
+  {% call ds::alert("warn", "", i18n.t("idpc-generic-compat-detail")) %}{% endcall %}
+      {% call ds::grid(2) %}
+  {% call ds::field_textarea(i18n.t("idpc-generic-patterns"), "redirectUriPatterns", self.v("redirectUriPatterns"), rows=2, hint=i18n.t("idpc-generic-patterns-hint"), error=self.err("redirectUriPatterns"), placeholder="https://app.example.org/callback/*", mono=true) %}{% endcall %}
+  {% call ds::field_textarea(i18n.t("idpc-generic-post-logout-patterns"), "postLogoutRedirectUriPatterns", self.v("postLogoutRedirectUriPatterns"), rows=2, hint=i18n.t("idpc-generic-patterns-hint"), error=self.err("postLogoutRedirectUriPatterns"), placeholder="https://app.example.org/*", mono=true) %}{% endcall %}
+      {% endcall %}
+    </div>
+  </details>
   {% if confidential %}
-  {% call ui::checkbox(i18n.t("idpc-generic-pkce"), "pkce_optional", self.v("pkce_optional") == "on", i18n.t("idpc-generic-pkce-hint")) %}{% endcall %}
+  {% call ds::field_checkbox(i18n.t("idpc-generic-pkce"), "pkce_optional", self.v("pkce_optional") == "on", i18n.t("idpc-generic-pkce-hint")) %}{% endcall %}
   {% if !self.err("pkce_optional").is_empty() %}<p class="mfield__error">{% call ui::icon("alert") %}{% endcall %}<span>{{ self.err("pkce_optional") }}</span></p>{% endif %}
   {% else %}
-  <p class="mfield__hint">{{ i18n.t("idpc-generic-pkce-public") }}</p>
+  <p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-generic-pkce-public") }}</p>
   {% endif %}
-{% endcall %}

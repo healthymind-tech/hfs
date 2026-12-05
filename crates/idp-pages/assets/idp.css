@@ -3,7 +3,6 @@
  * console's standalone sign-in frame (app.css .auth-*). Only console
  * tokens are used, so dark and light themes follow automatically.
  */
-.idp-page .auth-card { max-width: 460px; }
 
 .idp-section { margin: var(--space-2) 0 0; font-weight: 600; color: var(--text-strong); }
 
@@ -42,11 +41,10 @@
   display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);
   margin-top: var(--space-2);
 }
-.idp-actions .auth-btn { width: 100%; margin: 0; justify-content: center; text-align: center; }
+.idp-actions .btn { width: 100%; margin: 0; justify-content: center; text-align: center; }
 
 .idp-search { display: grid; gap: var(--space-1); margin-bottom: var(--space-3); }
 .idp-search__row { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); align-items: stretch; }
-.idp-search__row .btn { height: auto; min-height: 100%; padding-inline: var(--space-4); }
 
 .idp-choices { border: 0; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
 .idp-choice {
@@ -78,7 +76,7 @@
 
 @media (max-width: 420px) {
   .idp-actions { grid-template-columns: 1fr; }
-  .idp-actions .auth-btn--secondary { order: 2; }
+  .idp-actions .btn:not(.btn--primary) { order: 2; }
 }
 
 /* P1: second factor, account console */
@@ -113,7 +111,6 @@
 .idp-acc-row__meta { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
 .idp-acc-row form { margin: 0; }
 .idp-acc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
-.idp-badge { display: inline-block; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--text-strong); margin-left: var(--space-1); }
 @media (max-width: 560px) { .idp-acc-grid { grid-template-columns: 1fr; } .idp-codes { grid-template-columns: 1fr; } }
 .idp-or { text-align: center; color: var(--muted); font-size: 0.85rem; margin: var(--space-2) 0; }
 .idp-acc-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }

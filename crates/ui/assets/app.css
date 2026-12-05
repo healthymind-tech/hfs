@@ -11834,13 +11834,6 @@ body.auth-page {
 
 .auth-lang {
   background: color-mix(in srgb, var(--muted-soft) 80%, transparent);
-  border: 1px solid var(--surface-border);
-}
-
-.auth-lang .segmented__item {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: var(--fs-sm);
 }
 
 .auth-lang .segmented__item:hover:not([aria-current="true"]) {
@@ -12006,12 +11999,13 @@ body.auth-page {
 /* Show password: hidden until auth.js runs (it does nothing without it). */
 .auth-reveal {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 50%;
+  right: var(--s1);
+  transform: translateY(-50%);
   display: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: calc(var(--s6) - var(--s1));
+  height: calc(var(--s6) - var(--s1));
   padding: 0;
   color: var(--muted);
   background: transparent;
@@ -12336,12 +12330,6 @@ body.auth-page {
 
   .auth-toolbar {
     gap: 8px;
-  }
-
-  .auth-lang .segmented__item {
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 12.5px;
   }
 
   .auth-toolbar .theme-toggle {

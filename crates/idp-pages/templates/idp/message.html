@@ -10,4 +10,9 @@
           {%- if !text.is_empty() %}
           <p class="auth-lede" id="idp-message">{{ text }}</p>
           {%- endif %}
+          {%- if let Some((href, label)) = action %}
+          <div class="auth-actions">
+            <a class="btn btn--primary ds-btn ds-btn--block" href="{{ href }}" id="idp-message-action">{{ label }}</a>
+          </div>
+          {%- endif %}
 {% endblock %}

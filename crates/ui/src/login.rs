@@ -685,11 +685,13 @@ async fn denied(
                 Some(&headers),
                 "lock",
                 i18n.t("console-forbidden-title"),
-                i18n.t_arg(
-                    "console-forbidden-text",
-                    "role",
-                    q.need.unwrap_or_else(|| "admin".into()),
-                ),
+                // Opened directly (no refused page behind it): a neutral
+                // line instead of a role demand the reader may already
+                // meet (G1-38).
+                match q.need {
+                    Some(need) => i18n.t_arg("console-forbidden-text", "role", need),
+                    None => i18n.t("console-forbidden-direct"),
+                },
             );
             p.hint = resolved.as_ref().map(|r| {
                 i18n.t_arg2(
@@ -1975,7 +1977,7 @@ mod console_tests {
         assert!(body.contains("/ui/assets/brand/favicon.ico"));
         assert!(body.contains("data-theme-cycle"), "theme button");
         assert!(
-            body.contains(r#"class="segmented auth-lang""#),
+            body.contains(r#"class="segmented ds-segmented auth-lang""#),
             "language switch"
         );
         assert!(body.contains(r#"aria-current="true""#));
@@ -2125,7 +2127,7 @@ mod console_tests {
         let r = call_h(&app, "/ui/login?signed_out=1", &[]).await;
         assert!(
             r.body.contains(
-                r#"class="notice notice--ok auth-notice" role="status" id="signin-notice""#
+                r#"<div class="auth-notice" id="signin-notice"><div class="notice notice--ok ds-alert ds-alert--ok" role="status">"#
             ),
             "{}",
             r.body
@@ -2159,7 +2161,7 @@ mod console_tests {
         assert_eq!(r.status, StatusCode::UNAUTHORIZED);
         assert!(
             r.body
-                .contains(r#"notice--danger auth-notice" role="alert" id="signin-error""#),
+                .contains(r#"<div class="auth-notice" id="signin-error"><div class="notice notice--danger ds-alert ds-alert--danger" role="alert">"#),
             "{}",
             r.body
         );
@@ -2198,7 +2200,11 @@ mod console_tests {
         }
         let r = last.unwrap();
         assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
-        assert!(r.body.contains("notice--warn auth-notice"), "{}", r.body);
+        assert!(
+            r.body.contains("notice--warn ds-alert ds-alert--warn"),
+            "{}",
+            r.body
+        );
         assert!(r.body.contains("Too many failed attempts"));
         assert_standalone(&r.body);
         if let Ok(dir) = std::env::var("UIP_PREVIEW_DIR") {
@@ -2225,7 +2231,7 @@ mod console_tests {
         let app = app(rt);
         let r = call_h(&app, "/ui/login", &[]).await;
         assert_standalone(&r.body);
-        assert!(r.body.contains(r#"class="btn btn--primary auth-btn" href="/ui/login/oidc?next=%2Fui" id="signin-idp""#), "{}", r.body);
+        assert!(r.body.contains(r#"class="btn btn--primary ds-btn ds-btn--block" href="/ui/login/oidc?next=%2Fui" id="signin-idp""#), "{}", r.body);
         assert!(r.body.contains("via sso.example.org"));
         assert!(r.body.contains(r#"<p class="auth-aside"><a href="/ui/login?local=1&amp;next=%2Fui" id="signin-break-glass">"#) || r.body.contains(r#"id="signin-break-glass""#));
         // Break-glass form: titled as such, with the way back to SSO.
