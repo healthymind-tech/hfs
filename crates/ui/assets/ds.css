@@ -1456,6 +1456,11 @@
   }
 
   @media (max-width: 640px) {
+    /* Stacked rows: the meta cell is a label / value row like the rest. */
+    .ds-table.data-table--stack .ds-meta-cell {
+      width: auto;
+    }
+
     .ds-toolbar > .ds-search,
     .ds-more__body > .ds-search {
       flex-basis: 100%;
