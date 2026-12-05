@@ -195,6 +195,9 @@
   /* ---- active entry ----------------------------------------------------- */
 
   var ALIASES = { editor: "resources", history: "resources", queries: "resources", search: "resources", home: "ep-home" };
+  // Pages with no sidebar entry of their own, marked under their section
+  // only when no entry names them (IG Packages is a data tool).
+  var FALLBACK = { packages: "batch" };
 
   // Sidebar entries may stand for several pages (a group whose pages are
   // route tabs): `data-nav-ids` lists their active-page ids and
@@ -207,10 +210,13 @@
     var active = main ? main.getAttribute("data-active-page") || "" : "";
     var chosen = null;
     if (active) {
-      var want = ALIASES[active] || active;
-      for (var a = 0; a < links.length && !chosen; a++) {
-        var ids = (links[a].getAttribute("data-nav-ids") || links[a].getAttribute("data-nav-id") || "").split(" ");
-        if (ids.indexOf(want) >= 0) chosen = links[a];
+      var wants = [ALIASES[active] || active];
+      if (FALLBACK[active]) wants.push(FALLBACK[active]);
+      for (var w = 0; w < wants.length && !chosen; w++) {
+        for (var a = 0; a < links.length && !chosen; a++) {
+          var ids = (links[a].getAttribute("data-nav-ids") || links[a].getAttribute("data-nav-id") || "").split(" ");
+          if (ids.indexOf(wants[w]) >= 0) chosen = links[a];
+        }
       }
     }
     if (!chosen) {

@@ -664,6 +664,10 @@ pub(crate) fn audit_rows(bundle: &serde_json::Value) -> Vec<AuditRow> {
             entries
                 .iter()
                 .filter_map(|e| e.get("resource"))
+                // A search can carry an OperationOutcome entry (search mode
+                // `outcome`, e.g. an unsupported `_sort` warning); it is not
+                // an event and rendered as an empty row.
+                .filter(|r| r["resourceType"] == "AuditEvent")
                 .map(|r| {
                     let outcome = s(r.get("outcome"));
                     let agent = r["agent"]
@@ -2544,7 +2548,9 @@ mod tests {
               "entity": [{"what": {"reference": "Patient/1"}}]}},
             {"resource": {"resourceType": "AuditEvent", "recorded": "2026-11-20T01:02:04Z",
               "type": {"code": "rest"}, "outcome": "8",
-              "agent": [{"name": "svc"}], "entity": [{"description": "Endpoint/lab"}]}}
+              "agent": [{"name": "svc"}], "entity": [{"description": "Endpoint/lab"}]}},
+            {"search": {"mode": "outcome"}, "resource": {"resourceType": "OperationOutcome",
+              "issue": [{"severity": "warning", "code": "not-supported"}]}}
         ]});
         let rows = audit_rows(&bundle);
         assert_eq!(rows.len(), 2);

@@ -1932,15 +1932,13 @@ fn data_hit(
                 [0, 60, 85, 100][q as usize]
             };
             ranges.push((pos, t.len()));
-        } else if let Some(q) = others_f
-            .iter()
-            .filter_map(|o| best_match(o, t))
-            .map(|(_, q)| q)
-            .max()
-        {
-            score += 40 + 5 * i32::from(q);
         } else {
-            return None;
+            let q = others_f
+                .iter()
+                .filter_map(|o| best_match(o, t))
+                .map(|(_, q)| q)
+                .max()?;
+            score += 40 + 5 * i32::from(q);
         }
     }
     Some(Hit {

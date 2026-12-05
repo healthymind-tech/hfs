@@ -848,6 +848,8 @@ impl Status {
     pub(crate) fn nav_current(&self, link: &manager::nav::NavLink, active: &str) -> bool {
         let active = match active {
             "editor" | "history" | "queries" | "search" => "resources",
+            // IG Packages has no sidebar entry of its own; it is a data tool.
+            "packages" => "batch",
             "home" => "ep-home",
             a => a,
         };

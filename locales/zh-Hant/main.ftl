@@ -1947,6 +1947,7 @@ vscan-unavailable = 驗證掃描需要端點管理功能（HFS_MANAGER=on）。
 vscan-start-title = 開始掃描
 vscan-types = 資源類型
 vscan-types-hint = 全部不勾選即掃描所有類型。
+vscan-types-text-hint = 以逗號分隔資源類型；留空即掃描所有類型。
 vscan-types-total = 共 { $total } 筆現有資源。
 vscan-advanced = 速度限制
 vscan-defaults = 伺服器預設：
@@ -2040,6 +2041,23 @@ vscan-exclude-audit-short = 略過 AuditEvent
 vscan-col-skipped = 已略過（套件）
 vscan-skipped-packages = 已略過 { $count } 筆套件資源
 vscan-skipped-audit = 已略過 { $count } 筆 AuditEvent
+vscan-settings-label = 驗證器：
+vscan-tabs-label = 掃描結果
+vscan-history-tab = 掃描歷史
+vscan-group-errors = 錯誤
+vscan-group-warnings = 警告
+vscan-group-info = 資訊
+vscan-group-kinds = { $count } 種問題
+vscan-show-more = 顯示全部
+vscan-kpi-of = 共規劃 { $planned } 筆
+vscan-kpi-invalid-sub = 強制模式下更新會被拒絕
+vscan-kpi-warnings-sub = 有效，但有警告
+vscan-kpi-skipped = 已略過
+vscan-kpi-skipped-sub = 套件資源與 AuditEvent
+vscan-types-show-all = 顯示全部 { $count } 種類型
+vscan-types-only-findings = 只顯示有問題的類型
+vscan-types-all-clean = 所有已掃描的類型都沒有問題。
+vscan-types-hidden = 已隱藏 { $count } 種沒有問題的類型。
 
 ## Shared typed FHIR inputs (assets/fhir-inputs.js)
 fhir-input-invalid-integer = 請輸入整數。
