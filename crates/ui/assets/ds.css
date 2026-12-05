@@ -1331,3 +1331,117 @@
   .ds-gallery__space--s6 { width: var(--s6); }
   .ds-gallery__space--s7 { width: var(--s7); }
 }
+
+/* ------------------------------------------------ action rows (step 5) */
+@layer ds {
+  .ds-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3) var(--s4);
+  }
+
+  .ds-action-row + .ds-action-row {
+    padding-top: var(--ds-section-gap-dense);
+    border-top: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-action-row__text {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+
+  .ds-action-row__title {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+
+  .ds-action-row__desc {
+    margin: var(--ds-gap-2xs) 0 0;
+    max-width: var(--ds-measure);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    line-height: 1.45;
+  }
+
+  .ds-action-row__control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s2);
+  }
+
+  .ds-action-row__control > form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s2);
+    margin: 0;
+  }
+
+  /* A type-to-confirm input next to the button keeps one fixed width. */
+  .ds-action-row__control .ds-field {
+    width: calc(var(--s7) * 6);
+    max-width: 100%;
+  }
+
+  @media (max-width: 640px) {
+    .ds-action-row__control { flex: 1 1 100%; }
+  }
+}
+
+/* ------------------------------------------ linked wizard steps (step 5) */
+@layer ds {
+  .ds-steps-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .ds-steps__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--r-sm);
+  }
+
+  .ds-steps__link:hover .ds-steps__label {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-steps__link:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ds-steps-nav__summary {
+    display: none;
+    margin: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  @media (max-width: 640px) {
+    .ds-steps-nav .ds-steps { gap: var(--s2); }
+    .ds-steps-nav .ds-steps__label { display: none; }
+    .ds-steps-nav__summary { display: block; }
+  }
+}
+
+/* -------------------------------------- full-width button (step 5) */
+@layer ds {
+  /* The one submit of a standalone sign-in card (console and IdP sign-in,
+     password change): the canonical 32 px button, stretched to the card
+     width with its label centred. Same scale, no other geometry. */
+  .ds-btn--block {
+    width: 100%;
+    justify-content: center;
+  }
+}

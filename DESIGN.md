@@ -118,10 +118,13 @@ macro in the file. All take already-localized strings.
 | Nothing here yet | `empty_state(title, text, icon_name, compact)` + slot: the one action |
 | Inline message | `alert(tone, title, text)` + slot (danger is `role="alert"`) |
 | Actions | `button(label, variant, kind, icon_name, icon_only, disabled, …)`, `link_button(label, href, variant, icon_name, icon_only, external)`; variants primary / secondary / ghost / danger |
+| The one submit of a standalone sign-in card | add `ds-btn--block` to the `.btn` (full width, centred label; same 32 px scale) |
 | Form fields | `field_input` (`short=true` → 16 ch for numbers, ports, minutes), `field_select`, `field_textarea`, `field_checkbox` (label, hint, error, required, disabled wired to ARIA); one outlined 36 px input style |
 | 2–4 explained choices | `radio_cards(name, legend, [Opt], hint)` |
 | Settings topic | `settings_section(id, title, desc)` + slot: fields, then the save button |
 | Wizard progress | `steps(items: [Step], label)` |
+| Wizard progress with links back to finished steps | `steps_links(items, label, summary)` — items with `label`, `state`, `href`; done steps link; below 640 px the labels give way to the `summary` line ("Step 4 of 7 · Apps") |
+| Standalone actions (danger zone, rotate keys, sign everyone out) | `action_row(title, desc, id)` + slot: the control (form + button, optional type-to-confirm `field_input`); rows stack with dividers, the control centred against the text |
 | Icons | `icon(name)` — `helios_ui_chrome::ds::ICONS` |
 
 Tones: `ok | warn | danger | info | accent | muted` (`helios_ui_chrome::ds::TONES`). Buttons: at most one

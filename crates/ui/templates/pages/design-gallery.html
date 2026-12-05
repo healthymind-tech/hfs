@@ -289,10 +289,18 @@
     {% call ds::field_checkbox("Require two-factor sign-in", "g_2fa", false, "Applies to administrators.") %}{% endcall %}
     {% call ds::cluster() %}{% call ds::button("Save", "primary", "submit") %}{% endcall %}{% endcall %}
   {% endcall %}
+  {% call ds::settings_section("action-rows-demo", "Danger zone", "ds::action_row: what the action does on the left, the control on the right, centred against both lines.") %}
+    {% call ds::action_row("Disable", "Apps can no longer sign in; nothing is deleted.") %}{% call ds::button("Disable", "danger") %}{% endcall %}{% endcall %}
+    {% call ds::action_row("Delete authorization server", "Removes its apps, users and keys. Type the name to confirm.") %}
+      {% call ds::field_input("Type main to confirm", "g_confirm") %}{% endcall %}
+      {% call ds::button("Delete", "danger", "button", "trash") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
   {% call ds::card() %}
     {% call ds::card_head("Wizard", "ds::steps on top, one card per step, Back / Continue in the footer.", "wizard-title") %}{% endcall %}
     {% call ds::card_body() %}
       {% call ds::steps(steps, "Install progress") %}{% endcall %}
+      {% call ds::steps_links(step_links, "Wizard steps", "Step 3 of 4 · Users") %}{% endcall %}
       {% call ds::radio_cards("g_wizard", "Install dependencies", radio_opts) %}{% endcall %}
     {% endcall %}
     {% call ds::card_foot() %}
