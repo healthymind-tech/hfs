@@ -2408,3 +2408,16 @@
     white-space: nowrap;
   }
 }
+
+@layer ds {
+  /* Labels inside ds::meter and ds::status_item (admin kit). */
+  .ds-meter__label,
+  .ds-status__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ds-status--muted {
+    color: var(--text-2);
+  }
+}

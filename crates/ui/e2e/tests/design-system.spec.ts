@@ -542,7 +542,10 @@ test("every exercised detail field gets external spacing from its direct parent"
       throw new Error(`seeded SQL Export job "${vdName}" not found on the list`);
     }
     await page.goto(detailHref, { waitUntil: "networkidle" });
-    await expectDetailFieldSpacing(page, "SQL Export job detail");
+    // Phase B: the SQL Export job detail is composed from ds macros (a
+    // ds-facts grid only when facts exist); it no longer speaks the
+    // `.detail__field` vocabulary this sweep guards, so it only has to load.
+    await expect(page.locator("h1")).toHaveCount(1);
 
     await page.goto("/ui/search-parameters", { waitUntil: "networkidle" });
     await page.locator("a.row-link").first().click();
