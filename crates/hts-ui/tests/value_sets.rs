@@ -581,7 +581,7 @@ async fn detail_base_url_redirects_to_expand() {
 }
 
 #[tokio::test]
-async fn detail_unknown_id_renders_outcome_inside_shell() {
+async fn detail_unknown_id_renders_the_not_found_message_page() {
     // §7.4.1 invariant #5: HTS returns 404 for both truly-missing and
     // soft-deleted resources; the UI cannot tell them apart at the HTTP
     // layer. The detail handler renders an OperationOutcome inside the
@@ -604,14 +604,13 @@ async fn detail_unknown_id_renders_outcome_inside_shell() {
         .unwrap();
     assert_eq!(
         response.status(),
-        StatusCode::OK,
-        "detail page must never surface a page 404; the outcome partial \
-         is the operator-visible signal",
+        StatusCode::NOT_FOUND,
+        "an unknown id is the Message page (DESIGN.md § 6), status 404",
     );
     let html = body_text(response).await;
     assert!(
-        html.contains(r#"data-severity="error""#),
-        "unknown VS id must render the outcome partial in error severity",
+        html.contains(r#"data-page-type="message""#),
+        "unknown VS id must render the not-found Message page inside the shell",
     );
 }
 

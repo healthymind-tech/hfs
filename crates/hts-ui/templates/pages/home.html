@@ -2,6 +2,7 @@
 {% import "ds/macros.html" as ds %}
 
 {#- Terminology overview: Dashboard page template (DESIGN.md § 6). -#}
+{% block head_context %}{% include "partials/hts-context.html" %}{% endblock %}
 {% block head_title %}{{ chrome.i18n.t("hts-nav-home") }}{% endblock %}
 {% block head_actions %}
   {% call ds::link_button(chrome.i18n.t("hts-home-action-browse"), crate::paths::fixed("/ui/hts/code-systems")) %}{% endcall %}

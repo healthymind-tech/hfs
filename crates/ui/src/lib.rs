@@ -861,6 +861,20 @@ impl Status {
         self.nav_groups().iter().any(|g| g.block.is_endpoint())
     }
 
+    /// The context line of a top-level page outside an endpoint (page
+    /// templates, DESIGN.md § 6): the Fluent key of the sidebar section the
+    /// page `active` belongs to ("Manager", "Settings", "Authorization
+    /// servers" …). `None` without the manager or for an unknown page.
+    pub(crate) fn context_section(&self, active: &str) -> Option<&'static str> {
+        if !self.manager_on() || active.is_empty() {
+            return None;
+        }
+        manager::nav::all_items()
+            .into_iter()
+            .find(|i| i.id == active)
+            .map(|i| i.section.label_key())
+    }
+
     /// The route tabs of the page `active` (console redesign §5.1): its
     /// sibling pages, when the requester can open more than one.
     pub(crate) fn route_tabs(&self, active: &str) -> &[manager::nav::NavLink] {

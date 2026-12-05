@@ -19,6 +19,7 @@
     • paging is Previous / Next page links in the card foot.
 -#}
 
+{% block head_context %}{% include "partials/hts-context.html" %}{% endblock %}
 {% block head_title %}{{ chrome.section_title("hts-nav-group-browse", "hts-cs-browser-title") }}{% endblock %}
 {% block head_sub %}{{ chrome.i18n.t("hts-cs-browser-subtitle") }}{% endblock %}
 

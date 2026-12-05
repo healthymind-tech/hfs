@@ -469,6 +469,30 @@ struct NotFoundPage<'a> {
     chrome: Chrome<'a>,
 }
 
+/// Whether an upstream read failed because the id is unknown.
+pub(crate) fn is_not_found<T>(r: &Result<T, crate::upstream::UpstreamError>) -> bool {
+    matches!(
+        r,
+        Err(crate::upstream::UpstreamError::NotFound { .. })
+            | Err(crate::upstream::UpstreamError::HttpStatus { status: 404, .. })
+    )
+}
+
+/// The not-found page (404) in the given chrome.
+pub(crate) fn not_found_with(chrome: Chrome<'_>) -> Response {
+    let page = NotFoundPage {
+        chrome: Chrome {
+            active_page: "",
+            ..chrome
+        },
+    };
+    let mut response = render_page(askama::Template::render(&page));
+    if response.status() == axum::http::StatusCode::OK {
+        *response.status_mut() = axum::http::StatusCode::NOT_FOUND;
+    }
+    response
+}
+
 async fn not_found_page(
     axum::extract::State(state): axum::extract::State<Arc<HtsUiState>>,
     locale: RequestLocale,

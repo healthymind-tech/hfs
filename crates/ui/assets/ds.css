@@ -43,6 +43,7 @@
     --ds-pg-title-h: 32px;
     --ds-pg-sub-h: 20px;
     --ds-pg-rail-w: 260px;
+    --ds-pg-label-w: 280px;
   }
 }
 
@@ -2576,22 +2577,15 @@
     min-width: 0;
   }
 
-  /* Full width: lists, details and dashboards use the whole content
-     column; the slot cards (list card, summary panel, wizard and message
-     cards) never overflow it. */
-  :is(.ds-pg--list, .ds-pg--detail, .ds-pg--dashboard) > :not(.site-footer) {
+  /* One content width for every type: the whole column between the
+     .content gutters (x 280 → 1408 at 1440); the slot cards never overflow
+     it. */
+  .ds-pg > :not(.site-footer) {
     max-width: none;
   }
 
   .ds-pg-card {
     min-width: 0;
-  }
-
-  /* Narrow reading column: settings and wizards. */
-  .ds-pg--settings > :not(.site-footer),
-  .ds-pg--wizard > :not(.site-footer),
-  .ds-pg--message > :not(.site-footer) {
-    max-width: var(--ds-content-narrow);
   }
 
   /* ---- list: rail + the one list card ---- */
@@ -2724,13 +2718,35 @@
     .ds-pg-grid { grid-template-columns: minmax(0, 1fr); }
   }
 
-  /* ---- settings: label / field columns on one x for every section ---- */
-  .ds-pg-sections > .ds-settings {
-    grid-template-columns: var(--ds-settings-intro-w) minmax(0, 1fr);
+  /* ---- settings sections (settings pages and wizard steps): one label
+     column, and a field area that is a two-column grid on wide screens —
+     a short field (one input or select) takes a column, everything that
+     needs width (textareas, radio cards, groups, tables, notices) the row ---- */
+  :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings {
+    grid-template-columns: var(--ds-pg-label-w) minmax(0, 1fr);
+  }
+
+  :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings__body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    max-width: none;
+  }
+
+  :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings__body > * {
+    grid-column: 1 / -1;
+  }
+
+  :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings__body > .ds-field:has(> :is(input:not([type="checkbox"], [type="radio"]), select)):not(:has(textarea)) {
+    grid-column: auto;
+  }
+
+  @media (max-width: 1100px) {
+    :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings__body { grid-template-columns: minmax(0, 1fr); }
   }
 
   @media (max-width: 900px) {
-    .ds-pg-sections > .ds-settings { grid-template-columns: minmax(0, 1fr); }
+    :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings { grid-template-columns: minmax(0, 1fr); }
   }
 
   /* ---- wizard: the one card ---- */
@@ -2789,6 +2805,13 @@
 
     .ds-pg-head__sub .ds-page-meta {
       flex-wrap: wrap;
+      column-gap: var(--s3);
+    }
+
+    /* A wrapped facts row never starts a line with "·": on phones the
+       items are separated by space only. */
+    .ds-pg-head__sub .ds-page-meta > * + *::before {
+      content: none;
     }
   }
 

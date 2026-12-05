@@ -552,10 +552,10 @@ async fn detail_base_url_redirects_to_translate() {
 }
 
 #[tokio::test]
-async fn detail_unknown_id_renders_outcome_inside_shell() {
-    // §7.5 states matrix + Slice B invariant #5: HTS returns 404 for
-    // both truly-missing and soft-deleted resources; the UI renders an
-    // OperationOutcome inside the shell rather than a hard page 404.
+async fn detail_unknown_id_renders_the_not_found_message_page() {
+    // HTS returns 404 for both truly-missing and soft-deleted resources;
+    // Phase C: the UI answers with the not-found Message page inside the
+    // shell (it used to render an empty detail page around an outcome).
     //
     // §8.3: request targets `/{id}/translate` directly (naked `/{id}`
     // now 308-redirects; see `detail_base_url_redirects_to_translate`).
@@ -572,14 +572,13 @@ async fn detail_unknown_id_renders_outcome_inside_shell() {
         .unwrap();
     assert_eq!(
         response.status(),
-        StatusCode::OK,
-        "detail page must never surface a page 404; the outcome partial \
-         is the operator-visible signal",
+        StatusCode::NOT_FOUND,
+        "an unknown id is the Message page (DESIGN.md § 6), status 404",
     );
     let html = body_text(response).await;
     assert!(
-        html.contains(r#"data-severity="error""#),
-        "unknown CM id must render the outcome partial in error severity",
+        html.contains(r#"data-page-type="message""#),
+        "unknown CM id must render the not-found Message page inside the shell",
     );
 }
 
