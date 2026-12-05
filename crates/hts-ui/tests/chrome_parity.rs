@@ -252,85 +252,45 @@ const CS_DETAIL: &str = include_str!("../templates/pages/cs-detail.html");
 const VS_DETAIL: &str = include_str!("../templates/pages/vs-detail.html");
 const CM_DETAIL: &str = include_str!("../templates/pages/cm-detail.html");
 
-/// Assert one detail template carries the shared HFS back-navigation idiom.
+/// Assert one detail template carries the console's detail-page back link.
 ///
-/// Slices the `<a class="back-link" …>` element out of the template source
-/// and asserts on the slice rather than pinning the whole anchor verbatim
-/// (the shape is modelled on `crates/ui/tests/bulk_export_http.rs`). That
-/// way the chevron icon markup can be revised without breaking this ring —
-/// only the contract (href, label key, two spans, ordering) is pinned.
+/// The console's detail pages (CQL library, measure and plan, IG package)
+/// open with `<header class="page-head page-head--row">` and a
+/// `<p class="page-head__back">` link above the title; the terminology
+/// detail pages use the same markup so the two read as one console.
 fn assert_back_link(source: &str, page: &str, href: &str, key: &str) {
     assert!(
-        source.contains("<header class=\"page-head page-head--back-link\">"),
-        "{page} must wrap its header in `<header class=\"page-head page-head--back-link\">` (#801)",
+        source.contains("<header class=\"page-head page-head--row\">"),
+        "{page} must wrap its header in `<header class=\"page-head page-head--row\">`",
     );
 
     // Templates spell the console prefix through `TerminologyPaths`
     // (`/ui/hts` stand-alone, `/ui/terminology` embedded).
     let templated = href.replacen("/ui/hts", "{{ crate::paths::ui() }}", 1);
-    let marker = format!("<a class=\"back-link\" href=\"{templated}\">");
-    let start = source
+    let marker = format!(
+        "<p class=\"page-head__back\"><a href=\"{templated}\">← {{{{ chrome.i18n.t(\"{key}\") }}}}</a></p>"
+    );
+    let back = source
         .find(&marker)
-        .unwrap_or_else(|| panic!("{page} must contain the shared back link `{marker}` (#801)"));
-    let end = start
-        + source[start..]
-            .find("</a>")
-            .unwrap_or_else(|| panic!("{page}'s back link has no closing `</a>`"))
-        + "</a>".len();
-    let back_link = &source[start..end];
-
-    assert!(
-        back_link.contains("{% include \"icons/chevron-left.svg\" %}"),
-        "{page}'s back link must inline the shared chevron via `{{% include \"icons/chevron-left.svg\" %}}`",
-    );
-    assert!(
-        back_link.contains(&format!("<span>{{{{ chrome.i18n.t(\"{key}\") }}}}</span>")),
-        "{page}'s back link must label itself with the `{key}` Fluent key inside a bare <span>",
-    );
-    assert_eq!(
-        back_link.matches("<span").count(),
-        2,
-        "{page}'s back link must hold exactly two spans (icon + label): {back_link}",
-    );
+        .unwrap_or_else(|| panic!("{page} must contain the console back link `{marker}`"));
     assert!(
         !source.contains("class=\"row-link\""),
         "{page} must not fall back to `.row-link` — that was the #801 regression",
     );
     assert!(
         !source.contains('\u{2039}'),
-        "{page} must not carry the former literal chevron and space — spacing now comes from CSS",
+        "{page} must not carry the former single-angle chevron",
     );
-
-    let back_link_position = source
-        .find("class=\"back-link\"")
-        .expect("back link marker was located above");
-    // Match `class="page-head__copy"` or `class="page-head__copy page-head__copy--*"`
-    // (the detail pages use the `--spaced` modifier for vertical rhythm #900).
-    let copy_position = source
-        .find("class=\"page-head__copy\"")
-        .or_else(|| source.find("class=\"page-head__copy "))
-        .unwrap_or_else(|| {
-            panic!(
-                "{page}'s header children must live inside `<div class=\"page-head__copy\">` (#801)"
-            )
-        });
-    assert!(
-        back_link_position < copy_position,
-        "{page}'s back link must precede `.page-head__copy` inside the header",
-    );
+    let title = source
+        .find("class=\"page-head__title\"")
+        .unwrap_or_else(|| panic!("{page} must render a `.page-head__title`"));
+    assert!(back < title, "{page}'s back link must precede the title");
 }
 
 #[test]
 fn cs_detail_template_carries_backlink_to_code_systems_browser() {
-    // §14.5 / #801: the hook is `.back-link`, wrapped by
-    // `.page-head--back-link` with the former header children moved into
-    // `.page-head__copy`. Those three are the shared back-navigation
-    // primitives (`crates/ui/assets/app.css:1866-1924`) introduced by #763,
-    // and they reach HTS through the `#[folder = "../ui/assets"]` embed in
-    // `crates/hts-ui/src/lib.rs` — so this idiom needs zero new CSS. The
-    // earlier `.row-link` pick had the right instinct (use a class the
-    // shared stylesheet actually defines) but the wrong class: `.row-link`
-    // styles table rows, which is what #801 reported.
+    // §14.5 / #801, revised: the console detail-page back link
+    // (`.page-head__back`, as on the CQL and package detail pages).
     //
     // Template-source check because the back link lives inside
     // `{% if let Some(summary) = self.summary() %}` and closed-loopback
@@ -361,32 +321,6 @@ fn cm_detail_template_carries_backlink_to_concept_maps_browser() {
         "cm-detail.html",
         "/ui/hts/concept-maps",
         "hts-cm-browser-title",
-    );
-}
-
-/// The back-link chevron is a deliberate *copy*, not a shared include.
-///
-/// Neither crate ships an `askama.toml`, so Askama defaults each template
-/// root to its own `$CARGO_MANIFEST_DIR/templates`: an `{% include %}` in
-/// `crates/hts-ui` simply cannot reach `crates/ui/templates/`. The icon is
-/// therefore duplicated at `crates/hts-ui/templates/icons/chevron-left.svg`.
-/// This test makes the duplication safe by refusing to let the two copies
-/// drift — HFS and HTS back links must render the same glyph at the same
-/// size, since both are styled by the one shared `.back-link` rule.
-///
-/// Line endings are normalized before comparing: the repo has no
-/// `.gitattributes`, so what `include_str!` sees depends on the checkout's
-/// CRLF conversion, and a reused runner workspace can hand the two paths
-/// different endings for byte-identical blobs (seen on #849's CI). The
-/// glyph is the same either way; only real markup drift should fail here.
-#[test]
-fn chevron_left_icon_matches_hfs() {
-    let hfs_icon = include_str!("../../ui/templates/icons/chevron-left.svg").replace("\r\n", "\n");
-    let hts_icon = include_str!("../templates/icons/chevron-left.svg").replace("\r\n", "\n");
-    assert_eq!(
-        hfs_icon, hts_icon,
-        "chevron-left.svg drifted between crates/ui/templates/icons/ and \
-         crates/hts-ui/templates/icons/ — re-copy the HFS original",
     );
 }
 

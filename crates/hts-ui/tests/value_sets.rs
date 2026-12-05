@@ -1095,13 +1095,14 @@ async fn browser_renders_v2_top_strip_shell() {
         r#"<body class="app-shell">"#,
         r#"class="content content--app""#,
         r#"class="card table-card""#,
-        r#"class="toolbar__search""#,
-        r#"class="facets facets--bare""#,
-        r#"class="chip""#,
+        r#"class="filter-form""#,
+        r#"class="field__input""#,
+        r#"class="segmented""#,
+        r#"class="segmented__item""#,
     ] {
         assert!(
             html.contains(hook),
-            "V2 top-strip layout must render `{hook}`",
+            "the browser filter card must render `{hook}`",
         );
     }
     for dead in [
@@ -1144,7 +1145,7 @@ async fn status_chips_mark_the_active_facet_and_carry_text_filters() {
         "the active status chip must carry aria-current=\"true\"",
     );
     assert_eq!(
-        html.matches(r#"class="chip" href"#).count(),
+        html.matches(r#"class="segmented__item" href"#).count(),
         5,
         "five chips: any + draft/active/retired/unknown",
     );
@@ -1279,37 +1280,34 @@ fn vs_detail_templates_never_fold_behind_a_bare_field_label_summary() {
         }
     }
     assert!(
-        summaries >= 4,
+        summaries >= 3,
         "expected the scan to reach every fold, only saw {summaries}",
     );
 }
 
-/// The V3 compact header on the ValueSet detail page. Since #801 it also
-/// takes the HFS back-link idiom: a `.page-head--back-link` modifier, a
-/// leading `.back-link`, and the rest of the head wrapped in
-/// `.page-head__copy`.
+/// The detail page follows the console's detail-page pattern (CQL library,
+/// package detail): a `.page-head--row` with a `.page-head__back` link and
+/// `.page-head__actions`, then `.detail-split` — the work area beside one
+/// `.card.panel` of facts (`.kv-grid--facts`, every field visible) — and the
+/// operation tabs on the console's in-page tab control (`.batch-tabs`).
 #[test]
-fn vs_detail_page_uses_the_v3_compact_header_shape() {
+fn vs_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/vs-detail.html");
     let body = strip_template_comments(PAGE);
 
     for hook in [
-        r#"<header class="page-head page-head--back-link">"#,
-        r#"class="back-link""#,
-        r#"class="page-head__copy "#, // may carry modifiers like --spaced
+        r#"<header class="page-head page-head--row">"#,
+        r#"<p class="page-head__back">"#,
         r#"class="page-head__title""#,
-        r#"class="facets facets--bare""#,
+        r#"<div class="page-head__actions">"#,
+        r#"<div class="detail-split">"#,
+        r#"class="card panel detail-split__aside""#,
+        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
         r#"class="detail__field detail__field--wide""#,
-        // #806: the facts fold uses the shared `.disclosure` pattern, so it
-        // keeps a native marker and a pointer cursor.
-        r#"<details class="disclosure">"#,
-        r#"<summary class="disclosure__summary">"#,
-        r#"<span class="icon disclosure__chevron" aria-hidden="true">"#,
+        r#"<nav class="batch-tabs" role="tablist""#,
+        r#"class="batch-tab""#,
     ] {
-        assert!(
-            body.contains(hook),
-            "V3 compact header must render `{hook}`"
-        );
+        assert!(body.contains(hook), "the detail page must render `{hook}`");
     }
     for dead in [
         "page-header",
@@ -1317,25 +1315,24 @@ fn vs_detail_page_uses_the_v3_compact_header_shape() {
         "hts-vs-detail__",
         "backlink",
         "row-link",
-        "<dl",
+        "page-head--back-link",
+        "facets--bare",
+        r#"<details class="disclosure">"#,
+        r#"<nav class="tabs""#,
     ] {
         assert!(
             !body.contains(dead),
-            "`{dead}` belongs to the pre-V3 stacked layout and must be gone",
+            "`{dead}` belongs to the retired detail layout and must be gone",
         );
     }
-    assert!(
-        !body.contains("<details open"),
-        "the facts disclosure must render collapsed",
-    );
 }
 
 /// Runtime companion to the source-shape guard: with a real summary in
-/// hand, the V3 compact header must actually render — chip row, canonical
-/// URL field, and the collapsed disclosure — and the workbench card must
-/// follow it directly, with no full-width facts card in between.
+/// hand, the detail head and the facts card render, and the workbench form
+/// comes before the facts card in the work column's flow only on wide
+/// screens (the facts card is first in source order so it leads on phones).
 #[tokio::test]
-async fn vs_detail_renders_the_compact_header_from_a_live_summary() {
+async fn vs_detail_renders_the_console_detail_head_from_a_live_summary() {
     let (base, state) = start_mock().await;
     state.set_canned(CannedResponse::ok_expansion_flat()).await;
 
@@ -1352,55 +1349,26 @@ async fn vs_detail_renders_the_compact_header_from_a_live_summary() {
     let html = body_text(response).await;
 
     for hook in [
-        r#"<header class="page-head page-head--back-link">"#,
-        r#"class="facets facets--bare""#,
-        ">Facts<",
+        r#"<header class="page-head page-head--row">"#,
+        r#"<p class="page-head__back"><a href="/ui/hts/value-sets">"#,
+        r#"<span class="muted">1.0.0</span>"#,
         "http://example.org/vs/example",
-        // #806: the facts fold takes the shared `.disclosure` pattern, so the
-        // summary is a multi-line element (chevron span + label) rather than
-        // the old flat `<summary class="field__label">…</summary>`.
-        r#"<details class="disclosure">"#,
-        r#"<summary class="disclosure__summary">"#,
-        r#"<span class="icon disclosure__chevron" aria-hidden="true">"#,
-        "All ValueSet facts",
+        r#"aria-label="All ValueSet facts""#,
+        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
     ] {
         assert!(
             html.contains(hook),
             "the rendered detail page must carry `{hook}`",
         );
     }
-    // Version and status arrive as chips in the head, not as a stacked
-    // definition list below it.
-    assert!(
-        html.contains(r#"<span class="count">1.0.0</span>"#),
-        "the version chip must carry the live version",
-    );
-    // The workbench form must come before the raw-facts disclosure is
-    // ever expanded — i.e. it is high on the page, not buried under a
-    // full-width facts card.
     let head = html
-        .find(r#"<header class="page-head page-head--back-link">"#)
+        .find(r#"<header class="page-head page-head--row">"#)
         .expect("page head present");
+    let facts = html
+        .find(r#"aria-label="All ValueSet facts""#)
+        .expect("facts card present");
     let workbench = html
         .find(r#"id="hts-workbench-input""#)
         .expect("workbench form present");
-    // `All ValueSet facts` is rendered exactly once (only `pages/vs-detail.html`
-    // uses `hts-vs-detail-facts-summary`), so it is a stable ordering anchor
-    // now that the summary itself spans multiple lines.
-    let disclosure = html
-        .find("All ValueSet facts")
-        .expect("facts disclosure present");
-    // …and that label must sit inside the disclosure summary, not loose in
-    // the body: the affordance and the text belong to the same element.
-    let summary = html
-        .find(r#"<summary class="disclosure__summary">"#)
-        .expect("facts disclosure summary present");
-    assert!(
-        html[summary..]
-            .split("</summary>")
-            .next()
-            .is_some_and(|open| open.contains("All ValueSet facts")),
-        "the facts label must render inside the `.disclosure__summary`",
-    );
-    assert!(head < disclosure && disclosure < workbench);
+    assert!(head < facts && facts < workbench);
 }

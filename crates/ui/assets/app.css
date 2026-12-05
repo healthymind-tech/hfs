@@ -2800,24 +2800,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   min-width: 0;
 }
 
-/* Vertical-rhythm variant for detail-page headers with eyebrow + title +
-   optional lede + chips + kv-grid (HTS CodeSystem / ValueSet / ConceptMap).
-   HFS pages with simpler title+lede keep the base `.page-head__copy`. */
-.page-head__copy--spaced {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.page-head__copy--spaced > .page-head__title {
-  margin-bottom: 0; /* gap handles spacing */
-}
-.page-head__copy--spaced > .facets--bare {
-  padding-bottom: 6px; /* reduce from 12px; gap adds rest */
-}
-.page-head__copy--spaced > .kv-grid {
-  margin-bottom: 0; /* final child; no trailing margin needed */
-}
-
 .page-head--back-link > .page-head__action {
   grid-area: action;
   min-width: 0;
@@ -12961,36 +12943,6 @@ select.ctl {
 
 /* ---------- UIF functional fixes (HTS browsers + terminology inventory) ---------- */
 @layer pages {
-  /* Filter toolbars: every control on the 42px line of the search inputs.
-     The Reset button used to be a 30px .btn beside 42px inputs (defect 3). */
-  .toolbar--filters > .btn,
-  .toolbar--filters > .chip {
-    height: 42px;
-    border-radius: var(--r-md);
-    flex: 0 0 auto;
-  }
-  .toolbar__select {
-    display: flex;
-    flex: 0 0 auto;
-  }
-  .toolbar__select select {
-    appearance: none;
-    height: 42px;
-    padding: 0 36px 0 14px;
-    border: 1px solid var(--surface-border);
-    border-radius: var(--r-md);
-    background: var(--input-bg, var(--surface)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23888888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px;
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-sm);
-    cursor: pointer;
-  }
-  .toolbar__select select:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-  }
-
   /* A long canonical URL on one line, clipped, full value in the tooltip
      (defect 3: it wrapped mid-word across three lines). Stacked phone rows
      keep wrapping — there is room for it there. */
@@ -14615,9 +14567,14 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     color: var(--text-3);
   }
 
-  /* Route tabs: text only, one 2px accent ink under the current page. */
+  /* Route tabs: text only, one 2px accent ink under the current page.
+     `flex: none`: on fixed-chrome pages (`.content--app`, a height-bound
+     flex column) the strip is a flex item whose `overflow-x: auto` drops its
+     automatic minimum height to 0, so it used to shrink to a few pixels and
+     clip the labels (terminology browsers, SQL library pages). */
   .route-tabs {
     display: flex;
+    flex: none;
     gap: var(--s1);
     margin: 0 0 var(--s5);
     overflow-x: auto;
@@ -15537,64 +15494,11 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
   }
 
-  /* In-page tabs: text only, one 2px accent ink. */
-  .page-tabs {
-    display: flex;
-    gap: var(--s1);
-    margin: 0 0 var(--s5);
-    overflow-x: auto;
-    border-bottom: 1px solid var(--border);
-    scrollbar-width: none;
-  }
-
-  html:not(.js) .page-tabs {
+  /* In-page tab lists ([data-page-tabs], shell.js) render on the console's
+     segmented tab control (`.batch-tabs`); without JavaScript every panel
+     shows, so the list is hidden. */
+  html:not(.js) [data-page-tabs] {
     display: none;
-  }
-
-  .page-tab {
-    position: relative;
-    flex: none;
-    height: 38px;
-    padding: 0 var(--s3);
-    border: 0;
-    border-radius: var(--r-sm) var(--r-sm) 0 0;
-    background: none;
-    color: var(--text-2);
-    font: inherit;
-    font-size: var(--fs-md);
-    font-weight: 500;
-    cursor: pointer;
-    transition: color var(--dur-1) var(--ease-std), background-color var(--dur-1) var(--ease-std);
-  }
-
-  .page-tab:hover {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .page-tab[aria-selected="true"] {
-    color: var(--text);
-  }
-
-  .page-tab[aria-selected="true"]::after {
-    content: "";
-    position: absolute;
-    left: var(--s2);
-    right: var(--s2);
-    bottom: -1px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--accent);
-  }
-
-  /* The ink grows only when the operator picks the tab (shell.js). */
-  .page-tab.ink-in[aria-selected="true"]::after {
-    animation: hm-ink var(--dur-3) var(--ease-out) both;
-  }
-
-  .page-tab:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: -2px;
   }
 
   .page-tabpanel.page-enter {
@@ -15694,8 +15598,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
   @media (prefers-reduced-motion: reduce) {
     tr.row-in,
-    .page-tabpanel.page-enter,
-    .page-tab[aria-selected="true"]::after {
+    .page-tabpanel.page-enter {
       animation: none;
     }
   }
@@ -16777,23 +16680,25 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .url--clip {
       max-width: 22ch;
     }
-
-    #hts-cm-rows .cm-mapping code.url {
-      overflow-wrap: anywhere;
-      white-space: normal;
-    }
   }
 }
 
 /* (Unlayered, like the base `.url` rule it overrides.) A concept map's
-   scope URIs wrap inside the mapping column below 1280px. */
-@media (max-width: 1280px) {
-  #hts-cm-rows .cm-mapping__line .url {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-all;
-  }
+   scope URIs stay on one line, clipped with the full value in the title —
+   the same truncation as the URL column beside them. Between the stacked
+   phone layout (≤ 640px) and 1280px the name and title columns are capped
+   so the six columns fit; stacked cards keep full-width values. */
+#hts-cm-rows .cm-mapping__line .url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
+#hts-cm-rows .cm-mapping {
+  max-width: 34ch;
+}
+
+@media (min-width: 641px) and (max-width: 1280px) {
   #hts-cm-rows .cm-mapping {
     max-width: 26ch;
   }
@@ -19884,5 +19789,160 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     margin: 8px 0 0;
     font-size: var(--fs-sm);
     overflow-wrap: anywhere;
+  }
+}
+
+/* ==========================================================================
+   Terminology section on the console's shared patterns (hm/tx-ui-unify).
+   Generic pieces only: the labelled filter grid, definition-list facts and
+   row-action cells. Kept in one block so it merges cleanly.
+   ========================================================================== */
+@layer pages {
+  /* Filter grid: labelled `.field`s side by side that wrap on narrow
+     screens, the reset/apply buttons last (same shape as `.cql-filter`). */
+  .filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+  }
+
+  .filter-form > .field {
+    flex: 1 1 140px;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .filter-form__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px 16px;
+    min-height: 40px;
+  }
+
+  .filter-form__actions > .mcheck {
+    align-items: center;
+    margin: 0;
+  }
+
+  .filter-form + .table-wrap {
+    margin-top: 16px;
+  }
+
+  /* A control that keeps its natural width (a status segmented control);
+     it wraps to the next line as a whole when the row is full. */
+  .filter-form > .filter-form__fixed {
+    flex: none;
+    max-width: 100%;
+  }
+
+  /* Terminology browsers: the scrolling column's 10px scrollbar gutter
+     sits in the content padding, so the cards end on the same right edge
+     as every other console page. */
+  .content--app > .filter-center:has(.table-card__rows) {
+    margin-right: -10px;
+  }
+
+  /* In-page tab panels stack their cards on the page's card rhythm. */
+  .page-tabpanel > .card + .card {
+    margin-top: 24px;
+  }
+
+  /* A browser's result block under its filters, in the same card. */
+  .table-card__rows {
+    margin-top: 16px;
+  }
+
+  /* Facts written as <dl>: `dt` reads as the field label, `dd` is flush. */
+  .detail__field > dt {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .detail__field > dd {
+    margin: 0;
+  }
+
+  /* A row-action menu (32px icon button) no longer sets a 50px row: the
+     cell drops its vertical padding so rows keep the table's ~40px. */
+  .data-table td:has(> .row-menu, > .row-actions) {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  /* Detail page body: the work area beside a narrow facts column on wide
+     screens; one column (facts first) below 1200px. */
+  .detail-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .detail-split > * {
+    min-width: 0;
+    margin: 0;
+  }
+
+  @media (min-width: 1200px) {
+    .detail-split {
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    }
+
+    .detail-split > .detail-split__aside {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .detail-split__aside > .kv-grid--facts {
+      column-gap: 24px;
+    }
+  }
+
+  /* A version and its date travel as one value (one grid item when a
+     stacked phone row lays the cell out as label | value). */
+  .cell-version {
+    min-width: 0;
+  }
+
+  @media (max-width: 640px) {
+    .data-table--stack td > .tag {
+      justify-self: start;
+      margin-left: 0;
+    }
+
+    /* Out-ranks the ≤ 1280px browser rule that drops the date under the
+       version (an id selector), so the stacked value stays one line. */
+    :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .data-table--stack .cell-version .cell-sub {
+      display: inline;
+      margin-left: 6px;
+    }
+  }
+
+  /* Status tags keep their status colour. The shared "one tag shape" rule
+     above (neutral `.tag` background, pages layer) also out-ranked the
+     components-layer `.tag--active` / `.tag--draft` / job-state colours,
+     so every publication and job status rendered the same grey. */
+  .tag--active,
+  .tag--complete {
+    background: var(--ok-soft);
+    color: var(--ok-text);
+  }
+
+  .tag--draft {
+    background: var(--warn-soft);
+    color: var(--warn-text);
+  }
+
+  .tag--failed {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  /* Detail pages' version switcher sits in the page-head action area. */
+  .page-head__actions > details.version-switch {
+    margin-top: 0;
   }
 }

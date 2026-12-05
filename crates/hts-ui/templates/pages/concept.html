@@ -27,19 +27,37 @@
 -#}
 {% extends "layouts/base.html" %}
 
-{% block title %}{{ view.heading() }} · {{ chrome.i18n.t("hts-concept-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
+{% block title %}{% if !view.is_landing() %}{{ view.heading() }} · {% endif %}{{ chrome.i18n.t("hts-concept-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
 {% block content %}
 <section class="page-head">
-  <h1 class="page-head__title">{{ view.heading() }}</h1>
+  <h1 class="page-head__title">{% if view.is_landing() %}{{ chrome.i18n.t("hts-concept-title") }}{% else %}{{ view.heading() }}{% endif %}</h1>
   <p class="page-head__lede">{{ chrome.i18n.t("hts-concept-lede") }}</p>
 </section>
 
 {#- A half-typed permalink is an `invalid` OperationOutcome at HTTP 200, not
     a bare 400: the operator pasted this out of a ticket and needs to read
-    which half is missing. -#}
-{% if let Some(outcome) = view.address_outcome() %}
-  {% include "partials/hts-outcome.html" %}
+    which half is missing. A bare `/concepts` is the landing: the address
+    form alone. -#}
+{% if view.is_landing() || view.address_outcome().is_some() %}
+  {% if let Some(outcome) = view.address_outcome() %}
+    {% include "partials/hts-outcome.html" %}
+  {% endif %}
+  <section class="card">
+    <form class="panel filter-form" method="get" action="{{ crate::paths::ui() }}/concepts" role="search">
+      <label class="field">
+        <span class="field__label">{{ chrome.i18n.t("hts-concept-field-system") }}</span>
+        <input class="field__input" type="url" name="system" value="{{ view.reference().system }}" placeholder="http://loinc.org" required autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field filter-form__fixed">
+        <span class="field__label">{{ chrome.i18n.t("hts-concept-field-code") }}</span>
+        <input class="field__input" type="text" name="code" value="{{ view.reference().code }}" required autocomplete="off" spellcheck="false">
+      </label>
+      <div class="filter-form__actions">
+        <button type="submit" class="btn btn--primary">{{ chrome.i18n.t("hts-concept-open") }}</button>
+      </div>
+    </form>
+  </section>
 {% else %}
   {% include "partials/hts-concept-identity.html" %}
   {% include "partials/hts-concept-mappings.html" %}

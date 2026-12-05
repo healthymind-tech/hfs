@@ -13,7 +13,7 @@
   <td class="col-name"><a class="col-name__older" href="{{ kind.detail_href(v.id, v.version) }}" title="{{ v.url }}">{{ chrome.i18n.t("hts-term-older-version") }}</a></td>
   <td data-label="{{ chrome.i18n.t("hts-cs-browser-column-title") }}">{% if v.title.is_empty() %}&mdash;{% else %}{{ v.title }}{% endif %}</td>
   <td class="col-older-url" aria-hidden="true"></td>
-  <td data-label="{{ chrome.i18n.t("hts-cs-browser-column-version") }}">{% if v.version.is_empty() %}&mdash;{% else %}<code>{{ v.version }}</code>{% endif %}{% if !v.date.is_empty() %} <span class="cell-sub">{{ v.date }}</span>{% endif %}</td>
+  <td data-label="{{ chrome.i18n.t("hts-cs-browser-column-version") }}"><span class="cell-version">{% if v.version.is_empty() %}&mdash;{% else %}<code>{{ v.version }}</code>{% endif %}{% if !v.date.is_empty() %} <span class="cell-sub">{{ v.date }}</span>{% endif %}</span></td>
   <td data-label="{{ chrome.i18n.t("hts-cs-browser-column-status") }}">{% if v.status.is_empty() %}&mdash;{% else %}<span class="tag tag--{{ v.status }}">{{ chrome.i18n.t(format!("hts-cs-status-{}", v.status).as_str()) }}</span>{% endif %}</td>
   <td class="col-actions">
     {% let m_id = v.id.clone() %}{% let m_url = v.url.clone() %}{% let m_version = v.version.clone() %}{% let m_current = v.current %}{% let m_count = 2 %}

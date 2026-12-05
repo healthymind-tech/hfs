@@ -509,7 +509,7 @@ async fn standalone_panel_route_renders_a_full_page_on_hard_navigation() {
 async fn a_half_typed_permalink_renders_an_invalid_outcome_not_a_500() {
     // The permalink is something people paste out of tickets, so a missing
     // half has to explain itself rather than 400/500 in the network tab.
-    for query in ["", "code=A01.0", "system=http%3A%2F%2Fexample.org%2Fcs"] {
+    for query in ["code=A01.0", "system=http%3A%2F%2Fexample.org%2Fcs"] {
         let response = fetch(app(), &format!("/ui/hts/concepts?{query}"), false).await;
         assert_eq!(
             response.status(),
@@ -530,6 +530,22 @@ async fn a_half_typed_permalink_renders_an_invalid_outcome_not_a_500() {
             "`?{query}` must name which half of the address is missing",
         );
     }
+}
+
+#[tokio::test]
+async fn a_bare_concepts_url_is_a_landing_with_the_address_form() {
+    // Neither half given: not an error, a page with a system + code form
+    // that GETs the permalink.
+    let response = fetch(app(), "/ui/hts/concepts", false).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = body_text(response).await;
+    assert!(
+        !html.contains(r#"data-severity="error""#),
+        "a bare /concepts must not render an error outcome",
+    );
+    assert!(html.contains(r#"<h1 class="page-head__title">Concept</h1>"#));
+    assert!(html.contains(r#"action="/ui/hts/concepts""#));
+    assert!(html.contains(r#"name="system""#) && html.contains(r#"name="code""#));
 }
 
 #[tokio::test]

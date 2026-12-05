@@ -33,7 +33,7 @@
         </li>
         {% endfor %}
       </ol>
-      {% if let Some(e) = job.error %}<p class="alert" role="alert">{{ e }}</p>{% endif %}
+      {% if let Some(e) = job.error %}<p class="notice notice--danger" role="alert">{{ e }}</p>{% endif %}
       <div class="kv-grid">
         <div class="detail__field"><span>{{ chrome.i18n.t("hts-job-requested-by") }}</span><div>{{ job.who }}</div></div>
         <div class="detail__field"><span>{{ chrome.i18n.t("hts-job-created") }}</span><div>{{ job.created }}</div></div>

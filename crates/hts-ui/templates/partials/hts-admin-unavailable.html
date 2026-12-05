@@ -18,5 +18,5 @@
   <p>{{ chrome.i18n.t("hts-degraded-body") }}</p>
 </aside>
 {% else if let Some(msg) = u.error_message() %}
-<p class="alert" role="alert" data-admin-state="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ msg }}</p>
+<p class="notice notice--danger" role="alert" data-admin-state="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ msg }}</p>
 {% endif %}
