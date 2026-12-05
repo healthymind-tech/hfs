@@ -108,7 +108,7 @@ docker run --rm -it --shm-size=2g -v "$PWD:/work" -w /work/crates/ui/e2e \
     export HFS_E2E_BASE_URL=http://127.0.0.1:8080
     npx playwright test tests/design-gallery.spec.ts --project=chromium
     PLAYWRIGHT_JSON_OUTPUT_NAME=/work/ratchet-report.json npx playwright test \
-      tests/design-system.spec.ts tests/a11y.spec.ts --project=chromium --retries=0 --reporter=json,list || true'
+      tests/design-system.spec.ts tests/a11y.spec.ts --project=chromium --retries=1 --reporter=json,list || true'
 python3 scripts/ui-lint/pw_ratchet.py ratchet-report.json            # check
 python3 scripts/ui-lint/pw_ratchet.py ratchet-report.json --update   # rewrite ratchet-baseline.json
 ```

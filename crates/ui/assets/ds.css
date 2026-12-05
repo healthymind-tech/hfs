@@ -159,6 +159,10 @@
     align-items: start;
   }
 
+  .ds-split--right {
+    grid-template-columns: minmax(0, 1fr) var(--ds-aside-w);
+  }
+
   .ds-split--left {
     grid-template-columns: var(--ds-aside-w) minmax(0, 1fr);
   }

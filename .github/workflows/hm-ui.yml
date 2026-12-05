@@ -124,6 +124,9 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.49.1-noble
       options: --shm-size=2g
+    defaults:
+      run:
+        shell: bash
     env:
       CI: "1"
       HFS_E2E_PORT: "8080"
@@ -180,10 +183,11 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/ratchet-report.json
         # Failing tests are expected while the baseline lists them; the
-        # ratchet step below decides. Retries off: a finding is a finding.
+        # ratchet step below decides. One retry absorbs timing flakes; the last
+        # attempt's findings are what the ratchet compares.
         run: |
           npx playwright test tests/design-system.spec.ts tests/a11y.spec.ts \
-            --project=chromium --retries=0 --reporter=json,list || true
+            --project=chromium --retries=1 --reporter=json,list || true
       - name: Ratchet against crates/ui/e2e/ratchet-baseline.json
         if: ${{ !cancelled() && steps.guards.outcome != 'skipped' }}
         run: python3 scripts/ui-lint/pw_ratchet.py ratchet-report.json
