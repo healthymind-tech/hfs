@@ -13638,12 +13638,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   color: var(--danger-text);
 }
 
-/* Stacked radio cards (General → Console access to data) were glued
-   together, their borders doubling into one thick line. */
-.radio-cards > .radio-card + .radio-card {
-  margin-top: 8px;
-}
-
 /* Configuration history: a changed list value (SMART capabilities…) is one
    long JSON token; it pushed the page 150px wider than the window. */
 .diff-table td.mono {
