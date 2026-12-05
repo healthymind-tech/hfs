@@ -2450,6 +2450,19 @@ pub fn mount_with_conformance_source_and_runtime(
         // Deliberately drops the legacy `?job=`: the list works with
         // locally-generated ids, which that query string never carried
         // (#835).
+        // The SQL on FHIR section itself (the sidebar group, and
+        // `/ui/e/{ep}/data/sql` typed by hand) answered 404: send it to
+        // its first page. A relative Location, so the manager's endpoint
+        // prefix survives (`/ui/e/{ep}/data/sql` → `…/data/sql/view-definitions`).
+        .route(
+            "/ui/sql",
+            get(|| async {
+                (
+                    StatusCode::FOUND,
+                    [(axum::http::header::LOCATION, "sql/view-definitions")],
+                )
+            }),
+        )
         .route(
             "/ui/sql/files",
             get(|| async {

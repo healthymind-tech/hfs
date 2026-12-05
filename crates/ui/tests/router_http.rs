@@ -10436,7 +10436,6 @@ async fn history_tabs_control_the_instance_and_feed_panels() {
 async fn unknown_ui_paths_render_the_not_found_page() {
     for path in [
         "/ui/nope",
-        "/ui/sql",
         "/ui/settings",
         "/ui/resources/Patient",
         "/ui/bulk-export/no-such-page",
@@ -11362,4 +11361,21 @@ async fn sql_workspace_pages_render_the_collapsible_rail_switcher_and_view_switc
     assert!(html.contains(r#"id="lib-details-grid" data-ws-pair"#));
     assert!(html.contains(r#"data-ws-switch-for="ws-rail""#));
     assert!(html.contains("/ui/assets/workspace.js"));
+}
+
+/// The SQL on FHIR section root (the manager's `/ui/e/{ep}/data/sql`,
+/// rewritten to `/ui/sql`) used to answer the not-found page: it sends the
+/// visitor to the section's first page with a relative Location, so the
+/// endpoint prefix of the address bar survives.
+#[tokio::test]
+async fn sql_section_root_redirects_to_its_first_page() {
+    let response = app()
+        .oneshot(Request::get("/ui/sql").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(
+        response.headers()[header::LOCATION].to_str().unwrap(),
+        "sql/view-definitions"
+    );
 }
