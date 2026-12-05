@@ -2576,6 +2576,17 @@
     min-width: 0;
   }
 
+  /* Full width: lists, details and dashboards use the whole content
+     column; the slot cards (list card, summary panel, wizard and message
+     cards) never overflow it. */
+  :is(.ds-pg--list, .ds-pg--detail, .ds-pg--dashboard) > :not(.site-footer) {
+    max-width: none;
+  }
+
+  .ds-pg-card {
+    min-width: 0;
+  }
+
   /* Narrow reading column: settings and wizards. */
   .ds-pg--settings > :not(.site-footer),
   .ds-pg--wizard > :not(.site-footer),
