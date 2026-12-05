@@ -902,19 +902,6 @@ pub(crate) struct SyncRunPage {
     pub fragment_html: String,
 }
 
-impl SyncRunPage {
-    /// Sync jobs / <job>.
-    fn crumbs(&self) -> Vec<helios_ui_chrome::ds::Crumb> {
-        vec![
-            helios_ui_chrome::ds::Crumb::link("/ui/sync", self.i18n.t("sync-title")),
-            helios_ui_chrome::ds::Crumb::link(
-                format!("/ui/sync/{}", self.job_id),
-                self.job_name.clone(),
-            ),
-        ]
-    }
-}
-
 async fn fragment(
     s: &SyncService,
     run: &SyncRun,

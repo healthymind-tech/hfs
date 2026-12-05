@@ -1,14 +1,16 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
   Starting point for a new page (#543). Copy this file, rename it, register the
   route in src/lib.rs, and add the route to e2e/pages/routes.ts so the
-  cross-page guards (a11y, no-cdn, design-system) cover it from day one.
+  cross-page guards (a11y, no-cdn, design-system, page templates) cover it
+  from day one.
 
-  Compose the component vocabulary (README.md § Component vocabulary) — the
-  guards fail a page that invents classes or restyles shared primitives. Page-
-  specific styling goes in the `pages` layer of assets/app.css, and only for
-  what no other screen will want.
+  Pick the page TYPE first and extend exactly one layout (DESIGN.md § 6):
+  ds/pages/list.html, detail.html, settings.html, dashboard.html, wizard.html
+  or message.html. Fill only its slots with ds:: macros; never add page CSS.
+  This scaffold is a List page.
 
   This template is not referenced by any handler, so Askama does not compile
   it; the placeholder i18n keys below don't exist and must be replaced.
@@ -16,29 +18,17 @@
 
 {% block title %}{{ i18n.t("scaffold-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head page-head--row">
-  <div>
-    <h1 class="page-head__title">{{ i18n.t("scaffold-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("scaffold-lede") }}</p>
-  </div>
-  <!-- The one primary action, if the page has one. -->
-  <button type="button" class="btn btn--primary">{{ i18n.t("scaffold-action") }}</button>
-</section>
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("scaffold-title") }}{% endblock %}
+{% block head_actions %}{% call ds::link_button(i18n.t("scaffold-action"), "#", variant="primary", icon_name="plus") %}{% endcall %}{% endblock %}
+{% block head_sub %}{{ i18n.t("scaffold-lede") }}{% endblock %}
 
-<section class="card table-card">
-  <div class="card-head">
-    <h3>{{ i18n.t("scaffold-section") }}</h3>
-  </div>
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table">
-      <thead>
-        <tr><th>{{ i18n.t("scaffold-col") }}</th></tr>
-      </thead>
-      <tbody>
-        <tr class="data-table__empty"><td>{{ i18n.t("scaffold-empty") }}</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+{% block toolbar %}
+  {% call ds::toolbar(i18n.t("scaffold-filter")) %}
+    {% call ds::search("q", i18n.t("scaffold-filter"), "", i18n.t("scaffold-filter")) %}{% endcall %}
+  {% endcall %}
+{% endblock %}
+
+{% block table %}
+  {% call ds::empty_state(i18n.t("scaffold-empty"), "", "info") %}{% endcall %}
 {% endblock %}

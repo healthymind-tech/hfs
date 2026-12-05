@@ -1,17 +1,19 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{# Delete an endpoint (lifecycle.rs): purge its tenant's data or keep it. #}
+{# Delete an endpoint (lifecycle.rs): purge its tenant's data or keep it. Wizard page template; the dialog body is shared with the danger zone's modal. #}
 {% block title %}{{ i18n.t("mgr-action-delete") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ui::ep_head(head, i18n.t("mgr-action-delete"), false, false, false) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ui::ep_context(head) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-action-delete") }}{% endblock %}
+{% block head_sub %}{% call ui::ep_meta(head) %}{% endcall %}{% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
+{% block notices %}
 {% if !errors.is_empty() %}
 <div tabindex="-1" data-autofocus>{% call ds::alert("danger", "", i18n.t_arg("mgr-form-errors", "count", errors.len())) %}{% endcall %}</div>
 {% endif %}
-{% call ds::card() %}{% call ds::card_body() %}
+{% endblock %}
+{% block form %}
+{% call ds::card_body() %}
 {% include "partials/manager/delete-dialog.html" %}
-{% endcall %}{% endcall %}
+{% endcall %}
 {% endblock %}

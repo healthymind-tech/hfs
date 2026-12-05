@@ -1,35 +1,32 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{#- About (design §10.2, G1-30): the standard page head, the logo with the
-    version facts (no second wordmark), Helios attribution, licenses as a
-    flush table card. -#}
+{#- About (design §10.2, G1-30) on the Detail page template: the version
+    facts as the summary panel, then the logo with the Helios attribution
+    and the licenses as a flush table card. -#}
 {% block title %}{{ i18n.t("mgr-nav-about") }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-about"), i18n.t("app-tagline")) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::sections() %}
-{% call ds::grid(2) %}
-  {% call ds::card() %}
-    {% call ds::card_body() %}
-      <img class="theme-img--light" src="/ui/assets/brand/medweave-logo@2x.png" srcset="/ui/assets/brand/medweave-logo@3x.png 2x" alt="{{ i18n.t("app-title") }}" width="234" height="56">
-      <img class="theme-img--dark" src="/ui/assets/brand/medweave-logo-dark@2x.png" srcset="/ui/assets/brand/medweave-logo-dark@3x.png 2x" alt="{{ i18n.t("app-title") }}" width="234" height="56">
-      {% call ds::dl(true) %}
-        {% call ds::dl_row(i18n.t("mgr-about-version"), true) %}v{{ status.version }}{% endcall %}
-        {% call ds::dl_row(i18n.t("mgr-about-default-fhir")) %}FHIR {{ default_version }}{% endcall %}
-        {% call ds::dl_row(i18n.t("mgr-about-endpoints")) %}{{ i18n.num(endpoints.clone()) }}{% endcall %}
-      {% endcall %}
-    {% endcall %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-about") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("app-tagline") }}{% endblock %}
+
+{% block summary %}
+  {% call ds::dl(true) %}
+    {% call ds::dl_row(i18n.t("mgr-about-version"), true) %}v{{ status.version }}{% endcall %}
+    {% call ds::dl_row(i18n.t("mgr-about-default-fhir")) %}FHIR {{ default_version }}{% endcall %}
+    {% call ds::dl_row(i18n.t("mgr-about-endpoints")) %}{{ i18n.num(endpoints.clone()) }}{% endcall %}
   {% endcall %}
+{% endblock %}
+
+{% block main %}
   {% call ds::card() %}
     {% call ds::card_head(i18n.t("mgr-about-attribution"), "", "attr-title") %}{% endcall %}
     {% call ds::card_body() %}
+      <img class="theme-img--light" src="/ui/assets/brand/medweave-logo@2x.png" srcset="/ui/assets/brand/medweave-logo@3x.png 2x" alt="{{ i18n.t("app-title") }}" width="234" height="56">
+      <img class="theme-img--dark" src="/ui/assets/brand/medweave-logo-dark@2x.png" srcset="/ui/assets/brand/medweave-logo-dark@3x.png 2x" alt="{{ i18n.t("app-title") }}" width="234" height="56">
       <p>{{ i18n.t("mgr-about-attribution-text") }}</p>
       {% call ds::cluster() %}{% call ds::link_button("github.com/HeliosSoftware/hfs", "https://github.com/HeliosSoftware/hfs", variant="ghost", external=true) %}{% endcall %}{% endcall %}
     {% endcall %}
   {% endcall %}
-{% endcall %}
 {% let lic_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-about-component")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-about-license"))] %}
 {% call ds::card(flush=true) %}
   {% call ds::card_head(i18n.t("mgr-about-licenses"), "", "lic-title") %}{% endcall %}
@@ -38,6 +35,5 @@
     <tr><td class="ds-primary-cell" data-label="{{ i18n.t("mgr-about-component") }}"><a class="ds-row-link" href="{{ l.url }}" rel="noopener noreferrer">{{ l.name }}</a></td><td data-label="{{ i18n.t("mgr-about-license") }}">{% call ds::badge("muted", l.license) %}{% endcall %}</td></tr>
     {% endfor %}
   {% endcall %}
-{% endcall %}
 {% endcall %}
 {% endblock %}

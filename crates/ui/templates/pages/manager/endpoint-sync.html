@@ -1,16 +1,20 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{# Sync jobs touching this endpoint (entry point; job and run pages are P6's /ui/sync/…). #}
+{# Sync jobs touching this endpoint (entry point; job and run pages are P6's /ui/sync/…). List page template. #}
 {% block title %}{{ i18n.t("mgr-nav-sync") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, can_admin) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::card(flush=true) %}
+{% block head_context %}{% call ui::ep_context(head) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-activity") }}{% endblock %}
+{% block head_actions %}{% call ui::ep_actions(head, can_admin) %}{% endcall %}{% endblock %}
+{% block head_sub %}{% call ui::ep_meta(head) %}{% endcall %}{% endblock %}
+
+{% block toolbar %}
   {% call ds::card_head(i18n.t("mgr-sync-jobs")) %}
     {% if available && can_admin && !sync_rows.is_empty() %}{% call ds::link_button(i18n.t("mgr-sync-new"), format!("/ui/sync/new?source={}", self.head.name), variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
   {% endcall %}
+{% endblock %}
+
+{% block table %}
   {% if sync_rows.is_empty() %}
     {% if available %}
     {% call ui::empty_state("sync", i18n.t("mgr-sync-empty-title"), i18n.t("mgr-sync-empty-text")) %}
@@ -25,5 +29,4 @@
   {% else %}
   {% include "partials/manager/sync-table.html" %}
   {% endif %}
-{% endcall %}
 {% endblock %}

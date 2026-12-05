@@ -1,16 +1,16 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{#- A sync run: breadcrumb Sync jobs / job (G5-26), then the live status. -#}
+{#- A sync run (Detail page template): crumbs Sync jobs / job (G5-26), then
+    the live status. -#}
 {% block title %}{{ i18n.t("sync-run") }} — {{ job_name }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::breadcrumbs(self.crumbs(), i18n.t("mgr-breadcrumb")) %}{% endcall %}
-{% call ds::page_head(i18n.t("sync-run"), job_name.clone()) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(i18n.t("mgr-breadcrumb")) %}{% call ds::crumb(i18n.t("sync-title"), "/ui/sync") %}{% endcall %}{% call ds::crumb(job_name.clone(), format!("/ui/sync/{}", self.job_id)) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("sync-run") }}{% endblock %}
+{% block head_sub %}{{ job_name }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block main %}
 {# Server-rendered by the same template the htmx poll answers with. #}
 {{ fragment_html|safe }}
 {% endblock %}
