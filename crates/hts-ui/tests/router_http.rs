@@ -305,13 +305,15 @@ async fn home_cards_fragment_renders_the_chart_for_a_selected_window_and_series(
     );
 
     // The selection is reflected in the controls.
+    // Phase B: both switches are ds::segmented links; the current one is
+    // `aria-current="true"`.
     assert!(
-        html.contains("window-picker__option--active"),
+        html.contains(r#"aria-current="true">1h"#),
         "the active window must be marked in the picker",
     );
     assert!(
-        html.contains("chart-legend__item--active"),
-        "the active status class must be marked in the legend",
+        html.contains(r#"aria-current="true">4xx"#),
+        "the active status class must be marked in the series switch",
     );
 
     // No dead controls copied over from HFS's richer chart.
@@ -482,9 +484,8 @@ async fn a_populated_ring_renders_one_polyline_per_observed_run() {
         !html.contains("No samples collected yet"),
         "\"no samples\" must not render next to a plotted line",
     );
-    // The line and its legend dot share the palette slot for the All series.
+    // The All series keeps its palette slot.
     assert!(html.contains("class=\"series series--1\""));
-    assert!(html.contains("chart-legend__dot chart-legend__dot--1"));
 }
 
 #[tokio::test]
