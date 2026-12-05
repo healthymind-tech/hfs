@@ -137,6 +137,24 @@ impl TenantRow {
         }
     }
 
+    /// The id of this row's Delete dialog (`ds::dialog`): `tenant-delete-`
+    /// plus the tenant id with anything outside `[A-Za-z0-9_-]` replaced by
+    /// `_`, so it is a plain fragment for the trigger's `#id` link.
+    fn delete_dialog_id(&self) -> String {
+        let safe: String = self
+            .id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        format!("tenant-delete-{safe}")
+    }
+
     /// Up-to-two-letter avatar initials from the display name or id.
     fn initials(&self) -> String {
         let source = self.display_name.as_deref().unwrap_or(&self.id);

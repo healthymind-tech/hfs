@@ -27,7 +27,11 @@
   var SERVER_META = document.querySelector('meta[name="hfs-server-base"]');
   var SERVER_BASE = (SERVER_META ? SERVER_META.content : FHIR_BASE).replace(/\/+$/, "");
   var API = SERVER_BASE + "/admin/packages";
-  var MSG = (document.getElementById("pkg-messages") || { dataset: {} }).dataset;
+  // The page's own message catalogue, read fresh: this file loads once per
+  // document and serves the list and the detail page alike.
+  function msgs() {
+    return (document.getElementById("pkg-messages") || { dataset: {} }).dataset;
+  }
 
   /* ---------------------------------------------------------- helpers */
 
@@ -35,7 +39,7 @@
     var camel = "m" + key.replace(/(^|-)([a-z0-9])/g, function (_, __, c) {
       return c.toUpperCase();
     });
-    var text = MSG[camel];
+    var text = msgs()[camel];
     if (text == null) text = key;
     if (values) {
       text = text.replace(/%([a-z_]+)%/g, function (all, name) {
@@ -183,8 +187,18 @@
     return "/ui/packages/" + encodeURIComponent(name) + "/" + encodeURIComponent(version);
   }
 
+  // Job polls of the page on screen; stopped when it leaves (in-place
+  // navigation), so nothing keeps polling for a page that is gone.
+  var activeStops = [];
+  function stopAllPolls() {
+    var stops = activeStops;
+    activeStops = [];
+    stops.forEach(function (stop) { stop(); });
+  }
+
   function pollJob(id, onUpdate) {
     var stopped = false;
+    activeStops.push(function () { stopped = true; });
     function tick() {
       if (stopped) return;
       api("/jobs/" + encodeURIComponent(id)).then(function (res) {
@@ -1332,6 +1346,27 @@
     load();
   }
 
-  if (document.getElementById("pkg-app")) initApp();
-  if (document.getElementById("pkg-detail")) initDetail();
+  /* Lifecycle (shell.js): this file loads once per document; the per-page
+     work runs for every matching element on load and after each in-place
+     swap (HM.page), or once on load without the persistent shell. */
+  function onPage(name, selector, init) {
+    if (window.HM && window.HM.page) {
+      window.HM.page(name, { selector: selector, init: init });
+      return;
+    }
+    var go = function () {
+      document.querySelectorAll(selector).forEach(function (el) { init(el); });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go);
+    else go();
+  }
+
+  onPage("packages-app", "#pkg-app", function () {
+    initApp();
+    return stopAllPolls;
+  });
+  onPage("packages-detail", "#pkg-detail", function () {
+    initDetail();
+    return stopAllPolls;
+  });
 })();

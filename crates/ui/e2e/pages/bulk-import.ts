@@ -37,13 +37,14 @@ export class BulkImportPage {
     await this.page.goto("/ui/bulk-import", { waitUntil: "networkidle" });
   }
 
-  /** The "New Submission" trigger — the `<summary>` of the modal disclosure. */
+  /** The "New Submission" trigger (ds::dialog_trigger). */
   get newSubmission(): Locator {
-    return this.page.locator("details.addbox--modal > summary");
+    return this.page.locator('a.ds-dialog-trigger[data-ds-dialog-open="bulk-import-create-dialog"]');
   }
 
+  /** The New Submission dialog — a native modal <dialog> (ds::dialog). */
   get createDialog(): Locator {
-    return this.page.locator("details.addbox--modal [role='dialog']");
+    return this.page.locator("dialog#bulk-import-create-dialog");
   }
 
   get submissionsTable(): Locator {

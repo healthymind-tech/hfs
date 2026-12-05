@@ -586,11 +586,22 @@
       });
   }
 
-  function init() {
-    initMap();
-    initLibrary();
+  /* Lifecycle (shell.js): this file loads once per document; the per-page
+     work runs for every matching element on load and after each in-place
+     swap (HM.page), or once on load without the persistent shell. */
+  function onPage(name, selector, init) {
+    if (window.HM && window.HM.page) {
+      window.HM.page(name, { selector: selector, init: init });
+      return;
+    }
+    var go = function () {
+      document.querySelectorAll(selector).forEach(function (el) { init(el); });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go);
+    else go();
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  // The content-map graph (CQL logic) and the library page's logic view.
+  onPage("cql-map", "#cql-map-graph", function () { initMap(); });
+  onPage("cql-library", "#cql-lib", function () { initLibrary(); });
 })();

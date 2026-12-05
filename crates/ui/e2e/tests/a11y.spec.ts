@@ -92,14 +92,12 @@ for (const theme of THEMES) {
     await chrome.seedTheme(theme);
     await page.goto("/ui/bulk-import", { waitUntil: "networkidle" });
 
-    // The dialogs are `<details>` disclosures, so a click that lands but does
-    // not open one — a toggle arriving on an already-open panel, which the
-    // editor-controls specs were bitten by — would leave axe scanning the
-    // closed page and this test green. Assert the state the test is named for
-    // before every scan, as the targeted-state tests below and in
-    // bulk-export.spec.ts do.
-    await page.locator("summary.btn", { hasText: "New Submission" }).click();
-    await expect(page.locator('[aria-labelledby="bulk-import-create-dialog-title"]')).toBeVisible();
+    // A click that lands but does not open the dialog would leave axe
+    // scanning the closed page and this test green. Assert the state the
+    // test is named for before every scan, as the targeted-state tests below
+    // and in bulk-export.spec.ts do. (ds::dialog: a native modal <dialog>.)
+    await page.locator("a.ds-dialog-trigger", { hasText: "New Submission" }).click();
+    await expect(page.locator("dialog#bulk-import-create-dialog")).toBeVisible();
     await expectNoViolations(page, "the New Submission dialog open");
 
     await page.locator(".disclosure__summary", { hasText: "Advanced options" }).click();
@@ -109,8 +107,8 @@ for (const theme of THEMES) {
 
     const detail = await seedBulkImportDetail(request);
     await page.goto(detail, { waitUntil: "networkidle" });
-    await page.locator("summary.btn", { hasText: "Edit" }).click();
-    await expect(page.locator('[aria-labelledby="bulk-import-edit-title"]')).toBeVisible();
+    await page.locator("a.ds-dialog-trigger", { hasText: "Edit" }).click();
+    await expect(page.locator("dialog#bulk-import-edit-dialog")).toBeVisible();
     await expectNoViolations(page, "the Edit Submission dialog open");
   });
 

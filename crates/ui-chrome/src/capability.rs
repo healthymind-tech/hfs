@@ -1378,7 +1378,7 @@ mod tests {
             )
             .unwrap();
 
-        assert!(html.contains(r#"<section class="card capability-raw-card""#));
+        assert!(html.contains(r#"<section class="card capability-raw-card ds-card""#));
         assert!(!html.contains("<details class=\"card json-fold\""));
         assert!(html.contains(r#"<h2 id="capability-json-heading">"#));
         assert!(html.contains(r#"data-capability-json-actions hidden"#));
@@ -1400,7 +1400,7 @@ mod tests {
             )
             .unwrap();
 
-        assert!(html.contains(r#"<section class="card capability-raw-card""#));
+        assert!(html.contains(r#"<section class="card capability-raw-card ds-card""#));
         assert!(html.contains(r#"<pre class="detail__code">"#));
         assert!(!html.contains("data-capability-json-actions"));
         assert!(!html.contains("data-capability-json-expand-all"));

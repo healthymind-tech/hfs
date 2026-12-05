@@ -482,7 +482,8 @@ async fn a_failed_edit_reopens_the_dialog_with_attempted_values_and_preserves_st
     )
     .await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(html.contains(r#"class="addbox addbox--modal" open"#));
+    // The Edit dialog comes back rendered open (ds.js turns it into a modal).
+    assert!(html.contains(r#"id="bulk-import-edit-dialog" aria-labelledby="bulk-import-edit-dialog-title" open data-ds-dialog-autoopen"#), "{html}");
     assert!(html.contains(r#"role="alert""#));
     assert!(html.contains("could not be saved"), "{html}");
     assert!(!html.contains("forced edit failure"), "{html}");

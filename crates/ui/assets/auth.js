@@ -177,17 +177,30 @@
     if (form.hasAttribute("data-pw-policy")) policy(form);
   }
 
-  function start() {
-    document.querySelectorAll("form[data-auth-form]").forEach(init);
-    // Server-side field errors: keep them when the user starts typing
-    // elsewhere, clear them on the field itself (input handler above).
-    document.querySelectorAll(".auth-msg--error").forEach(function (slot) {
-      var input = document.querySelector('[aria-describedby~="' + slot.id + '"]');
-      if (input && slot.textContent.trim()) input.setAttribute("data-error", slot.textContent.trim());
-    });
-    // The "show password" buttons are useless without this script.
-    document.documentElement.classList.add("auth-js");
+  /* Lifecycle (shell.js): this file loads once per document; the per-page
+     work runs for every matching element on load and after each in-place
+     swap (HM.page), or once on load without the persistent shell. */
+  function onPage(name, selector, init) {
+    if (window.HM && window.HM.page) {
+      window.HM.page(name, { selector: selector, init: init });
+      return;
+    }
+    var go = function () {
+      document.querySelectorAll(selector).forEach(function (el) { init(el); });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go);
+    else go();
   }
+
+  onPage("auth-form", "form[data-auth-form]", function (form) { init(form); });
+  // Server-side field errors: keep them when the user starts typing
+  // elsewhere, clear them on the field itself (input handler above).
+  onPage("auth-errors", ".auth-msg--error", function (slot) {
+    var input = document.querySelector('[aria-describedby~="' + slot.id + '"]');
+    if (input && slot.textContent.trim()) input.setAttribute("data-error", slot.textContent.trim());
+  });
+  // The "show password" buttons are useless without this script.
+  document.documentElement.classList.add("auth-js");
 
   // Back from the next page (bfcache): the form is usable again.
   window.addEventListener("pageshow", function (event) {
@@ -202,6 +215,4 @@
     });
   });
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
 })();

@@ -29,6 +29,23 @@
 (function () {
   "use strict";
 
+  /* Lifecycle (persistent shell, shell.js): this script loads once per
+     document (`data-swap-safe`) and its page work runs in boot() for every
+     arrival of its page — on a full load and after each in-place swap —
+     with the listeners it puts on document / window and its timers removed
+     when the page leaves (the cleanup boot returns). */
+  function boot() {
+  var offs = [];
+  function on(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    offs.push(function () { target.removeEventListener(type, fn, opts); });
+  }
+  function every(fn, ms) {
+    var id = setInterval(fn, ms);
+    offs.push(function () { clearInterval(id); });
+    return id;
+  }
+
   var fhirSearchValue = window.HfsFhirSearchValue;
   if (!fhirSearchValue) throw new Error("FHIR search-value codec is missing");
 
@@ -2632,7 +2649,7 @@
     if (railList) markRailType(resolvedSelectedType());
   }
 
-  window.addEventListener("popstate", function () {
+  on(window, "popstate", function () {
     if (document.getElementById("resources")) restoreLocationContext();
     else restoreRailMarkOnly();
   });
@@ -3505,7 +3522,7 @@
     }
     search.elapsedTimer = setTimeout(function () {
       elapsed();
-      if (activeSearch === search) search.tickTimer = setInterval(elapsed, 1000);
+      if (activeSearch === search) search.tickTimer = every(elapsed, 1000);
     }, 2000);
     search.slowTimer = setTimeout(function () {
       if (activeSearch !== search) return;
@@ -3894,7 +3911,7 @@
    * modal announces it): re-run the last search so the table shows what is
    * actually stored, without recording a new recent. The rail's counts are
    * server-rendered (#541) and catch up on the next full page load. */
-  document.addEventListener("hfs:data-changed", function (event) {
+  on(document, "hfs:data-changed", function (event) {
     if (event.detail && event.detail.source === "query-results") return;
     if (lastSearchPath)
       runSearch(lastSearchPath, false, lastSearchContext);
@@ -3922,5 +3939,16 @@
     // resolved survives `renderBuilder`'s empty-`urlInput` sweep.
     renderBuilder();
     restoreRailMarkOnly();
+  }
+
+  return function () {
+    offs.forEach(function (off) { off(); });
+  };
+  }
+
+  if (window.HM && window.HM.page) {
+    window.HM.page("search-builder", { selector: "#saved-query-form", init: boot });
+  } else {
+    boot();
   }
 })();

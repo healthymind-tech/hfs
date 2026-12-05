@@ -54,7 +54,7 @@
     <noscript>{% call ds::alert("info", "", chrome.i18n.t("tx-explore-noscript")) %}{% endcall %}</noscript>
   </div>
   <script type="application/json" id="tx-explorer-config">{{ config_json|safe }}</script>
-  <script src="{{ crate::paths::assets() }}/term-explorer.js" defer></script>
+  <script src="{{ crate::paths::assets() }}/term-explorer.js" defer data-swap-safe></script>
   {% endif %}
 </section>
 {% endblock %}

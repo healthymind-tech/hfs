@@ -135,8 +135,9 @@
     <div class="pkg-pane" id="pkg-pane-upload" role="tabpanel" aria-labelledby="pkg-tab-upload" tabindex="0" hidden>
       {% call ds::card_body() %}
         <button type="button" class="batch-drop" id="pkg-drop">
-          <strong>{{ i18n.t("packages-upload-drop") }}</strong>
-          <span>{{ i18n.t("packages-upload-browse") }}</span>
+          <strong class="ds-touch-only">{{ i18n.t("ui-drop-tap") }}</strong>
+          <strong class="ds-hover-only">{{ i18n.t("packages-upload-drop") }}</strong>
+          <span class="ds-hover-only">{{ i18n.t("packages-upload-browse") }}</span>
         </button>
         <input type="file" id="pkg-file" accept=".tgz,.tar.gz,application/gzip,application/x-gzip" hidden>
         <p class="muted pkg-upload__hint">{{ i18n.t("packages-upload-hint") }}</p>
@@ -272,6 +273,6 @@
 
 
 {% include "partials/packages-messages.html" %}
-<script src="/ui/assets/packages.js" defer></script>
+<script src="/ui/assets/packages.js" defer data-swap-safe></script>
 {% endif %}
 {% endblock %}

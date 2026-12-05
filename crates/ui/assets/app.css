@@ -18,6 +18,12 @@
 @layer tokens, base, components, pages;
 
 @layer base {
+/* The sticky 52 px topbar never covers a focused field or an #anchor the
+   browser scrolls into view (RWD-21). */
+html {
+  scroll-padding-top: calc(var(--topbar-h) + var(--s2));
+}
+
 /* Vendored Figtree variable font (OFL) — no runtime CDN, per crate rules. */
 @font-face {
   font-family: "Figtree";
@@ -146,7 +152,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .cap-resource-card > .card-head {
     flex-direction: column;
     align-items: stretch;
@@ -197,8 +203,8 @@
   --sidebar-scroll-shadow: transparent;
   /* Outline-only pills (version selector) */
   --outline: #cfd6e2;
-  /* Dialogs (#681): one scrim for every modal treatment (Edit Resource's
-     .modal__backdrop and the addbox--modal disclosures' summary-as-backdrop)
+  /* Dialogs (#681): one scrim for every modal treatment (the ::backdrop of
+     every ds::dialog, the Edit Resource dialog included)
      so a future change to the darken amount is a single edit. Black at 45%
      is the value Edit Resource shipped with; re-declared (same value, for
      now) under [data-theme="dark"] below as the point to retune it — flat
@@ -865,13 +871,13 @@ button.menu__option {
   outline-offset: 2px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .product-switch {
     margin-left: 4px;
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .product-switch__item,
   .product-switch__item:visited {
     padding: 0 9px;
@@ -1177,7 +1183,7 @@ html.theme-fade *::after {
   display: none;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   body {
     grid-template-columns: 1fr;
   }
@@ -1587,7 +1593,7 @@ button.pill {
 .chart .series--6 { stroke: var(--series-6); color: var(--series-6); }
 
 .chart-legend__loading {
-  font-size: 0.8em;
+  font-size: var(--fs-xs);
   color: var(--muted);
   font-style: italic;
 }
@@ -1865,36 +1871,6 @@ html.js .needs-js {
   font-variant-numeric: tabular-nums;
 }
 
-/* Add-tenant disclosure */
-.addbox {
-  position: relative;
-}
-
-.addbox > summary {
-  list-style: none;
-}
-
-.addbox > summary::-webkit-details-marker {
-  display: none;
-}
-
-.addbox__panel {
-  position: absolute;
-  right: 0;
-  top: 50px;
-  z-index: var(--z-dialog-panel);
-  width: 340px;
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 12%);
-}
-
-.addbox__title {
-  font-weight: 600;
-  margin-bottom: 14px;
-}
 
 .field {
   display: block;
@@ -2277,47 +2253,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   font-family: Figtree, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* Centered-popup variant of the addbox (the Bulk Import dialogs, #527): the
-   same no-JS <details> mechanics, presented as a modal. While open, the
-   summary itself stretches over the viewport as the backdrop, so clicking
-   outside the panel closes the dialog without any script. */
-.addbox--modal[open] > summary.btn,
-.addbox--modal[open] > summary.icon-button {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-dialog-backdrop);
-  /* The summary doubles as the button (.btn/.btn--primary), whose fixed
-     height would beat the inset stretch and shrink the backdrop to a bar
-     across the top of the viewport. */
-  width: auto;
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: var(--scrim);
-  border-radius: 0;
-  cursor: default;
-  /* The summary's label is a text node, which `> *` cannot hide. */
-  color: transparent;
-}
-
-.addbox--modal[open] > summary > * {
-  visibility: hidden;
-}
-
-.addbox--modal[open] > .addbox__panel {
-  text-align: start;
-  white-space: normal;
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  right: auto;
-  z-index: var(--z-dialog-panel);
-  width: min(460px, calc(100vw - 40px));
-  max-height: calc(100vh - 80px);
-  overflow-y: auto;
-  transform: translate(-50%, -50%);
-}
-
 .field__hint--error {
   color: var(--danger);
 }
@@ -2379,15 +2314,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   font-family: ui-monospace, Consolas, monospace;
   font-size: var(--fs-xs);
   color: var(--muted);
-}
-
-/* The Tenants resources column (#1851) reserves room for its widest cell:
-   a compact figure ("≈842.1K") or the presence label on storage that only
-   reports which tenants hold data (de "enthält Daten", 13 characters). So a
-   cell turning from "…" into its value never shifts the columns beside it. */
-#tenant-rows .data-table .col-num {
-  width: 14ch;
-  white-space: nowrap;
 }
 
 /* A resources cell with something to say beyond its figure: pending,
@@ -3506,11 +3432,12 @@ details.json-fold[open] > summary .icon {
    scrollable-region-focusable) and paints scroll shadows on whichever edge
    has more to show (Lea Verou's local/scroll background-attachment trick,
    which works because cells are transparent). Below 640px a table marked
-   `.data-table--stack` turns each row into a labelled card instead, with
-   `td[data-label]` supplying the column name — the lists an operator
-   actually reads on a phone (hts CodeSystems/ValueSets/ConceptMaps, hfs
-   Tenants) carry it. */
+   `.data-table--stack` turns each row into a labelled card instead (one
+   rule set, ds.css "Stacked tables"; the table also carries `ds-table`).
+   `position: relative` keeps visually hidden children inside the scroller
+   (RWD-13). */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   background:
@@ -3544,88 +3471,6 @@ details.json-fold[open] > summary .icon {
 @media (max-width: 900px) {
   .table-wrap > .data-table:not(.data-table--stack) {
     min-width: 600px;
-  }
-}
-
-@media (max-width: 640px) {
-  .data-table--stack,
-  .data-table--stack tbody,
-  .data-table--stack tr {
-    display: block;
-  }
-
-  /* The header row still names the columns for assistive tech; each cell
-     repeats its own label visually below. */
-  .data-table--stack thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-
-  .data-table--stack tbody tr {
-    padding: 10px 14px 12px;
-    border-bottom: 1px solid var(--surface-border);
-  }
-
-  .data-table--stack tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .data-table--stack td {
-    display: grid;
-    grid-template-columns: minmax(6em, 30%) minmax(0, 1fr);
-    gap: 2px 12px;
-    align-items: baseline;
-    padding: 3px 0;
-    border-bottom: 0;
-  }
-
-  .data-table--stack td[data-label]::before {
-    content: attr(data-label);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--muted);
-  }
-
-  /* The name cell is the card's title: full width, no label, allowed to
-     wrap (the desktop rule truncates it to one line). */
-  .data-table--stack td.col-name,
-  .data-table--stack td.col-tenant {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: none;
-    white-space: normal;
-    font-weight: 500;
-    padding-bottom: 6px;
-  }
-
-  .data-table--stack td.col-name::before,
-  .data-table--stack td.col-tenant::before {
-    content: none;
-  }
-
-  /* An empty actions cell (a tenant still provisioning) shows no label. */
-  .data-table--stack td.col-actions:empty {
-    display: none;
-  }
-
-  .data-table--stack .data-table__empty td {
-    display: block;
-  }
-
-  .data-table--stack .data-table__empty td::before {
-    content: none;
-  }
-
-  .data-table--stack tbody tr:not(.data-table__empty):hover td {
-    background: none;
-  }
-
-  .data-table--stack .url {
-    min-width: 0;
-    max-width: none;
   }
 }
 
@@ -4466,7 +4311,7 @@ tr:hover .result-id__copy,
 }
 
 .diff-change--add .diff-change__op { color: #1a7f37; }
-.diff-change--remove .diff-change__op { color: #cf222e; }
+.diff-change--remove .diff-change__op { color: var(--danger-text); }
 .diff-change--replace .diff-change__op { color: var(--accent); }
 
 .diff-change__path {
@@ -4536,7 +4381,7 @@ tr:hover .result-id__copy,
 .diff-line--del {
   background: rgb(207 34 46 / 12%);
 }
-.diff-line--del .diff-line__gutter { color: #cf222e; }
+.diff-line--del .diff-line__gutter { color: var(--danger-text); }
 
 /* The word-level highlight: only the changed run inside a changed line. */
 .diff-line__text mark {
@@ -4548,7 +4393,7 @@ tr:hover .result-id__copy,
 .diff-line--add mark { background: rgb(26 127 55 / 32%); }
 .diff-line--del mark { background: rgb(207 34 46 / 32%); }
 
-@media (max-width: 1000px) {
+@media (max-width: 900px) {
   .history__split { grid-template-columns: 1fr; }
   font-size: var(--fs-md);
   color: var(--text-strong);
@@ -4848,9 +4693,11 @@ tr:hover .result-id__copy,
 .combobox--inline:has(> .builder-row__ctype) { --combobox-width: 130px; }
 .combobox--inline:has(> .builder-row__itarget) { --combobox-width: 120px; }
 
+/* At least 16 characters wide: on a narrow row (a phone) the value wraps
+   onto its own full-width line instead of shrinking to a 78 px box (RWD-15). */
 .builder-row__value {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 16ch;
+  min-width: min(100%, 16ch);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-xs);
 }
@@ -5700,13 +5547,13 @@ details.card > summary.card-head::-webkit-details-marker {
 .editor-version--current .editor-version__id { color: var(--accent); }
 
 .editor-version__id { font-size: 13px; font-weight: 600; color: var(--text); }
-.editor-version__meta { font-size: 11px; color: var(--muted); }
+.editor-version__meta { font-size: var(--fs-xs); color: var(--muted); }
 .editor-versions__none { padding: 10px; font-size: 12px; color: var(--muted); }
 
 .editor-validity {
   font-size: var(--fs-xs);
   font-weight: 600;
-  color: #cf222e;
+  color: var(--danger-text);
 }
 .editor-validity--ok { color: var(--accent); }
 
@@ -5814,7 +5661,7 @@ details.card > summary.card-head::-webkit-details-marker {
 }
 
 .editor-row--error .editor-row__input {
-  border-color: #cf222e;
+  border-color: var(--danger-text);
 }
 
 .editor-row__error {
@@ -6175,7 +6022,7 @@ details.card > summary.card-head::-webkit-details-marker {
 .editor__orphan {
   margin: 8px 0 0;
   font-size: var(--fs-xs);
-  color: #cf222e;
+  color: var(--danger-text);
 }
 
 }
@@ -6222,32 +6069,17 @@ details.card > summary.card-head::-webkit-details-marker {
 @layer pages {
 /* ---- the Edit Resource modal (shadowbox) ---- */
 
-.modal {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-dialog-backdrop);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.modal__backdrop {
-  position: absolute;
-  inset: 0;
-  background: var(--scrim);
-}
-
 .modal__box {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(1200px, 100%);
+  width: 100%;
   /* A fixed height, not a ceiling (#607): the dialog occupies the same
      rectangle whichever pane is showing, so switching Edit/History or a
      status message appearing never moves the header. The taller pane
-     scrolls inside .modal__body. */
-  height: 90vh;
+     scrolls inside .modal__body. The rectangle is the <dialog>'s
+     (ds.css `.ds-dialog--editor`); the box fills it. */
+  height: 100%;
   background: var(--bg-content);
   border: 1px solid var(--surface-border);
   border-radius: var(--r-md);
@@ -6331,7 +6163,7 @@ details.card > summary.card-head::-webkit-details-marker {
 }
 
 @media (max-width: 900px) {
-  .modal__box { height: 96vh; }
+  .modal__box { height: 100%; }
   .modal__head { flex-wrap: wrap; }
 }
 }
@@ -7859,14 +7691,7 @@ button.batch-check__at {
   font-size: 12.5px;
 }
 
-/* Addbox close affordances (#545). */
-.addbox__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
+/* Close affordances for menus and panels (#545). */
 .menu__heading--row {
   display: flex;
   align-items: center;
@@ -8232,6 +8057,7 @@ body.app-shell .pane {
 
   .content--app .filter-center {
     overflow: visible;
+    padding-right: 0;
   }
 
   /* Stacked above the work area (UI/UX review §3.2): the whole type list
@@ -8933,7 +8759,7 @@ body.app-shell .pane {
 /* Phone width (#1670): nothing may make the page wider than the viewport.
    Toolbars wrap, long values break, and a table too wide to fit scrolls in
    its own container. */
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .chart-card__head { flex-wrap: wrap; gap: 12px; }
   .chart-card__tools { flex-wrap: wrap; min-width: 0; }
   .query-results__head { flex-wrap: wrap; }
@@ -9946,7 +9772,7 @@ html.js .reveal:not(.is-shown) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: var(--ds-segment-h);
   padding: 0 12px;
   border-radius: var(--r-md);
   font-size: var(--fs-sm);
@@ -10072,37 +9898,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   font-weight: 600;
 }
 
-/* Stacked tables on phones: each row a card, cells labelled. */
-@media (max-width: 767px) {
-  .data-table--stack thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-
-  .data-table--stack tr {
-    display: block;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--divider);
-  }
-
-  .data-table--stack td {
-    display: grid;
-    grid-template-columns: minmax(96px, 35%) 1fr;
-    gap: 8px;
-    padding: 4px 0;
-    border: 0;
-  }
-
-  .data-table--stack td[data-label]::before {
-    content: attr(data-label);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--muted);
-  }
-}
 }
 
 @layer pages {
@@ -10204,7 +9999,7 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   outline-offset: 2px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .topbar__brand {
     display: flex;
   }
@@ -10267,7 +10062,7 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   color: var(--text-strong);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .topbar .product-switch {
     display: none;
   }
@@ -10348,7 +10143,7 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   .endpoint-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 640px) {
   .endpoint-grid { grid-template-columns: 1fr; }
 }
 
@@ -10527,7 +10322,7 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   margin-top: 8px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 640px) {
   
   
   
@@ -10611,9 +10406,9 @@ body.auth-page {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 24px;
-  padding-bottom: 22px;
+  gap: clamp(4px, 2dvh, 10px);
+  margin: 0 0 clamp(8px, 4dvh, 24px);
+  padding-bottom: clamp(8px, 4dvh, 22px);
   border-bottom: 1px solid var(--divider);
   text-align: center;
 }
@@ -10629,10 +10424,13 @@ body.auth-page {
   outline-offset: 4px;
 }
 
+/* Short screens (a phone in landscape with the keyboard up, RWD-23): the
+   logo, the gaps and the card padding shrink with the viewport height so
+   the fields stay in view. */
 .auth-logo__img {
   display: block;
   width: auto;
-  height: 40px;
+  height: clamp(24px, 7dvh, 40px);
 }
 
 .auth-logo__name {
@@ -10651,7 +10449,7 @@ body.auth-page {
   min-width: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 20px 24px;
+  padding: clamp(8px, 3dvh, 20px) 24px;
   outline: none;
 }
 
@@ -10675,15 +10473,15 @@ body.auth-page {
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 32px 0;
+  justify-content: safe center;
+  padding: clamp(0px, 4dvh, 32px) 0;
 }
 
 .auth-card {
   position: relative;
   width: 100%;
   max-width: 420px;
-  padding: 32px 36px 32px;
+  padding: clamp(16px, 6dvh, 32px) 36px;
   background: var(--surface);
   border: 1px solid var(--surface-border);
   border-radius: var(--r-md);
@@ -10705,7 +10503,7 @@ body.auth-page {
 }
 
 .auth-head {
-  margin: 0 0 22px;
+  margin: 0 0 clamp(8px, 4dvh, 22px);
   text-align: center;
 }
 
@@ -11147,7 +10945,7 @@ body.auth-page {
 }
 
 /* ---- phones: the same card, full width with a 16px gutter ------------ */
-@media (max-width: 599px) {
+@media (max-width: 640px) {
   .auth-main {
     padding: 14px 16px 18px;
   }
@@ -11224,7 +11022,7 @@ body.auth-page {
   white-space: nowrap;
 }
 
-@media (max-width: 599px) {
+@media (max-width: 640px) {
   .editor-json .card-head {
     flex-wrap: wrap;
     row-gap: 8px;
@@ -11243,32 +11041,6 @@ body.auth-page {
 
 /* A link with a leading icon: icon inline, not on a line of its own. */
 
-/* Stacked (phone) tables: the actions and number cells kept their desktop
-   right alignment and 64px width, so their label floated mid-row. */
-@media (max-width: 767px) {
-  .data-table--stack td.col-actions,
-  .data-table--stack td.col-num {
-    width: auto;
-    text-align: left;
-    align-items: center;
-    justify-items: start;
-  }
-}
-
-@media (max-width: 767px) {
-  .data-table--stack td:empty {
-    display: none;
-  }
-
-  .data-table--stack td.data-table__actions {
-    display: block;
-    text-align: left;
-    white-space: normal;
-    padding-top: 8px;
-  }
-
-  }
-
 /* A tag never breaks inside (zh-Hant "預 / 設" stacked vertically). */
 .tag,
 .status-pill {
@@ -11277,7 +11049,7 @@ body.auth-page {
 
 /* Toolbars with a search field: the field takes its own row on phones so
    its placeholder is not cut ("Search by name or"). */
-@media (max-width: 599px) {
+@media (max-width: 640px) {
   .toolbar:has(.toolbar__search) {
     flex-wrap: wrap;
   }
@@ -11294,7 +11066,7 @@ body.auth-page {
 /* Right-anchored menu panels in the page (search "Recent") ran 36px past a
    390px screen when opened: on phones they span the screen width. (The
    topbar account menu already fits.) */
-@media (max-width: 599px) {
+@media (max-width: 640px) {
   .content .menu__panel--right {
     position: fixed;
     top: auto;
@@ -11308,7 +11080,7 @@ body.auth-page {
 
 /* Overview health strip on tablets: five tiles in one row instead of 4 + 1
    orphan (icons dropped to make room). */
-@media (min-width: 600px) and (max-width: 1100px) {
+@media (min-width: 641px) and (max-width: 1100px) {
   .health-strip {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
@@ -11317,7 +11089,7 @@ body.auth-page {
 
 /* Tablets: the same panels (and the dashboard's type picker, which ran
    220px past an 834px screen) stay inside the viewport, right-aligned. */
-@media (min-width: 600px) and (max-width: 900px) {
+@media (min-width: 641px) and (max-width: 900px) {
   .content .menu__panel--right {
     position: fixed;
     top: auto;
@@ -11393,7 +11165,7 @@ fieldset.mfield--group > legend {
   white-space: nowrap;
 }
 
-@media (max-width: 599px) {
+@media (max-width: 640px) {
   /* Overview health strip: two per row instead of five full-width cards. */
   .health-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -11421,23 +11193,6 @@ fieldset.mfield--group > legend {
 }
 }
 
-/* ---------- UIF functional fixes (HTS browsers + terminology inventory) ---------- */
-@layer pages {
-  @media (max-width: 640px) {
-    /* Long values (audit request URLs, canonicals) wrap inside stacked
-       phone rows instead of running past the card edge. */
-    .data-table--stack td {
-      overflow-wrap: anywhere;
-    }
-
-  }
-
-  /* Row action buttons on one baseline: the pin form used to be a
-     .form-actions block (12px top margin, even when empty) above Delete. */
-        .data-table td.col-actions {
-    width: 1%;
-  }
-}
 
 /* ---------- Persistent shell (unified-server design §9.4) ---------- */
 @layer components {
@@ -11927,16 +11682,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   white-space: nowrap;
 }
 
-@media (max-width: 640px) {
-  /* Stacked phone rows have the room: wrap instead of truncating. */
-  .data-table--stack td.col-name .url {
-    white-space: normal;
-    overflow: visible;
-    overflow-wrap: anywhere;
-  }
-
-}
-
 /* ---------- Vertical rhythm between cards ----------
    `.content > .card ~ .card` only spaced cards that are direct siblings;
    cards that follow a wrapper (an htmx target like #hts-term-body, a
@@ -12123,7 +11868,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   }
 
   .brand__product {
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     line-height: 1.2;
     color: var(--text-3);
   }
@@ -12184,7 +11929,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     min-height: 24px;
     margin: 0 0 2px;
     padding: 0 var(--s2);
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
@@ -12350,7 +12095,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     border-radius: 50%;
     background: var(--accent-soft);
     color: var(--accent-text);
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 600;
   }
 
@@ -12399,7 +12144,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   }
 
   /* ---- drawer (phones and tablets) ---- */
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     body {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -12467,7 +12212,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
   }
 
-  @media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+  @media (max-width: 900px) and (prefers-reduced-motion: reduce) {
     .sidebar {
       transition: none;
     }
@@ -12573,7 +12318,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   /* One tag shape: 20px, radius 5, neutral unless the tag IS a status. */
   .tag {
     border-radius: 5px;
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     background: var(--surface-2);
     color: var(--text-2);
@@ -12970,7 +12715,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .route-tabs {
       margin-bottom: var(--s4);
     }
@@ -13267,7 +13012,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .verify-effective dd .muted {
     margin-left: 4px;
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     color: var(--text-3);
   }
 
@@ -13312,7 +13057,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     display: none;
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     
     
     
@@ -13370,7 +13115,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   
   
   
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .health-strip.health {
       flex-direction: column;
       align-items: flex-start;
@@ -13444,7 +13189,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .stats > .stat {
       padding: var(--s3) var(--s4);
     }
@@ -13721,7 +13466,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     transform: scale(0.94);
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .phases {
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;
@@ -13795,7 +13540,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     background: var(--accent-soft);
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .activity-chip {
       display: none;
     }
@@ -13853,9 +13598,11 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     align-items: stretch;
     gap: 2px;
     max-width: 100%;
-    height: 32px;
+    /* Geometry rule (DESIGN.md § 3): a track has no height of its own; it is
+       its items' height plus its padding, so items always sit centred. */
+    height: auto;
     margin-left: 0;
-    padding: 2px;
+    padding: var(--ds-track-pad);
     border: 0;
     border-radius: 6px;
     background: var(--surface-2);
@@ -13879,8 +13626,8 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 28px;
-    min-height: 0;
+    height: auto;
+    min-height: var(--ds-segment-h);
     margin: 0;
     padding: 0 12px;
     border: 0;
@@ -14099,16 +13846,21 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     display: none;
   }
 
-  @media (max-width: 560px) {
+  @media (max-width: 480px) {
     .choice-grid,
     .radio-cards__grid:not(:has(> .radio-card > :not(input):not(.radio-card__title))):not(:has(> .radio-card:nth-child(5))) {
-      grid-template-columns: repeat(var(--seg-n, 3), minmax(0, 1fr));
+      /* Columns size to their labels, and a label breaks only between
+         words: CJK keeps its words whole ("伺服器匯入目 / 錄" left one
+         character on a line, RWD-16). */
+      grid-template-columns: repeat(var(--seg-n, 3), auto);
     }
 
     .choice-grid > .choice-card > .choice-card__title,
     .radio-cards__grid:not(:has(> .radio-card > :not(input):not(.radio-card__title))):not(:has(> .radio-card:nth-child(5))) > .radio-card > .radio-card__title {
       padding: 0 8px;
       white-space: normal;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
       text-align: center;
       line-height: 1.15;
     }
@@ -14144,7 +13896,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     color: var(--text-2);
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 640px) {
     .data-table--stack td.col-older-url {
       display: none;
     }
@@ -14254,13 +14006,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    The Resources editor (the page's detail) and the shared confirm dialog
    rise 8px and fade in over 180 ms; the scrim fades. */
 @layer pages {
-  .modal:not([hidden]) > .modal__box,
   .confirm-dialog[open] {
     animation: hm-dialog-in var(--dur-2) var(--ease-out) both;
-  }
-
-  .modal:not([hidden]) > .modal__backdrop {
-    animation: hm-fade-in var(--dur-2) var(--ease-std) both;
   }
 
   @keyframes hm-dialog-in {
@@ -14272,9 +14019,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .modal:not([hidden]) > .modal__box,
-    .confirm-dialog[open],
-    .modal:not([hidden]) > .modal__backdrop {
+    .confirm-dialog[open] {
       animation: none;
     }
   }
@@ -14322,7 +14067,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     max-width: min(360px, calc(100vw - 32px));
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 640px) {
     .version-switch__n {
       display: none;
     }
@@ -14740,8 +14485,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
   .ws-switch__list {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 2px;
+    min-height: 0;
     margin: 0;
     padding: 0;
     overflow-y: auto;
@@ -15150,13 +14897,13 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     display: none;
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 900px) {
     .sidebar__collapse-row {
       display: none;
     }
   }
 
-  @media (min-width: 1025px) {
+  @media (min-width: 901px) {
     :root[data-sb="collapsed"] {
       --sidebar-w: 64px;
     }
@@ -15266,7 +15013,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
       align-items: center;
       justify-content: center;
       color: var(--accent-text);
-      font-size: 11.5px;
+      font-size: var(--fs-xs);
       font-weight: 600;
       letter-spacing: 0.02em;
     }
@@ -15427,12 +15174,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    what is unique to this page lives here. */
 @layer pages {
 
-/* The scan options dialog: wider than the default addbox so the type grid
-   fits three columns. */
-.vscan-new[open] > .vscan-new__panel {
-  width: min(720px, calc(100vw - 32px));
-}
-
 .vscan-start__form {
   display: flex;
   flex-direction: column;
@@ -15587,11 +15328,11 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 }
 
 .vscan-tabs > .segmented {
-  height: 36px;
+  height: auto;
 }
 
 .vscan-tabs .segmented__item {
-  height: 32px;
+  min-height: var(--ds-control-h-compact);
 }
 
 .vscan-panel {
@@ -16341,7 +16082,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     overflow-wrap: anywhere;
   }
 
-  @media (max-width: 520px) {
+  @media (max-width: 480px) {
     .editor-control,
     .editor-quantity,
     .fhir-multi,
@@ -17223,7 +16964,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   .cql-action--d5 { margin-left: 100px; }
   .cql-action--d6 { margin-left: 120px; }
 
-  @media (max-width: 700px) {
+  @media (max-width: 640px) {
     .cql-action--d1,
     .cql-action--d2,
     .cql-action--d3,
@@ -17271,7 +17012,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     overflow-wrap: anywhere;
   }
 
-  @media (max-width: 700px) {
+  @media (max-width: 640px) {
     .cql-exprs__row {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
@@ -17328,13 +17069,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   .data-table td:has(> .row-menu, > .row-actions) {
     padding-top: 4px;
     padding-bottom: 4px;
-  }
-
-  @media (max-width: 640px) {
-    .data-table--stack td > .tag {
-      justify-self: start;
-      margin-left: 0;
-    }
   }
 
   /* Status tags keep their status colour. The shared "one tag shape" rule
@@ -17475,29 +17209,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 }
 
 /* ==========================================================================
-   [hm/ui-consistency] Modal dialogs (`details.addbox--modal`): while open,
-   the trigger summary is the full-viewport backdrop. The console
-   redesign's 32px `.btn` geometry and primary fill (pages layer) out-ranked
-   the components-layer backdrop rule, so an open dialog left a blue,
-   still-labelled 32px bar at the top of the screen instead of a scrim.
-   ========================================================================== */
-@layer pages {
-  .addbox--modal[open] > summary.btn {
-    position: fixed;
-    inset: 0;
-    width: auto;
-    height: auto;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: var(--scrim);
-    box-shadow: none;
-    color: transparent;
-    cursor: default;
-  }
-}
-
-/* ==========================================================================
    [hm/ui-consistency] Two related form cards side by side at desktop width
    (Sync → New job: source and target), one column below 1200px.
    ========================================================================== */
@@ -17509,11 +17220,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    ========================================================================== */
 @layer pages {
   @media (max-width: 640px) {
-    .route-tabs {
-      flex-wrap: wrap;
-      overflow-x: visible;
-    }
-
     .route-tab {
       height: 34px;
     }
@@ -17593,20 +17299,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   .content > .card + .notice,
   .content > .notice + .cql-lib {
     margin-top: var(--space-5);
-  }
-}
-
-/* ==========================================================================
-   [hm/ui-consistency] Stacked tables on a phone: a cell with several
-   children (a slug and a button, a URL and a tag) keeps them all in the
-   value column instead of spilling the extra ones under the label.
-   ========================================================================== */
-@layer pages {
-  @media (max-width: 640px) {
-    .data-table--stack td[data-label] > * {
-      grid-column: 2;
-      min-width: 0;
-    }
   }
 }
 

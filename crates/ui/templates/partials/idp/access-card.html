@@ -2,7 +2,7 @@
     `access: AccessCard`, `head`, `user`. Without JavaScript the filters are
     a GET form and the pager real links; idp-access.js swaps the table in
     place, and drives the add picker, Copy all, Paste/import and undo. -#}
-<script src="/ui/assets/idp-access.js" defer></script>
+<script src="/ui/assets/idp-access.js" defer data-swap-safe></script>
 <section class="card access" id="access" aria-labelledby="access-title"
          data-access data-base="{{ access.base }}" data-page-href="/ui/idp/{{ head.name }}/users/{{ user.id }}"
          data-can-edit="{% if access.can_edit %}1{% else %}0{% endif %}"

@@ -27,6 +27,23 @@
 (function () {
   "use strict";
 
+  /* Lifecycle (persistent shell, shell.js): this script loads once per
+     document (`data-swap-safe`) and its page work runs in boot() for every
+     arrival of its page — on a full load and after each in-place swap —
+     with the listeners it puts on document / window and its timers removed
+     when the page leaves (the cleanup boot returns). */
+  function boot() {
+  var offs = [];
+  function on(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    offs.push(function () { target.removeEventListener(type, fn, opts); });
+  }
+  function every(fn, ms) {
+    var id = setInterval(fn, ms);
+    offs.push(function () { clearInterval(id); });
+    return id;
+  }
+
   /* The effective tenant, stamped by the server (#344); FHIR calls carry it. */
   var TENANT = (document.querySelector('meta[name="hfs-tenant"]') || {}).content || "";
   /* The FHIR API's path prefix, stamped by the server from HFS_BASE_URL
@@ -159,14 +176,16 @@
 
   /* Once an explicitly authored replacement is the current projection, later
    * formatting edits must not resurrect a superseded failed mutation (#1751). */
-  new MutationObserver(function () {
+  var supersedeObserver = new MutationObserver(function () {
     if (!rawReplacement || rawReplacement.version !== window.HfsEditorAdd.documentVersion(body)) return;
     var projected = body.querySelector("#editor-doc");
     if (projected && window.HfsEditorAdd.canonicalDocument(projected.value) ===
         window.HfsEditorAdd.canonicalDocument(rawReplacement.doc)) {
       window.HfsEditorAdd.supersedeCompletedMutations(body);
     }
-  }).observe(root, { childList: true, subtree: true });
+  });
+  supersedeObserver.observe(root, { childList: true, subtree: true });
+  offs.push(function () { supersedeObserver.disconnect(); });
   updateActions();
 
   function say(text, kind) {
@@ -563,4 +582,15 @@
   }
 
   load();
+
+  return function () {
+    offs.forEach(function (off) { off(); });
+  };
+  }
+
+  if (window.HM && window.HM.page) {
+    window.HM.page("editor", { selector: "#editor", init: boot });
+  } else {
+    boot();
+  }
 })();

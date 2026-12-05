@@ -35,7 +35,9 @@ pub(crate) fn routes() -> Router<WebState> {
         .route("/ui/endpoints/check", get(check_name))
         .route("/ui/endpoints/preview", post(preview_new))
         .route("/ui/e/{ep}", get(home))
-        .route("/ui/e/{ep}/status", post(set_status))
+        // GET: a typed or bookmarked address lands on the endpoint home (the
+        // status switch is a form there), not a bare 405.
+        .route("/ui/e/{ep}/status", get(to_data).post(set_status))
         .route("/ui/e/{ep}/duplicate", get(duplicate_page).post(duplicate))
         .route("/ui/e/{ep}/sync", get(sync_page))
         .route("/ui/e/{ep}/audit", get(audit_page))
@@ -2039,6 +2041,8 @@ pub(crate) async fn to_data(uri: axum::http::Uri) -> Response {
         format!("{base}/data/bulk-export")
     } else if let Some(base) = path.strip_suffix("/subscriptions") {
         format!("{base}/data/subscriptions")
+    } else if let Some(base) = path.strip_suffix("/status") {
+        base.to_string()
     } else {
         "/ui".to_string()
     };

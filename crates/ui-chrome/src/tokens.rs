@@ -160,6 +160,15 @@ pub const DENSITY: &[(&str, &str)] = &[
     ("--ds-icon", "16px"),
     ("--ds-border", "1px"),
     ("--ds-gap-2xs", "2px"),
+    // Composite geometry (DESIGN.md § 3): tracks are sums of their parts.
+    ("--ds-track-pad", "var(--ds-gap-2xs)"),
+    (
+        "--ds-segment-h",
+        "calc(var(--ds-control-h-compact) + 2 * var(--ds-border) - 2 * var(--ds-track-pad))",
+    ),
+    // Touch (DESIGN.md § 4a): the least hit area on a coarse pointer.
+    ("--ds-touch-target", "40px"),
+    ("--ds-touch-target-lg", "44px"),
 ];
 
 /// Both themes.

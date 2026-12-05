@@ -382,7 +382,6 @@ pub(crate) struct Facet {
     /// vocabulary shown as-is (parameter types).
     pub key: String,
     pub count: usize,
-    pub href: String,
     pub pressed: bool,
 }
 
@@ -769,13 +768,6 @@ pub(crate) fn build_view(
         .map(|(label, count)| {
             let pressed = query.ptype.as_deref() == Some(label.as_str());
             Facet {
-                href: query.href_with(
-                    query.base.as_deref(),
-                    if pressed { None } else { Some(label.as_str()) },
-                    query.source.as_deref(),
-                    1,
-                    None,
-                ),
                 pressed,
                 key: String::new(),
                 label,
@@ -789,13 +781,6 @@ pub(crate) fn build_view(
         .map(|(label, count)| {
             let pressed = query.source.as_deref() == Some(label);
             Facet {
-                href: query.href_with(
-                    query.base.as_deref(),
-                    query.ptype.as_deref(),
-                    if pressed { None } else { Some(label) },
-                    1,
-                    None,
-                ),
                 pressed,
                 key: source_fluent_key(label).to_string(),
                 label: label.to_string(),

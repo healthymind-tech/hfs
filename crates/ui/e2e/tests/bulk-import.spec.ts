@@ -242,19 +242,23 @@ test("the Advanced fold reveals Format and the headers textarea", async ({ page 
 // bar across the top of the viewport, so clicking anywhere lower neither
 // closed the dialog nor dimmed the page. The dialog also repeated the
 // server-fixed recipient URL as a read-only row.
-test("the open New Submission dialog backdrop covers the viewport", async ({ page }) => {
+test("the open New Submission dialog is modal and its trigger stays put", async ({ page }) => {
   await page.goto("/ui/bulk-import");
-  const toggle = page.locator("summary.btn", { hasText: "New Submission" });
+  const toggle = page.locator("a.ds-dialog-trigger", { hasText: "New Submission" });
+  const before = await toggle.boundingBox();
   await toggle.click();
-  const backdrop = await toggle.boundingBox();
-  const viewport = page.viewportSize()!;
-  expect(backdrop!.height).toBeGreaterThan(viewport.height * 0.9);
+  const dialog = page.locator("dialog#bulk-import-create-dialog");
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((d) => d.matches(":modal"))).toBe(true);
+  // The trigger is a normal button, unchanged in place (it used to turn
+  // into the backdrop).
+  expect(await toggle.boundingBox()).toEqual(before);
   await expect(
-    page.locator(".addbox__panel .field__label", { hasText: "Recipient base URL" }),
+    dialog.locator(".field__label", { hasText: "Recipient base URL" }),
   ).toHaveCount(0);
-  // Clicking the backdrop low on the screen closes the dialog.
-  await page.mouse.click(viewport.width / 2, viewport.height - 10);
-  await expect(page.locator(".addbox__panel")).not.toBeVisible();
+  // A click on the ::backdrop (outside the dialog box) closes it.
+  await page.mouse.click(4, 4);
+  await expect(dialog).toBeHidden();
 });
 
 // The Test authentication button wires an htmx post to a fragment target

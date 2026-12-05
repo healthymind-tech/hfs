@@ -8,13 +8,8 @@
 {% block head_actions %}
     {% call ds::link_button(i18n.t("vscan-validate-one"), validate_href, "secondary", "check-circle") %}{% endcall %}
     {% if available %}
-    <details class="addbox addbox--modal vscan-new">
-      <summary class="btn btn--primary" id="vscan-new">{% call ui::icon("activity") %}{% endcall %}{{ i18n.t("vscan-start") }}</summary>
-      <div class="addbox__panel vscan-new__panel" role="dialog" aria-modal="true" aria-labelledby="vscan-start-title">
-        <div class="addbox__head">
-          <div class="addbox__title" id="vscan-start-title">{{ i18n.t("vscan-start-title") }}</div>
-          <button type="button" class="addbox__x" data-addbox-close aria-label="{{ i18n.t("ui-close") }}">×</button>
-        </div>
+    {% call ds::dialog_trigger(i18n.t("vscan-start"), "vscan-start-dialog", "primary", "check", false, "vscan-new") %}{% endcall %}
+    {% call ds::dialog("vscan-start-dialog", i18n.t("vscan-start-title"), i18n.t("ui-close"), false, "", true) %}
         <form class="vscan-start__form" method="post" action="{{ start_action }}" id="vscan-start-form">
           {% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
           <fieldset class="vscan-group-field">
@@ -25,7 +20,7 @@
                    aria-labelledby="vscan-types-legend" aria-describedby="vscan-types-hint" placeholder="Patient, Observation" autocomplete="off" spellcheck="false">
             {% else %}
             <p class="ds-field__hint" id="vscan-types-hint">{{ i18n.t("vscan-types-hint") }}{% if !types_total.is_empty() %} {{ types_total }}{% endif %}</p>
-            <div class="vscan-types__grid">
+            <div class="vscan-types__grid ds-dialog__flat">
               {% for t in type_options %}
               <label class="vscan-type"><input type="checkbox" name="type" value="{{ t.name }}"> <span class="vscan-type__name">{{ t.name }}</span> <span class="vscan-type__count">{{ t.count }}</span></label>
               {% endfor %}
@@ -79,8 +74,7 @@
             <button class="btn btn--primary" type="submit" id="vscan-start"{% if !can_run || active_scan %} disabled{% endif %}>{% call ui::icon("activity") %}{% endcall %}{{ i18n.t("vscan-start") }}</button>
           </div>
         </form>
-      </div>
-    </details>
+    {% endcall %}
     {% endif %}
 {% endblock %}
 {% block head_sub %}

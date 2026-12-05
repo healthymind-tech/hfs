@@ -11,6 +11,23 @@
 (function () {
   "use strict";
 
+  /* Lifecycle (persistent shell, shell.js): this script loads once per
+     document (`data-swap-safe`) and its page work runs in boot() for every
+     arrival of its page — on a full load and after each in-place swap —
+     with the listeners it puts on document / window and its timers removed
+     when the page leaves (the cleanup boot returns). */
+  function boot() {
+  var offs = [];
+  function on(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    offs.push(function () { target.removeEventListener(type, fn, opts); });
+  }
+  function every(fn, ms) {
+    var id = setInterval(fn, ms);
+    offs.push(function () { clearInterval(id); });
+    return id;
+  }
+
   /* The effective tenant, stamped by the server (#344); FHIR calls carry it. */
   var TENANT = (document.querySelector('meta[name="hfs-tenant"]') || {}).content || "";
   /* The FHIR API's path prefix, stamped by the server from HFS_BASE_URL
@@ -211,7 +228,7 @@
     var tab = event.target.closest("[data-modal-tab]");
     if (tab) showTab(tab.dataset.modalTab);
   });
-  document.addEventListener("keydown", function (event) {
+  on(document, "keydown", function (event) {
     if (event.key === "Escape" && modal.open) {
       // preventDefault: a confirmation opened inside this keydown would
       // otherwise be dismissed by the very same Escape (the browser's own
@@ -334,7 +351,7 @@
    * row-navigation.js (#1106) turns a click anywhere in the row into a click
    * on this id link, so this capture-phase interceptor opens the modal for
    * whole-row clicks too. */
-  document.addEventListener(
+  on(document, 
     "click",
     function (event) {
       var link = event.target.closest("#query-results-body a.result-id");
@@ -634,5 +651,16 @@
         (body.issue[0].diagnostics || (body.issue[0].details && body.issue[0].details.text))) ||
       messages.msgLoadError
     );
+  }
+
+  return function () {
+    offs.forEach(function (off) { off(); });
+  };
+  }
+
+  if (window.HM && window.HM.page) {
+    window.HM.page("resources", { selector: "#resources", init: boot });
+  } else {
+    boot();
   }
 })();

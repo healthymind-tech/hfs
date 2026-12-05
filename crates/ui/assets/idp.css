@@ -339,7 +339,7 @@
 .scopeb__findings[aria-busy="true"] { opacity: .7; transition: opacity var(--dur-2); }
 .scopeb-finding { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; }
 .scopeb-finding > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
-.scopeb-finding__icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--surface); background: var(--text-3); }
+.scopeb-finding__icon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 700; color: var(--surface); background: var(--text-3); }
 .scopeb-finding--warn .scopeb-finding__icon { background: var(--warn); }
 .scopeb-finding--warn > svg { color: var(--warn); }
 .scopeb-finding--info > svg { color: var(--text-3); }

@@ -315,8 +315,7 @@ pub fn register_nav(admin: bool) {
                 "import",
                 50,
             )
-            .min_role(NavRole::Admin)
-            .full_load(),
+            .min_role(NavRole::Admin),
         );
         register(
             item(

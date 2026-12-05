@@ -153,4 +153,7 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   document.addEventListener("htmx:afterSwap", function (e) { init(e.target); });
+  // Loaded once per document (shell.js): every realm page an in-place
+  // navigation brings in gets the same pass (idempotent per element).
+  document.addEventListener("hm:navigated", boot);
 })();

@@ -13,6 +13,10 @@ Rules
   css-page-selector    a selector in the `pages` layer or outside any layer:
                        page-specific CSS; new ones are not allowed
   ds-css-scope         ds.css `@layer ds` selectors must target a .ds-* class
+                       (exception: the touch layer — `@layer ds-touch`, whose
+                       rules must sit inside `@media (pointer: coarse)`; they
+                       size every control, so they may name base elements and
+                       the shared control classes)
   tpl-table            hand-written <table> outside the ds macros
   tpl-card             hand-written card markup (class token `card`)
   tpl-tabs             hand-written tab markup (role="tablist" or a *tabs class)
@@ -21,6 +25,7 @@ Rules
                        persistent shell would drop the in-place swap and load
                        the page as a full document (crates/ui/assets/shell.js).
                        Layout templates (the document <head>) are exempt.
+                       Zero baseline: every page script is lifecycle-clean.
   tpl-page-layout      a console page template (crates/ui/templates/pages,
                        crates/hts-ui/templates/pages) that does not extend one
                        of the page-type layouts (ds/pages/*.html) or an auth
@@ -201,6 +206,9 @@ def scan_css(rel: str, text: str, out: list):
             if in_keyframes:
                 continue
             if rel in ZERO_BASELINE_CSS:
+                touch_layer = any("pointer: coarse" in p for p in ctx)
+                if layer == "ds-touch" and not touch_layer:
+                    out.append((rel, "ds-css-scope", f"ds-touch outside @media (pointer: coarse) :: {item}", line))
                 if layer == "ds":
                     for sel in item.split(","):
                         if ".ds-" not in sel:
@@ -308,7 +316,7 @@ def main() -> int:
     for f in findings:
         by_key[key(f)].append(f)
 
-    zero = [f for f in findings if f[0] in ZERO_BASELINE_CSS or f[1] in ("ds-css-scope", "tpl-page-layout")]
+    zero = [f for f in findings if f[0] in ZERO_BASELINE_CSS or f[1] in ("ds-css-scope", "tpl-page-layout", "tpl-script-swap")]
 
     per_rule = Counter(f[1] for f in findings)
     if args.summary:

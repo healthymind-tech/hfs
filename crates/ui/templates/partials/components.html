@@ -200,13 +200,15 @@
 {% endmacro %}
 
 {% macro job_progress(percent, label) %}
-{#- ds::progress markup: a native <progress> (indeterminate when percent is None). -#}
-<div class="ds-progress" aria-live="polite">
-  <div class="ds-progress__line"><span class="ds-progress__label">{{ label }}</span>{% if let Some(p) = percent %}<span class="ds-progress__value">{{ p }}%</span>{% endif %}</div>
+{#- ds::meter markup (a label line over a native <progress>; indeterminate
+    when percent is None). Not `.ds-progress`: that class is the bare 8 px
+    bar, and a label inside it was clipped to a 2 px sliver. -#}
+<div class="ds-meter" aria-live="polite">
+  <div class="ds-meter__line"><span class="ds-meter__label">{{ label }}</span>{% if let Some(p) = percent %}<span class="ds-meter__value">{{ p }}%</span>{% endif %}</div>
   {%- if let Some(p) = percent %}
-  <progress class="ds-progress__bar" max="100" value="{{ p }}" aria-label="{{ label }}">{{ p }}%</progress>
+  <progress class="ds-meter__bar" max="100" value="{{ p }}" aria-label="{{ label }}">{{ p }}%</progress>
   {%- else %}
-  <progress class="ds-progress__bar ds-progress__bar--busy" max="100" aria-label="{{ label }}"></progress>
+  <progress class="ds-meter__bar ds-meter__bar--busy" max="100" aria-label="{{ label }}"></progress>
   {%- endif %}
 </div>
 {% endmacro %}

@@ -246,31 +246,30 @@ test("a hard navigation returns the full page, not an htmx fragment", async ({ p
   await expect(page.locator("html")).toHaveAttribute("lang", /.+/);
 });
 
-test("native Addbox dialogs keep canonical actions and the open-summary backdrop", async ({ page }) => {
+test("ds::dialog opens without JavaScript and keeps canonical actions", async ({ page }) => {
   await page.goto("/ui/bulk-import");
-  const details = page.locator("details.addbox--modal");
-  const summary = details.locator("summary.btn");
-  await expect(summary).toHaveCSS("height", "32px");
-  await expect(summary).toHaveCSS("padding-left", "12px");
-  await expect(summary).toHaveCSS("border-radius", "6px");
+  // The trigger is a link to the dialog (#id); without JS the dialog shows by
+  // :target, fixed over its own scrim. The trigger keeps the one button scale.
+  const trigger = page.locator('a.ds-dialog-trigger[data-ds-dialog-open="bulk-import-create-dialog"]');
+  await expect(trigger).toHaveCSS("height", "32px");
+  await expect(trigger).toHaveCSS("padding-left", "12px");
+  await expect(trigger).toHaveCSS("border-radius", "6px");
 
-  await summary.click();
-  await expect(details).toHaveAttribute("open", "");
-  const backdrop = await summary.boundingBox();
-  const viewport = page.viewportSize()!;
-  expect(backdrop!.height).toBeGreaterThan(viewport.height * 0.9);
-  await expect(summary).toHaveCSS("padding-left", "0px");
-  await expect(summary).toHaveCSS("border-radius", "0px");
+  const before = await trigger.boundingBox();
+  await trigger.click();
+  const dialog = page.locator("dialog#bulk-import-create-dialog");
+  await expect(dialog).toBeVisible();
+  expect(await trigger.boundingBox()).toEqual(before);
 
-  const actionMetrics = await readButtonGeometries(details.locator(".addbox__actions .btn"));
+  const actionMetrics = await readButtonGeometries(dialog.locator(".addbox__actions .btn"));
   expect(actionMetrics).toHaveLength(2);
   for (const geometry of actionMetrics) expect(geometry).toEqual(CANONICAL_BUTTON_GEOMETRY);
 });
 
 test("Bulk Import one-shot create and delete work without JavaScript", async ({ page }) => {
   await page.goto("/ui/bulk-import");
-  const create = page.locator("details.addbox--modal");
-  await create.locator("> summary").click();
+  await page.locator('a.ds-dialog-trigger[data-ds-dialog-open="bulk-import-create-dialog"]').click();
+  const create = page.locator("dialog#bulk-import-create-dialog");
   await create.locator("input[name='name']").fill("no-js-submission");
   await create
     .locator("input[name='manifest_url']")

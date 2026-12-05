@@ -120,10 +120,25 @@
     return reserved ? slug + "-tenant" : slug;
   }
 
-  var form = document.querySelector("form[hx-post='/ui/tenants']");
-  var nameInput = form && form.querySelector("[data-tenant-name]");
-  var idInput = form && form.querySelector("[data-tenant-id]");
-  if (form && nameInput && idInput) {
+  /* Lifecycle (shell.js): this file loads once per document; the per-page
+     work runs for every matching element on load and after each in-place
+     swap (HM.page), or once on load without the persistent shell. */
+  function onPage(name, selector, init) {
+    if (window.HM && window.HM.page) {
+      window.HM.page(name, { selector: selector, init: init });
+      return;
+    }
+    var go = function () {
+      document.querySelectorAll(selector).forEach(function (el) { init(el); });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go);
+    else go();
+  }
+
+  onPage("tenants-form", "form[hx-post='/ui/tenants']", function (form) {
+    var nameInput = form.querySelector("[data-tenant-name]");
+    var idInput = form.querySelector("[data-tenant-id]");
+    if (!nameInput || !idInput) return;
     // True once the user has typed into the id themselves; a restored value
     // that does not match the mirrored slug counts as theirs too.
     var userOwnsId = idInput.value !== "" && idInput.value !== slugify(nameInput.value);
@@ -138,5 +153,5 @@
     form.addEventListener("reset", function () {
       userOwnsId = false;
     });
-  }
+  });
 })();

@@ -38,6 +38,21 @@
   var narrowQuery = window.matchMedia ? window.matchMedia("(max-width: 1250px)") : null;
   var phoneQuery = window.matchMedia ? window.matchMedia("(max-width: 900px)") : null;
 
+  // A listener on a long-lived target (document, window, a media query) for
+  // one workspace: it removes itself once `el` has left the page, so an
+  // in-place navigation (this script is `data-swap-safe`, loaded once per
+  // document) never piles up handlers for layouts that are gone.
+  function bound(el, target, type, fn, opts) {
+    function handler(event) {
+      if (!el.isConnected) {
+        target.removeEventListener(type, handler, opts);
+        return;
+      }
+      fn(event);
+    }
+    target.addEventListener(type, handler, opts);
+  }
+
   function store(key, value) {
     try {
       if (value == null) window.localStorage.removeItem(key);
@@ -135,13 +150,13 @@
 
     // Narrow screens: the open rail floats over the work area. Escape, a
     // click outside it, or following one of its links closes it.
-    document.addEventListener("keydown", function (event) {
+    bound(layout, document, "keydown", function (event) {
       if (event.key !== "Escape" || !narrow() || railState(layout) !== "open") return;
       var toggle = layout.querySelector(".filter-center [data-rail-toggle]") || layout.querySelector("[data-rail-toggle]");
       if (phone()) toggle = layout.querySelector(".ws-title__rail") || toggle;
       setRail(layout, "collapsed", { returnFocus: toggle });
     });
-    document.addEventListener("pointerdown", function (event) {
+    bound(layout, document, "pointerdown", function (event) {
       if (!narrow() || railState(layout) !== "open") return;
       var rail = layout.querySelector(".filter-rail");
       if (!rail || rail.contains(event.target)) return;
@@ -155,8 +170,8 @@
       if (layout.hasAttribute("data-rail") && !(search && search.value && !narrow())) layout.removeAttribute("data-rail");
       syncToggles(layout);
     }
-    if (narrowQuery && narrowQuery.addEventListener) narrowQuery.addEventListener("change", onResize);
-    if (phoneQuery && phoneQuery.addEventListener) phoneQuery.addEventListener("change", onResize);
+    if (narrowQuery && narrowQuery.addEventListener) bound(layout, narrowQuery, "change", onResize);
+    if (phoneQuery && phoneQuery.addEventListener) bound(layout, phoneQuery, "change", onResize);
   }
 
   /* ---- the quick switcher ------------------------------------------------ */
@@ -323,7 +338,7 @@
         }
       });
     }
-    document.addEventListener("pointerdown", function (event) {
+    bound(host, document, "pointerdown", function (event) {
       if (isOpen() && !host.contains(event.target)) close(false);
     });
     // Ctrl/Cmd+Shift+O-free: "/" belongs to global search, so the switcher
@@ -423,8 +438,13 @@
       });
     }
     syncSegs();
-    if (phoneQuery && phoneQuery.addEventListener) phoneQuery.addEventListener("change", function () { syncSegs(); });
+    // Once per document: syncSegs looks the segments up itself.
+    if (!segsWatched && phoneQuery && phoneQuery.addEventListener) {
+      segsWatched = true;
+      phoneQuery.addEventListener("change", function () { syncSegs(); });
+    }
   }
+  var segsWatched = false;
 
   function initPair(grid) {
     if (grid.__ws) return;
@@ -532,12 +552,27 @@
       }
       grid.style.setProperty("--ws-fill", Math.max(MIN, Math.round(h)) + "px");
     }
+    var ro = null;
+    // Loaded once per document (`data-swap-safe`): when an in-place
+    // navigation takes the pairing away, its listeners go with it.
+    function release() {
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("htmx:afterSettle", schedule);
+      if (ro) ro.disconnect();
+    }
     function schedule() {
+      if (!grid.isConnected) {
+        release();
+        return;
+      }
       if (!raf) raf = requestAnimationFrame(measure);
     }
     measure();
     window.addEventListener("resize", schedule);
-    if (window.ResizeObserver && center) new ResizeObserver(schedule).observe(center);
+    if (window.ResizeObserver && center) {
+      ro = new ResizeObserver(schedule);
+      ro.observe(center);
+    }
     // Notices above the editor (a save error, "selection filtered") come and
     // go with htmx swaps.
     document.addEventListener("htmx:afterSettle", schedule);

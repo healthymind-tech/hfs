@@ -2025,7 +2025,7 @@ async fn search_parameters_page_serves_the_registry_view() {
     assert!(html.contains("<title>Search Parameters — MedWeave</title>"));
     assert!(html.contains(r#"<h1 class="page-head__title ds-page-head__title">Conformance</h1>"#));
     assert!(html.contains(
-        r#"<table class="data-table ds-table sp-table" data-row-navigation aria-label="Search Parameters">"#
+        r#"<table class="data-table ds-table data-table--stack sp-table" data-row-navigation aria-label="Search Parameters">"#
     ));
     assert!(
         html.contains(
@@ -2621,7 +2621,9 @@ async fn results_pages_enable_row_navigation() {
             "{path}: {html}"
         );
         assert!(
-            html.contains(r#"<script src="/ui/assets/row-navigation.js" defer></script>"#),
+            html.contains(
+                r#"<script src="/ui/assets/row-navigation.js" defer data-swap-safe></script>"#
+            ),
             "{path}: {html}"
         );
     }
@@ -6599,13 +6601,17 @@ async fn sql_editor_and_vd_editor_scripts_load_only_on_their_own_pages() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{route}");
         let html = body_text(response).await;
-        let own_script = format!(r#"<script src="/ui/assets/{own_editor}" defer></script>"#);
+        // Page scripts carry `data-swap-safe` once they are lifecycle-clean
+        // (shell.js); the prefix stays the same either way.
+        let own_script = format!(r#"<script src="/ui/assets/{own_editor}" defer"#);
+        assert!(html.contains(
+            r#"<script src="/ui/assets/vendor/codemirror.bundle.js" defer data-swap-safe></script>"#
+        ));
         assert!(
             html.contains(
-                r#"<script src="/ui/assets/vendor/codemirror.bundle.js" defer></script>"#
+                r#"<script src="/ui/assets/code-editor.js" defer data-swap-safe></script>"#
             )
         );
-        assert!(html.contains(r#"<script src="/ui/assets/code-editor.js" defer></script>"#));
         assert!(html.contains(&own_script), "{route} must load {own_editor}");
         assert!(
             !html.contains(other_editor),

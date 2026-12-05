@@ -8,11 +8,23 @@
 (function () {
   "use strict";
 
-  if (!window.HfsUnsaved) return;
+  /* Lifecycle (shell.js): this file loads once per document; the per-page
+     work runs for every matching element on load and after each in-place
+     swap (HM.page), or once on load without the persistent shell. */
+  function onPage(name, selector, init) {
+    if (window.HM && window.HM.page) {
+      window.HM.page(name, { selector: selector, init: init });
+      return;
+    }
+    var go = function () {
+      document.querySelectorAll(selector).forEach(function (el) { init(el); });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go);
+    else go();
+  }
 
-  document
-    .querySelectorAll("dialog.ds-dialog form[action$='/edit']")
-    .forEach(function (form) {
-      window.HfsUnsaved.track({ root: form, cue: form.querySelector(".addbox__actions") });
-    });
+  onPage("bulk-import-edit", "dialog.ds-dialog form[action$='/edit']", function (form) {
+    if (!window.HfsUnsaved) return;
+    window.HfsUnsaved.track({ root: form, cue: form.querySelector(".addbox__actions") });
+  });
 })();

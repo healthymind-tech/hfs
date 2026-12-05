@@ -64,7 +64,17 @@
 
   var api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
-  if (root && root.document) api.mount(root);
+  if (!root || !root.document) return;
+  // Lifecycle (shell.js): loaded once per document; the editor mounts for
+  // the page's form on load and after each in-place navigation (HM.page),
+  // and is torn down when the page leaves.
+  if (root.HM && root.HM.page) {
+    root.HM.page("vd-editor", { selector: "#vd-editor-form", init: function () { return api.mount(root); } });
+  } else if (root.document.readyState === "loading") {
+    root.document.addEventListener("DOMContentLoaded", function () { api.mount(root); });
+  } else {
+    api.mount(root);
+  }
 })(typeof window !== "undefined" ? window : null, function () {
   "use strict";
 
@@ -1613,6 +1623,10 @@
         cue: form.querySelector(".form-actions"),
       });
     }
+
+    return function () {
+      if (view && typeof view.destroy === "function") view.destroy();
+    };
   }
 
   return {

@@ -77,7 +77,7 @@ const ROUTES: [PageType, string][] = [
   ["list", "/ui/terminology/value-sets"],
   ["list", "/ui/terminology/concept-maps"],
   ["list", "/ui/terminology/jobs"],
-  ["list", "/ui/terminology/terminology"],
+  ["list", "/ui/terminology/manage"],
   ["detail", "/ui/about"],
   ["detail", "/ui/e/default/data/editor?type=Patient&id={patient}"],
   ["detail", "/ui/e/default/data/history?type=Patient&id={patient}"],
@@ -160,6 +160,11 @@ async function seed(page: Page): Promise<void> {
     },
   });
   vars.syncjob = (job.headers()["location"] || "").split("/").pop() || "";
+  if (!vars.syncjob) {
+    // Already seeded (a rerun against the same server): use the listed job.
+    const list = await (await req.get(BASE + "/ui/sync")).text();
+    vars.syncjob = (list.match(/\/ui\/sync\/([0-9a-f-]{36})/) || [])[1] || "";
+  }
   // A code system in the embedded terminology server (terminology detail).
   c = await csrf(req, "/ui/terminology");
   await req.put(BASE + "/tx/CodeSystem/e2e-depts", {

@@ -17,9 +17,9 @@
     <span class="provision__pct" data-provision-percent="{{ prov.percent }}">{{ prov.percent }}%</span>
   </div>
   {%- if prov.state == "queued" %}
-  <progress class="ds-progress__bar ds-progress__bar--busy provision__bar--waiting" max="100" aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ i18n.t(prov.headline_key) }}"></progress>
+  <progress class="ds-meter__bar ds-meter__bar--busy provision__bar--waiting" max="100" aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ i18n.t(prov.headline_key) }}"></progress>
   {%- else %}
-  <progress class="ds-progress__bar" max="100" value="{{ prov.width }}" aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ prov.percent }}% — {{ i18n.t(prov.headline_key) }}">{{ prov.percent }}%</progress>
+  <progress class="ds-meter__bar" max="100" value="{{ prov.width }}" aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ prov.percent }}% — {{ i18n.t(prov.headline_key) }}">{{ prov.percent }}%</progress>
   {%- endif %}
   <p class="provision__meta">
     {% if prov.live %}

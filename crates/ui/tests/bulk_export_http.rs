@@ -1047,8 +1047,14 @@ async fn the_root_is_the_management_page_and_new_is_the_builder() {
     assert!(html.contains(
         r#"<h1 class="page-head__title ds-page-head__title"><span data-bulk-export-name-heading>Bulk Export</span></h1>"#
     ));
-    assert!(html.contains(r#"<script src="/ui/assets/resource-filter.js" defer></script>"#));
-    assert!(html.contains(r#"<script src="/ui/assets/bulk-export.js" defer></script>"#));
+    assert!(
+        html.contains(
+            r#"<script src="/ui/assets/resource-filter.js" defer data-swap-safe></script>"#
+        )
+    );
+    assert!(
+        html.contains(r#"<script src="/ui/assets/bulk-export.js" defer data-swap-safe></script>"#)
+    );
     assert!(html.contains(r#"<form method="post" action="/ui/bulk-export""#));
     assert!(!html.contains("toolbar__count"));
 

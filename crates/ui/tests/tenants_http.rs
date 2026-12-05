@@ -743,7 +743,10 @@ async fn the_add_tenant_panel_offers_cancel_and_close() {
     let store = store();
     let router = app(&store);
     let (_, html) = get(&router, "/ui/tenants").await;
-    assert!(html.contains("data-addbox-close"), "close controls present");
+    assert!(
+        html.contains("data-ds-dialog-close"),
+        "close controls present"
+    );
     assert!(html.contains("Cancel"));
     assert!(html.contains("/ui/assets/tenants.js"));
 }
@@ -948,8 +951,15 @@ async fn delete_asks_for_the_typed_id_in_a_dialog() {
     post_form(&router, "id=acme&display_name=Acme").await;
     let html = wait_settled(&router).await;
 
-    assert!(html.contains(r#"data-tenant-delete="acme""#), "{html}");
-    assert!(html.contains(r#"role="dialog" aria-modal="true""#));
+    // A native modal dialog (ds::dialog) opened by the row's trash trigger.
+    assert!(
+        html.contains(r#"data-ds-dialog-open="tenant-delete-acme""#),
+        "{html}"
+    );
+    assert!(
+        html.contains(r#"<dialog class="ds-dialog" id="tenant-delete-acme""#),
+        "{html}"
+    );
     // Merged with upstream #1851: the dialog's form is not an htmx element;
     // tenants.js issues its DELETE from the issuer outside the rows.
     assert!(html.contains(r#"<form data-tenant-delete="/ui/tenants/acme">"#));
@@ -972,7 +982,7 @@ async fn delete_asks_for_the_typed_id_in_a_dialog() {
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
     let (_, rows) = get(&router, "/ui/tenants/rows").await;
-    assert!(!rows.contains(r#"data-tenant-delete="acme""#));
+    assert!(!rows.contains(r#"id="tenant-delete-acme""#));
 }
 
 /// The default tenant gets no Delete, and the handler refuses it anyway.
@@ -986,7 +996,7 @@ async fn the_default_tenant_cannot_be_deleted() {
     let router = app(&store);
 
     let (_, html) = get(&router, "/ui/tenants/rows").await;
-    assert!(!html.contains(r#"data-tenant-delete="default""#), "{html}");
+    assert!(!html.contains(r#"id="tenant-delete-default""#), "{html}");
     assert!(
         html.contains(r#"<span class="tag tag--muted" title="The server&#39;s default tenant"#)
             || html.contains("tag tag--muted\" title=\"The server"),

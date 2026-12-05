@@ -479,5 +479,57 @@
 {% endcall %}
 </div>
 
+{# --------------------------------------------------------- Mobile & touch #}
+<div class="ds-gallery__section" id="mobile" data-ds-section="mobile">
+{% call ds::card() %}
+  {% call ds::card_head("Mobile & touch", "DESIGN.md § 4a. Breakpoints 480 / 640 / 900 / 1100; a touch layer for coarse pointers; the 360 px guard (e2e/tests/mobile-guard.spec.ts) holds every route to it.", "mobile-title") %}{% endcall %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">ds::route_tabs — one row that scrolls; the current tab is scrolled into view and only an edge that continues fades (ds.js)</p>
+    {% call ds::route_tabs(mobile_tabs, "Realm sections") %}{% endcall %}
+    <p class="ds-gallery__label">ds::segmented — overflowing tracks scroll the same way and never break a label</p>
+    {% call ds::segmented(mobile_tabs, "Realm views") %}{% endcall %}
+    <p class="ds-gallery__label">ds::page_meta — a long canonical URL breaks anywhere instead of widening the page</p>
+    {% call ds::page_meta() %}{% call ds::badge("ok", "active") %}{% endcall %}<span>Version 20180726</span><code class="ds-mono">urn:oid:1.3.6.1.4.1.6997.4.1.2.271.13.38398.1.14.1.999.731</code>{% endcall %}
+    <p class="ds-gallery__label">ds::dialog + ds::dialog_trigger — a native modal &lt;dialog&gt; (::backdrop scrim, Esc, focus moved in and trapped, returned to the trigger); the trigger stays a normal button in place; a full-screen sheet below 480 px with the head and actions fixed</p>
+    {% call ds::dialog_trigger("Add tenant", "gallery-dialog") %}{% endcall %}
+    {% call ds::dialog("gallery-dialog", "Add tenant", "Close") %}
+      <form method="dialog" class="ds-stack ds-gap-md">
+        {% call ds::field_input("Display name", "gallery_dialog_name", "", "text", "Shown in the tenant list.") %}{% endcall %}
+        {% call ds::field_input("Tenant id", "gallery_dialog_id", "acme-health", "text", "", "", true, "", false, true) %}{% endcall %}
+        <div class="addbox__actions">
+          <button type="button" class="btn btn--ghost ds-btn" data-ds-dialog-close>Cancel</button>
+          <button type="submit" class="btn btn--primary ds-btn">Add tenant</button>
+        </div>
+      </form>
+    {% endcall %}
+    <p class="ds-gallery__label">Touch layer — on a coarse pointer every control is at least 40 px tall (icon buttons 40 × 40, checkbox rows 40 px) and form text is 16 px, so iOS never zooms; desktop density is unchanged</p>
+    {% call ds::cluster("sm") %}
+      {% call ds::button("Save", "primary") %}{% endcall %}
+      {% call ds::button("Cancel") %}{% endcall %}
+      {% call ds::button("Copy id", "ghost", "button", "copy", true) %}{% endcall %}
+      {% call ds::chip("Laboratory", "?chip=lab#mobile", true, "12") %}{% endcall %}
+    {% endcall %}
+    {% call ds::field_checkbox("Include designations", "mobile_designations", true) %}{% endcall %}
+  {% endcall %}
+  {% call ds::table(mobile_cols, "Audit events", false, true) %}
+    <tr>
+      <td data-label="Event">Read</td>
+      {% call ds::td_trunc("GET https://hfs.example.org/fhir/default/Observation/01a134c0-db39-7eb3-ae64-ca862f4754bc/_history/3", "Resource", true) %}{% endcall %}
+      <td data-label="Outcome">{% call ds::badge("ok", "Success") %}{% endcall %}</td>
+      {% call ds::td_actions("Actions") %}{% endcall %}
+    </tr>
+    <tr>
+      <td data-label="Event">Search</td>
+      <td data-label="Resource"></td>
+      <td data-label="Outcome">{% call ds::badge("danger", "Denied") %}{% endcall %}</td>
+      {% call ds::td_actions("Actions") %}{% call ds::button("Details", "ghost", "button", "arrow-right", true) %}{% endcall %}{% endcall %}
+    </tr>
+  {% endcall %}
+  {% call ds::card_foot() %}
+    <span>Stacked below 640 px: the long URL wraps (no tooltip on touch), the empty Resource and Actions cells print no label.</span>
+  {% endcall %}
+{% endcall %}
+</div>
+
 {% endcall %}
 {% endblock %}
