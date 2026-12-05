@@ -24,11 +24,20 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "crates/ui/e2e/ratchet-baseline.json"
+
+
+UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+
+def normalize(finding: str) -> str:
+    """Strip run-specific parts (ids of seeded fixtures) so findings compare across runs."""
+    return UUID_RE.sub("{id}", finding)
 
 
 def walk(suite, path, out):
@@ -56,7 +65,7 @@ def collect(report: dict):
             for a in last.get("attachments", []) or []:
                 if a.get("name") == "ds-findings" and a.get("body"):
                     try:
-                        findings = json.loads(base64.b64decode(a["body"]).decode("utf-8"))
+                        findings = sorted({normalize(f) for f in json.loads(base64.b64decode(a["body"]).decode("utf-8"))})
                     except (ValueError, UnicodeDecodeError):
                         findings = None
         yield tid, status, findings
@@ -93,7 +102,8 @@ def main() -> int:
         return 0
 
     base = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}
-    base_tests, base_findings = set(base.get("tests", [])), set(base.get("findings", []))
+    base_tests = set(base.get("tests", []))
+    base_findings = {normalize(f) for f in base.get("findings", [])}
     gha = os.environ.get("GITHUB_ACTIONS") == "true"
 
     new_tests = sorted(failed_tests - base_tests)
