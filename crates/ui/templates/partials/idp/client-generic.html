@@ -23,7 +23,7 @@
   </fieldset>
 
   <details class="disclosure" id="client-compat"{% if self.compat_open() %} open{% endif %}>
-    <summary class="disclosure__summary">{% call ds::icon("chevron-down") %}{% endcall %}<span>{{ i18n.t("idpc-generic-compat") }}</span></summary>
+    <summary class="disclosure__summary"><span>{{ i18n.t("idpc-generic-compat") }}</span></summary>
     <div class="disclosure__body ds-stack ds-gap-md">
   {% call ds::alert("warn", "", i18n.t("idpc-generic-compat-detail")) %}{% endcall %}
       {% call ds::grid(2) %}
