@@ -121,7 +121,7 @@
         <details class="menu menu--end">
           <summary class="btn btn--ghost btn--icon ds-btn" aria-label="{{ i18n.t_arg("mgr-more-actions", "endpoint", card.display_name.clone()) }}" title="{{ i18n.t_arg("mgr-more-actions", "endpoint", card.display_name.clone()) }}">{% include "icons/dots-vertical.svg" %}</summary>
           <div class="menu__panel">
-            <a class="menu__option" href="/ui/e/{{ card.name }}/config">{% call ui::icon("sliders") %}{% endcall %}<span class="menu__option-text">{{ i18n.t("mgr-nav-config") }}</span></a>
+            <a class="menu__option" href="/ui/e/{{ card.name }}/config">{% call ui::icon("sliders") %}{% endcall %}<span class="menu__option-text">{{ i18n.t("mgr-nav-group-settings") }}</span></a>
             <a class="menu__option" href="/ui/e/{{ card.name }}/duplicate">{% call ui::icon("duplicate") %}{% endcall %}<span class="menu__option-text">{{ i18n.t("mgr-action-duplicate") }}</span></a>
             {% if card.can_toggle %}
             <form method="post" action="/ui/e/{{ card.name }}/status">

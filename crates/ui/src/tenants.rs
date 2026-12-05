@@ -1801,7 +1801,7 @@ mod table_tests {
         assert!(html.contains(r#"id="tenant-counts-status" class="counts-status" role="status" hx-swap-oob="innerHTML""#));
         assert!(html.contains(r#"data-counts-state="pending""#));
         assert!(html.contains(r#"hx-trigger="every 2s""#));
-        assert!(html.contains(r#"hx-sync="closest .table-card:abort""#));
+        assert!(html.contains(r##"hx-sync="#tenants-card:abort""##));
     }
 }
 

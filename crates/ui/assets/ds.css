@@ -1528,7 +1528,7 @@
 
   .ds-bars__row {
     display: grid;
-    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) minmax(5rem, auto);
     align-items: center;
     gap: var(--s3);
     min-height: var(--s6);
