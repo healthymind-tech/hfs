@@ -528,7 +528,7 @@ queries-rail-filter = Filter types
 
 ## Search — natural language & visual builder (#255)
 
-search-heading = Search
+search-heading = Search resources
 search-lede = Describe what you're looking for, or build the query by hand. Either way you get a FHIR search query you can read, correct, and run.
 search-query-tag = QUERY
 search-copy = Copy the Query

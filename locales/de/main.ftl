@@ -516,7 +516,7 @@ queries-rail-filter = Typen filtern
 
 ## Suche — natürliche Sprache & visueller Builder (#255)
 
-search-heading = Suche
+search-heading = Ressourcen suchen
 search-lede = Beschreiben Sie, wonach Sie suchen, oder bauen Sie die Abfrage selbst. So oder so erhalten Sie eine FHIR-Suchabfrage, die Sie lesen, korrigieren und ausführen können.
 search-query-tag = ABFRAGE
 search-copy = Abfrage kopieren

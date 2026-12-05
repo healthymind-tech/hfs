@@ -1,5 +1,7 @@
 {% extends "layouts/base.html" %}
 
+{% block title %}{% if status.manager_on() %}{{ i18n.t("nav-dashboard") }}{% else %}{{ i18n.t("nav-home") }}{% endif %} — {{ i18n.t("app-title") }}{% endblock %}
+
 {% block content %}
 <section class="page-head">
   <h1 class="page-head__title">{% if status.manager_on() %}{{ i18n.t("nav-dashboard") }}{% else %}{{ i18n.t("nav-home") }}{% endif %}</h1>

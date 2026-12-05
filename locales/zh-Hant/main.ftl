@@ -480,7 +480,7 @@ queries-rail-filter = 篩選類型
 
 ## Search — natural language & visual builder (#255)
 
-search-heading = 搜尋
+search-heading = 搜尋資源
 search-lede = 描述想找的內容，或手動建構查詢。兩種方式都會產生一段可以閱讀、修正並執行的 FHIR 搜尋查詢。
 search-query-tag = 查詢
 search-copy = 複製查詢

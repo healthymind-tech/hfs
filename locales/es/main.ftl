@@ -516,7 +516,7 @@ queries-rail-filter = Filtrar tipos
 
 ## Búsqueda — lenguaje natural y constructor visual (#255)
 
-search-heading = Buscar
+search-heading = Buscar recursos
 search-lede = Describa lo que busca o arme la consulta a mano. En ambos casos obtiene una búsqueda FHIR que puede leer, corregir y ejecutar.
 search-query-tag = CONSULTA
 search-copy = Copiar la consulta

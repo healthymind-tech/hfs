@@ -1042,28 +1042,33 @@ html.theme-fade *::after {
   object-fit: cover;
 }
 
-/* Account-card layout (#725, proposal B): centered identity block, the
-   language selector as a segmented row, Sign out full width. */
+/* Account card (audit G1-02): a compact identity row — 40px avatar, the
+   name, and a second line only when it adds something (an e-mail, a role),
+   then the menu rows; Sign out is the last row, not a full-width button. */
 .user-menu__id {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  padding: 14px 4px 12px;
-  text-align: center;
+  column-gap: var(--s3);
+  padding: var(--s2);
+  text-align: left;
 }
 
 .user-menu__avatar {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   overflow: hidden;
   background: var(--accent-strong);
   color: var(--on-accent-strong);
   font-weight: 600;
-  font-size: var(--fs-xl);
+  font-size: var(--fs-md);
+}
+
+.user-menu__id:has(.user-menu__hint) .user-menu__avatar {
+  grid-row: span 2;
 }
 
 .user-menu__name {
@@ -1124,25 +1129,32 @@ html.theme-fade *::after {
 .user-menu__out {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  gap: 8px;
-  width: calc(100% - 4px);
-  margin: 4px 2px 2px;
-  padding: 8px 0;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
+  justify-content: flex-start;
+  min-height: 34px;
+  gap: 10px;
+  width: 100%;
+  margin: var(--s1) 0 0;
+  padding: 0 var(--s2);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
   background: none;
   font: inherit;
-  font-weight: 500;
+  font-size: var(--fs-sm);
   color: var(--text);
   text-decoration: none;
   cursor: pointer;
 }
 
 .user-menu__out:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.user-menu__out .icon,
+.user-menu__out .icon svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
 }
 
 .content {

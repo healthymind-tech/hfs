@@ -49,7 +49,11 @@
                 {% endif %}
               </span>
               <div class="user-menu__name">{% if let Some(name) = user.display %}{{ name }}{% else %}{{ i18n.t("user-anonymous") }}{% endif %}</div>
-              <div class="user-menu__hint">{% if let Some(secondary) = user.secondary %}{{ secondary }}{% else %}{{ i18n.t("user-local-hint") }}{% endif %}</div>
+              {%- if user.secondary.is_none() %}
+              <div class="user-menu__hint">{{ i18n.t("user-local-hint") }}</div>
+              {%- else if let Some(secondary) = user.secondary_line() %}
+              <div class="user-menu__hint">{{ secondary }}</div>
+              {%- endif %}
             </div>
 {%- if !user.links.is_empty() %}
             <div class="user-menu__links">
