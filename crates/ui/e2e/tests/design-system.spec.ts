@@ -296,7 +296,11 @@ test("shared query-builder actions stay 32px while their inputs keep the field s
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/ui");
-      await page.evaluate((selected) => localStorage.setItem("hfs-theme", selected), theme);
+      // The theme lives in the hfs_theme cookie (the old localStorage key is
+      // only migrated once), so seed the cookie the boot stamp reads.
+      await page.evaluate((selected) => {
+        document.cookie = `hfs_theme=${selected}; Path=/; SameSite=Lax`;
+      }, theme);
       await page.goto("/ui/resources", { waitUntil: "networkidle" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       for (const control of ["#query-copy", ".query-recent__toggle", "[data-intent='run']"]) {
