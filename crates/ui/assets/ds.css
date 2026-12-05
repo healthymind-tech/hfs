@@ -2580,7 +2580,7 @@
   /* One content width for every type: the whole column between the
      .content gutters (x 280 → 1408 at 1440); the slot cards never overflow
      it. */
-  .ds-pg > :not(.site-footer) {
+  :is(.ds-pg--list, .ds-pg--detail, .ds-pg--settings, .ds-pg--dashboard, .ds-pg--wizard, .ds-pg--message) > :not(.site-footer) {
     max-width: none;
   }
 

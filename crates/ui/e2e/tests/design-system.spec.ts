@@ -629,7 +629,9 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/ui/capability-statement", { waitUntil: "networkidle" });
 
-    const summary = page.locator("section.card").first();
+    // The Detail template's summary panel (#page-summary) stays empty here: the
+    // shared capability Summary card is the first card of the workbench.
+    const summary = page.locator("section.card:not(#page-summary)").first();
     const body = summary.locator(":scope > .card__body");
     const grid = body.locator(":scope > .kv-grid");
     const fields = grid.locator(":scope > .detail__field");
