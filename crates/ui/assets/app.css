@@ -20147,6 +20147,11 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     min-width: 0;
   }
 
+  /* Without JavaScript the rail is always shown, so its sheet button is moot. */
+  html:not(.js) .cmp-tabs > .ws-title__rail {
+    display: none;
+  }
+
   /* History: Instance / Type feed / System feed, the same segmented strip
      (role=tab buttons, history.js) as IG Packages. */
   .history-tabs {

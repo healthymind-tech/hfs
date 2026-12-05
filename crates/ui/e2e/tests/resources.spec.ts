@@ -973,9 +973,9 @@ test("a result under a public path prefix still opens in the modal", async ({
   await expect(resources.modal.subject).toContainText(id);
 });
 
-// #1106: ids past 12 characters show only an 8-character prefix, on one line,
+// #1106: ids past 12 characters show a head…tail chip (4 + 4), on one line,
 // while the full id stays the link's accessible name and Ctrl+F target.
-test("a long result id shows an 8-character chip on one line and a short id stays whole", async ({
+test("a long result id shows a head…tail chip on one line and a short id stays whole", async ({
   resources,
   page,
   request,

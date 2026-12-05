@@ -3234,9 +3234,12 @@
       idText.textContent = abbreviateId(id);
       link.appendChild(idText);
       if (id.length > 12) {
+        /* The chip shows head…tail; the whole id rides along hidden so the
+         * row's text (and in-page find) still contains it verbatim. */
+        idText.setAttribute("aria-hidden", "true");
         var idRest = document.createElement("span");
         idRest.className = "visually-hidden";
-        idRest.textContent = id.slice(8);
+        idRest.textContent = id;
         link.appendChild(idRest);
       }
       var idGroup = document.createElement("span");
