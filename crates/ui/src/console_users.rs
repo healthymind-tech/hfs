@@ -55,6 +55,95 @@ struct UsersPage {
     notice: Option<String>,
     one_time_password: Option<String>,
     error: Option<String>,
+    /// List filters and pages (X2: lists over 25 rows page or filter).
+    filter: ListFilter,
+    users_total: usize,
+    sessions_total: usize,
+    users_prev: String,
+    users_next: String,
+    sessions_prev: String,
+    sessions_next: String,
+}
+
+/// `?uq=&up=&sq=&sp=`: account / session search and page (1-based).
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub(crate) struct ListFilter {
+    #[serde(default)]
+    pub(crate) uq: String,
+    #[serde(default)]
+    pub(crate) up: Option<usize>,
+    #[serde(default)]
+    pub(crate) sq: String,
+    #[serde(default)]
+    pub(crate) sp: Option<usize>,
+}
+
+/// Rows a list page shows.
+const PAGE: usize = 25;
+
+impl ListFilter {
+    fn href(&self, up: usize, sp: usize) -> String {
+        let enc = |v: &str| form_urlencoded::byte_serialize(v.as_bytes()).collect::<String>();
+        format!(
+            "/ui/settings/users?uq={}&up={up}&sq={}&sp={sp}",
+            enc(&self.uq),
+            enc(&self.sq)
+        )
+    }
+}
+
+/// One page of `rows` (1-based `page`): the rows, and the prev / next page
+/// numbers when they exist.
+fn page_of<T>(rows: Vec<T>, page: Option<usize>) -> (Vec<T>, Option<usize>, Option<usize>) {
+    let pages = rows.len().div_ceil(PAGE).max(1);
+    let page = page.unwrap_or(1).clamp(1, pages);
+    let prev = (page > 1).then(|| page - 1);
+    let next = (page < pages).then(|| page + 1);
+    let rows = rows
+        .into_iter()
+        .skip((page - 1) * PAGE)
+        .take(PAGE)
+        .collect();
+    (rows, prev, next)
+}
+
+impl UsersPage {
+    /// "1–25 of 40".
+    fn summary(&self, shown: usize, page: Option<usize>, total: usize) -> String {
+        let start = (page.unwrap_or(1).max(1) - 1) * PAGE;
+        if total == 0 {
+            "0".into()
+        } else {
+            format!("{}–{} / {}", start + 1, start + shown, total)
+        }
+    }
+
+    fn users_summary(&self) -> String {
+        self.summary(self.users.len(), self.filter.up, self.users_total)
+    }
+
+    fn sessions_summary(&self) -> String {
+        self.summary(self.sessions.len(), self.filter.sp, self.sessions_total)
+    }
+
+    fn role_label(&self, role: &str) -> String {
+        let key = format!("mgr-role-{role}");
+        let label = self.i18n.t(&key);
+        if label == key {
+            role.to_string()
+        } else {
+            label
+        }
+    }
+
+    fn role_options(&self, selected: &str) -> Vec<helios_ui_chrome::ds::Opt> {
+        ["viewer", "editor", "admin"]
+            .iter()
+            .map(|r| {
+                helios_ui_chrome::ds::Opt::new(*r, self.role_label(r)).selected(*r == selected)
+            })
+            .collect()
+    }
 }
 
 fn unix_text(unix: i64) -> String {
@@ -72,6 +161,7 @@ pub(crate) struct Ctx {
     console: Arc<ConsoleAuth>,
     resolved: Option<Resolved>,
     csrf: CsrfField,
+    filter: ListFilter,
 }
 
 async fn render(
@@ -122,7 +212,47 @@ async fn render(
             Vec::new()
         }
     };
+    let f = ctx.filter.clone();
+    let uq = f.uq.trim().to_lowercase();
+    let users: Vec<_> = users
+        .into_iter()
+        .filter(|u| {
+            uq.is_empty()
+                || u.username.to_lowercase().contains(&uq)
+                || u.display_name
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(&uq)
+        })
+        .collect();
+    let sq = f.sq.trim().to_lowercase();
+    let sessions: Vec<SessionRow> = sessions
+        .into_iter()
+        .filter(|s| {
+            sq.is_empty()
+                || s.subject.to_lowercase().contains(&sq)
+                || s.client.to_lowercase().contains(&sq)
+        })
+        .collect();
+    let users_total = users.len();
+    let sessions_total = sessions.len();
+    let (users, uprev, unext) = page_of(users, f.up);
+    let (sessions, sprev, snext) = page_of(sessions, f.sp);
+    let up = f.up.unwrap_or(1);
+    let sp = f.sp.unwrap_or(1);
+    let users_prev = uprev.map(|p| f.href(p, sp)).unwrap_or_default();
+    let users_next = unext.map(|p| f.href(p, sp)).unwrap_or_default();
+    let sessions_prev = sprev.map(|p| f.href(up, p)).unwrap_or_default();
+    let sessions_next = snext.map(|p| f.href(up, p)).unwrap_or_default();
     let page = UsersPage {
+        filter: f,
+        users_total,
+        sessions_total,
+        users_prev,
+        users_next,
+        sessions_prev,
+        sessions_next,
         status: crate::current_status(&ctx.state, ctx.rv.0, &ctx.rt),
         i18n,
         active_page: "settings-users",
@@ -182,6 +312,7 @@ macro_rules! ctx {
             console,
             resolved: $resolved.map(|r| r.0),
             csrf: $csrf,
+            filter: ListFilter::default(),
         }
     }};
 }
@@ -212,6 +343,7 @@ type Console = Option<Extension<Arc<ConsoleAuth>>>;
 type MaybeResolved = Option<Extension<Resolved>>;
 
 /// `GET /ui/settings/users`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn page(
     State(state): State<WebState>,
     locale: RequestLocale,
@@ -220,8 +352,10 @@ pub(crate) async fn page(
     console: Console,
     resolved: MaybeResolved,
     csrf: CsrfField,
+    axum::extract::Query(filter): axum::extract::Query<ListFilter>,
 ) -> Response {
-    let ctx = ctx!(state, locale, rv, rt, console, resolved, csrf);
+    let mut ctx = ctx!(state, locale, rv, rt, console, resolved, csrf);
+    ctx.filter = filter;
     render(&ctx, None, None, None, StatusCode::OK).await
 }
 

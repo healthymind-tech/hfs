@@ -45,8 +45,14 @@ struct SettingsAuthPage {
     active_page: &'static str,
     csrf_html: String,
     form: FormView,
-    modes: Vec<(&'static str, &'static str)>,
-    oidc_fields: Vec<(&'static str, &'static str, &'static str, String)>,
+    /// (form name, label key, env var, value, hint key).
+    oidc_fields: Vec<(
+        &'static str,
+        &'static str,
+        &'static str,
+        String,
+        &'static str,
+    )>,
     number_fields: Vec<(&'static str, &'static str, &'static str, String)>,
     pinned_fields: Vec<&'static str>,
     revision: u64,
@@ -64,6 +70,57 @@ struct SettingsAuthPage {
 impl SettingsAuthPage {
     fn pinned(&self, f: &str) -> bool {
         self.pinned_fields.contains(&f)
+    }
+
+    /// The hint of a field: the variable pinning it, else its own hint.
+    fn hint(&self, name: &str, var: &str, hint_key: &str) -> String {
+        if self.pinned(name) {
+            format!("{} {var}", self.i18n.t("console-settings-pinned"))
+        } else if hint_key.is_empty() {
+            String::new()
+        } else {
+            self.i18n.t(hint_key)
+        }
+    }
+
+    /// The sign-in modes as explained cards (G1-26).
+    fn mode_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        let pinned = self.pinned("mode");
+        [
+            ("none", "mgr-cs-mode-none", "mgr-cs-mode-none-desc"),
+            ("oidc", "mgr-cs-mode-oidc", "mgr-cs-mode-oidc-desc"),
+            ("local", "mgr-cs-mode-local", "mgr-cs-mode-local-desc"),
+        ]
+        .iter()
+        .map(|(v, l, d)| {
+            helios_ui_chrome::ds::Opt::new(*v, self.i18n.t(l))
+                .desc(self.i18n.t(d))
+                .selected(self.form.mode == *v)
+                .disabled(pinned)
+        })
+        .collect()
+    }
+
+    /// Role options with translated labels (G1-28); values stay the enum.
+    fn role_options(&self, roles: &[&str], selected: &str) -> Vec<helios_ui_chrome::ds::Opt> {
+        roles
+            .iter()
+            .map(|r| {
+                helios_ui_chrome::ds::Opt::new(*r, self.i18n.t(&format!("mgr-role-{r}")))
+                    .selected(*r == selected)
+            })
+            .collect()
+    }
+
+    fn anonymous_roles(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        self.role_options(&["none", "viewer", "editor"], &self.form.anonymous_role)
+    }
+
+    fn default_roles(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        self.role_options(
+            &["none", "viewer", "editor", "admin"],
+            &self.form.default_role,
+        )
     }
 }
 
@@ -116,23 +173,20 @@ fn render(
             default_role: role_str(o.as_ref().and_then(|o| o.default_role)),
             allowed_origins: s.allowed_origins.join(", "),
         },
-        modes: vec![
-            ("none", "console-mode-none"),
-            ("oidc", "console-mode-oidc"),
-            ("local", "console-mode-local"),
-        ],
         oidc_fields: vec![
             (
                 field::OIDC_ISSUER,
                 "console-settings-oidc-issuer",
                 "HFS_CONSOLE_OIDC_ISSUER",
                 get(|o| o.issuer.clone()),
+                "",
             ),
             (
                 field::OIDC_CLIENT_ID,
                 "console-settings-oidc-client-id",
                 "HFS_CONSOLE_OIDC_CLIENT_ID",
                 get(|o| o.client_id.clone()),
+                "",
             ),
             (
                 field::OIDC_SCOPES,
@@ -141,32 +195,37 @@ fn render(
                 o.as_ref()
                     .map(|o| o.scopes.clone())
                     .unwrap_or_else(|| "openid profile email".into()),
+                "",
             ),
             (
                 field::OIDC_ROLE_CLAIM,
-                "console-settings-oidc-role-claim",
+                "mgr-cs-role-claim",
                 "HFS_CONSOLE_OIDC_ROLE_CLAIM",
                 o.as_ref()
                     .map(|o| o.role_claim.clone())
                     .unwrap_or_else(|| "roles".into()),
+                "mgr-cs-role-claim-hint",
             ),
             (
                 field::OIDC_ADMIN_VALUES,
-                "console-settings-oidc-admin-values",
+                "mgr-cs-admin-values",
                 "HFS_CONSOLE_OIDC_ADMIN_VALUES",
                 get(|o| o.role_mapping.admin.join(", ")),
+                "mgr-cs-values-hint",
             ),
             (
                 field::OIDC_EDITOR_VALUES,
-                "console-settings-oidc-editor-values",
+                "mgr-cs-editor-values",
                 "HFS_CONSOLE_OIDC_EDITOR_VALUES",
                 get(|o| o.role_mapping.editor.join(", ")),
+                "mgr-cs-values-hint",
             ),
             (
                 field::OIDC_VIEWER_VALUES,
-                "console-settings-oidc-viewer-values",
+                "mgr-cs-viewer-values",
                 "HFS_CONSOLE_OIDC_VIEWER_VALUES",
                 get(|o| o.role_mapping.viewer.join(", ")),
+                "mgr-cs-values-hint",
             ),
         ],
         number_fields: vec![

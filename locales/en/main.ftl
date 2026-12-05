@@ -125,7 +125,7 @@ nav-tenants = Tenants
 
 ## Tenant maintenance (/ui/tenants)
 
-tenants-title = Tenant Maintenance
+tenants-title = Tenants
 tenants-lede = Provision, inspect, and delete the tenants this server isolates data between.
 tenants-unavailable = The tenant registry is not available on this storage backend.
 tenants-stat-total = Total tenants
@@ -136,13 +136,13 @@ tenants-stat-total-sub = { $count ->
 tenants-stat-resources = Resources stored
 tenants-stat-resources-sub = across all tenants
 tenants-search-placeholder = Search by name or tenant id…
-tenants-add = Add Tenant
-tenants-add-title = Add a Tenant
+tenants-add = Add tenant
+tenants-add-title = Add a tenant
 tenants-field-id = Tenant id
 tenants-field-id-hint = Used in the API (X-Tenant-ID header, URL prefix, JWT claim).
 tenants-field-name = Display name (optional)
 tenants-field-name-hint = A human-friendly label; not used for routing.
-tenants-add-submit = Provision Tenant
+tenants-add-submit = Provision tenant
 tenants-col-tenant = Tenant
 tenants-col-resources = Resources
 tenants-col-created = Created
@@ -206,21 +206,21 @@ theme-toggle-dark = Theme: dark
 fhir-version = FHIR { $version }
 fhir-version-heading = FHIR Version
 
-card-resource-types = Resource Types
+card-resource-types = Resource types
 card-resource-types-sub = used for { $version }
-card-stored-resources = Stored Resources
+card-stored-resources = Stored resources
 card-stored-resources-sub = across active tenant
-card-export-jobs = Export Jobs
+card-export-jobs = Export jobs
 card-export-jobs-sub = running ({ $queued } queued)
-card-import-jobs = Import Jobs
+card-import-jobs = Import jobs
 card-import-jobs-sub = active
 card-jobs-unavailable = unavailable
 card-uptime = Uptime
 card-uptime-sub = since process start
 
-chart-title = FHIR Resources over Time
+chart-title = Resources over time
 chart-window = Chart time window
-chart-pick-heading = Charted Resource Types
+chart-pick-heading = Charted resource types
 chart-pick-all = View all resource types
 chart-pick-filter = Filter types
 chart-empty = Nothing to chart yet — stored resources appear here as they are created.
@@ -256,7 +256,7 @@ search-index-rebuild-failed = { $errors ->
   }
 # The same, when the rebuild failed as a whole before naming any resource.
 search-index-rebuild-failed-job = The last search index rebuild failed before it finished. Searches may miss stored resources until a rebuild succeeds; GET $reindex-status/{ $job } says why.
-chart-table-toggle = View as Table
+chart-table-toggle = View as table
 chart-table-when = Time
 chart-focus-series = Focus this series
 chart-unfocus-series = Show all series

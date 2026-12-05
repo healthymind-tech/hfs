@@ -30,13 +30,13 @@
   {% call ds::table(cols, i18n.t("sync-title"), false, true) %}
     {% for r in rows %}
     <tr>
-      <td class="ds-primary-cell" data-label="{{ i18n.t("sync-col-name") }}"><a class="ds-row-link" href="/ui/sync/{{ r.id }}"><span class="ds-trunc" title="{{ r.name }}">{{ r.name }}</span></a>{% if !r.enabled %}{% call ds::badge("muted", i18n.t("sync-disabled")) %}{% endcall %}{% endif %}</td>
-      <td data-label="{{ i18n.t("sync-col-route") }}"><span class="sync-dir ds-mono">{{ r.source }} {% call ui::icon("arrow-right") %}{% endcall %} {{ r.target }}</span></td>
+      <td class="ds-primary-cell" data-label="{{ i18n.t("sync-col-name") }}"><a class="ds-row-link" href="/ui/sync/{{ r.id }}"><span class="ds-trunc" title="{{ r.name }}">{{ r.name }}</span></a><span class="ds-cell-sub ds-mono">{{ r.short_id() }}{% if !r.enabled %} · {{ i18n.t("sync-disabled") }}{% endif %}</span></td>
+      <td data-label="{{ i18n.t("sync-col-route") }}"><span class="ds-mono">{{ r.source }} → {{ r.target }}</span></td>
       <td data-label="{{ i18n.t("sync-col-trigger") }}">{{ r.trigger }}</td>
       <td data-label="{{ i18n.t("sync-col-last-run") }}">
         {%- if r.run_id.is_empty() %}{% call ds::badge("muted", r.state) %}{% endcall %}{% else %}
         <a href="/ui/sync/runs/{{ r.run_id }}">{% call ui::pill_raw(r.tone(), r.icon(), r.state) %}{% endcall %}</a>
-        {% call ui::job_progress(r.percent, r.progress) %}{% endcall %}
+        {%- if r.active() %}{% call ui::job_progress(r.percent, r.progress) %}{% endcall %}{% else %}<span class="ds-cell-sub">{{ r.progress }}</span>{% endif %}
         {%- endif %}
       </td>
       <td data-label="{{ i18n.t("sync-col-next-run") }}">{% if r.next_run.is_empty() %}—{% else %}<span class="ds-mono">{{ r.next_run }}</span>{% endif %}</td>

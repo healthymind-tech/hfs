@@ -179,9 +179,10 @@ async fn selecting_an_unstored_type_with_the_flag_charts_a_flat_series() {
 
     dom.one(r#"svg.chart polyline.series[data-series="Observation"]"#);
     // distinct_types is unaffected by the flag or the selection: still 1.
-    let resource_types = dom.one(".stat-grid > .stat:first-child .stat__value");
+    // The second tile (after stored resources) is the resource types count.
+    let resource_types = dom.one(".ds-kpi-row > .ds-kpi:nth-child(2) .ds-kpi__value");
     assert!(
-        !resource_types.has_class("stat__value--unavailable"),
+        !resource_types.has_class("ds-kpi__value--unknown"),
         "{resource_types:?}"
     );
     assert_eq!(resource_types.text(), "1");

@@ -1557,6 +1557,16 @@ struct IndexPage {
 }
 
 impl IndexPage {
+    /// Under the stored-resources figure: on an endpoint's dashboard the
+    /// figure is that endpoint's tenant (G2-01), never "the active tenant".
+    fn stored_sub(&self) -> String {
+        self.i18n.t(if self.status.manager_on() {
+            "mgr-dash-stored-sub"
+        } else {
+            "card-stored-resources-sub"
+        })
+    }
+
     /// The rebuild line's wording (see [`rebuild_text`]).
     fn rebuild_text(&self, activity: &ReindexActivity) -> String {
         rebuild_text(&self.i18n, activity)
@@ -10428,7 +10438,8 @@ fn build_dashboard(
 
     let metrics = DashboardMetrics {
         resource_types: Some(grouped(snapshot.distinct_types as u64, lang)),
-        stored_resources: Some(compact_count(snapshot.total_resources, lang)),
+        // Full figures with grouping, as on the endpoint Home (G2-25).
+        stored_resources: Some(grouped(snapshot.total_resources, lang)),
         export_jobs: snapshot.export_jobs,
         import_jobs: snapshot.import_jobs_active,
         uptime: format_uptime(helios_observability::uptime::uptime_seconds()),
@@ -12403,9 +12414,7 @@ mod tests {
             page.refresh_secs = refresh.secs(moving);
             let html = page.render().expect("index renders");
             assert!(
-                html.contains(&format!(
-                    r#"hx-trigger="every {secs}s [hfsDashCanRefresh()]""#
-                )),
+                html.contains(&format!(r#"hx-trigger="every {secs}s""#)),
                 "moving={moving}"
             );
             assert!(

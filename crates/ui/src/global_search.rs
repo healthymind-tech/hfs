@@ -2627,8 +2627,10 @@ mod tests {
             let literal = html.contains(&format!("id=\"{a}\""))
                 || html.contains(&format!("form_section(\"{a}\""));
             let macro_field = a.strip_prefix("f-").is_some_and(|name| {
-                html.lines()
-                    .any(|l| l.contains("ui::") && l.contains(&format!(", \"{name}\"")))
+                html.lines().any(|l| {
+                    (l.contains("ui::") || l.contains("ds::field_"))
+                        && l.contains(&format!(", \"{name}\""))
+                })
             });
             let console_field = a.strip_prefix("cs-").is_some_and(|name| {
                 html.contains("id=\"cs-{{ name }}\"") && settings.contains(&format!("\"{name}\""))

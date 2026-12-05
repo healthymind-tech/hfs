@@ -872,8 +872,8 @@ async fn dashboard_renders_job_cards_with_unavailable_state_when_no_provider() {
 
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
-    assert!(html.contains("Export Jobs"));
-    assert!(html.contains("Import Jobs"));
+    assert!(html.contains("Export jobs"));
+    assert!(html.contains("Import jobs"));
     assert!(html.contains(r#"href="/ui/bulk-export""#));
     assert!(html.contains(r#"href="/ui/bulk-import""#));
     assert!(html.contains("unavailable"));
@@ -9892,7 +9892,7 @@ async fn legacy_queries_namespace_renders_the_not_found_page() {
         assert!(response.headers().get(header::LOCATION).is_none());
         let html = body_text(response).await;
         assert!(
-            html.contains(r#"<h1 class="page-head__title">Not found</h1>"#),
+            html.contains(r#"<h1 class="page-head__title ds-page-head__title">Not found</h1>"#),
             "{path}"
         );
         assert!(!html.contains("fhir-fallback"), "{path}");
@@ -10448,11 +10448,11 @@ async fn unknown_ui_paths_render_the_not_found_page() {
         );
         let html = body_text(response).await;
         assert!(
-            html.contains(r#"<h1 class="page-head__title">Not found</h1>"#),
+            html.contains(r#"<h1 class="page-head__title ds-page-head__title">Not found</h1>"#),
             "{path}"
         );
         assert!(
-            html.contains(r#"<a class="btn btn--primary" href="/ui">Home</a>"#),
+            html.contains(r#"<a href="/ui" class="btn btn--primary ds-btn"><span>Home</span></a>"#),
             "{path}"
         );
         assert!(!html.contains("OperationOutcome"), "{path}");

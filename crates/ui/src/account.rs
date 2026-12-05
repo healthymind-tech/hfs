@@ -38,6 +38,19 @@ struct AccountPage {
     reveal_html: String,
 }
 
+impl AccountPage {
+    /// A role's label ("Administrator").
+    fn role_label(&self, role: &str) -> String {
+        let key = format!("mgr-role-{role}");
+        let label = self.i18n.t(&key);
+        if label == key {
+            role.to_string()
+        } else {
+            label
+        }
+    }
+}
+
 /// The forced password change on the first sign-in of an account an admin
 /// created: a standalone page (the shell's navigation would lead nowhere
 /// until the password is changed — the gate sends every page here).
