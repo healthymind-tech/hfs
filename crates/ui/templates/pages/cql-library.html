@@ -108,7 +108,7 @@
     {% if has_cql %}
     <pre class="cql-source" id="cql-source" tabindex="0" aria-label="{{ i18n.t("cql-source-title") }}"><code>{% for line in lines %}<span class="cql-line" id="L{{ line.number }}"><span class="cql-ln" aria-hidden="true">{{ line.number }}</span>{% for s in line.spans %}{% if s.class.is_empty() %}{{ s.text }}{% else %}<span class="{{ s.class }}">{{ s.text }}</span>{% endif %}{% endfor %}</span>{% endfor %}</code></pre>
     {% else %}
-    <p class="empty-state">{{ i18n.t("cql-no-source") }}</p>
+    <div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("cql-no-source") }}</p></div>
     {% endif %}
   </section>
 </div>
@@ -118,7 +118,7 @@
     <h2><span class="icon">{% include "icons/book.svg" %}</span> {{ i18n.t("cql-decl-title") }}</h2>
   </div>
   {% if includes.is_empty() && valuesets.is_empty() && codes.is_empty() && codesystems.is_empty() && parameters.is_empty() %}
-  <p class="empty-state">{{ i18n.t("cql-decl-empty") }}</p>
+  <div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("cql-decl-empty") }}</p></div>
   {% endif %}
   {% if !includes.is_empty() %}
   <h3 class="cql-decl-head">{{ i18n.t("cql-decl-includes") }}</h3>

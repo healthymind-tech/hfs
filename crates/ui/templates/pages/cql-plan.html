@@ -46,7 +46,7 @@
     <span class="card-head__meta muted">{{ i18n.t_arg("cql-plan-action-count", "count", view.actions.len()) }}</span>
   </div>
   {% if view.actions.is_empty() %}
-  <p class="empty-state">{{ i18n.t("cql-plan-no-actions") }}</p>
+  <div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("cql-plan-no-actions") }}</p></div>
   {% else %}
   <ol class="cql-actions">
     {% for a in view.actions %}

@@ -130,7 +130,7 @@
     <tbody>
     {% for s in sessions %}
     <tr><td class="col-name" title="{{ s.display }} ({{ s.subject }})">{{ s.display }} <code class="mono muted">{{ s.subject }}</code></td><td data-label="{{ i18n.t("console-users-role") }}">{{ s.role }}</td><td data-label="{{ i18n.t("console-sessions-via") }}">{{ i18n.t(s.via) }}</td><td data-label="{{ i18n.t("console-sessions-client") }}">{{ s.client }}</td><td data-label="{{ i18n.t("console-sessions-last-seen") }}">{{ s.last_seen }}</td>
-      <td class="data-table__actions">{% if s.current %}<span class="status-pill status-pill--ok status-pill--sm">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t("console-sessions-current") }}</span></span>{% else %}<form method="post" action="/ui/settings/sessions/{{ s.key }}/revoke" class="inline-form">{{ csrf_html|safe }}<button class="btn" type="submit">{{ i18n.t("console-sessions-revoke") }}</button></form>{% endif %}</td></tr>
+      <td class="data-table__actions">{% if s.current %}<span class="tag tag--ok ds-badge ds-badge--ok">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t("console-sessions-current") }}</span></span>{% else %}<form method="post" action="/ui/settings/sessions/{{ s.key }}/revoke" class="inline-form">{{ csrf_html|safe }}<button class="btn" type="submit">{{ i18n.t("console-sessions-revoke") }}</button></form>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

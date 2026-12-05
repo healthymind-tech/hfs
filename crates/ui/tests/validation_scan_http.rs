@@ -428,10 +428,7 @@ async fn validation_scan_page_end_to_end() {
     )
     .await;
     let (_, _, html) = send(&app, get(&loc2)).await;
-    assert_eq!(
-        select(&html, "#vscan-run-title .status-pill"),
-        vec!["Paused"]
-    );
+    assert_eq!(select(&html, "#vscan-run-title .ds-badge"), vec!["Paused"]);
     assert_eq!(attr(&html, "#vscan-resume", "type").len(), 1);
     send(
         &app,

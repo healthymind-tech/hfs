@@ -74,7 +74,7 @@
   </div>
 </section>
 {% else %}
-<p class="empty-state">{{ i18n.t("cql-measure-no-groups") }}</p>
+<div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("cql-measure-no-groups") }}</p></div>
 {% endfor %}
 
 {% if !view.supplemental.is_empty() %}

@@ -96,7 +96,7 @@ export class BulkImportPage {
   }
 
   get logEmptyState(): Locator {
-    return this.logCard.locator(".empty-state");
+    return this.logCard.locator(".ds-empty");
   }
 
   get statusCard(): Locator {

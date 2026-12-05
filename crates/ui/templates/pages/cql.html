@@ -69,9 +69,9 @@
     <p class="muted">{{ i18n.t("cql-graph-needs-js") }}</p>
   </div>
   {% else if graph_too_big %}
-  <p class="empty-state">{{ i18n.t("cql-map-too-big") }}</p>
+  <div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("cql-map-too-big") }}</p></div>
   {% else %}
-  <p class="empty-state">{{ i18n.t("cql-map-empty") }}</p>
+  <div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("cql-map-empty") }}</p></div>
   {% endif %}
 </section>
 

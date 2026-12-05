@@ -5,7 +5,7 @@
    to, because `LOG_CAP` trimming can drop old lines server-side. #}
 <section id="submission-log" class="card table-card"{% if log_oob %} hx-swap-oob="true"{% endif %}>
   <div class="toolbar"><h2 class="toolbar__title">{{ i18n.t("bulk-import-log") }}</h2></div>
-  {% if log.is_empty() %}<div class="empty-state">{{ i18n.t("bulk-import-log-empty") }}</div>
+  {% if log.is_empty() %}<div class="ds-empty ds-empty--compact"><p class="ds-empty__text">{{ i18n.t("bulk-import-log-empty") }}</p></div>
   {% else %}<pre class="detail__code">{% for line in log %}{{ line.at }}  {{ line.message }}
 {% endfor %}</pre>{% endif %}
 </section>

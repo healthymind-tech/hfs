@@ -215,7 +215,7 @@ async fn overview_lists_endpoints_with_badges_and_filters() {
     assert!(disabled.contains(r#"href="/ui/e/lab" class="endpoint-card__link""#));
     assert!(!disabled.contains(r#"href="/ui/e/twcore" class="endpoint-card__link""#));
     let (_, none) = get(&f.app, "/ui?q=zzz").await;
-    assert!(none.contains("empty-state"));
+    assert!(none.contains("ds-empty"));
 }
 
 #[tokio::test]

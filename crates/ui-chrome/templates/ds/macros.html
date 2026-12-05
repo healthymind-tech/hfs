@@ -338,20 +338,23 @@
 {% endmacro %}
 
 {#- ============================================================ Badges, KPIs
-    badge(tone, text, icon_name="")  THE badge (audit X4: one style for status,
-                                     kind, version, count). ok/warn/danger always
-                                     carry their icon (never colour alone);
+    badge(tone, text, icon_name="", note="")  THE badge (audit X4: one style for
+                                     status, kind, version, count). ok/warn/danger
+                                     always carry their icon (never colour alone);
                                      info/accent/muted show icon_name if given.
+                                     `note` is a qualifier after the value
+                                     ("server" for an inherited setting).
     kpi_row()                       slot: 2–4 kpi tiles; 4 / 2 / 1 columns at 1440 / 834 / 390
     kpi(label, value, sub="", href="", tone="")  one stat tile; with href the tile is a link
 -#}
-{% macro badge(tone, text, icon_name="") %}
+{% macro badge(tone, text, icon_name="", note="") %}
 <span class="tag tag--{{ tone }} ds-badge ds-badge--{{ tone }}">
   {%- if !icon_name.is_empty() %}{% call icon(icon_name) %}{% endcall %}
   {%- else if tone == "ok" %}{% call icon("check-circle") %}{% endcall %}
   {%- else if tone == "warn" %}{% call icon("alert") %}{% endcall %}
   {%- else if tone == "danger" %}{% call icon("x-circle") %}{% endcall %}
-  {%- endif %}<span class="ds-badge__text">{{ text }}</span></span>
+  {%- endif %}<span class="ds-badge__text">{{ text }}</span>
+  {%- if !note.is_empty() %}<span class="ds-badge__note">{{ note }}</span>{% endif %}</span>
 {%- endmacro %}
 
 {% macro kpi_row() %}<div class="ds-kpi-row">{{ caller() }}</div>{% endmacro %}

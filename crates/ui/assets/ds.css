@@ -922,6 +922,14 @@
     text-overflow: ellipsis;
   }
 
+  /* A qualifier after the value ("Auth off · server"): an inherited setting. */
+  .ds-badge__note {
+    padding-left: var(--s1);
+    border-left: var(--ds-border) solid currentColor;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+
   .ds-badge--ok { background: var(--ok-soft); color: var(--ok-text); }
   .ds-badge--warn { background: var(--warn-soft); color: var(--warn-text); }
   .ds-badge--danger { background: var(--danger-soft); color: var(--danger-text); }
