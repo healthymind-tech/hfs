@@ -12,8 +12,10 @@
 
 {% block title %}{{ i18n.t(title_key) }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-settings"), false, can_edit) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t(title_key), false, can_edit) %}{% endcall %}
 
 {% if saved %}
 <div class="notice notice--ok" role="status">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t("mgr-saved") }}</span></div>
@@ -22,7 +24,7 @@
 <div class="notice notice--warn" role="alert">
   {% call ui::icon("alert") %}{% endcall %}
   <span>{{ i18n.t_arg("mgr-conflict", "revision", current.clone()) }}</span>
-  <a class="btn btn--small" href="/ui/e/{{ head.name }}/{{ section }}">{{ i18n.t("mgr-conflict-reload") }}</a>
+  <a class="btn" href="/ui/e/{{ head.name }}/{{ section }}">{{ i18n.t("mgr-conflict-reload") }}</a>
 </div>
 {% endif %}
 {% if !locked_key.is_empty() %}

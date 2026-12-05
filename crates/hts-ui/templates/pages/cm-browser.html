@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-cm-browser-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
@@ -17,12 +18,11 @@
 {% block body_class %}app-shell{% endblock %}
 {% block content_class %} content--app{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 id="hts-cm-browser-heading" class="page-head__title">{{ chrome.i18n.t("hts-cm-browser-title") }}</h1>
-  <p class="page-head__lede">{{ chrome.i18n.t("hts-cm-browser-subtitle") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-browse", "hts-cm-browser-title"), lede=chrome.i18n.t("hts-cm-browser-subtitle"), title_id="hts-cm-browser-heading") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 <div class="filter-center">
 <section class="card table-card">
   <form id="hts-cm-filters"

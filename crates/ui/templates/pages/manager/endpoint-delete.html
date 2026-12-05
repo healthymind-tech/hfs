@@ -2,8 +2,11 @@
 {% import "partials/components.html" as ui %}
 {# Delete an endpoint (lifecycle.rs): purge its tenant's data or keep it. #}
 {% block title %}{{ i18n.t("mgr-action-delete") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block content %}
+{% block page_head %}
 {% call ui::ep_head(head, i18n.t("mgr-action-delete"), false, false, false) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
+{% block content %}
 {% if !errors.is_empty() %}
 <div class="notice notice--danger" role="alert" tabindex="-1" data-autofocus>{% call ui::icon("alert") %}{% endcall %}<span>{{ i18n.t_arg("mgr-form-errors", "count", errors.len()) }}</span></div>
 {% endif %}

@@ -24,17 +24,17 @@
   banner renders above the steps and the submit button is disabled.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}
 {{ chrome.i18n.t("hts-import-title") }} · {{ chrome.i18n.t("hts-app-title") }}
 {% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 id="hts-import-heading" class="page-head__title">{{ chrome.i18n.t("hts-import-heading") }}</h1>
-  <p class="page-head__lede">{{ chrome.i18n.t("hts-import-help-admin") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-loaded", "hts-import-heading"), lede=chrome.i18n.t("hts-import-help-admin"), title_id="hts-import-heading") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 {% if let Some(e) = flash_error %}
 <p class="notice notice--danger" role="alert" data-flash="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>
 {% endif %}

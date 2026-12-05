@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/rail_recent.html" as recent %}
 {% import "partials/workspace.html" as ws %}
 
@@ -64,12 +65,11 @@
 {% block body_class %}app-shell{% endblock %}
 {% block content_class %} content--app{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ i18n.t("sql-vd-title") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("sql-vd-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-sql"), lede=i18n.t("sql-vd-lede")) %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 {% if let Some(message) = degraded %}
 <p class="notice notice--warn">{{ i18n.t("vd-degraded") }} {{ message }}</p>
 {% endif %}

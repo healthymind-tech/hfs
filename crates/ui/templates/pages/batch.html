@@ -1,13 +1,13 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("batch-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title" id="batch-title">{{ i18n.t("batch-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("batch-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("batch-lede"), title_id="batch-title") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 <!--
   One page, three client-driven stages (Brett's Batch/Transaction frames):
   upload → preflight → response. The server renders the shell; batch.js parses

@@ -78,14 +78,24 @@
 {% macro split(aside="right") %}<div class="ds-split ds-split--{{ aside }}">{{ caller() }}</div>{% endmacro %}
 
 {#- ================================================================= Page head
-    page_head(title, lede="", back_href="", back_label="", eyebrow="", id="")
+    page_head(title, lede="", back_href="", back_label="", eyebrow="", id="", title_id="")
       The page's single <h1> (.page-head__title). Anatomy (audit X9): back
       link or breadcrumb above, then the title with the actions on its
-      baseline, then the lede; route_tabs follow. Slot: the page's actions
-      (one primary at most). Never repeat the tab label as the title. `back_href` + `back_label` render a back link
-      above the title (detail pages). `eyebrow` is a small type/kind label.
+      baseline, then the lede (and page_meta); route_tabs follow. Slot: the
+      page's actions (one primary at most). Never repeat the tab label as
+      the title: on a sectioned page the title names the sidebar entry
+      ("Settings", "Data tools") and the current route tab names the page.
+      `back_href` + `back_label` render a back link above the title (detail
+      pages). `eyebrow` is a small type/kind label. `title_id` ids the <h1>
+      (aria-labelledby targets).
+    page_meta()  slot: a one-line row of facts under the head (status dot,
+                 base URL, version, revision). Call it right after page_head.
+
+    In the console layouts the head goes in `{% block page_head %}`: the
+    shell renders the section's route tabs right after that block, so every
+    sectioned page reads head → tabs → content.
 -#}
-{% macro page_head(title, lede="", back_href="", back_label="", eyebrow="", id="") %}
+{% macro page_head(title, lede="", back_href="", back_label="", eyebrow="", id="", title_id="") %}
 <header class="page-head ds-page-head"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
   {%- if !back_href.is_empty() %}
   <a class="back-link ds-back" href="{{ back_href }}">{% call icon("chevron-left") %}{% endcall %}<span>{{ back_label }}</span></a>
@@ -94,7 +104,7 @@
   <p class="ds-page-head__eyebrow">{{ eyebrow }}</p>
   {%- endif %}
   <div class="ds-page-head__row">
-    <h1 class="page-head__title ds-page-head__title">{{ title }}</h1>
+    <h1 class="page-head__title ds-page-head__title"{% if !title_id.is_empty() %} id="{{ title_id }}"{% endif %}>{{ title }}</h1>
     <div class="ds-page-head__actions">{{ caller() }}</div>
   </div>
   {%- if !lede.is_empty() %}
@@ -102,6 +112,8 @@
   {%- endif %}
 </header>
 {% endmacro %}
+
+{% macro page_meta() %}<div class="ds-page-meta">{{ caller() }}</div>{% endmacro %}
 
 {#- breadcrumbs(items, label): Crumb list; the last crumb has no href. -#}
 {% macro breadcrumbs(items, label) %}
@@ -131,8 +143,10 @@
 
 {#- segmented(items, label): THE in-page switch (audit X6) — views of one
     card or 2–5 filters of one list (Tab list), e.g. All / Active / Failed.
-    Equal-width, centred segments; links with aria-current, so it works
-    without JS. Page-level navigation between routes is route_tabs. -#}
+    Centred segments sized to their label over a shared minimum width (a
+    label never breaks inside a word, counts stay on its line; when they do
+    not fit the track scrolls inside itself); links with aria-current, so it
+    works without JS. Page-level navigation between routes is route_tabs. -#}
 {% macro segmented(items, label) %}
 <nav class="segmented ds-segmented" aria-label="{{ label }}">
   {%- for t in items.iter() %}
@@ -378,9 +392,10 @@
 {#- ================================================================== Buttons
     button(label, variant="secondary", kind="button", icon_name="",
            icon_only=false, disabled=false, name="", value="", id="", form="")
-      variant: primary | secondary | ghost | danger. One size (30px, the
-      canonical button scale the design-system guard enforces); icon_only
-      makes the 30px square and moves `label` to aria-label.
+      variant: primary | secondary | ghost | danger. One size (32px, 13px
+      text, 6px radius: the canonical button scale the design-system guard
+      enforces); icon_only makes the 32px square and moves `label` to
+      aria-label.
       kind: button | submit | reset.
     link_button(label, href, variant="secondary", icon_name="", icon_only=false, external=false)
       the same look on an <a> (navigation, never an action with side effects).

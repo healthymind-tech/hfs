@@ -79,8 +79,8 @@ Use tokens by name; never copy their values. Source of truth in the table above.
 | Gap between sections / cards | 24 px (16 px inside a section) | `--ds-section-gap`, `--ds-section-gap-dense` |
 | Page head | ≥ 56 px, ≤ 96 px at 1440; 22 px title, one-line lede (72 ch), 16 px below | `--ds-page-head-min-h`, `--ds-measure` |
 | Form control | 36 px high, outlined, label above, hint below | `--ds-control-h` |
-| Chip / segmented item | 30 px | `--ds-control-h-compact` |
-| Button | 30 px, 12 px text, one size (the design-system guard enforces it) | — |
+| Chip / segmented item | 30 px (segmented track 32 px) | `--ds-control-h-compact` |
+| Button | 32 px, 13 px / 500 text, 6 px radius (`--r-sm`), 12 px side padding; icon-only 32 × 32. One size — the design-system guard enforces exactly these values | — |
 
 ## 4. Layout
 
@@ -105,10 +105,10 @@ macro in the file. All take already-localized strings.
 
 | Need | Macro |
 |---|---|
-| Page title, lede, primary action, back link | `page_head(title, lede, back_href, back_label, eyebrow)` + slot: actions |
+| Page title, lede, primary action, back link | `page_head(title, lede, back_href, back_label, eyebrow, id, title_id)` + slot: actions; `page_meta()` right after it for a one-line facts row (status, URL, version) |
 | Where am I (deep pages) | `breadcrumbs(items: [Crumb], label)` |
 | Sibling pages of a section | `route_tabs(items: [Tab], label)` (also rendered by the shell) |
-| Switch the view of a card, or 2–5 filters of one list | `segmented(items: [Tab], label)` — equal-width links, `?tab=`. With route_tabs, the only two switch components |
+| Switch the view of a card, or 2–5 filters of one list | `segmented(items: [Tab], label)` — links, `?tab=`; segments size to their label over a shared minimum width and never break inside a word; when they do not fit (phone, German) the track scrolls inside itself. With route_tabs, the only two switch components |
 | A surface | `card(title, sub, id, dense, flush)`; with actions: `card()` + `card_head(title, sub, id, level)` + `card_body(dense)` + `card_foot()` |
 | Filter bar | `toolbar(label)` + `search`, `filter_select(name, label, [Opt])`, `chip(label, href, active, count)`, `toolbar_spacer` |
 | Tabular data | `table(cols: [Col], label, dense, stack, empty, empty_text)` + rows using `td_link`, `td_trunc` (one line), `td_clamp` (2 lines), `td_num`, `td_actions`; `pagination(...)` in `card_foot`; lists over 25 rows page |
@@ -134,6 +134,19 @@ of that name); pass macro arguments as plain values or struct fields (not `~`
 concatenations or loop references to `&str` — compute them in Rust).
 
 ## 6. Page templates
+
+**Head and route tabs (one rule, every sectioned area).** A page's head goes
+in `{% block page_head %}` of the console layout; the shell renders the
+section's route tabs right after that block, then the page. So every page
+reads: breadcrumb / back link → title (+ actions on its baseline) → lede /
+`page_meta` → route tabs → content. On a sectioned page (endpoint Settings and
+Activity, Data tools, SQL on FHIR, Conformance, Console settings, terminology
+Browse and Loaded & imports) the **title names the sidebar entry** and the
+current route tab names the page — never the tab label again as the `<h1>`.
+A detail page under a section (a back link or breadcrumb to its list: a job,
+a code system, "New export") shows **no** route tabs: it overrides
+`{% block route_tabs %}` with nothing (embedded terminology: the host decides
+from the path, `terminology_console::is_section_page`).
 
 - **List page** — `page_head` (title, lede, primary "New …") → optional
   `kpi_row` → one `card`: `card_head` (count, secondary actions) → `toolbar` →
@@ -163,10 +176,10 @@ component each; a page that uses the component cannot reproduce the defect.
 | X3 double-gutter table cards | `table` inside `card` runs flush; first/last cell carry the card inset |
 | X4 4–6 badge styles | `badge` (one style; `.status-pill` and coloured text retire in Phase B) |
 | X5 two input styles | `field_*` and `toolbar` controls: one outlined 36 px style |
-| X6 tab / segmented variants | `route_tabs` (pages, fades on phone) and `segmented` (views, equal width) — nothing else |
+| X6 tab / segmented variants | `route_tabs` (pages, fades on phone) and `segmented` (views; label-sized segments over a shared minimum, scroll inside the track when too long) — nothing else |
 | X7 phone stacked tables | `table(stack=true)` + `label` on cells: 35 % label / 65 % value grid, badges start-aligned |
 | X8 dialog without scrim | not a macro: the shared `.addbox--modal` / `HfsConfirm` dialog fix (Phase B) |
-| X9 page-head drift | `page_head`: back link / breadcrumb, title + actions on one row, lede, then `route_tabs` |
+| X9 page-head drift | `page_head` in `{% block page_head %}`: back link / breadcrumb, title + actions on one row, lede / `page_meta`, then the shell's route tabs (§ 6) |
 | X10 wasted space | `settings_section` (label left), `grid(2)` field rows, `field_input(short=true)`, `kpi` ≤ 96 px, `summary` 32 % term column |
 | X11 five empty states | `empty_state` (and `table(empty=true)` inside tables) |
 | X12 i18n gaps | macros take localized strings only; the gallery shows en / es / de / zh-Hant side by side |

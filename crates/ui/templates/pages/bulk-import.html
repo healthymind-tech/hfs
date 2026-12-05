@@ -1,16 +1,13 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/dialog.html" as dialog %}
 
 {% block title %}{{ i18n.t("bulk-import-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
 {% block breadcrumb %}{% endblock %}
 
-{% block content %}
-<header class="page-head page-head--row">
-  <div>
-    <h1 class="page-head__title">{{ i18n.t("bulk-import-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("bulk-import-lede") }}</p>
-  </div>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("bulk-import-lede")) %}
 
   {% if available %}
   {% call dialog::modal(i18n.t("bulk-import-new"), "bulk-import-create-dialog-title", i18n.t("bulk-import-create-title")) %}
@@ -50,8 +47,10 @@
       </form>
   {% endcall %}
   {% endif %}
-</header>
+{% endcall %}
+{% endblock %}
 
+{% block content %}
 {% if !available %}
 <div class="card notice">{{ i18n.t("bulk-import-unavailable") }}</div>
 {% else %}

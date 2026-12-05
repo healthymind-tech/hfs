@@ -29,7 +29,7 @@
       {% if !profile.is_empty() %}
       <span class="tag editor-form__profile" title="{{ profile }}">{{ i18n.t("editor-profile") }}: {{ profile.rsplit('/').next().unwrap_or(profile.as_str()) }}</span>
       {% endif %}
-      <button type="button" class="btn btn--small editor-form__show-all" data-show-all aria-pressed="{% if show_all %}true{% else %}false{% endif %}">{{ i18n.t("editor-show-all") }}</button>
+      <button type="button" class="btn editor-form__show-all" data-show-all aria-pressed="{% if show_all %}true{% else %}false{% endif %}">{{ i18n.t("editor-show-all") }}</button>
       <span class="editor-form__server" data-server-check role="status"
             data-msg-checking="{{ i18n.t("editor-server-checking") }}"
             data-msg-ok="{{ i18n.t("editor-server-ok") }}"
@@ -212,7 +212,7 @@
           {% for arm in row.ghost_arms %}<option value="{{ arm }}">{{ arm }}</option>{% endfor %}
         </select>
         {% else if row.ghost_add %}
-        <button type="button" class="btn btn--small editor-row__ghost-add" data-add="{{ row.choice_parent }}" data-name="{{ row.choice_declarer }}"{% if !row.ghost_slice.is_empty() %} data-slice="{{ row.ghost_slice }}"{% endif %}
+        <button type="button" class="btn editor-row__ghost-add" data-add="{{ row.choice_parent }}" data-name="{{ row.choice_declarer }}"{% if !row.ghost_slice.is_empty() %} data-slice="{{ row.ghost_slice }}"{% endif %}
                 aria-label="{{ i18n.t("editor-add") }} — {{ row.path }}">+ {{ i18n.t("editor-add") }}{% if !row.ghost_slice.is_empty() %} · {{ row.ghost_slice }}{% endif %}</button>
         {% else if row.is_primitive %}
         <!--

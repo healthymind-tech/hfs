@@ -578,3 +578,4 @@ mgr-delete-sync-jobs = { $count ->
     [one] Se eliminará 1 trabajo de sincronización que usa este endpoint: { $jobs }
    *[other] Se eliminarán { $count } trabajos de sincronización que usan este endpoint: { $jobs }
 }
+mgr-dup-title = Duplicar { $endpoint }

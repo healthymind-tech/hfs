@@ -43,13 +43,13 @@
     </div>
     <div class="scopeb__actions" data-scopeb-actions hidden>
       <details class="menu menu--end scopeb__copy">
-        <summary class="btn btn--small" aria-haspopup="menu">{% call ui::icon("copy") %}{% endcall %}<span>{{ i18n.t("idpa-copy-all") }}</span></summary>
+        <summary class="btn" aria-haspopup="menu">{% call ui::icon("copy") %}{% endcall %}<span>{{ i18n.t("idpa-copy-all") }}</span></summary>
         <div class="menu__panel menu__panel--right menu__panel--compact scopeb__menu" role="menu">
           <button type="button" class="menu__option" role="menuitem" data-scopeb-copy="lines"><span class="menu__option-text">{{ i18n.t("idps-copy-lines") }}</span><span class="scopeb__menu-eg">openid⏎patient/*.rs</span></button>
           <button type="button" class="menu__option" role="menuitem" data-scopeb-copy="space"><span class="menu__option-text">{{ i18n.t("idps-copy-space") }}</span><span class="scopeb__menu-eg">openid patient/*.rs</span></button>
         </div>
       </details>
-      <button type="button" class="btn btn--small" data-scopeb-paste-open>{% call ui::icon("import") %}{% endcall %}<span>{{ i18n.t("idpa-paste") }}</span></button>
+      <button type="button" class="btn" data-scopeb-paste-open>{% call ui::icon("import") %}{% endcall %}<span>{{ i18n.t("idpa-paste") }}</span></button>
     </div>
   </div>
   <script type="application/json" data-scopeb-catalog>{{ sb.catalog_json|safe }}</script>

@@ -18,7 +18,7 @@
     <p class="idp-verify__first-label">{{ i18n.t("idpc-verify-fix-first") }}</p>
     <p>{{ p.message }}</p>
     {% if !p.fix.is_empty() %}<p class="idp-verify__fix"><strong>{{ i18n.t("idpc-verify-how-to-fix") }}</strong> {{ p.fix }}</p>{% endif %}
-    {% if let Some(g) = p.goto %}<a class="btn btn--small" href="{{ g }}" data-idp-goto-href>{% call ui::icon("arrow-right") %}{% endcall %}{{ i18n.t("idpc-verify-goto") }}</a>{% endif %}
+    {% if let Some(g) = p.goto %}<a class="btn" href="{{ g }}" data-idp-goto-href>{% call ui::icon("arrow-right") %}{% endcall %}{{ i18n.t("idpc-verify-goto") }}</a>{% endif %}
   </div>
   {% endif %}
   <ol class="idp-verify__steps">

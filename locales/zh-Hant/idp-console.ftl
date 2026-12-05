@@ -868,3 +868,5 @@ idpc-logouts-error = 最後錯誤
 idpc-logouts-status-pending = 等待中
 idpc-logouts-status-delivered = 已送達
 idpc-logouts-status-failed = 失敗
+
+idpc-not-enabled = 此伺服器未啟用內建授權伺服器（請設定 HFS_IDP=on）。

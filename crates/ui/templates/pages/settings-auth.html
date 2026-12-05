@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 
 {#
@@ -14,14 +15,11 @@
 
 {% block breadcrumb %}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-console"), lede=i18n.t("console-settings-auth-lede")) %}{% endcall %}
+{% endblock %}
+
 {% block content %}
-<header class="page-head page-head--row">
-  <div class="page-head__text">
-    <h1 class="page-head__title">{{ i18n.t("console-settings-auth-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("console-settings-auth-lede") }}</p>
-  </div>
-  <div class="page-head__actions"><a class="btn" href="/ui/settings/users">{% call ui::icon("users") %}{% endcall %}{{ i18n.t("console-settings-users-title") }}</a></div>
-</header>
 {% if let Some(message) = notice %}<div class="notice notice--info" role="status" id="settings-notice">{% call ui::icon("info") %}{% endcall %}{{ message }}</div>{% endif %}
 {% if let Some(message) = error %}<div class="notice notice--danger" role="alert" id="settings-error">{% call ui::icon("alert") %}{% endcall %}{{ message }}</div>{% endif %}
 {% if !persistent %}<div class="notice notice--warn">{% call ui::icon("alert") %}{% endcall %}{{ i18n.t("console-settings-not-persistent") }}</div>{% endif %}
@@ -63,9 +61,9 @@
     <p class="mfield__label">{{ i18n.t("console-settings-register-title") }}</p>
     <dl class="register-uris">
       <dt>{{ i18n.t("console-settings-redirect-uri") }}</dt>
-      <dd><code data-absolute="/ui/callback">/ui/callback</code> <button type="button" class="btn btn--small btn--ghost" data-copy="/ui/callback" data-absolute-copy="/ui/callback">{% call ui::icon("copy") %}{% endcall %}{{ i18n.t("mgr-copy") }}</button></dd>
+      <dd><code data-absolute="/ui/callback">/ui/callback</code> <button type="button" class="btn btn--ghost" data-copy="/ui/callback" data-absolute-copy="/ui/callback">{% call ui::icon("copy") %}{% endcall %}{{ i18n.t("mgr-copy") }}</button></dd>
       <dt>{{ i18n.t("console-settings-post-logout-uri") }}</dt>
-      <dd><code data-absolute="/ui/login">/ui/login</code> <button type="button" class="btn btn--small btn--ghost" data-copy="/ui/login" data-absolute-copy="/ui/login">{% call ui::icon("copy") %}{% endcall %}{{ i18n.t("mgr-copy") }}</button></dd>
+      <dd><code data-absolute="/ui/login">/ui/login</code> <button type="button" class="btn btn--ghost" data-copy="/ui/login" data-absolute-copy="/ui/login">{% call ui::icon("copy") %}{% endcall %}{{ i18n.t("mgr-copy") }}</button></dd>
     </dl>
   </div>
   {% for (name, label, var, value) in oidc_fields %}

@@ -8,8 +8,8 @@
   <div class="card-head vscan-failures__head">
     <h2 id="vscan-failures-title">{{ i18n.t("vscan-failures") }} <span class="card-head__meta muted" id="vscan-failures-total">{{ total_label }}</span></h2>
     <div class="vscan-failures__downloads">
-      <a class="btn btn--small" href="{{ csv }}" download id="vscan-csv">{% call ui::icon("export") %}{% endcall %}CSV</a>
-      <a class="btn btn--small" href="{{ ndjson }}" download id="vscan-ndjson">{% call ui::icon("export") %}{% endcall %}NDJSON</a>
+      <a class="btn" href="{{ csv }}" download id="vscan-csv">{% call ui::icon("export") %}{% endcall %}CSV</a>
+      <a class="btn" href="{{ ndjson }}" download id="vscan-ndjson">{% call ui::icon("export") %}{% endcall %}NDJSON</a>
     </div>
   </div>
   <form class="toolbar vscan-filter" method="get" action="{{ base }}#vscan-failures" role="search">

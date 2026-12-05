@@ -225,20 +225,20 @@ test("ordinary actions resolve to the canonical button scale on every page", asy
         offenders.push(`${route}: ${action.label} target=${action.targetWidth}x${action.targetHeight}`);
       }
       if (action.isIconButton) {
-        if (action.width !== "30px" || action.height !== "30px" || action.radius !== "9px") {
+        if (action.width !== "32px" || action.height !== "32px" || action.radius !== "6px") {
           offenders.push(`${route}: ${action.label} icon geometry=${action.width}x${action.height} radius=${action.radius}`);
         }
         continue;
       }
       if (!action.isButton) continue;
-      if (action.height !== "30px" || action.radius !== "9px" || action.fontSize !== "12px") {
+      if (action.height !== "32px" || action.radius !== "6px" || action.fontSize !== "13px") {
         offenders.push(`${route}: ${action.label} height=${action.height} radius=${action.radius} font=${action.fontSize}`);
       }
       const expectedPadding = action.isIconShape ? "0px" : "12px";
       if (action.paddingLeft !== expectedPadding || action.paddingRight !== expectedPadding) {
         offenders.push(`${route}: ${action.label} padding=${action.paddingLeft}/${action.paddingRight}`);
       }
-      if (action.isIconShape && action.width !== "30px") {
+      if (action.isIconShape && action.width !== "32px") {
         offenders.push(`${route}: ${action.label} icon width=${action.width}`);
       }
       if (action.isPrimary) routePrimaryColors.push(`${action.background}/${action.color}`);
@@ -278,15 +278,15 @@ test("emphasis variants cannot declare geometry and the retired accent variant s
   expect(css).not.toContain(".btn--accent");
 });
 
-test("shared query-builder actions stay 30px while their inputs keep the field scale", async ({ page }) => {
+test("shared query-builder actions stay 32px while their inputs keep the field scale", async ({ page }) => {
   for (const route of ["/ui/resources", "/ui/search"]) {
     await page.goto(route, { waitUntil: "networkidle" });
     const form = page.locator("#saved-query-form");
     await expect(form, `${route} should render the shared query builder`).toBeVisible();
     for (const control of ["#query-copy", ".query-recent__toggle", "[data-intent='run']"]) {
-      await expect(form.locator(control)).toHaveCSS("height", "30px");
+      await expect(form.locator(control)).toHaveCSS("height", "32px");
     }
-    await expect(form.locator("#query-copy")).toHaveCSS("width", "30px");
+    await expect(form.locator("#query-copy")).toHaveCSS("width", "32px");
     await expect(form.locator("#query-copy")).toHaveCSS("padding-left", "0px");
     await expect(form.locator(".query-builder__url")).toHaveCSS("height", "38px");
 
@@ -300,7 +300,7 @@ test("shared query-builder actions stay 30px while their inputs keep the field s
       await page.goto("/ui/resources", { waitUntil: "networkidle" });
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       for (const control of ["#query-copy", ".query-recent__toggle", "[data-intent='run']"]) {
-        await expect(page.locator(`#saved-query-form ${control}`)).toHaveCSS("height", "30px");
+        await expect(page.locator(`#saved-query-form ${control}`)).toHaveCSS("height", "32px");
       }
     }
   }
@@ -443,7 +443,7 @@ test("shared back links match the Figma geometry on every consumer", async ({
   }
 });
 
-test("icon-only action shapes compute to the shared 30px square", async ({ page }) => {
+test("icon-only action shapes compute to the shared 32px square", async ({ page }) => {
   await page.goto("/ui");
   const metrics = await page.evaluate(() => {
     const classes = ["btn btn--icon", "icon-button"];
@@ -467,8 +467,8 @@ test("icon-only action shapes compute to the shared 30px square", async ({ page 
     });
   });
   expect(metrics).toEqual([
-    { className: "btn btn--icon", width: "30px", height: "30px", radius: "9px", paddingLeft: "0px", paddingRight: "0px" },
-    { className: "icon-button", width: "30px", height: "30px", radius: "9px", paddingLeft: "0px", paddingRight: "0px" },
+    { className: "btn btn--icon", width: "32px", height: "32px", radius: "6px", paddingLeft: "0px", paddingRight: "0px" },
+    { className: "icon-button", width: "32px", height: "32px", radius: "6px", paddingLeft: "0px", paddingRight: "0px" },
   ]);
 });
 

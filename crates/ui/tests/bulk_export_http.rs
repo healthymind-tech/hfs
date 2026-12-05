@@ -1045,7 +1045,7 @@ async fn the_root_is_the_management_page_and_new_is_the_builder() {
     assert!(html.contains("Narrow it down"));
     assert!(html.contains("Start Export"));
     assert!(html.contains(
-        r#"<h1 class="page-head__title" data-bulk-export-name-heading>Bulk Export</h1>"#
+        r#"<h1 class="page-head__title ds-page-head__title" data-bulk-export-name-heading>Bulk Export</h1>"#
     ));
     assert!(html.contains(r#"<script src="/ui/assets/resource-filter.js" defer></script>"#));
     assert!(html.contains(r#"<script src="/ui/assets/bulk-export.js" defer></script>"#));
@@ -1198,7 +1198,7 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
     assert_eq!(status, 200);
 
     let assert_back_link = |localized_html: &str, label: &str| {
-        let marker = r#"<a class="back-link" href="/ui/bulk-export">"#;
+        let marker = r#"<a class="back-link ds-back" href="/ui/bulk-export">"#;
         let start = localized_html.find(marker).expect("shared back link");
         let end = start
             + localized_html[start..]
@@ -1207,11 +1207,10 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
             + "</a>".len();
         let back_link = &localized_html[start..end];
 
-        assert!(back_link.contains(
-            r#"<span aria-hidden="true"><svg class="i" width="16" height="16" viewBox="0 0 24 24""#
-        ));
+        assert!(back_link.contains(r#"<svg class="i" width="16" height="16" viewBox="0 0 24 24""#));
+        assert!(back_link.contains(r#"aria-hidden="true""#));
         assert!(back_link.contains(&format!("<span>{label}</span>")));
-        assert_eq!(back_link.matches("<span").count(), 2);
+        assert_eq!(back_link.matches("<span").count(), 1);
         assert!(
             !back_link.contains('‹'),
             "spacing must come from CSS, not the former literal chevron and space"
@@ -1219,16 +1218,16 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
     };
     assert_back_link(&html, "Exports");
     let header_start = html
-        .find(r#"<header class="page-head page-head--back-link">"#)
+        .find(r#"<header class="page-head ds-page-head">"#)
         .expect("shared back-link header");
     let header_end = header_start
         + html[header_start..]
             .find("</header>")
             .expect("page header closing tag");
     let header = &html[header_start..header_end];
-    let back_link_position = header.find(r#"class="back-link""#).unwrap();
-    let copy_position = header.find(r#"class="page-head__copy""#).unwrap();
-    assert!(back_link_position < copy_position);
+    let back_link_position = header.find(r#"class="back-link ds-back""#).unwrap();
+    let title_position = header.find(r#"data-bulk-export-name-heading"#).unwrap();
+    assert!(back_link_position < title_position);
     assert!(!header.contains(r#"class="page-head__action""#));
     for (lang, label, name_error, since_error) in [
         (

@@ -36,11 +36,11 @@
       <td data-label="{{ i18n.t("idpc-ep-today") }}">{{ i18n.t(e.state_key) }}{% if !e.state_detail.is_empty() %} <code class="idp-wrap">{{ e.state_detail }}</code>{% endif %}{% if e.listed && !e.bound_here %} <span class="tag tag--warn">{{ i18n.t("idpc-ep-listed-not-bound") }}</span>{% endif %}</td>
       <td class="data-table__actions">
         {% if e.bound_here %}
-        <form method="post" action="/ui/idp/{{ head.name }}/settings/unbind"><input type="hidden" name="endpoint" value="{{ e.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-unbind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-unbind") }}</button></form>
+        <form method="post" action="/ui/idp/{{ head.name }}/settings/unbind"><input type="hidden" name="endpoint" value="{{ e.name }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-unbind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-unbind") }}</button></form>
         {% else %}
         <form method="post" action="/ui/idp/{{ head.name }}/settings/bind" class="idp-inline"><input type="hidden" name="endpoint" value="{{ e.name }}">
           <select class="mfield__input mfield__input--small" name="bind_mode" aria-label="{{ i18n.t("idpc-bind-mode") }}"><option value="keep">{{ i18n.t("idpc-bind-mode-keep") }}</option><option value="write-protect">{{ i18n.t("idpc-bind-mode-write-protect") }}</option><option value="full">{{ i18n.t("idpc-bind-mode-full") }}</option></select>
-          <button type="submit" class="btn btn--small" data-confirm="{{ i18n.t_arg("idpc-bind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-bind") }}</button></form>
+          <button type="submit" class="btn" data-confirm="{{ i18n.t_arg("idpc-bind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-bind") }}</button></form>
         {% endif %}
       </td>
     </tr>{% endfor %}</tbody>

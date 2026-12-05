@@ -16,8 +16,8 @@
       <td data-label="{{ i18n.t("idpc-role-description") }}">{{ r.description }}</td>
       <td data-label="{{ i18n.t("idpc-role-composites") }}">{% if r.composites.is_empty() %}—{% else %}<code class="idp-wrap">{{ r.composites }}</code>{% endif %}</td>
       <td class="data-table__actions"><div class="form-actions form-actions--start">
-        <a class="btn btn--small" href="/ui/idp/{{ head.name }}/roles?edit_role={{ r.edit }}#role-form">{{ i18n.t("idpc-edit") }}</a>
-        <form method="post" action="/ui/idp/{{ head.name }}/roles/delete-role"><input type="hidden" name="name" value="{{ r.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-role-delete-confirm", "name", r.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form>
+        <a class="btn" href="/ui/idp/{{ head.name }}/roles?edit_role={{ r.edit }}#role-form">{{ i18n.t("idpc-edit") }}</a>
+        <form method="post" action="/ui/idp/{{ head.name }}/roles/delete-role"><input type="hidden" name="name" value="{{ r.name }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-role-delete-confirm", "name", r.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form>
       </div></td>
     </tr>{% endfor %}</tbody>
   </table></div>
@@ -47,8 +47,8 @@
       <td data-label="{{ i18n.t("idpc-group-realm-roles") }}">{% if g.realm_roles.is_empty() %}—{% else %}{{ g.realm_roles }}{% endif %}</td>
       <td data-label="{{ i18n.t("idpc-group-client-roles") }}">{% if g.client_roles.is_empty() %}—{% else %}<code class="idp-wrap">{{ g.client_roles }}</code>{% endif %}</td>
       <td class="data-table__actions"><div class="form-actions form-actions--start">
-        <a class="btn btn--small" href="/ui/idp/{{ head.name }}/roles?edit_group={{ g.edit }}#group-form">{{ i18n.t("idpc-edit") }}</a>
-        <form method="post" action="/ui/idp/{{ head.name }}/roles/delete-group"><input type="hidden" name="name" value="{{ g.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-group-delete-confirm", "name", g.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form>
+        <a class="btn" href="/ui/idp/{{ head.name }}/roles?edit_group={{ g.edit }}#group-form">{{ i18n.t("idpc-edit") }}</a>
+        <form method="post" action="/ui/idp/{{ head.name }}/roles/delete-group"><input type="hidden" name="name" value="{{ g.name }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-group-delete-confirm", "name", g.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form>
       </div></td>
     </tr>{% endfor %}</tbody>
   </table></div>
@@ -94,7 +94,7 @@
       <td data-label="{{ i18n.t("idpc-mapper-claim") }}"><code class="idp-wrap">{{ m.claim }}</code></td>
       <td data-label="{{ i18n.t("idpc-mapper-kind") }}">{{ i18n.t(m.kind_key) }}{% if !m.detail.is_empty() %} <code class="idp-wrap">{{ m.detail }}</code>{% endif %}</td>
       <td data-label="{{ i18n.t("idpc-mapper-targets") }}">{{ m.targets }}</td>
-      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/roles/delete-mapper"><input type="hidden" name="name" value="{{ m.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-mapper-delete-confirm", "name", m.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form></td>
+      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/roles/delete-mapper"><input type="hidden" name="name" value="{{ m.name }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-mapper-delete-confirm", "name", m.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form></td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% endif %}

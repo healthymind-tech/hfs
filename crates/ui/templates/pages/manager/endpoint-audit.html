@@ -2,12 +2,14 @@
 {% import "partials/components.html" as ui %}
 {# AuditEvents of this endpoint (its tenant's /AuditEvent), newest first. #}
 {% block title %}{{ i18n.t("mgr-nav-audit") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, false, false) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-audit"), false, false, false) %}{% endcall %}
 <section class="card table-card">
   <div class="card-head">
     <h2>{{ i18n.t_arg("mgr-audit-latest", "count", count.clone()) }}</h2>
-    <a class="btn btn--small" href="/ui/e/{{ head.name }}/data/resources?type=AuditEvent">{% call ui::icon("search") %}{% endcall %}{{ i18n.t("mgr-audit-search") }}</a>
+    <a class="btn" href="/ui/e/{{ head.name }}/data/resources?type=AuditEvent">{% call ui::icon("search") %}{% endcall %}{{ i18n.t("mgr-audit-search") }}</a>
   </div>
   {% if !error.is_empty() %}
   {% call ui::empty_state("alert", i18n.t("mgr-audit-unavailable"), error.clone()) %}{% endcall %}

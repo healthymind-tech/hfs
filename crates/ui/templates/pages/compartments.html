@@ -1,27 +1,26 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% import "partials/workspace.html" as ws %}
 
 {% block title %}{{ i18n.t("cmp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head page-head--row">
-  <div class="page-head__text">
-    <h1 class="page-head__title">{{ i18n.t("cmp-heading") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("cmp-lede") }}</p>
-    {% if view.versions.len() > 1 %}
-    <nav class="version-switch" aria-label="{{ i18n.t("sp-version-label") }}">
-      {% for v in view.versions %}
-      <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
-      {% endfor %}
-    </nav>
-    {% endif %}
-  </div>
-  <div class="page-head__actions">
-    <a class="btn btn--primary" href="{{ self.editor_href("") }}" data-editor-link><span class="icon">{% include "icons/plus.svg" %}</span>{{ i18n.t("cmp-new") }}</a>
-  </div>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("cmp-lede")) %}
+  <a class="btn btn--primary ds-btn" id="cmp-new" data-md-sync href="{{ self.editor_href("") }}" data-editor-link>{% call ds::icon("plus") %}{% endcall %}<span>{{ i18n.t("cmp-new") }}</span></a>
+{% endcall %}
+{% if view.versions.len() > 1 %}
+{% call ds::page_meta() %}
+  <nav class="version-switch" id="cmp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
+    {% for v in view.versions %}
+    <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
+    {% endfor %}
+  </nav>
+{% endcall %}
+{% endif %}
+{% endblock %}
 
+{% block content %}
 <div class="filter-layout filter-layout--two" hx-boost="true" data-ws>
   <aside class="filter-rail" id="ws-rail" aria-label="{{ i18n.t("cmp-rail-label") }}">
     <div class="filter-rail__top">

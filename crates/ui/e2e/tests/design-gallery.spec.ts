@@ -1,3 +1,4 @@
+import path from "node:path";
 import { test, expect } from "../pages/fixtures";
 
 // Visual regression of the design-system gallery (/ui/_design, DESIGN.md).
@@ -27,6 +28,7 @@ const SECTIONS = [
 ] as const;
 
 const THEMES = ["light", "dark"] as const;
+const CHROME_CSS = path.join(__dirname, "screenshot-chrome.css");
 const WIDTHS = [1440, 390] as const;
 
 test.describe("design gallery", () => {
@@ -98,6 +100,8 @@ test.describe("design gallery", () => {
             animations: "disabled",
             caret: "hide",
             scale: "css",
+            // Fixed chrome (sticky topbar) never paints over a section.
+            stylePath: CHROME_CSS,
             // Sub-pixel anti-aliasing noise only; a real change moves far more.
             maxDiffPixelRatio: 0.001,
           });

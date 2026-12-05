@@ -547,3 +547,4 @@ mgr-dup-purge-continue = 清除殘留資料並繼續
 mgr-dup-use-name = 改用 { $name }
 mgr-dup-other-name = 或在下方輸入其他名稱；新端點的租戶即其名稱。
 mgr-delete-sync-jobs = 將一併移除使用此端點的 { $count } 個同步工作：{ $jobs }
+mgr-dup-title = 複製 { $endpoint }

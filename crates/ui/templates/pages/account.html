@@ -26,7 +26,7 @@
 <section class="card account-card" id="account-identity" aria-labelledby="account-identity-title">
   <div class="card-head">
     <h2 id="account-identity-title">{{ i18n.t("auth-account-identity") }}</h2>
-    <form method="post" action="/ui/logout">{{ csrf_html|safe }}<button class="btn btn--small" type="submit" id="account-sign-out">{% call ui::icon("power") %}{% endcall %}{{ i18n.t("console-sign-out") }}</button></form>
+    <form method="post" action="/ui/logout">{{ csrf_html|safe }}<button class="btn" type="submit" id="account-sign-out">{% call ui::icon("power") %}{% endcall %}{{ i18n.t("console-sign-out") }}</button></form>
   </div>
   <dl class="summary-list">
     <div class="summary-list__row"><dt>{{ i18n.t("console-users-name") }}</dt><dd>{{ display_name }}</dd></div>

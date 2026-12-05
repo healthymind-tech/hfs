@@ -11,9 +11,9 @@
       <h2 id="vscan-run-title">{% call ui::pill_raw(tone, icon, state) %}{% endcall %} <span class="vscan-run__when">{{ started }}{% if !finished.is_empty() %} → {{ finished }}{% endif %}</span></h2>
       {% if can_run %}
       <div class="vscan-run__actions">
-        {% if can_pause %}<form method="post" action="/ui/validation-scan/{{ id }}/pause">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--small" type="submit" id="vscan-pause">{% call ui::icon("stop-circle") %}{% endcall %}{{ i18n.t("vscan-pause") }}</button></form>{% endif %}
-        {% if can_resume %}<form method="post" action="/ui/validation-scan/{{ id }}/resume">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--small" type="submit" id="vscan-resume">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("vscan-resume") }}</button></form>{% endif %}
-        {% if can_cancel %}<form method="post" action="/ui/validation-scan/{{ id }}/cancel" data-confirm="{{ i18n.t("vscan-cancel-confirm") }}">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--small btn--danger" type="submit" id="vscan-cancel">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("vscan-cancel") }}</button></form>{% endif %}
+        {% if can_pause %}<form method="post" action="/ui/validation-scan/{{ id }}/pause">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit" id="vscan-pause">{% call ui::icon("stop-circle") %}{% endcall %}{{ i18n.t("vscan-pause") }}</button></form>{% endif %}
+        {% if can_resume %}<form method="post" action="/ui/validation-scan/{{ id }}/resume">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit" id="vscan-resume">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("vscan-resume") }}</button></form>{% endif %}
+        {% if can_cancel %}<form method="post" action="/ui/validation-scan/{{ id }}/cancel" data-confirm="{{ i18n.t("vscan-cancel-confirm") }}">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--danger" type="submit" id="vscan-cancel">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("vscan-cancel") }}</button></form>{% endif %}
       </div>
       {% endif %}
     </div>
@@ -93,7 +93,7 @@
   <section class="card vscan-panel" id="vscan-panel-types" aria-labelledby="vscan-types-title">
     <div class="card-head">
       <h2 id="vscan-types-title">{{ i18n.t("vscan-by-type") }}</h2>
-      <a class="btn btn--small" href="{{ types_toggle }}" id="vscan-types-toggle"{% if all_types %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ types_toggle_label }}</a>
+      <a class="btn" href="{{ types_toggle }}" id="vscan-types-toggle"{% if all_types %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ types_toggle_label }}</a>
     </div>
     <div class="table-wrap" tabindex="0">
       <table class="data-table data-table--stack" id="vscan-by-type">

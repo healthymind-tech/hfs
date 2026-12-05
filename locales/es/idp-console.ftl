@@ -880,3 +880,5 @@ idpc-logouts-error = Último error
 idpc-logouts-status-pending = Pendiente
 idpc-logouts-status-delivered = Entregado
 idpc-logouts-status-failed = Fallido
+
+idpc-not-enabled = El servidor de autorización integrado no está habilitado en este servidor (establezca HFS_IDP=on).

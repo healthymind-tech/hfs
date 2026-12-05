@@ -2,8 +2,10 @@
 {% import "partials/components.html" as ui %}
 {# Configuration revisions of this endpoint with field diffs. #}
 {% block title %}{{ i18n.t("mgr-nav-history") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, false, false) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-history"), false, false, false) %}{% endcall %}
 {% if !error.is_empty() %}
 <div class="notice notice--danger" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ error }}</span></div>
 {% else if rows.is_empty() %}

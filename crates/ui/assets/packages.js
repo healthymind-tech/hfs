@@ -339,7 +339,7 @@
             item.appendChild(
               h("button", {
                 type: "button",
-                class: "btn btn--small",
+                class: "btn",
                 text: M("step-progress"),
                 onclick: function () {
                   wizard.watch(j.id, j.package);

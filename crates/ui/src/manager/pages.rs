@@ -2304,7 +2304,7 @@ pub(crate) async fn duplicate_page(
         can_admin,
         status: c.status,
         i18n: c.i18n,
-        active_page: "ep-home",
+        active_page: "ep-config",
     })
 }
 
@@ -2425,7 +2425,7 @@ pub(crate) async fn duplicate(
         can_admin,
         status: c.status,
         i18n: c.i18n,
-        active_page: "ep-home",
+        active_page: "ep-config",
     });
     *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     response

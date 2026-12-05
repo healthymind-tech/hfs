@@ -291,6 +291,62 @@
     margin: 0 0 var(--ds-section-gap);
   }
 
+  /* One fact row under the title (endpoint status, base URL, FHIR version,
+     revision): it belongs to the head, so the head's bottom margin moves
+     below it. */
+  /* Items are separated by "·" that never starts or ends a line: every item
+     carries its separator in a gutter on its start side; the row is pulled
+     out by one gutter and clipped back to its own edge, so the gutter of
+     whichever item starts a line is never painted. */
+  .ds-page-meta {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) 0;
+    margin: calc(var(--s2) - var(--s4)) 0 var(--s4) calc(-1 * var(--s4));
+    clip-path: inset(calc(-1 * var(--s2)) calc(-1 * var(--s2)) calc(-1 * var(--s2)) var(--s4));
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-page-meta > * {
+    position: relative;
+    margin-inline-start: var(--s4);
+  }
+
+  .ds-page-meta > *::before {
+    content: "·";
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: var(--s4);
+    transform: translateY(-50%);
+    text-align: center;
+    color: var(--text-3);
+    pointer-events: none;
+  }
+
+  .ds-page-meta__muted {
+    color: var(--text-3);
+  }
+
+  .ds-page-meta:empty {
+    display: none;
+  }
+
+  /* A head followed by its facts row needs no minimum height of its own. */
+  .ds-page-head:has(+ .ds-page-meta) {
+    min-height: 0;
+  }
+
+  /* In the fixed-chrome app layout (content--app is a clipped flex column)
+     the head and the tab strip keep their height. */
+  .ds-page-head,
+  .ds-route-tabs {
+    flex: none;
+  }
+
   /* Phone: the strip scrolls; a fade says there is more (audit X6). */
   @media (max-width: 640px) {
     .ds-route-tabs {
@@ -300,21 +356,34 @@
 
   /* ------------------------------------------------- in-page switch (X6) */
 
+  /* Segments size to their label (never break inside a word: "Overvie/w"
+     at 390 px was the bug) with a shared minimum so short labels still read
+     as equal buttons; counts stay on the label's line. When the labels do not
+     fit, the track scrolls sideways inside its own box, never
+     the page. */
   .ds-segmented {
     align-self: flex-start;
     max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .ds-segmented .segmented__item {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     justify-content: center;
-    min-width: 0;
+    min-width: calc(var(--s7) + var(--s5));
     min-height: var(--ds-control-h-compact);
     padding-top: var(--s1);
     padding-bottom: var(--s1);
     text-align: center;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+
+  .ds-segmented .segmented__count {
+    flex: none;
   }
 
   /* ---------------------------------------------------------------- cards */
@@ -542,6 +611,7 @@
     text-align: left;
     vertical-align: middle;
     white-space: nowrap;
+    word-break: keep-all;
   }
 
   .ds-table td {
@@ -648,7 +718,8 @@
     }
 
     .ds-table.data-table--stack .ds-trunc-cell,
-    .ds-table.data-table--stack .ds-primary-cell {
+    .ds-table.data-table--stack .ds-primary-cell,
+    .ds-table.data-table--stack .ds-actions-cell {
       max-width: none;
       width: auto;
     }
@@ -674,8 +745,14 @@
 
     .ds-table.data-table--stack td > .ds-badge,
     .ds-table.data-table--stack td > .ds-row-actions {
+      grid-column: 2;
       justify-self: start;
       width: fit-content;
+    }
+
+    /* The row actions' label sits on the buttons' centre line. */
+    .ds-table.data-table--stack .ds-actions-cell[data-label] {
+      align-items: center;
     }
 
     .ds-table.data-table--stack .ds-row-actions {

@@ -37,7 +37,7 @@
           <td data-label="{{ i18n.t("idpa-col-status") }}"><span class="status status--{{ r.seen.tone() }}"><span class="dot dot--{{ r.seen.tone() }}" aria-hidden="true"></span>{{ i18n.t(r.seen.key()) }}</span></td>
           <td class="col-actions">
             <details class="menu menu--actions row-menu">
-              <summary class="btn btn--ghost btn--icon btn--small" aria-label="{{ i18n.t_arg("idpa-row-actions", "reference", r.reference.clone()) }}" title="{{ i18n.t("idpa-col-actions") }}">⋯</summary>
+              <summary class="btn btn--ghost btn--icon" aria-label="{{ i18n.t_arg("idpa-row-actions", "reference", r.reference.clone()) }}" title="{{ i18n.t("idpa-col-actions") }}">⋯</summary>
               <div class="menu__panel" role="menu">
                 <button type="button" class="menu__option" role="menuitem" data-access-copy-one="{{ r.reference }}"><span class="menu__option-text">{{ i18n.t("idpa-copy-reference") }}</span></button>
                 {% if can_edit %}
@@ -59,9 +59,9 @@
         <select class="mfield__input" name="size" data-access-size>
           {% for (n, sel) in sizes() %}<option value="{{ n }}"{{ sel }}>{{ n }}</option>{% endfor %}
         </select></label>
-      {% if page > 1 %}<a class="btn btn--small" href="{{ href(page - 1) }}#access" rel="prev" data-access-nav>{{ i18n.t("idpa-prev") }}</a>{% else %}<span class="btn btn--small" aria-disabled="true">{{ i18n.t("idpa-prev") }}</span>{% endif %}
+      {% if page > 1 %}<a class="btn" href="{{ href(page - 1) }}#access" rel="prev" data-access-nav>{{ i18n.t("idpa-prev") }}</a>{% else %}<span class="btn" aria-disabled="true">{{ i18n.t("idpa-prev") }}</span>{% endif %}
       <span class="access-foot__page">{{ i18n.t_arg2("idpa-page-of", "page", page.to_string(), "pages", pages.to_string()) }}</span>
-      {% if page < pages %}<a class="btn btn--small" href="{{ href(page + 1) }}#access" rel="next" data-access-nav>{{ i18n.t("idpa-next") }}</a>{% else %}<span class="btn btn--small" aria-disabled="true">{{ i18n.t("idpa-next") }}</span>{% endif %}
+      {% if page < pages %}<a class="btn" href="{{ href(page + 1) }}#access" rel="next" data-access-nav>{{ i18n.t("idpa-next") }}</a>{% else %}<span class="btn" aria-disabled="true">{{ i18n.t("idpa-next") }}</span>{% endif %}
     </nav>
   </div>
 {% endif %}

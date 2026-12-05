@@ -5,7 +5,7 @@
   `m_version`, `m_current` and `m_count` in scope.
 -#}
 <details class="menu menu--actions row-menu">
-  <summary class="btn btn--ghost btn--icon btn--small" aria-label="{{ chrome.i18n.t_arg("hts-term-row-actions", "system", m_url.clone()) }} {{ m_version }}" title="{{ chrome.i18n.t("hts-term-col-actions") }}">⋯</summary>
+  <summary class="btn btn--ghost btn--icon" aria-label="{{ chrome.i18n.t_arg("hts-term-row-actions", "system", m_url.clone()) }} {{ m_version }}" title="{{ chrome.i18n.t("hts-term-col-actions") }}">⋯</summary>
   <div class="menu__panel">
     <a class="menu__option" href="{{ kind.detail_href(m_id, m_version) }}"><span class="menu__option-text">{{ chrome.i18n.t("hts-browser-open") }}</span></a>
     {% if kind == crate::versions::Kind::CodeSystem %}

@@ -880,3 +880,5 @@ idpc-logouts-error = Last error
 idpc-logouts-status-pending = Pending
 idpc-logouts-status-delivered = Delivered
 idpc-logouts-status-failed = Failed
+
+idpc-not-enabled = The built-in authorization server is not enabled on this server (set HFS_IDP=on).

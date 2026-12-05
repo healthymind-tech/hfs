@@ -10,20 +10,17 @@
   page works without JavaScript.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-term-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head page-head--row">
-  <div>
-    <h1 id="hts-term-heading" class="page-head__title">{{ chrome.i18n.t("hts-term-title") }}</h1>
-    <p class="page-head__lede">{{ chrome.i18n.t("hts-term-lede") }}</p>
-  </div>
-  <div class="page-head__actions">
-    <a class="btn btn--primary" href="{{ crate::paths::ui() }}/import">{{ chrome.i18n.t("hts-term-import-action") }}</a>
-  </div>
-</section>
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-loaded", "hts-term-title"), lede=chrome.i18n.t("hts-term-lede"), title_id="hts-term-heading") %}
+  <a class="btn btn--primary ds-btn" href="{{ crate::paths::ui() }}/import"><span>{{ chrome.i18n.t("hts-term-import-action") }}</span></a>
+{% endcall %}
+{% endblock %}
 
+{% block content %}
 {% if let Some(n) = notice %}
 <p class="notice notice--ok" role="status" data-flash="notice">{{ chrome.i18n.t(format!("hts-term-notice-{}", n).as_str()) }}</p>
 {% endif %}
@@ -151,9 +148,9 @@
             <td style="white-space:nowrap" data-label="{{ chrome.i18n.t("hts-term-col-imported") }}"{% if let Some(src) = r.source %} title="{{ chrome.i18n.t("hts-term-col-source") }}: {{ src }}{% if let Some(h) = r.sha_short %} · SHA-256 {{ h }}…{% endif %}"{% endif %}>{% if let Some(t) = r.imported_at %}{% if let Some(j) = r.job_id %}<a href="{{ crate::paths::ui() }}/jobs/{{ j|urlencode_strict }}">{{ t }}</a>{% else %}{{ t }}{% endif %}{% else %}&mdash;{% endif %}</td>
             <td class="col-actions" data-label="{{ chrome.i18n.t("hts-term-col-actions") }}">
               <div class="row-actions">
-                {% if r.concepts.is_some() && r.concepts.as_deref() != Some("0") %}<a class="btn btn--ghost btn--small" href="{{ crate::paths::ui() }}/explore?system={{ r.url|urlencode_strict }}&amp;version={{ r.version_param|urlencode_strict }}" title="{{ chrome.i18n.t("tx-explore-action-hint") }}">{{ chrome.i18n.t("tx-explore-action") }}</a>{% endif %}
+                {% if r.concepts.is_some() && r.concepts.as_deref() != Some("0") %}<a class="btn btn--ghost" href="{{ crate::paths::ui() }}/explore?system={{ r.url|urlencode_strict }}&amp;version={{ r.version_param|urlencode_strict }}" title="{{ chrome.i18n.t("tx-explore-action-hint") }}">{{ chrome.i18n.t("tx-explore-action") }}</a>{% endif %}
                 <details class="menu menu--actions row-menu">
-                  <summary class="btn btn--ghost btn--icon btn--small" aria-label="{{ chrome.i18n.t_arg("hts-term-row-actions", "system", r.title.clone()) }} {{ r.version }}" title="{{ chrome.i18n.t("hts-term-col-actions") }}">⋯</summary>
+                  <summary class="btn btn--ghost btn--icon" aria-label="{{ chrome.i18n.t_arg("hts-term-row-actions", "system", r.title.clone()) }} {{ r.version }}" title="{{ chrome.i18n.t("hts-term-col-actions") }}">⋯</summary>
                   <div class="menu__panel">
                     {% if !r.is_supplement %}
                     {% if r.pinned %}

@@ -1,20 +1,15 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/dialog.html" as dialog %}
 
 {% block title %}{{ name }} — {{ i18n.t("bulk-import-title") }}{% endblock %}
 {% block breadcrumb %}{% endblock %}
-{% block content %}
-<header class="page-head page-head--back-link">
-  <a class="back-link" href="/ui/bulk-import">
-    <span aria-hidden="true">{% include "icons/chevron-left.svg" %}</span>
-    <span>{{ i18n.t("bulk-import-all") }}</span>
-  </a>
-  <div class="page-head__copy">
-    <h1 class="page-head__title">{{ name }}</h1>
-    <p class="page-head__lede">{{ i18n.t("bulk-import-detail-lede") }}</p>
-  </div>
-</header>
+{% block page_head %}
+{% call ds::page_head(name, lede=i18n.t("bulk-import-detail-lede"), back_href="/ui/bulk-import", back_label=i18n.t("bulk-import-all")) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 
+{% block content %}
 {# #1245: Status below turns Completed when ingest finishes — with indexing
    deferred, that is when the search-index rebuild starts, not when it ends.
    The region refreshes by itself: the status card stops polling right then. #}

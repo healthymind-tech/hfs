@@ -385,7 +385,7 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
     assert_auth_fieldset(&html);
 
     let assert_back_link = |localized_html: &str, label: &str| {
-        let marker = r#"<a class="back-link" href="/ui/bulk-import">"#;
+        let marker = r#"<a class="back-link ds-back" href="/ui/bulk-import">"#;
         let start = localized_html.find(marker).expect("shared back link");
         let end = start
             + localized_html[start..]
@@ -394,11 +394,9 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
             + "</a>".len();
         let back_link = &localized_html[start..end];
 
-        assert!(back_link.contains(
-            r#"<span aria-hidden="true"><svg class="i" width="16" height="16" viewBox="0 0 24 24""#
-        ));
+        assert!(back_link.contains(r#"<svg class="i" width="16" height="16" viewBox="0 0 24 24""#));
         assert!(back_link.contains(&format!("<span>{label}</span>")));
-        assert_eq!(back_link.matches("<span").count(), 2);
+        assert_eq!(back_link.matches("<span").count(), 1);
         assert!(
             !back_link.contains('‹'),
             "spacing must come from CSS, not the former literal chevron and space"
@@ -406,16 +404,18 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
     };
     assert_back_link(&html, "All Submissions");
     let header_start = html
-        .find(r#"<header class="page-head page-head--back-link">"#)
+        .find(r#"<header class="page-head ds-page-head">"#)
         .expect("shared back-link header");
     let header_end = header_start
         + html[header_start..]
             .find("</header>")
             .expect("page header closing tag");
     let header = &html[header_start..header_end];
-    let back_link_position = header.find(r#"class="back-link""#).unwrap();
-    let copy_position = header.find(r#"class="page-head__copy""#).unwrap();
-    assert!(back_link_position < copy_position);
+    let back_link_position = header.find(r#"class="back-link ds-back""#).unwrap();
+    let title_position = header
+        .find(r#"class="page-head__title ds-page-head__title""#)
+        .unwrap();
+    assert!(back_link_position < title_position);
     // One-shot: the header carries no action slot — Add Manifest is gone.
     assert!(!header.contains(r#"class="page-head__action""#));
     for (lang, label) in [

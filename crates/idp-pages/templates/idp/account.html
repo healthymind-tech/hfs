@@ -29,7 +29,7 @@
             {%- if can_verify %}
             <form method="post" action="/idp/{{ realm_name }}/account/verify-email">
               <input type="hidden" name="csrf" value="{{ csrf }}">
-              <button class="btn btn--small" type="submit" id="idp-acc-verify">{{ shell.i18n.t("idp-acc-send-verify") }}</button>
+              <button class="btn" type="submit" id="idp-acc-verify">{{ shell.i18n.t("idp-acc-send-verify") }}</button>
             </form>
             {%- endif %}
             {%- if edit_profile %}
@@ -91,10 +91,10 @@
               </div>
               <div class="idp-acc-actions">
               {%- if otp_enabled && !has_totp %}
-              <a class="btn btn--small btn--primary" href="/idp/{{ realm_name }}/account/totp" id="idp-acc-mfa-setup">{{ shell.i18n.t("idp-acc-2fa-setup") }}</a>
+              <a class="btn btn--primary" href="/idp/{{ realm_name }}/account/totp" id="idp-acc-mfa-setup">{{ shell.i18n.t("idp-acc-2fa-setup") }}</a>
               {%- endif %}
               {%- if webauthn_enabled %}
-              <a class="btn btn--small" href="/idp/{{ realm_name }}/account/webauthn" id="idp-acc-webauthn-add">{{ shell.i18n.t("idp-acc-webauthn-add") }}</a>
+              <a class="btn" href="/idp/{{ realm_name }}/account/webauthn" id="idp-acc-webauthn-add">{{ shell.i18n.t("idp-acc-webauthn-add") }}</a>
               {%- endif %}
               </div>
             </div>
@@ -129,7 +129,7 @@
                 <form method="post" action="/idp/{{ realm_name }}/account/sessions">
                   <input type="hidden" name="csrf" value="{{ csrf }}">
                   <input type="hidden" name="sid" value="{{ s.sid }}">
-                  <button class="btn btn--small btn--danger-outline" type="submit">{{ shell.i18n.t("idp-acc-session-end") }}</button>
+                  <button class="btn btn--danger-outline" type="submit">{{ shell.i18n.t("idp-acc-session-end") }}</button>
                 </form>
               </li>
               {%- endfor %}
@@ -138,7 +138,7 @@
             <form method="post" action="/idp/{{ realm_name }}/account/sessions">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="sid" value="others">
-              <button class="btn btn--small" type="submit" id="idp-acc-sessions-others">{{ shell.i18n.t("idp-acc-sessions-others") }}</button>
+              <button class="btn" type="submit" id="idp-acc-sessions-others">{{ shell.i18n.t("idp-acc-sessions-others") }}</button>
             </form>
             {%- endif %}
           </section>
@@ -160,7 +160,7 @@
                   <input type="hidden" name="csrf" value="{{ apps_csrf }}">
                   <input type="hidden" name="client_id" value="{{ a.client_id }}">
                   <input type="hidden" name="endpoint" value="{{ a.endpoint }}">
-                  <button class="btn btn--small btn--danger-outline" type="submit" data-app="{{ a.client_id }}">{{ shell.i18n.t("idp-apps-revoke") }}</button>
+                  <button class="btn btn--danger-outline" type="submit" data-app="{{ a.client_id }}">{{ shell.i18n.t("idp-apps-revoke") }}</button>
                 </form>
               </li>
               {%- endfor %}

@@ -494,7 +494,7 @@ async fn data_pages_are_scoped_to_their_endpoint() {
     // this page's own route tabs are its Data tools siblings.
     assert!(html.contains(r#"href="/ui/e/twcore/data/resources""#));
     assert!(html.contains(r#"href="/ui/e/twcore/config""#));
-    assert!(html.contains(r#"<nav class="route-tabs""#));
+    assert!(html.contains(r#"<nav class="route-tabs ds-route-tabs""#));
     assert!(html.contains(r#"href="/ui/e/twcore/data/validate""#));
     assert!(html.contains("TW Core sandbox"));
     let (status, _) = get(&f.app, "/ui/e/twcore/data").await;

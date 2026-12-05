@@ -1,22 +1,23 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/combobox.html" as combobox %}
 
 {% block title %}{{ i18n.t("bulk-export-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
 {% block breadcrumb %}{% endblock %}
 
-{% block content %}
-<header class="page-head page-head--back-link">
-  <a class="back-link" href="/ui/bulk-export">
-    <span aria-hidden="true">{% include "icons/chevron-left.svg" %}</span>
-    <span>{{ i18n.t("bulk-export-active-title") }}</span>
-  </a>
-  <div class="page-head__copy">
-    <h1 class="page-head__title" data-bulk-export-name-heading>{{ i18n.t("bulk-export-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("bulk-export-lede") }}</p>
+{% block page_head %}
+<header class="page-head ds-page-head">
+  <a class="back-link ds-back" href="/ui/bulk-export">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("bulk-export-active-title") }}</span></a>
+  <div class="ds-page-head__row">
+    <h1 class="page-head__title ds-page-head__title" data-bulk-export-name-heading>{{ i18n.t("bulk-export-title") }}</h1>
   </div>
+  <p class="page-head__lede ds-page-head__lede">{{ i18n.t("bulk-export-lede") }}</p>
 </header>
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 
+{% block content %}
 {% if !available %}
 <div class="card notice">{{ i18n.t("bulk-export-unavailable") }}</div>
 {% else %}

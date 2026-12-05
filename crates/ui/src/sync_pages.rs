@@ -69,6 +69,9 @@ pub(crate) struct JobRow {
     pub target: String,
     pub trigger: String,
     pub enabled: bool,
+    /// Raw run state (`succeeded`, …; `never` before the first run): picks
+    /// the badge tone. `state` is its localized label.
+    pub state_key: String,
     pub state: String,
     pub progress: String,
     pub percent: Option<u8>,
@@ -90,10 +93,10 @@ fn state_look(state: &str) -> (&'static str, &'static str) {
 
 impl JobRow {
     pub fn tone(&self) -> &'static str {
-        state_look(&self.state).0
+        state_look(&self.state_key).0
     }
     pub fn icon(&self) -> &'static str {
-        state_look(&self.state).1
+        state_look(&self.state_key).1
     }
 }
 
@@ -111,24 +114,41 @@ fn run_percent(r: &SyncRun) -> Option<u8> {
     }
 }
 
+/// A peer as the tables show it: the endpoint's name (the column header and
+/// the arrow say the rest) or the external server's base URL (audit G1-16).
 fn peer_label(p: &SyncPeer) -> String {
     match p {
-        SyncPeer::Endpoint { name } => format!("endpoint {name}"),
+        SyncPeer::Endpoint { name } => name.clone(),
         SyncPeer::External(x) => x.base_url.clone(),
     }
 }
 
-fn trigger_label(t: &SyncTrigger) -> String {
+fn trigger_label(i18n: &I18n, t: &SyncTrigger) -> String {
     match t {
-        SyncTrigger::Manual => "manual".into(),
-        SyncTrigger::Interval { every_secs } => format!("every {every_secs} s"),
-        SyncTrigger::Continuous { poll_secs } => format!("continuous ({poll_secs} s)"),
+        SyncTrigger::Manual => i18n.t("sync-trigger-manual"),
+        SyncTrigger::Interval { every_secs } => {
+            i18n.t_arg("sync-trigger-every", "secs", i18n.num(*every_secs))
+        }
+        SyncTrigger::Continuous { poll_secs } => {
+            i18n.t_arg("sync-trigger-continuous", "secs", i18n.num(*poll_secs))
+        }
         SyncTrigger::Subscription {
             fallback_poll_secs, ..
-        } => {
-            format!("subscription (poll {fallback_poll_secs} s)")
-        }
+        } => i18n.t_arg(
+            "sync-trigger-subscription",
+            "secs",
+            i18n.num(*fallback_poll_secs),
+        ),
     }
+}
+
+/// The localized label of a raw state key (`state_label`'s value or `never`).
+fn state_text(i18n: &I18n, key: &str) -> String {
+    i18n.t(&format!("sync-state-{key}"))
+}
+
+fn reason_key(r: &helios_endpoints::sync::RunReason) -> String {
+    format!("{r:?}").to_lowercase()
 }
 
 fn state_label(s: SyncRunState) -> &'static str {
@@ -141,27 +161,44 @@ fn state_label(s: SyncRunState) -> &'static str {
     }
 }
 
-fn progress_label(r: &SyncRun) -> String {
+/// The run's counters in display order (keys of `sync-counter-*`).
+fn counters(r: &SyncRun) -> Vec<(&'static str, u64)> {
     let p = &r.progress;
-    format!(
-        "{} read\u{a0}·\u{a0}{} created\u{a0}·\u{a0}{} updated\u{a0}·\u{a0}{} deleted\u{a0}·\u{a0}{} skipped\u{a0}·\u{a0}{} conflicts\u{a0}·\u{a0}{} failed",
-        p.read, p.created, p.updated, p.deleted, p.skipped, p.conflicts, p.failed
-    )
+    vec![
+        ("read", p.read),
+        ("created", p.created),
+        ("updated", p.updated),
+        ("deleted", p.deleted),
+        ("skipped", p.skipped),
+        ("conflicts", p.conflicts),
+        ("failed", p.failed),
+    ]
 }
 
-fn job_row(job: &SyncJob, last: Option<&SyncRun>) -> JobRow {
+/// "93,838 read · 93,838 created · …": zero counters after `read` are left
+/// out so the line stays short; numbers are locale-formatted (G1-16, G1-17).
+fn progress_label(i18n: &I18n, r: &SyncRun) -> String {
+    counters(r)
+        .into_iter()
+        .enumerate()
+        .filter(|(i, (_, n))| *i == 0 || *n > 0)
+        .map(|(_, (k, n))| i18n.t_arg(&format!("sync-count-{k}"), "n", i18n.num(n)))
+        .collect::<Vec<_>>()
+        .join("\u{a0}·\u{a0}")
+}
+
+fn job_row(i18n: &I18n, job: &SyncJob, last: Option<&SyncRun>) -> JobRow {
+    let state_key = last.map(|r| state_label(r.state)).unwrap_or("never");
     JobRow {
         id: job.id.clone(),
         name: job.spec.name.clone(),
         source: peer_label(&job.spec.source),
         target: peer_label(&job.spec.target),
-        trigger: trigger_label(&job.spec.trigger),
+        trigger: trigger_label(i18n, &job.spec.trigger),
         enabled: job.spec.enabled,
-        state: last
-            .map(|r| state_label(r.state))
-            .unwrap_or("never run")
-            .to_string(),
-        progress: last.map(progress_label).unwrap_or_default(),
+        state_key: state_key.to_string(),
+        state: state_text(i18n, state_key),
+        progress: last.map(|r| progress_label(i18n, r)).unwrap_or_default(),
         percent: last.and_then(run_percent),
         run_id: last.map(|r| r.id.clone()).unwrap_or_default(),
         next_run: job
@@ -205,7 +242,8 @@ async fn list_page(
                     if let Ok(job) = serde_json::from_value::<SyncJob>(item.job.clone())
                         .or_else(|_| redacted_to_job(&item.job))
                     {
-                        page.rows.push(job_row(&job, item.last_run.as_ref()));
+                        page.rows
+                            .push(job_row(&page.i18n, &job, item.last_run.as_ref()));
                     }
                 }
             }
@@ -528,6 +566,7 @@ async fn create(
 /// A run row.
 pub(crate) struct RunRow {
     pub id: String,
+    pub state_key: String,
     pub state: String,
     pub reason: String,
     pub created: String,
@@ -537,20 +576,22 @@ pub(crate) struct RunRow {
 
 impl RunRow {
     pub fn tone(&self) -> &'static str {
-        state_look(&self.state).0
+        state_look(&self.state_key).0
     }
     pub fn icon(&self) -> &'static str {
-        state_look(&self.state).1
+        state_look(&self.state_key).1
     }
 }
 
-fn run_row(r: &SyncRun) -> RunRow {
+fn run_row(i18n: &I18n, r: &SyncRun) -> RunRow {
+    let key = state_label(r.state);
     RunRow {
         id: r.id.clone(),
-        state: state_label(r.state).into(),
-        reason: format!("{:?}", r.reason).to_lowercase(),
+        state_key: key.into(),
+        state: state_text(i18n, key),
+        reason: i18n.t(&format!("sync-reason-{}", reason_key(&r.reason))),
         created: r.created_at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
-        progress: progress_label(r),
+        progress: progress_label(i18n, r),
         error: r.error.clone().unwrap_or_default(),
     }
 }
@@ -589,7 +630,7 @@ async fn job_page(
         serde_json::to_string_pretty(&helios_sync::secrets::redacted_job(&job)["spec"])
             .unwrap_or_default();
     let last = runs.first();
-    let row = job_row(&job, last);
+    let row = job_row(&i18n, &job, last);
     let mut lede = format!(
         "{} → {}\u{a0}·\u{a0}{}",
         row.source, row.target, row.trigger
@@ -597,6 +638,7 @@ async fn job_page(
     if !row.enabled {
         lede.push_str(&format!("\u{a0}·\u{a0}{}", i18n.t("sync-disabled")));
     }
+    let run_rows = runs.iter().map(|r| run_row(&i18n, r)).collect();
     render(SyncJobPage {
         status,
         i18n,
@@ -607,7 +649,7 @@ async fn job_page(
         active: last.is_some_and(|r| !r.state.is_terminal()),
         retryable: last
             .is_some_and(|r| matches!(r.state, SyncRunState::Failed | SyncRunState::Cancelled)),
-        runs: runs.iter().map(run_row).collect(),
+        runs: run_rows,
     })
 }
 
@@ -647,17 +689,21 @@ async fn job_action(
 pub(crate) struct LogView {
     pub at: String,
     pub level: &'static str,
+    /// Localized `level`.
+    pub level_label: String,
     pub message: String,
 }
 
-fn log_view(l: &SyncLogLine) -> LogView {
+fn log_view(i18n: &I18n, l: &SyncLogLine) -> LogView {
+    let level = match l.level {
+        LogLevel::Info => "info",
+        LogLevel::Warn => "warn",
+        LogLevel::Error => "error",
+    };
     LogView {
         at: l.at.format("%H:%M:%S").to_string(),
-        level: match l.level {
-            LogLevel::Info => "info",
-            LogLevel::Warn => "warn",
-            LogLevel::Error => "error",
-        },
+        level,
+        level_label: i18n.t(&format!("sync-level-{level}")),
         message: l.message.clone(),
     }
 }
@@ -668,7 +714,8 @@ fn log_view(l: &SyncLogLine) -> LogView {
 pub(crate) struct RunStatusFragment {
     pub i18n: I18n,
     pub run: RunRow,
-    pub counters: Vec<(&'static str, u64)>,
+    /// (raw key for `data-counter`, localized label, formatted number).
+    pub counters: Vec<(&'static str, String, String)>,
     pub phase: String,
     pub current_type: String,
     pub live: bool,
@@ -698,28 +745,31 @@ async fn fragment(
 ) -> RunStatusFragment {
     let mut log = s.log(&run.id, 0, 1000).await.unwrap_or_default();
     let tail = log.len().saturating_sub(100);
-    let log: Vec<LogView> = log.drain(tail..).rev().map(|l| log_view(&l)).collect();
-    let p = &run.progress;
+    let log: Vec<LogView> = log
+        .drain(tail..)
+        .rev()
+        .map(|l| log_view(&i18n, &l))
+        .collect();
+    let phase = match run.cursor.phase.as_str() {
+        "" => String::new(),
+        p @ ("initial" | "incremental") => i18n.t(&format!("sync-phase-{p}")),
+        other => other.to_string(),
+    };
     RunStatusFragment {
-        i18n,
-        run: run_row(run),
-        counters: vec![
-            ("read", p.read),
-            ("created", p.created),
-            ("updated", p.updated),
-            ("deleted", p.deleted),
-            ("skipped", p.skipped),
-            ("conflicts", p.conflicts),
-            ("failed", p.failed),
-        ],
-        phase: run.cursor.phase.clone(),
+        run: run_row(&i18n, run),
+        counters: counters(run)
+            .into_iter()
+            .map(|(k, n)| (k, i18n.t(&format!("sync-counter-{k}")), i18n.num(n)))
+            .collect(),
+        phase,
         current_type: run.cursor.current_type.clone().unwrap_or_default(),
         live: !run.state.is_terminal(),
         percent: run_percent(run),
-        progress_label: progress_label(run),
+        progress_label: progress_label(&i18n, run),
         csrf,
         log,
         conflicts: s.conflicts(&run.id, 200).await.unwrap_or_default(),
+        i18n,
     }
 }
 
@@ -854,24 +904,26 @@ mod tests {
 
     #[test]
     fn labels() {
+        let en = I18n::new(RequestLocale::default());
         assert_eq!(
-            trigger_label(&SyncTrigger::Interval { every_secs: 60 }),
-            "every 60 s"
+            trigger_label(&en, &SyncTrigger::Interval { every_secs: 60 }),
+            "Every 60 s"
         );
-        assert_eq!(trigger_label(&SyncTrigger::Manual), "manual");
-        assert!(trigger_label(&SyncTrigger::Continuous { poll_secs: 5 }).contains('5'));
+        assert_eq!(trigger_label(&en, &SyncTrigger::Manual), "Manual");
+        assert!(trigger_label(&en, &SyncTrigger::Continuous { poll_secs: 5 }).contains('5'));
         assert!(
-            trigger_label(&SyncTrigger::Subscription {
-                fallback_poll_secs: 9,
-                notify_secret: None
-            })
+            trigger_label(
+                &en,
+                &SyncTrigger::Subscription {
+                    fallback_poll_secs: 9,
+                    notify_secret: None
+                }
+            )
             .contains('9')
         );
         assert_eq!(state_label(SyncRunState::Cancelled), "cancelled");
-        assert_eq!(
-            peer_label(&SyncPeer::Endpoint { name: "a".into() }),
-            "endpoint a"
-        );
+        assert_eq!(state_text(&en, "cancelled"), "Cancelled");
+        assert_eq!(peer_label(&SyncPeer::Endpoint { name: "a".into() }), "a");
         let job = redacted_to_job(&json!({
             "id": "j", "revision": 1, "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z",
             "spec": {"name": "n", "source": {"kind": "endpoint", "name": "a"},
@@ -879,8 +931,9 @@ mod tests {
                                 "auth": {"type": "bearer", "token": {"set": true}}}}
         }))
         .unwrap();
-        let row = job_row(&job, None);
-        assert_eq!(row.state, "never run");
+        let row = job_row(&en, &job, None);
+        assert_eq!(row.state_key, "never");
+        assert_eq!(row.state, "Never run");
         assert_eq!(row.target, "https://x.example.org");
     }
 

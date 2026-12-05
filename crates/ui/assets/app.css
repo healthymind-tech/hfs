@@ -2540,11 +2540,11 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -2889,19 +2889,21 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 }
 
 @layer components {
+/* The one button scale (DESIGN.md § Density): 32px, 13px / 500, the input
+   radius. Emphasis variants never change geometry. */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   font: inherit;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   box-shadow: var(--surface-shadow);
   cursor: pointer;
   text-decoration: none;
@@ -2936,7 +2938,7 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 }
 
 .btn--icon {
-  width: 30px;
+  width: 32px;
   padding: 0;
   justify-content: center;
 }
@@ -9524,11 +9526,6 @@ body.app-shell .pane {
   border-bottom: 0;
 }
 
-.btn--small {
-  padding: 4px 10px;
-  font-size: var(--fs-xs);
-}
-
 /* Marketplace */
 .pkg-filters {
   display: grid;
@@ -14188,11 +14185,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   /* Buttons: 32px, one radius; secondary = surface + strong border; the
      primary is the one solid accent on a view. */
   .btn {
-    height: 32px;
-    font-size: var(--fs-sm);
-    font-weight: 500;
     border-color: var(--border-strong);
-    border-radius: var(--r-sm);
     box-shadow: none;
     transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std),
       color var(--dur-1) var(--ease-std), transform 80ms var(--ease-std);
@@ -14206,10 +14199,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
   .btn:active:not(:disabled) {
     transform: scale(0.98);
-  }
-
-  .btn--icon {
-    width: 32px;
   }
 
   .btn--primary,
@@ -14265,12 +14254,16 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     border-color: var(--border-strong);
   }
 
-  /* Tables: sentence-case 12px headers in the caption colour, one rule. */
+  /* Tables: sentence-case 12px headers in the caption colour, one rule.
+     A header never wraps — not mid-word, not per CJK character ("資/源/數"):
+     its column is at least as wide as its label, in every locale. */
   .data-table th {
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--text-3);
     border-bottom-color: var(--border);
+    white-space: nowrap;
+    word-break: keep-all;
   }
 
   .data-table td {
@@ -20079,6 +20072,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
      stacked phone row lays the cell out as label | value). */
   .cell-version {
     min-width: 0;
+    white-space: nowrap;
   }
 
   @media (max-width: 640px) {

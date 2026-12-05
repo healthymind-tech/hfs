@@ -34,7 +34,7 @@
         {% let look = self.status_look(r) %}
         <tr>
           <td data-label="{{ i18n.t("idpc-col-name") }}">
-            {% if let Some(d) = r.draft %}<a href="/ui/idp/new/{{ r.name }}/{{ d.step }}">{{ r.display_name }}</a> <a class="btn btn--small" href="/ui/idp/new/{{ r.name }}/{{ d.step }}">{{ i18n.t("idpc-resume") }}</a>
+            {% if let Some(d) = r.draft %}<a href="/ui/idp/new/{{ r.name }}/{{ d.step }}">{{ r.display_name }}</a> <a class="btn" href="/ui/idp/new/{{ r.name }}/{{ d.step }}">{{ i18n.t("idpc-resume") }}</a>
             {% else %}<a href="/ui/idp/{{ r.name }}">{{ r.display_name }}</a>{% endif %}
             <div class="idp-sub"><code>{{ r.name }}</code></div>
           </td>

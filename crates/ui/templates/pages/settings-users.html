@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 
 {#
@@ -12,14 +13,11 @@
 
 {% block breadcrumb %}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-console"), lede=i18n.t("console-settings-users-lede")) %}{% endcall %}
+{% endblock %}
+
 {% block content %}
-<header class="page-head page-head--row">
-  <div class="page-head__text">
-    <h1 class="page-head__title">{{ i18n.t("console-settings-users-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("console-settings-users-lede") }}</p>
-  </div>
-  <div class="page-head__actions"><a class="btn" href="/ui/settings/auth">{% call ui::icon("shield") %}{% endcall %}{{ i18n.t("console-settings-auth-title") }}</a></div>
-</header>
 {% if let Some(message) = notice %}<div class="notice notice--info" role="status" id="users-notice">{% call ui::icon("info") %}{% endcall %}{{ message }}</div>{% endif %}
 {% if let Some(p) = one_time_password %}
 <div class="notice notice--info" role="status" id="one-time-password">{% call ui::icon("info") %}{% endcall %}
@@ -52,14 +50,14 @@
             {% for r in ["viewer", "editor", "admin"] %}<option value="{{ r }}"{% if u.role == *r %} selected{% endif %}>{{ r }}</option>{% endfor %}
           </select>
           <label class="ctl-check"><input type="checkbox" name="disabled" value="true"{% if u.disabled %} checked{% endif %}> {{ i18n.t("console-users-disabled") }}</label>
-          <button class="btn btn--small" type="submit">{{ i18n.t("console-save") }}</button>
+          <button class="btn" type="submit">{{ i18n.t("console-save") }}</button>
         </form>
       </td>
       <td data-label="{{ i18n.t("console-users-last-login") }}">{{ u.last_login }}</td>
       <td class="data-table__actions">
         <div class="row-actions">
-        <form method="post" action="/ui/settings/users/{{ u.id }}/reset-password" class="inline-form">{{ csrf_html|safe }}<button class="btn btn--small" type="submit">{% call ui::icon("key") %}{% endcall %}{{ i18n.t("console-users-reset") }}</button></form>
-        <form method="post" action="/ui/settings/users/{{ u.id }}/delete" class="inline-form" data-confirm="{{ i18n.t("console-users-delete-confirm") }}">{{ csrf_html|safe }}<button class="btn btn--small btn--danger-outline" type="submit">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("console-users-delete") }}</button></form>
+        <form method="post" action="/ui/settings/users/{{ u.id }}/reset-password" class="inline-form">{{ csrf_html|safe }}<button class="btn" type="submit">{% call ui::icon("key") %}{% endcall %}{{ i18n.t("console-users-reset") }}</button></form>
+        <form method="post" action="/ui/settings/users/{{ u.id }}/delete" class="inline-form" data-confirm="{{ i18n.t("console-users-delete-confirm") }}">{{ csrf_html|safe }}<button class="btn btn--danger-outline" type="submit">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("console-users-delete") }}</button></form>
         </div>
       </td>
     </tr>
@@ -132,7 +130,7 @@
     <tbody>
     {% for s in sessions %}
     <tr><td class="col-name" title="{{ s.display }} ({{ s.subject }})">{{ s.display }} <code class="mono muted">{{ s.subject }}</code></td><td data-label="{{ i18n.t("console-users-role") }}">{{ s.role }}</td><td data-label="{{ i18n.t("console-sessions-via") }}">{{ i18n.t(s.via) }}</td><td data-label="{{ i18n.t("console-sessions-client") }}">{{ s.client }}</td><td data-label="{{ i18n.t("console-sessions-last-seen") }}">{{ s.last_seen }}</td>
-      <td class="data-table__actions">{% if s.current %}<span class="status-pill status-pill--ok status-pill--sm">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t("console-sessions-current") }}</span></span>{% else %}<form method="post" action="/ui/settings/sessions/{{ s.key }}/revoke" class="inline-form">{{ csrf_html|safe }}<button class="btn btn--small" type="submit">{{ i18n.t("console-sessions-revoke") }}</button></form>{% endif %}</td></tr>
+      <td class="data-table__actions">{% if s.current %}<span class="status-pill status-pill--ok status-pill--sm">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t("console-sessions-current") }}</span></span>{% else %}<form method="post" action="/ui/settings/sessions/{{ s.key }}/revoke" class="inline-form">{{ csrf_html|safe }}<button class="btn" type="submit">{{ i18n.t("console-sessions-revoke") }}</button></form>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

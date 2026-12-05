@@ -2,12 +2,14 @@
 {% import "partials/components.html" as ui %}
 {# Sync jobs touching this endpoint (entry point; job and run pages are P6's /ui/sync/…). #}
 {% block title %}{{ i18n.t("mgr-nav-sync") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, can_admin) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-sync"), false, can_admin) %}{% endcall %}
 <section class="card table-card">
   <div class="card-head">
     <h2>{{ i18n.t("mgr-sync-jobs") }}</h2>
-    {% if available && can_admin %}<a class="btn btn--primary btn--small" href="/ui/sync/new?source={{ head.name }}">{% call ui::icon("plus") %}{% endcall %}{{ i18n.t("mgr-sync-new") }}</a>{% endif %}
+    {% if available && can_admin %}<a class="btn btn--primary" href="/ui/sync/new?source={{ head.name }}">{% call ui::icon("plus") %}{% endcall %}{{ i18n.t("mgr-sync-new") }}</a>{% endif %}
   </div>
   {% if sync_rows.is_empty() %}
     {% if available %}

@@ -176,7 +176,7 @@ test("a stored SQLQuery lists, decodes its SQL, and previews rows on arrival", a
   await expect(createNew).toHaveAttribute("href", `/ui/sql/queries?lib=new&return_to=${encodeURIComponent(`/ui/sql/queries?lib=${libId}`)}`);
   await expect(createNew).toHaveClass(/\bbtn--primary\b/);
   await expect(createNew).not.toHaveClass(/\bbtn--accent\b/);
-  await expect(createNew).toHaveCSS("height", "30px");
+  await expect(createNew).toHaveCSS("height", "32px");
   await expect(createNew).toHaveCSS("padding-left", "12px");
 
   // The results region loads itself on arrival (#839) — no click, no Run

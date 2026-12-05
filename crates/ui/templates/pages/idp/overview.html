@@ -16,7 +16,7 @@
     <div class="card__body">
     {% if endpoints.is_empty() %}
       <p>{{ i18n.t("idpc-endpoints-none") }}</p>
-      <a class="btn btn--small" href="/ui/idp/{{ head.name }}/settings#endpoints">{{ i18n.t("idpc-bind-endpoint") }}</a>
+      <a class="btn" href="/ui/idp/{{ head.name }}/settings#endpoints">{{ i18n.t("idpc-bind-endpoint") }}</a>
     {% else %}
       <ul class="idp-list">{% for (name, base) in endpoints %}<li><a href="/ui/e/{{ name }}/security">{{ name }}</a> {% call ui::copy_field(base, i18n.t("idpc-copy")) %}{% endcall %}</li>{% endfor %}</ul>
     {% endif %}

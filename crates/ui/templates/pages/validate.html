@@ -1,13 +1,13 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("validate-page-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title" id="validate-title">{{ i18n.t("validate-page-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("validate-page-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("validate-page-lede"), title_id="validate-title") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 <!--
   Validate without importing: the resource (or Bundle) in the editor goes to
   this server's own `POST [base]/[type]/$validate` (crates/rest

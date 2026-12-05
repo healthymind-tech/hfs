@@ -12,7 +12,7 @@
 {%- if !summary.is_empty() %}
 <dl class="review-list">
   {%- for r in summary %}
-  <dt>{{ r.label }}</dt><dd><span>{{ r.value }}</span> <button type="button" class="btn btn--small btn--ghost" data-wizard-go="{{ r.step }}">{{ i18n.t("mgr-review-edit") }}</button></dd>
+  <dt>{{ r.label }}</dt><dd><span>{{ r.value }}</span> <button type="button" class="btn btn--ghost" data-wizard-go="{{ r.step }}">{{ i18n.t("mgr-review-edit") }}</button></dd>
   {%- endfor %}
 </dl>
 {%- endif %}

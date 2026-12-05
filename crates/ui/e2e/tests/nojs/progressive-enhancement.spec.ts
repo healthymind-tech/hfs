@@ -250,9 +250,9 @@ test("native Addbox dialogs keep canonical actions and the open-summary backdrop
   await page.goto("/ui/bulk-import");
   const details = page.locator("details.addbox--modal");
   const summary = details.locator("summary.btn");
-  await expect(summary).toHaveCSS("height", "30px");
+  await expect(summary).toHaveCSS("height", "32px");
   await expect(summary).toHaveCSS("padding-left", "12px");
-  await expect(summary).toHaveCSS("border-radius", "9px");
+  await expect(summary).toHaveCSS("border-radius", "6px");
 
   await summary.click();
   await expect(details).toHaveAttribute("open", "");

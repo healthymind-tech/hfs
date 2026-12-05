@@ -2,8 +2,11 @@
 {% import "partials/components.html" as ui %}
 {# Duplicate an endpoint (design §9.3): new name/path, which data, packages, auth, keep in sync. #}
 {% block title %}{{ i18n.t("mgr-action-duplicate") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t_arg("mgr-dup-title", "endpoint", head.display_name.clone()), false, false, false) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-action-duplicate"), false, false, false) %}{% endcall %}
 {% if let Some(l) = leftover %}
 <div class="notice notice--warn dup-leftover" role="alert" tabindex="-1" data-autofocus data-leftover-tenant="{{ l.tenant }}">
   {% call ui::icon("alert") %}{% endcall %}

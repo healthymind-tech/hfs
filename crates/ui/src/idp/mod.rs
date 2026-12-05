@@ -185,11 +185,8 @@ pub fn register_nav() {
 /// The installed service, or the "not enabled" page.
 pub(crate) fn console() -> Result<Arc<IdpConsole>, Response> {
     service::global().ok_or_else(|| {
-        (
-            StatusCode::NOT_FOUND,
-            "The built-in authorization server is not enabled on this server (HFS_IDP=on).",
-        )
-            .into_response()
+        let i18n = crate::i18n::I18n::new(crate::i18n::RequestLocale::current());
+        (StatusCode::NOT_FOUND, i18n.t("idpc-not-enabled")).into_response()
     })
 }
 

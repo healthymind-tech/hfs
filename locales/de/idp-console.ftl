@@ -880,3 +880,5 @@ idpc-logouts-error = Letzter Fehler
 idpc-logouts-status-pending = Ausstehend
 idpc-logouts-status-delivered = Zugestellt
 idpc-logouts-status-failed = Fehlgeschlagen
+
+idpc-not-enabled = Der integrierte Autorisierungsserver ist auf diesem Server nicht aktiviert (HFS_IDP=on setzen).

@@ -18,7 +18,7 @@
   </div>
   {% if !realm.is_empty() && finish.is_none() %}
   <div class="page-head__actions">
-    <form method="post" action="/ui/idp/new/{{ realm }}/discard"><button type="submit" class="btn btn--danger-outline btn--small" data-confirm="{{ i18n.t("idpc-discard-confirm") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-discard") }}</button></form>
+    <form method="post" action="/ui/idp/new/{{ realm }}/discard"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t("idpc-discard-confirm") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-discard") }}</button></form>
   </div>
   {% endif %}
 </header>
@@ -128,7 +128,7 @@
   <ul class="idp-list">
     {% for cl in clients %}
     <li id="client-{{ cl.client_id }}"><strong>{{ cl.name }}</strong> <code>{{ cl.client_id }}</code>&nbsp;·&nbsp;{{ i18n.t(cl.kind_key) }}{% if !cl.redirects.is_empty() %}&nbsp;·&nbsp;<code class="idp-wrap">{{ cl.redirects }}</code>{% endif %}
-      <form method="post" action="/ui/idp/new/{{ realm }}/4" class="idp-inline"><button type="submit" class="btn btn--small btn--danger-outline" name="action" value="delete_client:{{ cl.client_id }}" data-confirm="{{ i18n.t_arg("idpc-client-delete-confirm", "client", cl.client_id.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-delete") }}</button></form>
+      <form method="post" action="/ui/idp/new/{{ realm }}/4" class="idp-inline"><button type="submit" class="btn btn--danger-outline" name="action" value="delete_client:{{ cl.client_id }}" data-confirm="{{ i18n.t_arg("idpc-client-delete-confirm", "client", cl.client_id.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-delete") }}</button></form>
     </li>
     {% endfor %}
   </ul>

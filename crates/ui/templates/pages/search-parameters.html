@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/rail_recent.html" as recent %}
 
 {% block title %}{{ i18n.t("sp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
@@ -6,22 +7,22 @@
 {% block body_class %}app-shell{% endblock %}
 {% block content_class %} content--app{% endblock %}
 
-{% block content %}
-<section class="page-head page-head--row" id="sp-head" data-md-sync>
-  <div class="page-head__text">
-    <h1 class="page-head__title">{{ i18n.t("sp-heading") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("sp-lede") }}</p>
-    {% if view.versions.len() > 1 %}
-    <nav class="version-switch" aria-label="{{ i18n.t("sp-version-label") }}">
-      {% for v in view.versions %}
-      <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
-      {% endfor %}
-    </nav>
-    {% endif %}
-  </div>
-  <a class="btn btn--primary" href="{{ self.editor_href("") }}" data-editor-link><span class="icon">{% include "icons/plus.svg" %}</span>{{ i18n.t("sp-new") }}</a>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("sp-lede"), id="sp-head") %}
+  <a class="btn btn--primary ds-btn" id="sp-new" data-md-sync href="{{ self.editor_href("") }}" data-editor-link>{% call ds::icon("plus") %}{% endcall %}<span>{{ i18n.t("sp-new") }}</span></a>
+{% endcall %}
+{% if view.versions.len() > 1 %}
+{% call ds::page_meta() %}
+  <nav class="version-switch" id="sp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
+    {% for v in view.versions %}
+    <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
+    {% endfor %}
+  </nav>
+{% endcall %}
+{% endif %}
+{% endblock %}
 
+{% block content %}
 {% if !view.spec_loaded %}
 <p class="notice notice--warn">{% if view.listing_unsupported %}{{ i18n.t("sp-degraded-unsupported") }}{% else %}{{ i18n.t("sp-degraded") }}{% endif %}</p>
 {% else if view.listing_empty %}

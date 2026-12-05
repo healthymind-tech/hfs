@@ -12,8 +12,8 @@
     <p class="sync-run__phase">{{ i18n.t("sync-phase") }}: {{ phase }}{% if !current_type.is_empty() %} ({{ current_type }}){% endif %}</p>
     {% if !run.error.is_empty() %}<p class="notice notice--danger" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ run.error }}</span></p>{% endif %}
     <dl class="sync-counters">
-      {% for (k, n) in counters %}
-      <div><dt>{{ k }}</dt><dd data-counter="{{ k }}">{{ n }}</dd></div>
+      {% for (k, label, n) in counters %}
+      <div><dt>{{ label }}</dt><dd data-counter="{{ k }}">{{ n }}</dd></div>
       {% endfor %}
     </dl>
     </div>
@@ -49,7 +49,7 @@
       <table class="data-table data-table--stack sync-log">
         <tbody>
           {% for l in log %}
-          <tr data-level="{{ l.level }}"><td class="sync-log__at">{{ l.at }}</td><td class="sync-log__level">{{ l.level }}</td><td class="sync-log__msg">{{ l.message }}</td></tr>
+          <tr data-level="{{ l.level }}"><td class="sync-log__at">{{ l.at }}</td><td class="sync-log__level">{{ l.level_label }}</td><td class="sync-log__msg">{{ l.message }}</td></tr>
           {% else %}
           <tr class="data-table__empty"><td colspan="3">{{ i18n.t("sync-no-log") }}</td></tr>
           {% endfor %}

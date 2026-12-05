@@ -8,7 +8,7 @@
       <td data-label="{{ i18n.t("idpc-col-user") }}">{{ s.user }}{% if !s.alive %} <span class="tag tag--muted">{{ i18n.t("idpc-session-idle") }}</span>{% endif %}</td>
       <td data-label="{{ i18n.t("idpc-col-started") }}">{{ s.started }}</td>
       <td data-label="{{ i18n.t("idpc-col-last-seen") }}">{{ s.last_seen }}</td>
-      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/sessions/session/{{ s.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-session-revoke-confirm", "user", s.user.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form></td>
+      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/sessions/session/{{ s.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-session-revoke-confirm", "user", s.user.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form></td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% endif %}
@@ -24,7 +24,7 @@
       <td data-label="{{ i18n.t("idpc-col-scopes") }}"><code class="idp-wrap">{{ g.scopes }}</code></td>
       <td data-label="{{ i18n.t("idpc-col-granted") }}">{{ g.created }}</td>
       <td data-label="{{ i18n.t("idpc-col-expires") }}">{{ g.expires }}{% if !g.active %} <span class="tag tag--muted">{{ i18n.t("idpc-grant-expired") }}</span>{% endif %}</td>
-      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/sessions/grant/{{ g.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-grant-revoke-confirm", "client", g.client.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form></td>
+      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/sessions/grant/{{ g.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-grant-revoke-confirm", "client", g.client.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form></td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% endif %}

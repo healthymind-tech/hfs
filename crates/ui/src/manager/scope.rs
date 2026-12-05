@@ -90,6 +90,9 @@ const UNSCOPED: &[&str] = &[
     "/ui/status",
     // The console-wide search: one per server (its results name endpoints).
     "/ui/find",
+    // The design-system gallery (DESIGN.md): console-wide, never an
+    // endpoint data page.
+    "/ui/_design",
 ];
 
 /// Query keys that belong to the per-endpoint dashboard, not the overview.
@@ -456,6 +459,8 @@ mod tests {
             "/ui/endpoints/new",
             "/ui/tenants",
             "/ui/login",
+            "/ui/_design",
+            "/ui/_design?lang=de",
             "/fhir/Patient",
             "/Patient",
             "/uix",
@@ -507,6 +512,7 @@ mod tests {
             ("/ui", "q=lab"),
             ("/ui/terminology/code-systems", ""),
             ("/ui/settings", ""),
+            ("/ui/_design", ""),
             ("/ui/idp/main", ""),
             ("/ui/e/default/data/resources", ""),
             ("/uix", ""),

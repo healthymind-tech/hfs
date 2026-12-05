@@ -39,15 +39,15 @@
   notice--warn.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("cap-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ chrome.i18n.t("cap-title") }}</h1>
-  <p class="page-head__lede">{{ chrome.i18n.t("hts-capability-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-browse", "cap-title"), lede=chrome.i18n.t("hts-capability-lede"), title_id="hts-cap-heading") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 {{ view.summary_card|safe }}
 
 {% if let Some(card) = view.interactions_card %}

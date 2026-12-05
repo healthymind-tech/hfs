@@ -20,6 +20,7 @@
   {% call ds::link_button("DESIGN.md", "https://github.com/healthymind-tech/medweave/blob/main/DESIGN.md", "secondary", "", false, true) %}{% endcall %}
   {% call ds::button("Primary action", "primary", "button", "plus") %}{% endcall %}
 {% endcall %}
+{% call ds::page_meta() %}{% call ds::badge("ok", "Published") %}{% endcall %}<code class="ds-mono">/ui/_design</code><span>ds::page_meta — one line of facts under the head</span>{% endcall %}
 {% call ds::route_tabs(section_tabs, "Design system sections") %}{% endcall %}
 
 {% call ds::sections() %}
@@ -59,7 +60,7 @@
 
 {# ---------------------------------------------------------------- Buttons #}
 <div class="ds-gallery__section" id="buttons" data-ds-section="buttons">
-{% call ds::card("Buttons", "One size (30px). Variants by emphasis: at most one primary per view; danger only for destructive actions; ghost for row and toolbar actions.", "buttons-card") %}
+{% call ds::card("Buttons", "One size (32px, 13px text, 6px radius). Variants by emphasis: at most one primary per view; danger only for destructive actions; ghost for row and toolbar actions.", "buttons-card") %}
   {% call ds::card_body() %}
     <p class="ds-gallery__label">ds::button — primary / secondary / ghost / danger</p>
     {% call ds::cluster() %}

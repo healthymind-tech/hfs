@@ -37,22 +37,22 @@
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/purge-retry">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="{% if prov.mode == "card" %}/ui{% else %}/ui/e/{{ prov.endpoint }}{% endif %}">
-      <button type="submit" class="btn btn--small btn--danger" data-confirm="{{ i18n.t_arg("prov-purge-retry-confirm", "tenant", prov.endpoint.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-purge-retry") }}</button>
+      <button type="submit" class="btn btn--danger" data-confirm="{{ i18n.t_arg("prov-purge-retry-confirm", "tenant", prov.endpoint.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-purge-retry") }}</button>
     </form>
-    <a class="btn btn--small btn--ghost" href="/ui/e/{{ prov.endpoint }}/delete">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
+    <a class="btn btn--ghost" href="/ui/e/{{ prov.endpoint }}/delete">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
     {% else if prov.can_retry %}
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/retry">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="{% if prov.mode == "card" %}/ui{% else %}/ui/e/{{ prov.endpoint }}{% endif %}">
-      <button type="submit" class="btn btn--small">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("prov-retry") }}</button>
+      <button type="submit" class="btn">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("prov-retry") }}</button>
     </form>
-    <a class="btn btn--small btn--ghost" href="/ui/e/{{ prov.endpoint }}/config#danger-title">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
+    <a class="btn btn--ghost" href="/ui/e/{{ prov.endpoint }}/config#danger-title">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
     {% endif %}
     {% if prov.can_cancel && prov.mode == "page" %}
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/cancel">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="/ui/e/{{ prov.endpoint }}">
-      <button type="submit" class="btn btn--small btn--ghost" data-confirm="{{ i18n.t("prov-cancel-confirm") }}">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("prov-cancel") }}</button>
+      <button type="submit" class="btn btn--ghost" data-confirm="{{ i18n.t("prov-cancel-confirm") }}">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("prov-cancel") }}</button>
     </form>
     {% endif %}
   </div>
