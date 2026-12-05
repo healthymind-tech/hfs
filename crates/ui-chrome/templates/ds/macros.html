@@ -641,18 +641,6 @@
 </div>
 {% endmacro %}
 
-{#- card_head_link(title, href, sub="", id="")
-      card_head whose title is a link (a job, an export, a library in a
-      list of cards): the title opens the item's own page. Slot: actions. -#}
-{% macro card_head_link(title, href, sub="", id="") %}
-<header class="card-head ds-card__head">
-  <div class="ds-card__titles">
-    <h2 class="ds-card__title"{% if !id.is_empty() %} id="{{ id }}"{% endif %}><a class="ds-card__title-link" href="{{ href }}">{{ title }}</a></h2>
-    {%- if !sub.is_empty() %}<p class="ds-card__sub">{{ sub }}</p>{% endif %}
-  </div>
-  <div class="ds-card__actions">{{ caller() }}</div>
-</header>
-{% endmacro %}
 
 {#- ============================================================ Action rows
     action_row(title, desc="", id="")  (Phase B step 5)
@@ -698,3 +686,139 @@
 <p class="ds-steps-nav__summary" aria-hidden="true">{{ summary }}</p>
 </div>
 {% endmacro %}
+
+{#- ============================================ Admin area additions (Phase B)
+    Appended for the console admin pages (overview, endpoint home and
+    settings, sync, tenants, dashboard). Same rules as above.
+
+    card_head_link(title, href, sub="", id="", level=2)
+                           card_head whose title is a link (an entity in a
+                           grid of cards: endpoint, job). Slot: header actions.
+    kpi_unknown(label, sub, unknown_label, href="")
+                           a kpi whose figure is not known (yet): an em dash
+                           named `unknown_label` for assistive tech; `sub`
+                           says why. Never a made-up figure.
+    metrics(label="")      slot: metric calls — a compact row of figures
+                           inside a card (4 / 2 columns). In a ds::grid card
+                           it sits at the bottom, so rows of cards align.
+    metric(label, value)   one figure: label above, tabular value.
+    status_item(tone, label, value="")
+                           one "dot · label · value" fact of a health strip;
+                           put several in a ds::cluster. ok/warn/danger
+                           also carry their icon.
+    meter(label, percent, known=true, value_text="")
+                           a <progress> bar with its label and value line;
+                           known=false = indeterminate (busy).
+    bar_list(label)        slot: bar_row calls — a ranked list (top types).
+    bar_row(name, href, value, percent)
+                           name link, proportional bar, right-aligned value.
+    search_live(name, label, value, placeholder, id, get, target, swap="innerHTML",
+                select="", sync="", push_url=false)
+                           ds::search that also filters as you type (htmx):
+                           GETs `get` with the enclosing form, swaps `target`.
+    wizard_steps(items, label)
+                           ds::steps whose steps are buttons
+                           (data-wizard-go=index) for a JS stepper; hidden
+                           until the script shows it.
+    save_bar(label)        slot: a form's sticky save bar (preview, revision,
+                           actions). The form gets class ds-save-form.
+    copy_value(value, label)
+                           read-only mono value with a copy button
+                           (base URLs, redirect URIs).
+-#}
+{% macro card_head_link(title, href, sub="", id="", level=2) %}
+<header class="card-head ds-card__head">
+  <div class="ds-card__titles">
+    {%- if level == 3 %}
+    <h3 class="ds-card__title"{% if !id.is_empty() %} id="{{ id }}"{% endif %}><a class="ds-card__title-link" href="{{ href }}">{{ title }}</a></h3>
+    {%- else %}
+    <h2 class="ds-card__title"{% if !id.is_empty() %} id="{{ id }}"{% endif %}><a class="ds-card__title-link" href="{{ href }}">{{ title }}</a></h2>
+    {%- endif %}
+    {%- if !sub.is_empty() %}<p class="ds-card__sub ds-trunc" title="{{ sub }}">{{ sub }}</p>{% endif %}
+  </div>
+  <div class="ds-card__actions">{{ caller() }}</div>
+</header>
+{% endmacro %}
+
+{% macro kpi_unknown(label, sub, unknown_label, href="") %}
+{%- if href.is_empty() %}
+<div class="card kpi ds-kpi">
+{%- else %}
+<a class="card kpi ds-kpi ds-kpi--link" href="{{ href }}">
+{%- endif %}
+  <span class="kpi__label ds-kpi__label">{{ label }}</span>
+  <span class="kpi__value ds-kpi__value ds-kpi__value--unknown" role="img" aria-label="{{ unknown_label }}">&mdash;</span>
+  {%- if !sub.is_empty() %}<span class="kpi__sub ds-kpi__sub">{{ sub }}</span>{% endif %}
+{%- if href.is_empty() %}
+</div>
+{%- else %}
+</a>
+{%- endif %}
+{% endmacro %}
+
+{% macro metrics(label="") %}<dl class="ds-metrics"{% if !label.is_empty() %} aria-label="{{ label }}"{% endif %}>{{ caller() }}</dl>{% endmacro %}
+
+{% macro metric(label, value) %}<div class="ds-metric"><dt class="ds-metric__label">{{ label }}</dt><dd class="ds-metric__value">{{ value }}</dd></div>{% endmacro %}
+
+{% macro status_item(tone, label, value="") %}
+<span class="ds-status ds-status--{{ tone }}">
+  {%- if tone == "ok" %}{% call icon("check-circle") %}{% endcall %}
+  {%- else if tone == "warn" %}{% call icon("alert") %}{% endcall %}
+  {%- else if tone == "danger" %}{% call icon("x-circle") %}{% endcall %}
+  {%- else %}<span class="ds-status__dot" aria-hidden="true"></span>{% endif %}
+  <span class="ds-status__label">{{ label }}</span>
+  {%- if !value.is_empty() %}<span class="ds-status__value">{{ value }}</span>{% endif -%}
+</span>
+{%- endmacro %}
+
+{% macro meter(label, percent, known=true, value_text="") %}
+<div class="ds-meter" aria-live="polite">
+  <div class="ds-meter__line"><span class="ds-meter__label">{{ label }}</span>{% if !value_text.is_empty() %}<span class="ds-meter__value">{{ value_text }}</span>{% endif %}</div>
+  {%- if known %}
+  <progress class="ds-meter__bar" max="100" value="{{ percent }}" aria-label="{{ label }}">{{ percent }}%</progress>
+  {%- else %}
+  <progress class="ds-meter__bar ds-meter__bar--busy" max="100" aria-label="{{ label }}"></progress>
+  {%- endif %}
+</div>
+{% endmacro %}
+
+{% macro bar_list(label) %}<ul class="ds-bars" role="list" aria-label="{{ label }}">{{ caller() }}</ul>{% endmacro %}
+
+{% macro bar_row(name, href, value, percent) %}
+<li class="ds-bars__row">
+  <a class="ds-bars__name ds-trunc" href="{{ href }}" title="{{ name }}">{{ name }}</a>
+  <progress class="ds-bars__bar" max="100" value="{{ percent }}" aria-hidden="true"></progress>
+  <span class="ds-bars__value">{{ value }}</span>
+</li>
+{% endmacro %}
+
+{% macro search_live(name, label, value, placeholder, id, get, target, swap="innerHTML", select="", sync="", push_url=false) %}
+<label class="ds-search" for="{{ id }}">
+  <span class="ds-visually-hidden">{{ label }}</span>
+  {% call icon("search") %}{% endcall %}
+  <input class="ds-search__input" type="search" id="{{ id }}" name="{{ name }}" value="{{ value }}" autocomplete="off"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}
+    hx-get="{{ get }}" hx-trigger="input changed delay:250ms, search" hx-target="{{ target }}" hx-swap="{{ swap }}"
+    {%- if !select.is_empty() %} hx-select="{{ select }}"{% endif %}
+    {%- if !sync.is_empty() %} hx-sync="{{ sync }}"{% endif %}
+    {%- if push_url %} hx-push-url="true" hx-include="closest form"{% endif %}>
+</label>
+{% endmacro %}
+
+{% macro wizard_steps(items, label) %}
+<ol class="ds-steps ds-steps--nav" aria-label="{{ label }}" data-wizard-steps hidden>
+  {%- for s in items.iter() %}
+  <li class="ds-steps__step ds-steps__step--{{ s.state }}">
+    <button type="button" class="ds-steps__btn" data-wizard-go="{{ loop.index0 }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
+      <span class="ds-steps__marker" aria-hidden="true"><span class="ds-steps__num">{{ loop.index }}</span>{% call icon("check") %}{% endcall %}</span>
+      <span class="ds-steps__label">{{ s.label }}</span>
+    </button>
+  </li>
+  {%- endfor %}
+</ol>
+{% endmacro %}
+
+{% macro save_bar(label) %}<div class="save-bar ds-save-bar" role="region" aria-label="{{ label }}">{{ caller() }}</div>{% endmacro %}
+
+{% macro copy_value(value, label) %}
+<span class="ds-copy" title="{{ value }}"><code class="ds-copy__value">{{ value }}</code><button type="button" class="btn btn--ghost btn--icon ds-btn ds-copy__btn" data-copy="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{% include "ds/icons/copy.svg" %}</button></span>
+{%- endmacro %}

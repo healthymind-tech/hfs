@@ -11,6 +11,7 @@
 //! the form go straight into the service's sealing path and are never
 //! rendered back.
 
+use helios_ui_chrome::ds::Opt;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -92,6 +93,14 @@ fn state_look(state: &str) -> (&'static str, &'static str) {
 }
 
 impl JobRow {
+    /// The last run is still going: only then a progress bar (G2-29).
+    pub fn active(&self) -> bool {
+        matches!(self.state_key.as_str(), "running" | "queued")
+    }
+    /// The short id, a muted second line (G1-16, G5-26).
+    pub fn short_id(&self) -> String {
+        self.id.chars().take(8).collect()
+    }
     pub fn tone(&self) -> &'static str {
         state_look(&self.state_key).0
     }
@@ -334,11 +343,6 @@ impl SyncNewPage {
         self.v(&format!("{side}_{field}"))
     }
 
-    /// `{side}_{field}` choice.
-    pub fn fis(&self, side: &str, field: &str, value: &str, default: &str) -> bool {
-        self.is(&format!("{side}_{field}"), value, default)
-    }
-
     /// Localized fieldset title of a side.
     pub fn side_title(&self, side: &str) -> String {
         if side == "source" {
@@ -363,11 +367,112 @@ impl SyncNewPage {
 
     /// A checkbox: `default` on a fresh form, else whether it was sent.
     pub fn checked_or(&self, key: &str, default: bool) -> bool {
-        if self.form.is_empty() {
+        // A fresh form (possibly with `?source=` preselected) has no name.
+        if !self.form.contains_key("name") {
             default
         } else {
             self.v(key) == "on"
         }
+    }
+}
+
+impl SyncNewPage {
+    fn opts(&self, key: &str, items: &[(&str, &str)], default: &str) -> Vec<Opt> {
+        items
+            .iter()
+            .map(|(v, k)| Opt::new(*v, self.i18n.t(k)).selected(self.is(key, v, default)))
+            .collect()
+    }
+
+    /// "Source → Target", the peers card's title.
+    pub fn peers_title(&self) -> String {
+        format!(
+            "{} → {}",
+            self.i18n.t("sync-source"),
+            self.i18n.t("sync-target")
+        )
+    }
+
+    /// Endpoint / External (G1-21: two cards, not a select).
+    pub fn kind_options(&self, side: &str) -> Vec<Opt> {
+        self.opts(
+            &format!("{side}_kind"),
+            &[
+                ("endpoint", "sync-peer-endpoint"),
+                ("external", "sync-peer-external"),
+            ],
+            "endpoint",
+        )
+    }
+
+    /// The endpoints; the target starts on "Choose an endpoint…", never on
+    /// a same-endpoint copy (G1-21).
+    pub fn endpoint_opts(&self, side: &str) -> Vec<Opt> {
+        let chosen = self.fv(side, "endpoint");
+        let mut out = Vec::new();
+        if side == "target" {
+            out.push(Opt::new("", self.i18n.t("sync-choose-endpoint")).selected(chosen.is_empty()));
+        }
+        out.extend(
+            self.endpoints
+                .iter()
+                .map(|e| Opt::new(e.name.clone(), e.label.clone()).selected(e.name == chosen)),
+        );
+        out
+    }
+
+    pub fn auth_options(&self, side: &str) -> Vec<Opt> {
+        self.opts(
+            &format!("{side}_auth"),
+            &[
+                ("none", "sync-auth-opt-none"),
+                ("bearer", "sync-auth-opt-bearer"),
+                ("basic", "sync-auth-opt-basic"),
+                ("client-credentials", "sync-auth-opt-client-credentials"),
+            ],
+            "none",
+        )
+    }
+
+    pub fn load_options(&self) -> Vec<Opt> {
+        self.opts(
+            "initial_load",
+            &[
+                ("paged-read", "sync-load-opt-paged-read"),
+                ("storage-copy", "sync-load-opt-storage-copy"),
+                ("bulk-export", "sync-load-opt-bulk-export"),
+                ("none", "sync-load-opt-none"),
+            ],
+            "paged-read",
+        )
+    }
+
+    pub fn trigger_options(&self) -> Vec<Opt> {
+        self.opts(
+            "trigger",
+            &[
+                ("manual", "sync-trigger-opt-manual"),
+                ("interval", "sync-trigger-opt-interval"),
+                ("continuous", "sync-trigger-opt-continuous"),
+                ("subscription", "sync-trigger-opt-subscription"),
+            ],
+            "manual",
+        )
+    }
+
+    pub fn conflict_options(&self) -> Vec<Opt> {
+        self.opts(
+            "conflict",
+            &[
+                ("source-wins", "sync-conflict-opt-source-wins"),
+                (
+                    "skip-if-target-newer",
+                    "sync-conflict-opt-skip-if-target-newer",
+                ),
+                ("fail", "sync-conflict-opt-fail"),
+            ],
+            "source-wins",
+        )
     }
 }
 
@@ -605,6 +710,8 @@ pub(crate) struct SyncJobPage {
     pub lede: String,
     pub row: JobRow,
     pub definition: String,
+    /// The definition as label → value rows (G5-27).
+    pub summary: Vec<helios_ui_chrome::ds::Row>,
     pub runs: Vec<RunRow>,
     pub active: bool,
     pub retryable: bool,
@@ -626,9 +733,9 @@ async fn job_page(
         return crate::render_not_found(status, i18n, "sync", "/ui/sync", "Sync");
     };
     let runs = s.runs(&id, 50).await.unwrap_or_default();
-    let definition =
-        serde_json::to_string_pretty(&helios_sync::secrets::redacted_job(&job)["spec"])
-            .unwrap_or_default();
+    let spec = helios_sync::secrets::redacted_job(&job)["spec"].clone();
+    let definition = serde_json::to_string_pretty(&spec).unwrap_or_default();
+    let summary = definition_rows(&i18n, &job, &spec);
     let last = runs.first();
     let row = job_row(&i18n, &job, last);
     let mut lede = format!(
@@ -646,11 +753,69 @@ async fn job_page(
         lede,
         row,
         definition,
+        summary,
         active: last.is_some_and(|r| !r.state.is_terminal()),
         retryable: last
             .is_some_and(|r| matches!(r.state, SyncRunState::Failed | SyncRunState::Cancelled)),
         runs: run_rows,
     })
+}
+
+/// A job's definition as readable rows (G5-27); the raw JSON stays in a
+/// collapsed disclosure.
+fn definition_rows(i18n: &I18n, job: &SyncJob, spec: &Value) -> Vec<helios_ui_chrome::ds::Row> {
+    use helios_ui_chrome::ds::Row;
+    let yes_no = |b: bool| i18n.t(if b { "sync-yes" } else { "sync-no" });
+    let s = |k: &str| {
+        spec.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let types = spec
+        .get("resourceTypes")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| "*".to_string());
+    vec![
+        Row::mono(i18n.t("sync-source"), peer_label(&job.spec.source)),
+        Row::mono(i18n.t("sync-target"), peer_label(&job.spec.target)),
+        Row::new(
+            i18n.t("sync-col-trigger"),
+            trigger_label(i18n, &job.spec.trigger),
+        ),
+        Row::new(
+            i18n.t("sync-initial-load"),
+            i18n.t(&format!("sync-load-opt-{}", s("initialLoad"))),
+        ),
+        Row::new(
+            i18n.t("sync-conflict"),
+            i18n.t(&format!("sync-conflict-opt-{}", s("conflict"))),
+        ),
+        Row::new(
+            i18n.t("sync-propagate-deletes"),
+            yes_no(
+                spec.get("propagateDeletes")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            ),
+        ),
+        Row::new(
+            i18n.t("sync-batch-size"),
+            spec.get("batchSize")
+                .and_then(Value::as_u64)
+                .map(|n| i18n.num(n))
+                .unwrap_or_default(),
+        ),
+        Row::mono(i18n.t("sync-resource-types"), types),
+        Row::new(i18n.t("sync-enabled"), yes_no(job.spec.enabled)),
+    ]
 }
 
 async fn job_action(
@@ -735,6 +900,19 @@ pub(crate) struct SyncRunPage {
     pub job_id: String,
     pub job_name: String,
     pub fragment_html: String,
+}
+
+impl SyncRunPage {
+    /// Sync jobs / <job>.
+    fn crumbs(&self) -> Vec<helios_ui_chrome::ds::Crumb> {
+        vec![
+            helios_ui_chrome::ds::Crumb::link("/ui/sync", self.i18n.t("sync-title")),
+            helios_ui_chrome::ds::Crumb::link(
+                format!("/ui/sync/{}", self.job_id),
+                self.job_name.clone(),
+            ),
+        ]
+    }
 }
 
 async fn fragment(

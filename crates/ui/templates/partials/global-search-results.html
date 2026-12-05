@@ -8,7 +8,7 @@
 {%- let listbox = part != "page" -%}
 <div class="gs-part" data-gs-part="{{ part }}" data-gs-count="{{ self.count() }}">
 {%- for g in groups %}
-  <div class="gs-group"{% if listbox %} role="group" aria-labelledby="gs-{{ part }}-{{ g.id }}"{% endif %}>
+  <div class="gs-group{% if loop.first %} gs-group--first{% endif %}"{% if listbox %} role="group" aria-labelledby="gs-{{ part }}-{{ g.id }}"{% endif %}>
     <div class="gs-group__title" id="gs-{{ part }}-{{ g.id }}"{% if listbox %} role="presentation"{% endif %}>{{ i18n.t(g.title_key) }}</div>
     {%- for h in g.hits %}
     <a class="gs-hit" id="{{ h.dom_id }}" href="{{ h.href }}"{% if listbox %} role="option" tabindex="-1" aria-selected="false"{% endif %}

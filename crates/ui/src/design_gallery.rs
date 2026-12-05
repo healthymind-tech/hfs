@@ -208,6 +208,7 @@ pub(crate) async fn page(
         section_tabs: vec![
             Tab::new("/ui/_design", "Components").current(true),
             Tab::new("/ui/_design#page-templates", "Page templates"),
+            Tab::new("/ui/_design#admin", "Admin"),
             Tab::new("/ui/_design#locales", "Locales"),
         ],
         view_tabs: vec![

@@ -24,6 +24,8 @@ const SECTIONS = [
   "summary",
   "forms",
   "page-templates",
+  "data-kit",
+  "admin",
   "locales",
 ] as const;
 

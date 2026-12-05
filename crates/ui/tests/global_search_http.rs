@@ -257,7 +257,7 @@ async fn results_name_their_path_and_open() {
     // The no-JavaScript page.
     let (status, page) = get(&f.app, "/ui/find?q=cors").await;
     assert_eq!(status, StatusCode::OK);
-    assert!(page.contains("class=\"page-head__title\""));
+    assert!(page.contains("page-head__title"));
     assert!(page.contains("/ui/e/default/security#sec-cors"));
 }
 

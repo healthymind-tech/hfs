@@ -531,9 +531,8 @@ mod tests {
         assert!(h.contains(r#"id="prov-copy""#), "{h}");
         assert!(h.contains(r#"hx-get="/ui/e/copy/provisioning?view=card""#));
         assert!(h.contains(r#"hx-trigger="every 2s""#));
-        assert!(h.contains(r#"role="progressbar""#));
-        assert!(h.contains(r#"aria-valuenow="42""#));
-        assert!(h.contains("width: 42.6%"));
+        assert!(h.contains("<progress"));
+        assert!(h.contains(r#"value="42.6""#));
         assert!(h.contains("Copying resources"));
         assert!(h.contains("Observation"));
         assert!(h.contains("4,786 / 92,446"), "{h}");
@@ -583,7 +582,7 @@ mod tests {
             h.contains(r#"value="/ui""#),
             "card retry returns to the overview"
         );
-        assert!(h.contains("/ui/e/copy/config#danger-title"));
+        assert!(h.contains("/ui/e/copy/config#danger-zone"));
 
         let mut q = status(ProvisioningState::Queued);
         q.eta_seconds = None;

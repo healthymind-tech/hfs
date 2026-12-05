@@ -1,115 +1,102 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
-{# Create a sync job (P6). Credentials go to the server's sealing path and are never rendered back. #}
+{% import "ds/macros.html" as ds %}
+{#- Create a sync job (P6). Credentials go to the server's sealing path and
+    are never rendered back. Settings sections; Source and Target side by
+    side, Trigger / Conflict / Batch on one row (G1-19); a back link instead
+    of a second Cancel (G1-20); Kind as two cards and no same-endpoint
+    default (G1-21). -#}
 {% block title %}{{ i18n.t("sync-new") }} — {{ i18n.t("app-title") }}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(i18n.t("sync-new"), i18n.t("sync-new-lede"), "/ui/sync", i18n.t("sync-title")) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
+
 {% block content %}
-{% call ui::page_header(i18n.t("sync-new"), i18n.t("sync-new-lede")) %}
-  <a class="btn" href="/ui/sync">{{ i18n.t("sync-cancel-form") }}</a>
-{% endcall %}
+{% call ds::sections() %}
 {% if !available %}
-<section class="card">{% call ui::empty_state("sync", i18n.t("sync-title"), i18n.t("sync-unavailable")) %}{% endcall %}</section>
+{% call ds::card() %}{% call ds::empty_state(i18n.t("sync-title"), i18n.t("sync-unavailable"), "info") %}{% endcall %}{% endcall %}
 {% else %}
 {% if !errors.is_empty() %}
-<section class="card notice" role="alert">
-  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
-</section>
+{% call ds::alert("danger") %}
+  <ul class="ds-alert__list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+{% endcall %}
 {% endif %}
-<form method="post" action="/ui/sync/new" autocomplete="off" class="stack" data-unsaved-form>
+<form method="post" action="/ui/sync/new" autocomplete="off" class="ds-fieldset ds-fieldset--sections" data-unsaved-form>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
   {% call ui::form_section("sync-basics", i18n.t("sync-step-basics")) %}
-    <div class="form-grid">
-    {% call ui::field_text(i18n.t("sync-col-name"), "name", v("name"), "", "", "text", true) %}{% endcall %}
-    {% call ui::field_text(i18n.t("sync-description"), "description", v("description")) %}{% endcall %}
-    </div>
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("sync-col-name"), "name", v("name"), required=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("sync-description"), "description", v("description")) %}{% endcall %}
+    {% endcall %}
   {% endcall %}
-  {#- Source and target side by side at desktop width (one card each). -#}
-  <div class="form-pair">
+
+  {% call ds::card(id="sync-peers") %}
+  {% call ds::card_head(self.peers_title()) %}{% endcall %}
+  {% call ds::card_body() %}
+  {% call ds::grid(2, "lg") %}
   {% for side in ["source", "target"] %}
-  {% call ui::form_section(side, side_title(side)) %}
-    <div class="mfield">
-      <label class="mfield__label" for="f-{{ side }}_kind">{{ i18n.t("sync-peer-kind") }}</label>
-      <select class="mfield__input" id="f-{{ side }}_kind" name="{{ side }}_kind">
-        <option value="endpoint"{% if fis(side, "kind", "endpoint", "endpoint") %} selected{% endif %}>{{ i18n.t("sync-peer-endpoint") }}</option>
-        <option value="external"{% if fis(side, "kind", "external", "endpoint") %} selected{% endif %}>{{ i18n.t("sync-peer-external") }}</option>
-      </select>
-    </div>
-    <div class="mfield" data-show-when="{{ side }}_kind=endpoint">
-      <label class="mfield__label" for="f-{{ side }}_endpoint">{{ i18n.t("sync-peer-endpoint") }}</label>
-      <select class="mfield__input" id="f-{{ side }}_endpoint" name="{{ side }}_endpoint">
-        {% for e in endpoints %}<option value="{{ e.name }}"{% if fv(side, "endpoint") == e.name %} selected{% endif %}>{{ e.label }}</option>{% endfor %}
-      </select>
-    </div>
-    <div data-show-when="{{ side }}_kind=external">
-    {% call ui::field_text(i18n.t("sync-base-url"), side_field(side, "url"), fv(side, "url"), "", i18n.t("sync-base-url-hint"), "url", false, "https://fhir.example.org/fhir", false, true) %}{% endcall %}
-    <div class="mfield">
-      <label class="mfield__label" for="f-{{ side }}_auth">{{ i18n.t("sync-auth") }}</label>
-      <select class="mfield__input" id="f-{{ side }}_auth" name="{{ side }}_auth">
-        {% for (a, key) in [("none", "sync-auth-opt-none"), ("bearer", "sync-auth-opt-bearer"), ("basic", "sync-auth-opt-basic"), ("client-credentials", "sync-auth-opt-client-credentials")] %}
-        <option value="{{ a }}"{% if fis(side, "auth", a, "none") %} selected{% endif %}>{{ i18n.t(key) }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div data-show-when="{{ side }}_auth=basic">
-    {% call ui::field_text(i18n.t("sync-username"), side_field(side, "username"), fv(side, "username")) %}{% endcall %}
-    </div>
-    <div data-show-when="{{ side }}_auth=client-credentials">
-    {% call ui::field_text(i18n.t("sync-token-url"), side_field(side, "token_url"), fv(side, "token_url"), "", "", "url") %}{% endcall %}
-    {% call ui::field_text(i18n.t("sync-client-id"), side_field(side, "client_id"), fv(side, "client_id")) %}{% endcall %}
-    {% call ui::field_text(i18n.t("sync-scope"), side_field(side, "scope"), fv(side, "scope")) %}{% endcall %}
-    </div>
-    <div data-show-when="{{ side }}_auth=bearer|basic|client-credentials">
-    {% call ui::secret_field(i18n.t("sync-secret"), side_field(side, "secret"), false, i18n.t("sync-secret-hint")) %}{% endcall %}
-    </div>
-    {#- UX-08: test the connection before saving the job. -#}
-    {% call ui::verify_panel("verify-" ~ side, "/ui/sync/verify?side=" ~ side, side ~ "_url " ~ side ~ "_auth " ~ side ~ "_username " ~ side ~ "_token_url " ~ side ~ "_client_id " ~ side ~ "_scope " ~ side ~ "_secret resource_types", "verify-intro-peer", "verify-run-peer", false, false) %}{% endcall %}
-    </div>
-  {% endcall %}
+    <fieldset class="ds-fieldset" id="{{ side }}">
+      <legend class="ds-settings__title">{{ side_title(side) }}</legend>
+      {% call ds::radio_cards(side_field(side, "kind"), i18n.t("sync-peer-kind"), self.kind_options(side)) %}{% endcall %}
+      <div class="ds-fieldset" data-show-when="{{ side }}_kind=endpoint">
+      {% call ds::field_select(i18n.t("sync-peer-endpoint"), side_field(side, "endpoint"), self.endpoint_opts(side)) %}{% endcall %}
+      </div>
+      <div class="ds-fieldset" data-show-when="{{ side }}_kind=external">
+        {% call ds::field_input(i18n.t("sync-base-url"), side_field(side, "url"), fv(side, "url"), kind="url", hint=i18n.t("sync-base-url-hint"), placeholder="https://fhir.example.org/fhir", mono=true) %}{% endcall %}
+        {% call ds::field_select(i18n.t("sync-auth"), side_field(side, "auth"), self.auth_options(side)) %}{% endcall %}
+        <div class="ds-fieldset" data-show-when="{{ side }}_auth=basic">
+        {% call ds::field_input(i18n.t("sync-username"), side_field(side, "username"), fv(side, "username")) %}{% endcall %}
+        </div>
+        <div class="ds-fieldset" data-show-when="{{ side }}_auth=client-credentials">
+        {% call ds::field_input(i18n.t("sync-token-url"), side_field(side, "token_url"), fv(side, "token_url"), kind="url", mono=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("sync-client-id"), side_field(side, "client_id"), fv(side, "client_id")) %}{% endcall %}
+        {% call ds::field_input(i18n.t("sync-scope"), side_field(side, "scope"), fv(side, "scope")) %}{% endcall %}
+        </div>
+        <div data-show-when="{{ side }}_auth=bearer|basic|client-credentials">
+        {% call ui::secret_field(i18n.t("sync-secret"), side_field(side, "secret"), false, i18n.t("sync-secret-hint")) %}{% endcall %}
+        </div>
+        {#- UX-08: test the connection before saving the job. -#}
+        {% call ui::verify_panel("verify-" ~ side, "/ui/sync/verify?side=" ~ side, side ~ "_url " ~ side ~ "_auth " ~ side ~ "_username " ~ side ~ "_token_url " ~ side ~ "_client_id " ~ side ~ "_scope " ~ side ~ "_secret resource_types", "verify-intro-peer", "verify-run-peer", false, false) %}{% endcall %}
+      </div>
+    </fieldset>
   {% endfor %}
-  </div>
-  {% call ui::form_section("sync-data", i18n.t("sync-step-data")) %}
-    {% call ui::field_text(i18n.t("sync-resource-types"), "resource_types", v("resource_types"), "", i18n.t("sync-resource-types-hint"), "text", false, "Patient, Observation") %}{% endcall %}
-    <div class="mfield">
-      <label class="mfield__label" for="f-initial_load">{{ i18n.t("sync-initial-load") }}</label>
-      <select class="mfield__input" id="f-initial_load" name="initial_load">
-        {% for (o, key) in [("paged-read", "sync-load-opt-paged-read"), ("storage-copy", "sync-load-opt-storage-copy"), ("bulk-export", "sync-load-opt-bulk-export"), ("none", "sync-load-opt-none")] %}
-        <option value="{{ o }}"{% if is("initial_load", o, "paged-read") %} selected{% endif %}>{{ i18n.t(key) }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    {% call ui::checkbox(i18n.t("sync-include-history"), "include_history", v("include_history") == "on") %}{% endcall %}
   {% endcall %}
+  {% endcall %}
+  {% endcall %}
+
+  {% call ui::form_section("sync-data", i18n.t("sync-step-data")) %}
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("sync-resource-types"), "resource_types", v("resource_types"), hint=i18n.t("sync-resource-types-hint"), placeholder="Patient, Observation") %}{% endcall %}
+      {% call ds::field_select(i18n.t("sync-initial-load"), "initial_load", self.load_options()) %}{% endcall %}
+    {% endcall %}
+    {% call ds::field_checkbox(i18n.t("sync-include-history"), "include_history", v("include_history") == "on") %}{% endcall %}
+  {% endcall %}
+
   {% call ui::form_section("sync-schedule", i18n.t("sync-step-schedule")) %}
-    <div class="mfield">
-      <label class="mfield__label" for="f-trigger">{{ i18n.t("sync-col-trigger") }}</label>
-      <select class="mfield__input" id="f-trigger" name="trigger">
-        {% for (o, key) in [("manual", "sync-trigger-opt-manual"), ("interval", "sync-trigger-opt-interval"), ("continuous", "sync-trigger-opt-continuous"), ("subscription", "sync-trigger-opt-subscription")] %}
-        <option value="{{ o }}"{% if is("trigger", o, "manual") %} selected{% endif %}>{{ i18n.t(key) }}</option>
-        {% endfor %}
-      </select>
-    </div>
+    {% call ds::grid(3) %}
+      {% call ds::field_select(i18n.t("sync-col-trigger"), "trigger", self.trigger_options()) %}{% endcall %}
+      {% call ds::field_select(i18n.t("sync-conflict"), "conflict", self.conflict_options()) %}{% endcall %}
+      {% call ds::field_input(i18n.t("sync-batch-size"), "batch_size", v_or("batch_size", "200"), kind="number", short=true) %}{% endcall %}
+    {% endcall %}
     <div data-show-when="trigger=interval">
-    {% call ui::field_text(i18n.t("sync-every-secs"), "every_secs", v_or("every_secs", "3600"), "", "", "number") %}{% endcall %}
+    {% call ds::field_input(i18n.t("sync-every-secs"), "every_secs", v_or("every_secs", "3600"), kind="number", short=true) %}{% endcall %}
     </div>
     <div data-show-when="trigger=continuous|subscription">
-    {% call ui::field_text(i18n.t("sync-poll-secs"), "poll_secs", v_or("poll_secs", "30"), "", "", "number") %}{% endcall %}
+    {% call ds::field_input(i18n.t("sync-poll-secs"), "poll_secs", v_or("poll_secs", "30"), kind="number", short=true) %}{% endcall %}
     </div>
-    <div class="mfield">
-      <label class="mfield__label" for="f-conflict">{{ i18n.t("sync-conflict") }}</label>
-      <select class="mfield__input" id="f-conflict" name="conflict">
-        {% for (o, key) in [("source-wins", "sync-conflict-opt-source-wins"), ("skip-if-target-newer", "sync-conflict-opt-skip-if-target-newer"), ("fail", "sync-conflict-opt-fail")] %}
-        <option value="{{ o }}"{% if is("conflict", o, "source-wins") %} selected{% endif %}>{{ i18n.t(key) }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    {% call ui::field_text(i18n.t("sync-batch-size"), "batch_size", v_or("batch_size", "200"), "", "", "number") %}{% endcall %}
-    {% call ui::checkbox(i18n.t("sync-propagate-deletes"), "propagate_deletes", checked_or("propagate_deletes", true)) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("sync-enabled"), "enabled", checked_or("enabled", true)) %}{% endcall %}
+    {% call ds::grid(2) %}
+      {% call ds::field_checkbox(i18n.t("sync-propagate-deletes"), "propagate_deletes", checked_or("propagate_deletes", true)) %}{% endcall %}
+      {% call ds::field_checkbox(i18n.t("sync-enabled"), "enabled", checked_or("enabled", true)) %}{% endcall %}
+    {% endcall %}
   {% endcall %}
-  <div class="form-actions">
-    <a class="btn" href="/ui/sync">{{ i18n.t("sync-cancel-form") }}</a>
-    <button type="submit" class="btn btn--primary">{{ i18n.t("sync-create") }}</button>
-  </div>
+
+  {% call ds::cluster("sm", "end") %}
+    {% call ds::link_button(i18n.t("sync-cancel-form"), "/ui/sync", variant="ghost") %}{% endcall %}
+    {% call ds::button(i18n.t("sync-create"), "primary", "submit", "check") %}{% endcall %}
+  {% endcall %}
 </form>
 {% endif %}
+{% endcall %}
 {% endblock %}
