@@ -1,41 +1,42 @@
 {#- P1 sections of the user page: roles, groups, attributes; second factors. Needs `p1: UserExtras`. -#}
-<form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}/roles" novalidate data-idp-track id="roles">
-  {% call ui::form_section("user-roles", i18n.t("idpc-user-roles-title"), i18n.t("idpc-user-roles-desc")) %}
-    {% if !p1.any_roles %}<p class="mfield__hint" id="idp-user-roles-none">{{ i18n.t("idpc-user-roles-none") }} <a href="/ui/idp/{{ head.name }}/roles">{{ i18n.t("idpc-tab-roles") }}</a></p>{% endif %}
+<form method="post" action="{{ self.back() }}/roles" novalidate data-idp-track id="roles">
+  {% call ds::settings_section("user-roles", i18n.t("idpc-user-roles-title"), i18n.t("idpc-user-roles-desc")) %}
+    {% if !p1.any_roles %}<p class="mfield__hint ds-field__hint" id="idp-user-roles-none">{{ i18n.t("idpc-user-roles-none") }} <a href="{{ head.href("/roles") }}">{{ i18n.t("idpc-tab-roles") }}</a></p>{% endif %}
     {% if !p1.realm_roles.is_empty() %}
-    <fieldset class="checks" id="f-user_realm_roles"><legend class="mfield__label">{{ i18n.t("idpc-user-realm-roles") }}</legend>
-      {% for r in p1.realm_roles %}<div class="mcheck"><input type="checkbox" class="mcheck__input" id="idp-user-role-{{ r.value }}" name="user_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label" for="idp-user-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}
+    <fieldset class="checks" id="f-user_realm_roles"><legend class="mfield__label ds-field__label">{{ i18n.t("idpc-user-realm-roles") }}</legend>
+      {% call ds::cluster("lg") %}{% for r in p1.realm_roles %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-user-role-{{ r.value }}" name="user_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-user-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
     </fieldset>
     {% endif %}
     {% for (cid, roles) in p1.client_roles %}
-    <fieldset class="checks"><legend class="mfield__label">{{ i18n.t_arg("idpc-user-client-roles", "client", cid.clone()) }}</legend>
-      {% for r in roles %}<div class="mcheck"><input type="checkbox" class="mcheck__input" id="idp-user-crole-{{ r.value }}" name="user_client_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label" for="idp-user-crole-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}
+    <fieldset class="checks"><legend class="mfield__label ds-field__label">{{ i18n.t_arg("idpc-user-client-roles", "client", cid.clone()) }}</legend>
+      {% call ds::cluster("lg") %}{% for r in roles %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-user-crole-{{ r.value }}" name="user_client_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-user-crole-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
     </fieldset>
     {% endfor %}
     {% if !p1.groups.is_empty() %}
-    <fieldset class="checks" id="f-user_groups"><legend class="mfield__label">{{ i18n.t("idpc-user-groups") }}</legend>
-      {% for g in p1.groups %}<div class="mcheck"><input type="checkbox" class="mcheck__input" id="idp-user-group-{{ g.value }}" name="user_group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}><label class="mcheck__label" for="idp-user-group-{{ g.value }}">{{ g.label }}</label></div>{% endfor %}
+    <fieldset class="checks" id="f-user_groups"><legend class="mfield__label ds-field__label">{{ i18n.t("idpc-user-groups") }}</legend>
+      {% call ds::cluster("lg") %}{% for g in p1.groups %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-user-group-{{ g.value }}" name="user_group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-user-group-{{ g.value }}">{{ g.label }}</label></div>{% endfor %}{% endcall %}
     </fieldset>
     {% endif %}
-    {% call ui::field_area(i18n.t("idpc-user-attributes"), "user_attributes", p1.attributes, self.err("user_attributes"), i18n.t("idpc-user-attributes-hint"), 3, "department = icu, er") %}{% endcall %}
-    <p class="mfield__hint" id="idp-user-effective">{{ i18n.t("idpc-user-effective") }}: {% if p1.effective.is_empty() %}—{% else %}<code class="idp-wrap">{{ p1.effective }}</code>{% endif %}</p>
+    {% call ds::field_textarea(i18n.t("idpc-user-attributes"), "user_attributes", p1.attributes, rows=3, hint=i18n.t("idpc-user-attributes-hint"), error=self.err("user_attributes"), placeholder="department = icu, er", mono=true) %}{% endcall %}
+    <p class="mfield__hint ds-field__hint" id="idp-user-effective">{{ i18n.t("idpc-user-effective") }}: {% if p1.effective.is_empty() %}—{% else %}<code class="ds-mono">{{ p1.effective }}</code>{% endif %}</p>
+    {% call ds::cluster("sm", "end") %}{% call ds::button(i18n.t("idpc-save"), "secondary", "submit", id="idp-user-roles-save") %}{% endcall %}{% endcall %}
   {% endcall %}
-  <div class="form-actions"><button type="submit" class="btn btn--primary" id="idp-user-roles-save">{{ i18n.t("idpc-save") }}</button></div>
 </form>
-<section class="card table-card" id="factors">
-  <header class="card-head"><h2>{{ i18n.t("idpc-factors-title") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-factors-desc") }}</p></header>
-  {% if p1.factors.is_empty() %}<div class="card__body"><p class="idp-sub" id="idp-factors-none">{{ i18n.t("idpc-factors-none") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack" id="idp-factors-table">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-factor-kind") }}</th><th scope="col">{{ i18n.t("idpc-col-started") }}</th><th scope="col">{{ i18n.t("idpc-factor-last-used") }}</th></tr></thead>
-    <tbody>{% for f in p1.factors %}<tr>
-      <td data-label="{{ i18n.t("idpc-factor-kind") }}">{{ i18n.t(f.kind_key) }}{% if !f.label.is_empty() %} · {{ f.label }}{% endif %}{% if f.pending %} <span class="tag tag--muted">{{ i18n.t("idpc-factor-pending") }}</span>{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-col-started") }}">{{ f.created }}</td>
-      <td data-label="{{ i18n.t("idpc-factor-last-used") }}">{% if f.last_used.is_empty() %}—{% else %}{{ f.last_used }}{% endif %}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-  {% endif %}
-  <div class="card__body form-actions form-actions--start">
-    <form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}/reset-mfa"><button type="submit" class="btn btn--danger-outline" id="idp-user-reset-mfa" data-confirm="{{ i18n.t_arg("idpc-reset-mfa-confirm", "user", user.username.clone()) }}"{% if p1.factors.is_empty() %} disabled{% endif %}>{{ i18n.t("idpc-reset-mfa") }}</button></form>
-    <form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}/logout-all"><button type="submit" class="btn btn--danger-outline" id="idp-user-logout-all" data-confirm="{{ i18n.t_arg("idpc-logout-all-confirm", "user", user.username.clone()) }}">{{ i18n.t("idpc-logout-all") }}</button></form>
+{% call ds::card(id="factors", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-factors-title"), i18n.t("idpc-factors-desc")) %}
+    <form method="post" action="{{ self.back() }}/reset-mfa"><button type="submit" class="btn btn--ghost ds-btn" id="idp-user-reset-mfa" data-confirm="{{ i18n.t_arg("idpc-reset-mfa-confirm", "user", user.username.clone()) }}"{% if p1.factors.is_empty() %} disabled{% endif %}>{{ i18n.t("idpc-reset-mfa") }}</button></form>
+  {% endcall %}
+  {% if p1.factors.is_empty() %}
+  <div id="idp-factors-none">{% call ds::empty_state(i18n.t("idpc-factors-none"), "", "info", true) %}{% endcall %}</div>
+  {% else %}
+  <div id="idp-factors-table">
+  {% call ds::table(crate::idp::cols(i18n, "idpc-factor-kind idpc-col-started idpc-factor-last-used"), i18n.t("idpc-factors-title"), stack=true) %}
+  {% for f in p1.factors %}<tr>
+    <td data-label="{{ i18n.t("idpc-factor-kind") }}"><span class="ds-cluster ds-gap-xs">{{ i18n.t(f.kind_key) }}{% if !f.label.is_empty() %} · {{ f.label }}{% endif %}{% if f.pending %}{% call ds::badge("muted", i18n.t("idpc-factor-pending")) %}{% endcall %}{% endif %}</span></td>
+    <td data-label="{{ i18n.t("idpc-col-started") }}">{{ f.created }}</td>
+    <td data-label="{{ i18n.t("idpc-factor-last-used") }}">{% if f.last_used.is_empty() %}—{% else %}{{ f.last_used }}{% endif %}</td>
+  </tr>{% endfor %}
+  {% endcall %}
   </div>
-</section>
+  {% endif %}
+{% endcall %}

@@ -1,44 +1,47 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-keys") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
-{% if let Some(e) = error %}<p class="notice notice--danger" role="alert">{{ e }}</p>{% endif %}
-<section class="card table-card" id="keys">
-  <header class="card-head"><h2>{{ i18n.t("idpc-keys-published") }}</h2><p class="card-head__meta">{{ i18n.t_arg2("idpc-keys-policy", "days", rotate_days.to_string(), "hours", prepublish_hours.to_string()) }}</p></header>
-  {% if rows.is_empty() %}<div class="card__body"><p class="notice notice--danger">{{ i18n.t("idpc-keys-none") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-key-alg") }}</th><th scope="col">{{ i18n.t("idpc-key-status") }}</th><th scope="col">{{ i18n.t("idpc-key-kid") }}</th><th scope="col">{{ i18n.t("idpc-key-created") }}</th><th scope="col">{{ i18n.t("idpc-key-activated") }}</th><th scope="col">{{ i18n.t("idpc-key-until") }}</th></tr></thead>
-    <tbody>{% for k in rows %}<tr>
-      <td data-label="{{ i18n.t("idpc-key-alg") }}">{{ k.alg }}</td>
-      <td data-label="{{ i18n.t("idpc-key-status") }}"><span class="status-pill status-pill--{{ k.tone }}"><span>{{ i18n.t(k.status_key) }}</span></span>{% if k.status_key == "idpc-key-status-active" %} <span class="idp-sub">{{ i18n.t_arg("idpc-days", "count", k.age_days) }}</span>{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-key-kid") }}"><code class="idp-wrap">{{ k.kid }}</code></td>
-      <td data-label="{{ i18n.t("idpc-key-created") }}">{{ k.created }}</td>
-      <td data-label="{{ i18n.t("idpc-key-activated") }}">{{ k.activated }}</td>
-      <td data-label="{{ i18n.t("idpc-key-until") }}">{{ k.until }}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+{% if let Some(e) = error %}{% call ds::alert("danger", "", e.clone()) %}{% endcall %}{% endif %}
+{% call ds::card(id="keys", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-keys-published"), i18n.t_arg2("idpc-keys-policy", "days", rotate_days.to_string(), "hours", prepublish_hours.to_string())) %}{% endcall %}
+  {% if rows.is_empty() %}
+  {% call ds::card_body() %}{% call ds::alert("danger", "", i18n.t("idpc-keys-none")) %}{% endcall %}{% endcall %}
+  {% else %}
+  {% call ds::table(crate::idp::cols(i18n, "idpc-key-alg idpc-key-status idpc-key-kid idpc-key-created idpc-key-activated idpc-key-until idpc-col-key-age"), i18n.t("idpc-keys-published"), stack=true) %}
+  {% for k in rows %}<tr>
+    <td data-label="{{ i18n.t("idpc-key-alg") }}">{{ k.alg }}</td>
+    <td data-label="{{ i18n.t("idpc-key-status") }}">{% call ds::badge(k.tone, i18n.t(k.status_key)) %}{% endcall %}</td>
+    {% call ds::td_trunc(k.kid.clone(), i18n.t("idpc-key-kid"), true) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-key-created") }}">{{ k.created }}</td>
+    <td data-label="{{ i18n.t("idpc-key-activated") }}">{{ k.activated }}</td>
+    <td data-label="{{ i18n.t("idpc-key-until") }}">{{ k.until }}</td>
+    <td data-label="{{ i18n.t("idpc-col-key-age") }}">{% if k.status_key == "idpc-key-status-active" %}{{ i18n.t_arg("idpc-days", "count", k.age_days) }}{% else %}—{% endif %}</td>
+  </tr>{% endfor %}
+  {% endcall %}
   {% endif %}
-  <div class="card__body"><p class="idp-sub">{{ i18n.t_arg("idpc-keys-retired", "count", retired as i64) }}</p></div>
-</section>
-<section class="card" id="keys-rotate">
-  <header class="card-head"><h2>{{ i18n.t("idpc-keys-rotate") }}</h2></header>
-  <div class="card__body">
-    <p>{{ i18n.t("idpc-keys-rotate-detail") }}</p>
-    <div class="form-actions form-actions--start">
-      <form method="post" action="/ui/idp/{{ head.name }}/keys/rotate"><button type="submit" class="btn btn--primary">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("idpc-keys-rotate-now") }}</button></form>
-      <form method="post" action="/ui/idp/{{ head.name }}/keys/promote"><button type="submit" class="btn" data-confirm="{{ i18n.t("idpc-keys-promote-confirm") }}">{{ i18n.t("idpc-keys-promote") }}</button></form>
-    </div>
-  </div>
-</section>
-<section class="card danger-zone" id="keys-emergency">
-  <h2 class="danger-zone__heading">{{ i18n.t("idpc-keys-emergency") }}</h2>
-  <form method="post" action="/ui/idp/{{ head.name }}/keys/emergency" class="danger-zone__row" data-typed-confirm="{{ head.name }}">
-    <div><p>{{ i18n.t("idpc-keys-emergency-detail") }}</p>
-      <label class="mfield__label" for="f-confirm">{{ i18n.t_arg("idpc-type-name", "name", head.name.clone()) }}</label>
-      <input class="mfield__input" id="f-confirm" name="confirm" autocomplete="off"></div>
-    <button type="submit" class="btn btn--danger" data-typed-confirm-submit>{% call ui::icon("alert") %}{% endcall %}{{ i18n.t("idpc-keys-emergency-now") }}</button>
-  </form>
-</section>
+  {% call ds::card_foot() %}<span class="ds-page-meta__muted">{{ i18n.t_arg("idpc-keys-retired", "count", retired as i64) }}</span>{% endcall %}
+{% endcall %}
+{% call ds::settings_section("keys-rotate", i18n.t("idpc-keys-rotate"), i18n.t("idpc-keys-rotate-detail")) %}
+  {% call ds::action_row(i18n.t("idpc-keys-rotate-now"), i18n.t_arg2("idpc-keys-policy", "days", rotate_days.to_string(), "hours", prepublish_hours.to_string())) %}
+    <form method="post" action="{{ head.href("/keys/rotate") }}">{% call ds::button(i18n.t("idpc-keys-rotate-now"), "secondary", "submit") %}{% endcall %}</form>
+  {% endcall %}
+  {% call ds::action_row(i18n.t("idpc-keys-promote"), i18n.t("idpc-keys-promote-confirm")) %}
+    <form method="post" action="{{ head.href("/keys/promote") }}"><button type="submit" class="btn ds-btn" data-confirm="{{ i18n.t("idpc-keys-promote-confirm") }}">{{ i18n.t("idpc-keys-promote") }}</button></form>
+  {% endcall %}
+{% endcall %}
+{% call ds::settings_section("keys-emergency", i18n.t("idpc-danger")) %}
+  {% call ds::action_row(i18n.t("idpc-keys-emergency"), i18n.t("idpc-keys-emergency-detail")) %}
+    <form method="post" action="{{ head.href("/keys/emergency") }}" data-typed-confirm="{{ head.name }}">
+      {% call ds::field_input(i18n.t_arg("idpc-type-name", "name", head.name.clone()), "confirm") %}{% endcall %}
+      <button type="submit" class="btn btn--danger ds-btn" data-typed-confirm-submit>{% call ds::icon("alert") %}{% endcall %}<span>{{ i18n.t("idpc-keys-emergency-now") }}</span></button>
+    </form>
+  {% endcall %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

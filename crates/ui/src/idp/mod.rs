@@ -369,3 +369,68 @@ pub(crate) mod labels {
         }
     }
 }
+
+/// Table columns for `ds::table` from a space-separated list of Fluent keys:
+/// a `#` prefix right-aligns a numeric column, `!` makes a visually hidden
+/// actions column (`"idpc-col-name #idpc-col-users !idpc-col-actions"`).
+pub(crate) fn cols(i18n: &crate::i18n::I18n, spec: &str) -> Vec<helios_ui_chrome::ds::Col> {
+    use helios_ui_chrome::ds::Col;
+    spec.split_whitespace()
+        .map(|k| {
+            if let Some(k) = k.strip_prefix('#') {
+                Col::num(i18n.t(k))
+            } else if let Some(k) = k.strip_prefix('!') {
+                Col::actions(i18n.t(k))
+            } else {
+                Col::new(i18n.t(k))
+            }
+        })
+        .collect()
+}
+
+/// `ds::field_select` options from `(value, Fluent key)` pairs; `current`
+/// is selected.
+pub(crate) fn opts(
+    i18n: &crate::i18n::I18n,
+    pairs: &[(&str, &str)],
+    current: &str,
+) -> Vec<helios_ui_chrome::ds::Opt> {
+    pairs
+        .iter()
+        .map(|(v, k)| helios_ui_chrome::ds::Opt::new(*v, i18n.t(k)).selected(*v == current))
+        .collect()
+}
+
+/// Options of the "Kind of user" select.
+pub(crate) fn user_kind_opts(
+    i18n: &crate::i18n::I18n,
+    current: &str,
+) -> Vec<helios_ui_chrome::ds::Opt> {
+    opts(
+        i18n,
+        &[
+            ("patient", "idpc-user-kind-patient"),
+            ("practitioner", "idpc-user-kind-practitioner"),
+            ("related-person", "idpc-user-kind-related-person"),
+            ("staff", "idpc-user-kind-staff"),
+        ],
+        current,
+    )
+}
+
+/// Options of an endpoint select: a leading "none" entry, then the names.
+pub(crate) fn endpoint_opts(
+    i18n: &crate::i18n::I18n,
+    none_key: &str,
+    names: &[String],
+    current: &str,
+) -> Vec<helios_ui_chrome::ds::Opt> {
+    use helios_ui_chrome::ds::Opt;
+    std::iter::once(Opt::new("", i18n.t(none_key)).selected(current.is_empty()))
+        .chain(
+            names
+                .iter()
+                .map(|n| Opt::new(n.clone(), n.clone()).selected(n == current)),
+        )
+        .collect()
+}

@@ -1,41 +1,45 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-users") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
-<p class="idp-sub">{{ i18n.t("idpc-source") }}: <strong>{{ i18n.t(source_key) }}</strong>{% if !local %} — {{ i18n.t("idpc-users-console-note") }}{% endif %}</p>
-<section class="card table-card">
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-tab-users"), self.source_line()) %}{% endcall %}
   {% if rows.is_empty() %}
-    {% call ui::empty_state("users", i18n.t("idpc-users-none"), i18n.t("idpc-users-none-detail")) %}{% endcall %}
+  {% call ds::empty_state(i18n.t("idpc-users-none"), i18n.t("idpc-users-none-detail"), "info", true) %}{% endcall %}
   {% else %}
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack">
-      <thead><tr><th scope="col">{{ i18n.t("idpc-user-username") }}</th><th scope="col">{{ i18n.t("idpc-user-display") }}</th><th scope="col">{{ i18n.t("idpc-user-kind") }}</th><th scope="col">{{ i18n.t("idpc-user-link") }}</th><th scope="col">{{ i18n.t("idpc-col-status") }}</th></tr></thead>
-      <tbody>
-      {% for u in rows %}
-      <tr>
-        <td data-label="{{ i18n.t("idpc-user-username") }}"><a href="/ui/idp/{{ head.name }}/users/{{ u.id }}">{{ u.username }}</a></td>
-        <td data-label="{{ i18n.t("idpc-user-display") }}">{{ u.display }}</td>
-        <td data-label="{{ i18n.t("idpc-user-kind") }}">{{ i18n.t(u.kind_key) }}</td>
-        <td data-label="{{ i18n.t("idpc-user-link") }}">{% if u.fhir_user.is_empty() && u.more == 0 %}—{% else %}{% if !u.fhir_user.is_empty() %}<code>{{ u.fhir_user }}</code>{% endif %}{% if u.more > 0 %} <a class="tag" href="/ui/idp/{{ head.name }}/users/{{ u.id }}#access">{{ i18n.t_arg("idpa-users-more", "count", u.more.to_string()) }}</a>{% endif %}{% endif %}</td>
-        <td data-label="{{ i18n.t("idpc-col-status") }}">{% if u.disabled %}{% call ui::pill_raw("muted", "lock", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ui::pill_raw("ok", "check-circle", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% call ds::table(crate::idp::cols(i18n, "idpc-user-username idpc-user-display idpc-user-kind idpc-user-link idpc-col-status"), i18n.t("idpc-tab-users"), stack=true) %}
+  {% for u in rows %}
+  <tr>
+    {% call ds::td_link(self.user_href(u), u.username.clone(), "", i18n.t("idpc-user-username")) %}{% endcall %}
+    {% call ds::td_trunc(u.display.clone(), i18n.t("idpc-user-display")) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-user-kind") }}">{{ i18n.t(u.kind_key) }}</td>
+    <td data-label="{{ i18n.t("idpc-user-link") }}">{% if u.fhir_user.is_empty() && u.more == 0 %}—{% else %}<span class="ds-cluster ds-gap-xs">{% if !u.fhir_user.is_empty() %}<code class="ds-mono">{{ u.fhir_user }}</code>{% endif %}{% if u.more > 0 %}<a href="{{ self.user_href(u) }}#access">{{ i18n.t_arg("idpa-users-more", "count", u.more.to_string()) }}</a>{% endif %}</span>{% endif %}</td>
+    <td data-label="{{ i18n.t("idpc-col-status") }}">{% if u.disabled %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  {% endcall %}
   {% endif %}
-</section>
-<form method="post" action="/ui/idp/{{ head.name }}/users" novalidate data-idp-track>
-  <details class="card disclosure idp-add" id="user-add"{% if open_form %} open{% endif %}>
-    <summary class="disclosure__summary">{% call ui::icon("plus") %}{% endcall %}{{ i18n.t("idpc-user-add") }}</summary>
+{% endcall %}
+<form method="post" action="{{ head.href("/users") }}" novalidate data-idp-track>
+{% call ds::card() %}
+  <details class="disclosure idp-add" id="user-add"{% if open_form || rows.is_empty() %} open{% endif %}>
+    <summary class="disclosure__summary">{% call ds::icon("plus") %}{% endcall %}<span>{{ i18n.t("idpc-user-add") }}</span></summary>
     <div class="disclosure__body">
       {% include "partials/idp/user-form.html" %}
-      {% call ui::checkbox(i18n.t("idpc-user-must-change"), "user_must_change", false) %}{% endcall %}
-      <button type="submit" class="btn btn--primary">{{ i18n.t("idpc-user-add") }}</button>
+      {% call ds::field_checkbox(i18n.t("idpc-user-must-change"), "user_must_change", false) %}{% endcall %}
     </div>
+    {% call ds::card_foot() %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::button(i18n.t("idpc-user-add"), "primary", "submit") %}{% endcall %}
+    {% endcall %}
   </details>
+{% endcall %}
 </form>
+{% endcall %}
 {% endblock %}
