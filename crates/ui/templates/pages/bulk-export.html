@@ -1,25 +1,17 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/combobox.html" as combobox %}
 
 {% block title %}{{ i18n.t("bulk-export-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
-{% block page_head %}
-<header class="page-head ds-page-head">
-  <a class="back-link ds-back" href="/ui/bulk-export">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("bulk-export-active-title") }}</span></a>
-  <div class="ds-page-head__row">
-    <h1 class="page-head__title ds-page-head__title" data-bulk-export-name-heading>{{ i18n.t("bulk-export-title") }}</h1>
-  </div>
-  <p class="page-head__lede ds-page-head__lede">{{ i18n.t("bulk-export-lede") }}</p>
-</header>
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("bulk-export-active-title"), "/ui/bulk-export") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}<span data-bulk-export-name-heading>{{ i18n.t("bulk-export-title") }}</span>{% endblock %}
+{% block head_sub %}{{ i18n.t("bulk-export-lede") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block form %}
 {% if !available %}
-{% call ds::alert("info", "", i18n.t("bulk-export-unavailable")) %}{% endcall %}
+{% call ds::card_body() %}{% call ds::empty_state(i18n.t("bulk-export-unavailable"), "", "info") %}{% endcall %}{% endcall %}
 {% else %}
 
 <!-- #735, Figma Export frame, on the design system: Basics (name + scope),
@@ -143,12 +135,12 @@
     {% endcall %}
   {% endcall %}
 
-  <div class="ds-cluster ds-gap-sm ds-justify-end">
+  {% call ds::card_foot() %}
     <button type="submit" class="btn btn--primary btn--busy-slot ds-btn">
       <span class="icon">{% include "icons/export.svg" %}</span>
       {{ i18n.t("bulk-export-start") }}
     </button>
-  </div>
+  {% endcall %}
 </form>
 {% endif %}
 <script src="/ui/assets/resource-filter.js" defer></script>

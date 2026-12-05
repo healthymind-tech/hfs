@@ -1,11 +1,12 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/dialog.html" as dialog %}
 
 {% block title %}{{ name }} — {{ i18n.t("bulk-import-title") }}{% endblock %}
-{% block breadcrumb %}{% endblock %}
-{% block page_head %}
-{% call ds::page_head(name, lede=i18n.t("bulk-import-detail-lede"), back_href="/ui/bulk-import", back_label=i18n.t("bulk-import-all")) %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("bulk-import-all"), "/ui/bulk-import") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ name }}{% endblock %}
+{% block head_sub %}{{ i18n.t("bulk-import-detail-lede") }}{% endblock %}
+{% block head_actions %}
     {% call dialog::modal(i18n.t("bulk-import-edit"), "bulk-import-edit-title", i18n.t("bulk-import-edit-title"), icon="pencil", primary=false, open=edit_open) %}
         {% match error %}{% when Some(message) %}<div class="alert" role="alert">{{ message }}</div>{% when None %}{% endmatch %}
         <form method="post" action="/ui/bulk-import/{{ self.id }}/edit">
@@ -27,12 +28,10 @@
     <form method="post" action="/ui/bulk-import/{{ self.id }}/delete">
       {% call ds::button(i18n.t("bulk-import-delete"), "danger", "submit", "trash") %}{% endcall %}
     </form>
-{% endcall %}
 {% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {# #1245: Status below turns Completed when ingest finishes — with indexing
    deferred, that is when the search-index rebuild starts, not when it ends.
    The region refreshes by itself: the status card stops polling right then. #}
@@ -50,10 +49,9 @@
 {% else %}
 <div id="submission-error"></div>
 {% endif %}
+{% endblock %}
 
-{% call ds::card() %}
-  {% call ds::card_head(i18n.t("bulk-import-detail-summary")) %}{% endcall %}
-  {% call ds::card_body() %}
+{% block summary %}
   {% call ds::dl(true) %}
     {% call ds::dl_row(i18n.t("bulk-import-field-manifest-url"), true) %}{{ manifest_url }}{% endcall %}
     {% call ds::dl_row(i18n.t("bulk-import-detail-recipient"), true) %}{{ recipient }}{% endcall %}
@@ -63,13 +61,12 @@
     {% call ds::dl_row(i18n.t("bulk-import-detail-status")) %}<div id="submission-status">{{ status_label }}</div>{% endcall %}
     {% call ds::dl_row(i18n.t("bulk-import-detail-auth")) %}{{ auth }}{% endcall %}
   {% endcall %}
-  {% endcall %}
-{% endcall %}
+{% endblock %}
 
+{% block main %}
 <div id="bulk-status" hx-get="/ui/bulk-import/{{ id }}/status" hx-trigger="load" hx-swap="outerHTML"></div>
 
 {% include "partials/bulk_import_log.html" %}
-{% endcall %}
 <script src="/ui/assets/bulk-import-auth.js" defer></script>
 <script src="/ui/assets/bulk-import.js" defer></script>
 {% endblock %}

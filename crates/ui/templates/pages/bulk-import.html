@@ -1,13 +1,14 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/dialog.html" as dialog %}
 
 {% block title %}{{ i18n.t("bulk-import-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-data-tools") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("bulk-import-lede") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("bulk-import-lede")) %}
+{% block head_actions %}
 
   {% if available %}
   {% call dialog::modal(i18n.t("bulk-import-new"), "bulk-import-create-dialog-title", i18n.t("bulk-import-create-title")) %}
@@ -47,14 +48,10 @@
       </form>
   {% endcall %}
   {% endif %}
-{% endcall %}
 {% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
-{% if !available %}
-{% call ds::alert("info", "", i18n.t("bulk-import-unavailable")) %}{% endcall %}
-{% else %}
+{% block notices %}
+{% if available %}
 
 {# #1245: a row can read Completed while the rebuild that makes its resources
    searchable is still running, or ended with resources left unindexed. #}
@@ -63,9 +60,15 @@
 {% match error %}{% when Some(message) %}
 {% call ds::alert("danger", "", message) %}{% endcall %}
 {% when None %}{% endmatch %}
+{% endif %}
+{% endblock %}
 
-{% call ds::card(flush=true) %}
-  {% call ds::card_head(i18n.t("bulk-import-submissions"), self.records_label()) %}{% endcall %}
+{% block toolbar %}{% if available %}{% call ds::card_head(i18n.t("bulk-import-submissions"), self.records_label()) %}{% endcall %}{% endif %}{% endblock %}
+
+{% block table %}
+{% if !available %}
+  {% call ds::empty_state(i18n.t("bulk-import-unavailable"), "", "info") %}{% endcall %}
+{% else %}
   {% if rows.is_empty() %}
   {% call ds::empty_state(i18n.t("bulk-import-empty-title"), i18n.t("bulk-import-empty-text"), "info", true) %}{% endcall %}
   {% else %}
@@ -81,8 +84,6 @@
     {% endfor %}
   {% endcall %}
   {% endif %}
-{% endcall %}
 {% endif %}
-{% endcall %}
 <script src="/ui/assets/bulk-import-auth.js" defer></script>
 {% endblock %}

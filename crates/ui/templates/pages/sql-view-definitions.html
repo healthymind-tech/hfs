@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/rail_recent.html" as recent %}
 {% import "partials/workspace.html" as ws %}
@@ -63,19 +63,26 @@
 {% block title %}{{ i18n.t("sql-vd-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
 {% block body_class %}app-shell{% endblock %}
-{% block content_class %} content--app{% endblock %}
+{% block content_extra %} content--app{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-sql"), lede=i18n.t("sql-vd-lede")) %}{% endcall %}
-{% endblock %}
+{#- Detail page template (a SQL on FHIR workbench): the head names the
+    sidebar entry, the route tabs the page; the workbench — artifact rail,
+    editor / guided form, live results — is the `main` slot, laid out by
+    workspace.js (`data-ws`), filling the window (`content--app`). -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-sql") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("sql-vd-lede") }}{% endblock %}
 
-{% block content %}
+{% block notices %}
 {% if let Some(message) = degraded %}
 {% call ds::alert("warn", i18n.t("vd-degraded"), message) %}{% endcall %}
 {% endif %}
 {% if saved %}
 {% call ds::alert("ok", "", i18n.t("vd-saved")) %}{% endcall %}
 {% endif %}
+{% endblock %}
+
+{% block main %}
 
 {#- `hx-history="false"`: the rail filter replaces the URL (#1275); htmx must not
     snapshot this page — editor text, `$sql-run` rows — into localStorage for it. -#}

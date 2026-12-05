@@ -1,48 +1,58 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
+
+{#
+  FHIR package (IG) management, List page template. Everything is driven by
+  packages.js against the admin API (`[base]/admin/packages`, crates/rest
+  handlers/admin_packages.rs): the list card's toolbar switches its three
+  client-side views (Installed list, the marketplace index — FHIR/ig-registry,
+  Taiwan first — with registry search and install by name, `.tgz` upload);
+  recent jobs and the install wizard (dependency tree → options → live
+  progress → result, which takes the list card's place) follow it. The
+  registry / terminology / cache facts are the head's facts row.
+#}
 
 {% block title %}{{ i18n.t("packages-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("packages-title"), lede=i18n.t("packages-lede"), title_id="packages-title") %}{% endcall %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("packages-title") }}{% endblock %}
+{% block head_sub %}
+{% if enabled %}
+<div class="ds-page-meta" id="pkg-status" aria-live="polite">
+  <span><span class="ds-page-meta__muted">{{ i18n.t("packages-status-registry") }}</span> <span id="pkg-status-registry">…</span></span>
+  <span><span class="ds-page-meta__muted">{{ i18n.t("packages-status-terminology") }}</span> <span id="pkg-status-terminology">…</span></span>
+  <span><span class="ds-page-meta__muted">{{ i18n.t("packages-status-cache") }}</span> <span id="pkg-status-cache"><code>…</code></span></span>
+</div>
+{% else %}{{ i18n.t("packages-lede") }}{% endif %}
 {% endblock %}
 
-{% block content %}
+{% block toolbar %}
+{% if enabled %}
+<div class="ds-toolbar">
+  {% call ds::segmented_tabs(i18n.t("packages-tabs-label")) %}
+    {% call ds::segmented_tab(i18n.t("packages-tab-installed"), "pkg-tab-installed", "pkg-pane-installed", true, "pkg-tab", "installed") %}{% endcall %}
+    {% call ds::segmented_tab(i18n.t("packages-tab-market"), "pkg-tab-market", "pkg-pane-market", false, "pkg-tab", "market") %}{% endcall %}
+    {% call ds::segmented_tab(i18n.t("packages-tab-upload"), "pkg-tab-upload", "pkg-pane-upload", false, "pkg-tab", "upload") %}{% endcall %}
+  {% endcall %}
+  {% call ds::toolbar_spacer() %}{% endcall %}
+  <span class="ds-card__sub" id="pkg-installed-count"></span>
+  <label class="ds-search">
+    <span class="ds-visually-hidden">{{ i18n.t("packages-installed-search") }}</span>
+    {% call ds::icon("search") %}{% endcall %}
+    <input class="ds-search__input" type="search" id="pkg-installed-filter" placeholder="{{ i18n.t("packages-installed-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-installed-search") }}">
+  </label>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block table %}
 {% if !enabled %}
-<div id="pkg-disabled">{% call ds::alert("info", "", i18n.t("packages-disabled")) %}{% endcall %}</div>
+<div id="pkg-disabled">{% call ds::empty_state(i18n.t("packages-disabled"), "", "info") %}{% endcall %}</div>
 {% else %}
-<!--
-  FHIR package (IG) management. Everything below is driven by packages.js
-  against the admin API (`[base]/admin/packages`, crates/rest
-  handlers/admin_packages.rs): the Installed list, the marketplace index
-  (FHIR/ig-registry, Taiwan first), registry search, `.tgz` upload, and the
-  install wizard (dependency tree -> options -> live progress -> result).
--->
-<div id="pkg-app" class="pkg ds-sections">
-  <dl class="pkg-status" id="pkg-status" aria-live="polite">
-    <div><dt>{{ i18n.t("packages-status-registry") }}</dt><dd id="pkg-status-registry">…</dd></div>
-    <div><dt>{{ i18n.t("packages-status-terminology") }}</dt><dd id="pkg-status-terminology">…</dd></div>
-    <div><dt>{{ i18n.t("packages-status-cache") }}</dt><dd id="pkg-status-cache"><code>…</code></dd></div>
-  </dl>
-
-  <div id="pkg-views" class="ds-stack ds-gap-md">
-    {% call ds::segmented_tabs(i18n.t("packages-tabs-label")) %}
-      {% call ds::segmented_tab(i18n.t("packages-tab-installed"), "pkg-tab-installed", "pkg-pane-installed", true, "pkg-tab", "installed") %}{% endcall %}
-      {% call ds::segmented_tab(i18n.t("packages-tab-market"), "pkg-tab-market", "pkg-pane-market", false, "pkg-tab", "market") %}{% endcall %}
-      {% call ds::segmented_tab(i18n.t("packages-tab-upload"), "pkg-tab-upload", "pkg-pane-upload", false, "pkg-tab", "upload") %}{% endcall %}
-    {% endcall %}
-
+<div id="pkg-app" class="pkg">
+  <div id="pkg-views">
     <!-- ============ Installed ============ -->
-    <div class="pkg-pane ds-stack ds-gap-lg" id="pkg-pane-installed" role="tabpanel" aria-labelledby="pkg-tab-installed" tabindex="0">
-      {% call ds::card(flush=true) %}
-        {% call ds::card_head(i18n.t("packages-tab-installed")) %}
-          <span class="ds-card__sub" id="pkg-installed-count"></span>
-          <label class="ds-search">
-            <span class="ds-visually-hidden">{{ i18n.t("packages-installed-search") }}</span>
-            {% call ds::icon("search") %}{% endcall %}
-            <input class="ds-search__input" type="search" id="pkg-installed-filter" placeholder="{{ i18n.t("packages-installed-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-installed-search") }}">
-          </label>
-        {% endcall %}
+    <div class="pkg-pane" id="pkg-pane-installed" role="tabpanel" aria-labelledby="pkg-tab-installed" tabindex="0">
         <div class="table-wrap ds-table-wrap" tabindex="0">
           <table class="data-table ds-table data-table--stack pkg-table">
             <thead>
@@ -70,48 +80,29 @@
             </span>
           </nav>
         </footer>
-      {% endcall %}
-
-      {% call ds::card() %}
-        {% call ds::card_head(i18n.t("packages-jobs-heading")) %}{% endcall %}
-        {% call ds::card_body(true) %}
-        <ul class="pkg-job-list" id="pkg-jobs"></ul>
-        {% endcall %}
-      {% endcall %}
     </div>
 
     <!-- ============ Marketplace ============ -->
-    <div class="pkg-pane ds-stack ds-gap-lg" id="pkg-pane-market" role="tabpanel" aria-labelledby="pkg-tab-market" tabindex="0" hidden>
-      {% call ds::card() %}
-        {% call ds::card_head(i18n.t("packages-tab-market")) %}<p class="ds-card__sub" id="pkg-market-count" aria-live="polite"></p>{% endcall %}
-        {% call ds::card_body() %}
-        <form class="pkg-filters ds-cluster ds-gap-sm ds-align-end ds-form" id="pkg-market-form" role="search">
-          <div class="mfield ds-field ds-grow">
-            <label class="mfield__label ds-field__label" for="pkg-market-q">{{ i18n.t("packages-market-search") }}</label>
-            <input class="mfield__input ds-field__control" type="search" id="pkg-market-q" name="q" placeholder="{{ i18n.t("packages-market-search") }}" autocomplete="off">
-          </div>
-          <label class="mfield ds-field pkg-filters__field">
-            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-country") }}</span>
-            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-country" name="country"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
-          </label>
-          <label class="mfield ds-field pkg-filters__field">
-            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-category") }}</span>
-            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-category" name="category"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
-          </label>
-          <label class="mfield ds-field pkg-filters__field">
-            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-authority") }}</span>
-            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-authority" name="authority"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
-          </label>
-          <label class="mfield ds-field pkg-filters__field">
-            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-fhir") }}</span>
-            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-fhir" name="fhirversion">
-              <option value="">{{ i18n.t("packages-filter-any") }}</option>
-              <option value="R4" selected>R4</option>
-              <option value="R4B">R4B</option>
-              <option value="R5">R5</option>
-            </select>
-          </label>
-        </form>
+    <div class="pkg-pane" id="pkg-pane-market" role="tabpanel" aria-labelledby="pkg-tab-market" tabindex="0" hidden>
+      <form class="ds-toolbar pkg-filters" id="pkg-market-form" role="search" aria-label="{{ i18n.t("packages-market-search") }}">
+        <label class="ds-search">
+          <span class="ds-visually-hidden">{{ i18n.t("packages-market-search") }}</span>
+          {% call ds::icon("search") %}{% endcall %}
+          <input class="ds-search__input" type="search" id="pkg-market-q" name="q" placeholder="{{ i18n.t("packages-market-search") }}" autocomplete="off">
+        </label>
+        <label class="ds-filter"><span class="ds-visually-hidden">{{ i18n.t("packages-filter-country") }}</span><select class="ds-filter__select" id="pkg-market-country" name="country" aria-label="{{ i18n.t("packages-filter-country") }}"><option value="">{{ i18n.t("packages-filter-country") }}: {{ i18n.t("packages-filter-any") }}</option></select></label>
+        <label class="ds-filter"><span class="ds-visually-hidden">{{ i18n.t("packages-filter-category") }}</span><select class="ds-filter__select" id="pkg-market-category" name="category" aria-label="{{ i18n.t("packages-filter-category") }}"><option value="">{{ i18n.t("packages-filter-category") }}: {{ i18n.t("packages-filter-any") }}</option></select></label>
+        <label class="ds-filter"><span class="ds-visually-hidden">{{ i18n.t("packages-filter-authority") }}</span><select class="ds-filter__select" id="pkg-market-authority" name="authority" aria-label="{{ i18n.t("packages-filter-authority") }}"><option value="">{{ i18n.t("packages-filter-authority") }}: {{ i18n.t("packages-filter-any") }}</option></select></label>
+        <label class="ds-filter"><span class="ds-visually-hidden">{{ i18n.t("packages-filter-fhir") }}</span><select class="ds-filter__select" id="pkg-market-fhir" name="fhirversion" aria-label="{{ i18n.t("packages-filter-fhir") }}">
+          <option value="">{{ i18n.t("packages-filter-fhir") }}: {{ i18n.t("packages-filter-any") }}</option>
+          <option value="R4" selected>R4</option>
+          <option value="R4B">R4B</option>
+          <option value="R5">R5</option>
+        </select></label>
+        {% call ds::toolbar_spacer() %}{% endcall %}
+        <p class="ds-card__sub" id="pkg-market-count" aria-live="polite"></p>
+      </form>
+      {% call ds::card_body() %}
         <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-market-error" hidden></div>
         <ul class="pkg-cards" id="pkg-market-results"></ul>
         <div class="pkg-more"><button type="button" class="btn" id="pkg-market-more" hidden>{{ i18n.t("packages-market-more") }}</button></div>
@@ -119,12 +110,9 @@
           <h3 class="pkg-subhead">{{ i18n.t("packages-registry-results") }}</h3>
           <ul class="pkg-registry__list" id="pkg-registry-results"></ul>
         </div>
-        {% endcall %}
       {% endcall %}
-
-      {% call ds::card() %}
-        {% call ds::card_head(i18n.t("packages-install-by-name")) %}{% endcall %}
-        {% call ds::card_body() %}
+      {% call ds::card_foot() %}
+        <h2 class="ds-subhead">{{ i18n.t("packages-install-by-name") }}</h2>
         <form class="pkg-byname ds-cluster ds-gap-sm ds-align-end ds-form" id="pkg-byname" novalidate>
           <label class="field">
             <span class="field__label">{{ i18n.t("packages-install-name") }}</span>
@@ -140,15 +128,12 @@
           <datalist id="pkg-byname-versions"></datalist>
           <button type="submit" class="btn btn--primary ds-btn">{{ i18n.t("packages-install") }}</button>
         </form>
-        {% endcall %}
       {% endcall %}
     </div>
 
     <!-- ============ Upload ============ -->
     <div class="pkg-pane" id="pkg-pane-upload" role="tabpanel" aria-labelledby="pkg-tab-upload" tabindex="0" hidden>
-      {% call ds::card() %}
-        {% call ds::card_head(i18n.t("packages-tab-upload")) %}{% endcall %}
-        {% call ds::card_body() %}
+      {% call ds::card_body() %}
         <button type="button" class="batch-drop" id="pkg-drop">
           <strong>{{ i18n.t("packages-upload-drop") }}</strong>
           <span>{{ i18n.t("packages-upload-browse") }}</span>
@@ -157,10 +142,22 @@
         <p class="muted pkg-upload__hint">{{ i18n.t("packages-upload-hint") }}</p>
         <p class="busy-status" id="pkg-upload-status" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
         <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-upload-error" hidden></div>
-        {% endcall %}
       {% endcall %}
     </div>
   </div>
+</div>
+{% endif %}
+{% endblock %}
+
+
+{% block after %}
+{% if enabled %}
+{% call ds::card() %}
+  {% call ds::card_head(i18n.t("packages-jobs-heading")) %}{% endcall %}
+  {% call ds::card_body(true) %}
+  <ul class="pkg-job-list" id="pkg-jobs"></ul>
+  {% endcall %}
+{% endcall %}
 
   <!-- ============ Install wizard ============ -->
   <div class="pkg-wizard" id="pkg-wizard" tabindex="-1" hidden aria-labelledby="pkg-wizard-title">
@@ -274,8 +271,8 @@
   {% endcall %}
   </div>
 
+
 {% include "partials/packages-messages.html" %}
-</div>
 <script src="/ui/assets/packages.js" defer></script>
 {% endif %}
 {% endblock %}

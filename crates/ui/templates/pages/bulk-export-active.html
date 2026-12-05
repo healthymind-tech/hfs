@@ -1,43 +1,40 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
+{#- Bulk Data exports (Data tools › Export), List page template: the jobs
+    as rows of the one list card (each job keeps its own polling fragment,
+    partials/bulk_export_card.html); the running/total line in head_sub
+    is swapped out-of-band by the cards (partials/bulk_export_summary.html). -#}
 {% block title %}{{ i18n.t("bulk-export-active-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-data-tools")) %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-data-tools") }}{% endblock %}
+{% block head_actions %}
   {% if available %}
   {% call ds::link_button(i18n.t("bulk-export-new"), "/ui/bulk-export/new", variant="primary", icon_name="plus") %}{% endcall %}
   {% endif %}
-{% endcall %}
-{% if available %}
-{% call ds::page_meta() %}{% include "partials/bulk_export_summary.html" %}{% endcall %}
-{% endif %}
 {% endblock %}
+{% block head_sub %}{% if available %}{% include "partials/bulk_export_summary.html" %}{% endif %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if delete_error %}
 {% call ds::alert("warn", "", i18n.t("bulk-export-delete-error")) %}{% endcall %}
 {% endif %}
+{% endblock %}
 
+{% block table %}
 {% if !available %}
-{% call ds::alert("info", "", i18n.t("bulk-export-unavailable")) %}{% endcall %}
+  {% call ds::empty_state(i18n.t("bulk-export-unavailable"), "", "info") %}{% endcall %}
 {% else %}
 {% if cards.is_empty() %}
-{% call ds::card() %}
   {% call ds::empty_state(i18n.t("bulk-export-empty-title"), i18n.t("bulk-export-empty-text"), "info", true) %}{% endcall %}
-{% endcall %}
 {% endif %}
-
 {# Share one request slot on this stable list. Dropped ticks retry on the
    existing timer; no queued callback can retain a replaced terminal card. #}
-<div id="bulk-export-jobs" class="export-jobs ds-stack ds-gap-md" hx-sync="#bulk-export-jobs:drop">
+<div id="bulk-export-jobs" class="export-jobs ds-stack ds-pg-rows" hx-sync="#bulk-export-jobs:drop">
 {% for card in cards %}
 {% include "partials/bulk_export_card.html" %}
 {% endfor %}
 </div>
 {% endif %}
-{% endcall %}
 {% endblock %}

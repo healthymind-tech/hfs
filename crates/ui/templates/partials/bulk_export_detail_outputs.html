@@ -1,0 +1,28 @@
+{#- A complete bulk export's Output files card. Needs `detail`, `i18n`. -#}
+{% import "ds/macros.html" as ds %}
+  {% if detail.status == "complete" %}
+  {% call ds::card(flush=true) %}
+    {% call ds::card_head(i18n.t("bulk-export-detail-outputs-heading"), i18n.t_arg("bulk-export-files-count", "count", detail.output_count)) %}{% endcall %}
+    {% let output_cols = [helios_ui_chrome::ds::Col::new(i18n.t("bulk-export-detail-col-type")), helios_ui_chrome::ds::Col::new(i18n.t("bulk-export-detail-col-files"))] %}
+    {% if detail.outputs.is_empty() %}
+    {% call ds::table(output_cols, i18n.t("bulk-export-detail-outputs-heading"), false, true, true, i18n.t("bulk-export-detail-outputs-empty")) %}{% endcall %}
+    {% else %}
+    {% call ds::table(output_cols, i18n.t("bulk-export-detail-outputs-heading"), false, true) %}
+      {% for row in detail.outputs %}
+      <tr>
+        <td data-label="{{ i18n.t("bulk-export-detail-col-type") }}">{% call ds::badge("muted", row.resource_type) %}{% endcall %}</td>
+        <td data-label="{{ i18n.t("bulk-export-detail-col-files") }}">
+          <div class="job-card__files">
+            {% for file in row.files %}
+            <a href="{{ file.href }}" download="{{ file.label }}">
+              <span class="icon">{% include "icons/import.svg" %}</span>{{ file.label }}
+            </a>
+            {% endfor %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    {% endcall %}
+    {% endif %}
+  {% endcall %}
+  {% endif %}

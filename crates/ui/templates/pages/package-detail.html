@@ -1,43 +1,44 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
+
+{#
+  One installed package, Detail page template: metadata as the summary
+  panel, then resolved dependencies and dependents, resources by type
+  (linking into the Resources browser), upgrade, and removal with a
+  typed-name confirmation. Filled by packages.js from
+  `GET [base]/admin/packages/{name}/{version}`.
+#}
 
 {% block title %}{{ name }}#{{ version }} — {{ i18n.t("packages-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(self.heading(), "", "/ui/packages", i18n.t("packages-back"), "", "", "pkg-detail-title") %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("packages-title"), "/ui/packages") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ self.heading() }}{% endblock %}
+{% block head_actions %}
   {% if enabled %}
   <span class="ds-field__hint" id="pkg-upgrade-note" aria-live="polite"></span>
   <span id="pkg-cql" hidden></span>
   <button type="button" class="btn ds-btn" id="pkg-upgrade"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("packages-upgrade") }}</button>
   <button type="button" class="btn btn--danger ds-btn" id="pkg-remove"><span class="icon">{% include "icons/trash.svg" %}</span> {{ i18n.t("packages-remove") }}</button>
   {% endif %}
-{% endcall %}
-{% call ds::page_meta() %}<span id="pkg-detail-lede"></span>{% endcall %}
 {% endblock %}
+{% block head_sub %}<span id="pkg-detail-lede"></span>{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block notices %}
 {% if !enabled %}
 <div id="pkg-disabled">{% call ds::alert("info", "", i18n.t("packages-disabled")) %}{% endcall %}</div>
-{% else %}
-<!--
-  One installed package: metadata, resolved dependencies and dependents,
-  resources by type (linking into the Resources browser), upgrade, and
-  removal with a typed-name confirmation. Filled by packages.js from
-  `GET [base]/admin/packages/{name}/{version}`.
--->
-<div id="pkg-detail" class="pkg ds-stack ds-gap-md" data-name="{{ name }}" data-version="{{ version }}">
+{% endif %}
+{% endblock %}
+
+{% block summary %}{% if enabled %}<dl class="ds-facts" id="pkg-meta"></dl>{% endif %}{% endblock %}
+
+{% block main %}
+{% if enabled %}
+<div id="pkg-detail" class="pkg ds-sections" data-name="{{ name }}" data-version="{{ version }}">
   <p class="busy-status" id="pkg-detail-busy" role="status"><span class="spinner" aria-hidden="true"></span><span>{{ i18n.t("packages-detail-loading") }}</span></p>
   <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-detail-error" hidden></div>
 
   <div id="pkg-detail-body" class="ds-sections" hidden>
-    {% call ds::card() %}
-      {% call ds::card_head(i18n.t("packages-detail-meta")) %}{% endcall %}
-      {% call ds::card_body() %}
-      <dl class="ds-facts" id="pkg-meta"></dl>
-      {% endcall %}
-    {% endcall %}
-
     {% call ds::grid(2) %}
       {% call ds::card(flush=true) %}
         {% call ds::card_head(i18n.t("packages-detail-dependencies")) %}{% endcall %}

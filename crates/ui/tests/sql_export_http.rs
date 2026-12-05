@@ -483,7 +483,7 @@ async fn new_page_renders_the_builder_structure() {
     let html = body_text(response).await;
 
     // Back link to the list, sharing the list page's own title.
-    assert!(html.contains(r#"<a class="back-link ds-back" href="/ui/sql/export">"#));
+    assert!(html.contains(r#"<li class="ds-crumbs__item"><a href="/ui/sql/export">"#));
     assert!(html.contains(">SQL Exports<"));
 
     // The name field: present, optional (no `required`).

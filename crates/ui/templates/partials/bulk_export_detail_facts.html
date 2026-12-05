@@ -1,0 +1,27 @@
+{#- A bulk export's Job facts (scope, started, duration, filters, types):
+    the detail page's summary panel and the refresh fragment's Job card. -#}
+{% import "ds/macros.html" as ds %}
+    {% call ds::dl(true) %}
+      {% call ds::dl_row(i18n.t("bulk-export-detail-field-scope")) %}{{ detail.scope_label }}{% endcall %}
+      {% if !detail.group_id.is_empty() %}
+      {% call ds::dl_row(i18n.t("bulk-export-field-group-id"), true) %}{{ detail.group_id }}{% endcall %}
+      {% endif %}
+      {% call ds::dl_row(i18n.t("bulk-export-detail-field-started")) %}{{ detail.started_label }}{% endcall %}
+      {% call ds::dl_row(i18n.t("bulk-export-detail-field-duration")) %}{{ detail.duration_label }}{% endcall %}
+      {% if !detail.since.is_empty() %}
+      {% call ds::dl_row(i18n.t("bulk-export-field-since"), true) %}{{ detail.since }}{% endcall %}
+      {% endif %}
+      {% if !detail.until.is_empty() %}
+      {% call ds::dl_row(i18n.t("bulk-export-field-until"), true) %}{{ detail.until }}{% endcall %}
+      {% endif %}
+      {% if !detail.elements.is_empty() %}
+      {% call ds::dl_row(i18n.t("bulk-export-field-elements"), true) %}{{ detail.elements }}{% endcall %}
+      {% endif %}
+      {% if !detail.type_filter.is_empty() %}
+      {% call ds::dl_row(i18n.t("bulk-export-field-type-filter"), true) %}{{ detail.type_filter }}{% endcall %}
+      {% endif %}
+      {% if !detail.patients.is_empty() %}
+      {% call ds::dl_row(i18n.t("bulk-export-field-patients")) %}<span class="ds-cluster ds-gap-xs">{% for reference in detail.patients %}{% call ds::badge("muted", reference) %}{% endcall %}{% endfor %}</span>{% endcall %}
+      {% endif %}
+      {% call ds::dl_row(i18n.t("bulk-export-types")) %}{% if detail.types.is_empty() %}{{ i18n.t("bulk-export-all-resources") }}{% else %}<span class="ds-cluster ds-gap-xs">{% for resource_type in detail.types %}{% call ds::badge("muted", resource_type) %}{% endcall %}{% endfor %}</span>{% endif %}{% endcall %}
+    {% endcall %}

@@ -1,0 +1,13 @@
+{#- The $sql-export detail workbench (`#job-detail`): polls itself every 5 s while in progress. -#}
+{% import "ds/macros.html" as ds %}
+{% if detail.status == "in-progress" %}
+<div id="job-detail" class="ds-sections"
+     hx-get="/ui/sql/export/{{ detail.id }}/detail"
+     hx-trigger="every 5s"
+     hx-swap="outerHTML">
+{% else %}
+<div id="job-detail" class="ds-sections">
+{% endif %}
+{% include "partials/sql_export_detail_body.html" %}
+{% include "partials/sql_export_detail_outputs.html" %}
+</div>

@@ -1,0 +1,50 @@
+{#- A $sql-export job's header actions (status chip, contextual action, overflow): the detail page's head_actions slot and the refresh fragment. Needs `detail`, `i18n`. -#}
+{% import "ds/macros.html" as ds %}
+      {% call ds::badge(detail.tone(), detail.status_label) %}{% endcall %}
+      {% if detail.status == "in-progress" %}
+      <form method="post" action="/ui/sql/export/{{ detail.id }}/cancel">
+        {% call ds::button(i18n.t("sql-export-cancel"), "secondary", "submit") %}{% endcall %}
+      </form>
+      {% endif %}
+      {% if detail.status == "failed" %}
+      <form method="post" action="/ui/sql/export/{{ detail.id }}/retry">
+        <button type="submit" class="btn btn--primary ds-btn">
+          <span class="icon">{% include "icons/sync.svg" %}</span>{{ i18n.t("sql-export-retry") }}
+        </button>
+      </form>
+      {% endif %}
+      {% if detail.status == "complete" || detail.status == "cancelled" %}
+      <form method="post" action="/ui/sql/export/{{ detail.id }}/rerun">
+        <button type="submit" class="btn ds-btn">
+          <span class="icon">{% include "icons/sync.svg" %}</span>{{ i18n.t("sql-export-run-again") }}
+        </button>
+      </form>
+      {% endif %}
+      {% if detail.status == "in-progress" %}
+      {% if !detail.job_id.is_empty() %}
+      <details class="menu" hidden>
+        <summary class="btn btn--icon btn--ghost" aria-label="{{ i18n.t("sql-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
+        <div class="menu__panel menu__panel--right menu__panel--compact">
+          <button type="button" class="menu__option" hidden
+                  data-copy-job-id="{{ detail.job_id }}"
+                  data-copy-label="{{ i18n.t("sql-export-copy-job-id") }}"
+                  data-copied-label="{{ i18n.t("sql-export-copied") }}">{{ i18n.t("sql-export-copy-job-id") }}</button>
+        </div>
+      </details>
+      {% endif %}
+      {% else %}
+      <details class="menu">
+        <summary class="btn btn--icon btn--ghost" aria-label="{{ i18n.t("sql-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
+        <div class="menu__panel menu__panel--right menu__panel--compact">
+          {% if !detail.job_id.is_empty() %}
+          <button type="button" class="menu__option" hidden
+                  data-copy-job-id="{{ detail.job_id }}"
+                  data-copy-label="{{ i18n.t("sql-export-copy-job-id") }}"
+                  data-copied-label="{{ i18n.t("sql-export-copied") }}">{{ i18n.t("sql-export-copy-job-id") }}</button>
+          {% endif %}
+          <form method="post" action="/ui/sql/export/{{ detail.id }}/remove">
+            <button type="submit" class="menu__option">{{ i18n.t("sql-export-remove") }}</button>
+          </form>
+        </div>
+      </details>
+      {% endif %}

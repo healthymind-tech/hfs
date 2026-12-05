@@ -1,57 +1,74 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#
-  CQL logic: the endpoint's knowledge artifacts (Library, Measure,
-  PlanDefinition, ActivityDefinition) and how they depend on each other.
-  The filter is a plain GET form; the relationship graph is drawn by
+  CQL logic, List page template: the endpoint's knowledge artifacts
+  (Library, Measure, PlanDefinition, ActivityDefinition) as the one list —
+  toolbar (name/URL search, type, "Filters" for the package), table, foot
+  (engine note, truncation) — and how they depend on each other as a graph
+  card below it. The filter is a plain GET form; the graph is drawn by
   cql-viz.js from the JSON in data-graph (auto-escaped attribute) and the
-  table below lists the same artifacts without JavaScript.
+  table lists the same artifacts without JavaScript.
 #}
 
 {% block title %}{{ i18n.t("cql-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("cql-title"), lede=i18n.t("cql-lede")) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("cql-title") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("cql-lede") }}{% endblock %}
 
-{% block content %}
+{% block notices %}
 {% include "partials/cql-messages.html" %}
-{% call ds::sections() %}
 {% if let Some(error) = degraded %}
 {% call ds::alert("warn", i18n.t("cql-degraded"), error) %}{% endcall %}
 {% endif %}
 {% if let Some(error) = package_error %}
 {% call ds::alert("warn", "", error) %}{% endcall %}
 {% endif %}
+{% endblock %}
 
-{% call ds::card() %}
-  {% call ds::card_body() %}
-  <form class="cql-filter ds-cluster ds-gap-sm ds-align-end" method="get" action="/ui/cql" role="search">
-    <div class="mfield ds-field ds-grow">
-      <label class="mfield__label ds-field__label" for="cql-filter-q">{{ i18n.t("cql-filter-text") }}</label>
-      <input class="mfield__input ds-field__control" id="cql-filter-q" type="search" name="q" value="{{ q }}" placeholder="{{ i18n.t("cql-filter-text-hint") }}" autocomplete="off" spellcheck="false">
-    </div>
-    <div class="mfield ds-field">
-      <label class="mfield__label ds-field__label" for="cql-filter-type">{{ i18n.t("cql-filter-type") }}</label>
-      <select class="mfield__input ds-field__control ds-field__select" id="cql-filter-type" name="type">
-        <option value=""{% if type_filter.is_empty() %} selected{% endif %}>{{ i18n.t_arg("cql-filter-type-all", "count", i18n.num(total)) }}</option>
-        {% for c in counts %}
-        <option value="{{ c.name }}"{% if type_filter == c.name %} selected{% endif %}>{{ c.name }} ({{ i18n.num(c.count) }})</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="mfield ds-field">
-      <label class="mfield__label ds-field__label" for="cql-filter-package">{{ i18n.t("cql-filter-package") }}</label>
-      <input class="mfield__input ds-field__control ds-mono" id="cql-filter-package" type="text" name="package" value="{{ package }}" placeholder="e.g. hl7.fhir.uv.cpg#2.0.0" autocomplete="off" spellcheck="false">
-    </div>
-    <button type="submit" class="btn btn--primary ds-btn">{{ i18n.t("cql-filter-apply") }}</button>
-    <a class="btn btn--ghost ds-btn" href="/ui/cql">{{ i18n.t("cql-filter-reset") }}</a>
-  </form>
-  <p class="ds-field__hint cql-engine-note">{% if engine %}{{ i18n.t("cql-engine-on") }}{% else %}{{ i18n.t("cql-engine-off") }}{% endif %}</p>
+{% block toolbar %}
+{% call ds::toolbar(i18n.t("cql-filter-text"), "/ui/cql", "get", "cql-filter") %}
+  {% call ds::search("q", i18n.t("cql-filter-text"), q.clone(), i18n.t("cql-filter-text-hint"), "cql-filter-q") %}{% endcall %}
+  {% call ds::filter_select("type", i18n.t("cql-filter-type"), self.type_options(), "cql-filter-type") %}{% endcall %}
+  {% call ds::more_filters(i18n.t("cql-filter-more"), self.more_count()) %}
+    <label class="ds-search">
+      <span class="ds-visually-hidden">{{ i18n.t("cql-filter-package") }}</span>
+      {% call ds::icon("search") %}{% endcall %}
+      <input class="ds-search__input ds-mono" id="cql-filter-package" type="text" name="package" value="{{ package }}" placeholder="{{ i18n.t("cql-filter-package") }}: hl7.fhir.uv.cpg#2.0.0" autocomplete="off" spellcheck="false">
+    </label>
   {% endcall %}
+  {% call ds::button(i18n.t("cql-filter-apply"), "secondary", "submit") %}{% endcall %}
+  {% call ds::toolbar_spacer() %}{% endcall %}
+  {% call ds::link_button(i18n.t("cql-filter-reset"), "/ui/cql", "ghost") %}{% endcall %}
 {% endcall %}
+{% endblock %}
 
+{% block table %}
+  {% let cql_cols = [helios_ui_chrome::ds::Col::new(i18n.t("cql-col-name")), helios_ui_chrome::ds::Col::new(i18n.t("cql-col-type")), helios_ui_chrome::ds::Col::new(i18n.t("cql-col-canonical")), helios_ui_chrome::ds::Col::new(i18n.t("cql-col-status")), helios_ui_chrome::ds::Col::num(i18n.t("cql-col-deps"))] %}
+  {% if rows.is_empty() %}
+  {% call ds::table(cql_cols, i18n.t("cql-artifacts-heading"), false, true, true, i18n.t("cql-empty")) %}{% endcall %}
+  {% else %}
+  {% call ds::table(cql_cols, i18n.t("cql-artifacts-heading"), false, true) %}
+    {% for r in rows %}
+    <tr>
+      <td class="ds-primary-cell" data-label="{{ i18n.t("cql-col-name") }}"><a class="ds-row-link" href="{{ r.href }}"><span class="ds-trunc" title="{{ r.name }}">{{ r.name }}</span></a>{% if let Some(t) = r.title %}<span class="ds-cell-sub ds-trunc" title="{{ t }}">{{ t }}</span>{% endif %}</td>
+      <td data-label="{{ i18n.t("cql-col-type") }}"><span class="ds-cluster ds-gap-xs">{% call ds::badge("muted", r.resource_type) %}{% endcall %}{% if let Some(k) = r.kind_code %}<span class="ds-cell-sub">{{ k }}</span>{% endif %}</span></td>
+      <td class="ds-trunc-cell" data-label="{{ i18n.t("cql-col-canonical") }}">{% if let Some(c) = r.canonical %}<span class="ds-trunc ds-mono" title="{{ c }}">{{ c }}</span>{% else %}<span class="muted ds-mono">{{ r.id }}</span>{% endif %}</td>
+      <td data-label="{{ i18n.t("cql-col-status") }}">{% if !r.status.is_empty() %}{% call ds::badge(crate::status_tone(r.status_class), r.status) %}{% endcall %}{% endif %}</td>
+      <td data-label="{{ i18n.t("cql-col-deps") }}" class="num ds-num">{{ i18n.num(r.deps) }}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% endif %}
+{% endblock %}
+
+{% block foot %}
+<span class="cql-engine-note">{% if engine %}{{ i18n.t("cql-engine-on") }}{% else %}{{ i18n.t("cql-engine-off") }}{% endif %}</span>
+<span>{{ i18n.t_arg("cql-map-shown", "count", rows.len()) }}{% if rows_truncated %} · {{ i18n.t("cql-rows-truncated") }}{% endif %}</span>
+{% endblock %}
+
+{% block after %}
 {% call ds::card(id="cql-map") %}
   {% call ds::card_head(i18n.t("cql-map-graph"), i18n.t_arg("cql-map-shown", "count", rows.len())) %}{% endcall %}
   {% if let Some(json) = graph_json %}
@@ -72,28 +89,6 @@
   {% else %}
   {% call ds::empty_state(i18n.t("cql-map-empty"), "", "info", true) %}{% endcall %}
   {% endif %}
-{% endcall %}
-
-{% call ds::card(flush=true) %}
-  {% call ds::card_head(i18n.t("cql-artifacts-heading"), i18n.num(rows.len())) %}{% endcall %}
-  {% let cql_cols = [helios_ui_chrome::ds::Col::new(i18n.t("cql-col-name")), helios_ui_chrome::ds::Col::new(i18n.t("cql-col-type")), helios_ui_chrome::ds::Col::new(i18n.t("cql-col-canonical")), helios_ui_chrome::ds::Col::new(i18n.t("cql-col-status")), helios_ui_chrome::ds::Col::num(i18n.t("cql-col-deps"))] %}
-  {% if rows.is_empty() %}
-  {% call ds::table(cql_cols, i18n.t("cql-artifacts-heading"), false, true, true, i18n.t("cql-empty")) %}{% endcall %}
-  {% else %}
-  {% call ds::table(cql_cols, i18n.t("cql-artifacts-heading"), false, true) %}
-    {% for r in rows %}
-    <tr>
-      <td class="ds-primary-cell" data-label="{{ i18n.t("cql-col-name") }}"><a class="ds-row-link" href="{{ r.href }}"><span class="ds-trunc" title="{{ r.name }}">{{ r.name }}</span></a>{% if let Some(t) = r.title %}<span class="ds-cell-sub ds-trunc" title="{{ t }}">{{ t }}</span>{% endif %}</td>
-      <td data-label="{{ i18n.t("cql-col-type") }}"><span class="ds-cluster ds-gap-xs">{% call ds::badge("muted", r.resource_type) %}{% endcall %}{% if let Some(k) = r.kind_code %}<span class="ds-cell-sub">{{ k }}</span>{% endif %}</span></td>
-      <td class="ds-trunc-cell" data-label="{{ i18n.t("cql-col-canonical") }}">{% if let Some(c) = r.canonical %}<span class="ds-trunc ds-mono" title="{{ c }}">{{ c }}</span>{% else %}<span class="muted ds-mono">{{ r.id }}</span>{% endif %}</td>
-      <td data-label="{{ i18n.t("cql-col-status") }}">{% if !r.status.is_empty() %}{% call ds::badge(crate::status_tone(r.status_class), r.status) %}{% endcall %}{% endif %}</td>
-      <td data-label="{{ i18n.t("cql-col-deps") }}" class="num ds-num">{{ i18n.num(r.deps) }}</td>
-    </tr>
-    {% endfor %}
-  {% endcall %}
-  {% endif %}
-  {% if rows_truncated %}{% call ds::card_foot() %}<p class="ds-field__hint">{{ i18n.t("cql-rows-truncated") }}</p>{% endcall %}{% endif %}
-{% endcall %}
 {% endcall %}
 <script src="/ui/assets/cql-viz.js" defer></script>
 {% endblock %}

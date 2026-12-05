@@ -381,40 +381,18 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
     assert!(html.contains(r#"<dt>Authentication</dt><dd>"#));
     assert_auth_fieldset(&html);
 
+    // Phase C: the Detail page template names the list in the head's
+    // context line (a crumb), before the title.
     let assert_back_link = |localized_html: &str, label: &str| {
-        let marker = r#"<a class="back-link ds-back" href="/ui/bulk-import">"#;
-        let start = localized_html.find(marker).expect("shared back link");
-        let end = start
-            + localized_html[start..]
-                .find("</a>")
-                .expect("back link closing tag")
-            + "</a>".len();
-        let back_link = &localized_html[start..end];
-
-        assert!(back_link.contains(r#"<svg class="i" width="16" height="16" viewBox="0 0 24 24""#));
-        assert!(back_link.contains(&format!("<span>{label}</span>")));
-        assert_eq!(back_link.matches("<span").count(), 1);
-        assert!(
-            !back_link.contains('‹'),
-            "spacing must come from CSS, not the former literal chevron and space"
-        );
+        let marker = format!(r#"<li class="ds-crumbs__item"><a href="/ui/bulk-import">{label}</a></li>"#);
+        let crumb = localized_html.find(&marker).expect("crumb to the list");
+        let title = localized_html
+            .find(r#"<h1 class="page-head__title ds-page-head__title">"#)
+            .expect("page title");
+        assert!(crumb < title, "the crumb sits above the title");
+        assert!(localized_html.contains(r#"data-page-type="detail""#));
     };
     assert_back_link(&html, "All Submissions");
-    let header_start = html
-        .find(r#"<header class="page-head ds-page-head">"#)
-        .expect("shared back-link header");
-    let header_end = header_start
-        + html[header_start..]
-            .find("</header>")
-            .expect("page header closing tag");
-    let header = &html[header_start..header_end];
-    let back_link_position = header.find(r#"class="back-link ds-back""#).unwrap();
-    let title_position = header
-        .find(r#"class="page-head__title ds-page-head__title""#)
-        .unwrap();
-    assert!(back_link_position < title_position);
-    // One-shot: the header carries no action slot — Add Manifest is gone.
-    assert!(!header.contains(r#"class="page-head__action""#));
     for (lang, label) in [
         ("es", "Todas las submissions"),
         ("de", "Alle Übermittlungen"),

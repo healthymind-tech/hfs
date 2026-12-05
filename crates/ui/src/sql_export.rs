@@ -2931,6 +2931,20 @@ struct DetailPage {
     fragment: JobDetailFragment,
 }
 
+impl DetailPage {
+    /// The job, for the page template's slots (the shared
+    /// `partials/sql_export_detail_*.html` read it as `detail`).
+    fn detail(&self) -> &JobDetail {
+        &self.fragment.detail
+    }
+
+    /// A stored parameter value as its chip text (see
+    /// [`JobDetailFragment::param_chip`]).
+    fn param_chip(&self, name: &str, value: &str) -> String {
+        self.fragment.param_chip(name, value)
+    }
+}
+
 /// Loads `id`'s record for the request's user/tenant, polling it once and
 /// persisting the transition with the same CAS [`card`] uses if it is still
 /// `in-progress` — the shared body of [`detail_page`] and

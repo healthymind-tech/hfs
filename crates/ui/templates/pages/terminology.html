@@ -1,45 +1,34 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/message.html" %}
+{% import "ds/macros.html" as ds %}
 
+{#- Terminology without an embedded console (legacy HFS console): where the
+    terminology server is, or how to configure one — Message page template. -#}
 {% block title %}{{ i18n.t("terminology-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ i18n.t("terminology-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("terminology-lede") }}</p>
-</section>
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("terminology-heading") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("terminology-lede") }}{% endblock %}
 
+{% block message %}
 {% if let Some(url) = status.terminology_url() %}
-<section class="nl-setup" id="terminology-configured">
-  <div class="nl-setup__head">
-    <span class="icon">{% include "icons/book.svg" %}</span>
-    <h2>{{ i18n.t("terminology-configured-heading") }}</h2>
-  </div>
-  <p>{{ i18n.t("terminology-configured-body") }}</p>
-  <pre class="nl-setup__env"><code>{{ url }}</code></pre>
-  <a class="btn btn--primary" href="{{ url }}" target="_blank" rel="noopener noreferrer" hx-boost="false"
-     aria-label="{{ i18n.t("nav-terminology-new-window") }}">
-    {{ i18n.t("terminology-configured-open") }}
-  </a>
-</section>
+<div id="terminology-configured" class="ds-stack ds-gap-md">
+  {% call ds::empty_state(i18n.t("terminology-configured-heading"), i18n.t("terminology-configured-body"), "info") %}
+    <a class="btn btn--primary ds-btn" href="{{ url }}" target="_blank" rel="noopener noreferrer" hx-boost="false"
+       aria-label="{{ i18n.t("nav-terminology-new-window") }}">{{ i18n.t("terminology-configured-open") }}</a>
+  {% endcall %}
+  <pre class="code-block ds-mono"><code>{{ url }}</code></pre>
+</div>
 {% else if status.terminology_invalid() %}
-<section class="nl-setup" id="terminology-invalid" role="alert">
-  <div class="nl-setup__head">
-    <span class="icon">{% include "icons/book.svg" %}</span>
-    <h2>{{ i18n.t("terminology-invalid-heading") }}</h2>
-  </div>
-  <p>{{ i18n.t("terminology-invalid-body") }}</p>
-  <pre class="nl-setup__env"><code>HFS_TERMINOLOGY_SERVER=http://localhost:8090</code></pre>
-  <p class="nl-setup__note">{{ i18n.t("terminology-invalid-note") }}</p>
-</section>
+<div id="terminology-invalid" role="alert" class="ds-stack ds-gap-md">
+  {% call ds::empty_state(i18n.t("terminology-invalid-heading"), i18n.t("terminology-invalid-body"), "alert") %}{% endcall %}
+  <pre class="code-block ds-mono"><code>HFS_TERMINOLOGY_SERVER=http://localhost:8090</code></pre>
+  <p class="ds-field__hint">{{ i18n.t("terminology-invalid-note") }}</p>
+</div>
 {% else %}
-<section class="nl-setup" id="terminology-setup">
-  <div class="nl-setup__head">
-    <span class="icon">{% include "icons/book.svg" %}</span>
-    <h2>{{ i18n.t("terminology-setup-heading") }}</h2>
-  </div>
-  <p>{{ i18n.t("terminology-setup-body") }}</p>
-  <pre class="nl-setup__env"><code>HFS_TERMINOLOGY_SERVER=http://localhost:8090</code></pre>
-  <p class="nl-setup__note">{{ i18n.t("terminology-setup-note") }}</p>
-</section>
+<div id="terminology-setup" class="ds-stack ds-gap-md">
+  {% call ds::empty_state(i18n.t("terminology-setup-heading"), i18n.t("terminology-setup-body"), "info") %}{% endcall %}
+  <pre class="code-block ds-mono"><code>HFS_TERMINOLOGY_SERVER=http://localhost:8090</code></pre>
+  <p class="ds-field__hint">{{ i18n.t("terminology-setup-note") }}</p>
+</div>
 {% endif %}
 {% endblock %}

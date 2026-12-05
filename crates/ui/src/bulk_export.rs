@@ -900,6 +900,14 @@ struct ExportDetailPage {
     fragment: ExportDetailFragment,
 }
 
+impl ExportDetailPage {
+    /// The export, for the page template's slots (the shared
+    /// `partials/bulk_export_detail_*.html` read it as `detail`).
+    fn detail(&self) -> &JobDetail {
+        &self.fragment.detail
+    }
+}
+
 #[derive(Template)]
 #[template(path = "pages/bulk-export.html")]
 struct BulkExportPage {

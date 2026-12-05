@@ -1,0 +1,17 @@
+{#- A bulk export's status notices (failure notice, progress) — shared by the detail page and the 5s
+    refresh fragment. Needs `detail`, `i18n`. -#}
+{% import "ds/macros.html" as ds %}
+  {% if detail.status == "failed" && !detail.error.is_empty() %}
+  {% call ds::alert("danger", "", detail.error) %}{% endcall %}
+  {% endif %}
+
+  {% if detail.status == "in-progress" %}
+  <div class="ds-stack ds-gap-xs">
+    {% call ds::progress(detail.progress_pct, detail.status_label, detail.tone()) %}{% endcall %}
+    <p class="job-card__meta">{{ detail.progress_label }}</p>
+    {% if !detail.error.is_empty() %}
+    <p class="job-card__meta job-card__refusal" role="status">{{ i18n.t("bulk-export-cancel-refused") }} {{ detail.error }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
