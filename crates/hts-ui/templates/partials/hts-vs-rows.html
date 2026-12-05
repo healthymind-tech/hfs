@@ -1,151 +1,44 @@
 {#-
-  ValueSet browser rows partial (design doc §7.4 mirror of §7.2, Phase 5
-  columns).
-
-  Rendered inline by `pages/vs-browser.html` on the first hard nav, and
-  swapped in by every subsequent filter change or Load-more click. The
-  same partial covers every state: empty page, HTS-side OperationOutcome,
-  connection-level degrade. The pre-flight `_count > MAX` branch renders
-  the invalid-input OperationOutcome above an empty table so the operator
-  can still see the filter form's other values echoed back.
-
-  Phase 5 columns: Name · Title · URL · Version · Status — parallel with
-  the CS browser.
+  ValueSet browser rows partial (design doc §7.2): the swap target of the
+  browser's live filter, rendered inline on the first hard nav too, so every
+  state (empty page, HTS-side OperationOutcome, connection-level degrade)
+  looks the same either way. Columns: Name (title as its second line) ·
+  Canonical URL (shortened, full in the title) · Version + date · Status ·
+  actions. One row per canonical URL — the version a version-less request
+  resolves to; "+N older" loads the others in place (`shell.js`,
+  `versions::older_rows`).
 -#}
+{% import "ds/macros.html" as ds %}
 <div id="hts-vs-rows">
   {%- let kind = crate::versions::Kind::ValueSet %}
-  {#- `.notice.notice--warn`: see hts-cs-rows.html — the old
-      `.hts-degraded*` hooks had no rule in app.css. -#}
   {% if let Some(reason) = view.degraded_reason() %}
-  <aside class="notice notice--warn" role="alert" aria-live="assertive">
-    <p><strong>{{ chrome.i18n.t("hts-degraded-title") }}</strong></p>
-    <p>{{ chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str()) }}</p>
-    <p>{{ chrome.i18n.t("hts-degraded-body") }}</p>
-  </aside>
+  {% call ds::alert("warn", chrome.i18n.t("hts-degraded-title"), chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}<p class="ds-alert__text">{{ chrome.i18n.t("hts-degraded-body") }}</p>{% endcall %}
   {% endif %}
 
   {% if let Some(outcome) = view.outcome() %}
     {% include "partials/hts-outcome.html" %}
   {% endif %}
 
-  {#- Sits inside the browser page's one `.card.table-card`, under the
-      filters; the htmx swap replaces only this block. -#}
-  <div class="table-card__rows">
-    {#- Match count up front (UIF defect 3): it used to appear only in the
-        foot, below 25 rows. -#}
-    {% if let Some(page) = view.page() %}{% if let Some(total) = page.total %}
-    <div class="table-meta"><span class="toolbar__count" data-total="{{ total }}" data-searching="{{ chrome.i18n.t("tx-searching") }}">{% if let Some(versions) = page.versions_total %}{{ chrome.i18n.t_arg2("hts-vs-browser-total-grouped", "total", chrome.i18n.num(*total), "versions", chrome.i18n.num(*versions)) }}{% else %}{{ chrome.i18n.t_arg("hts-browser-total", "total", chrome.i18n.num(*total)) }}{% endif %}</span></div>
-    {% endif %}{% endif %}
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table data-table--stack" aria-describedby="hts-vs-browser-heading">
-        <caption class="visually-hidden">{{ chrome.i18n.t("hts-vs-browser-table-caption") }}</caption>
-        <thead>
-          <tr>
-            <th scope="col" class="col-name">{{ chrome.i18n.t("hts-vs-browser-column-name") }}</th>
-            <th scope="col">{{ chrome.i18n.t("hts-vs-browser-column-title") }}</th>
-            <th scope="col">{{ chrome.i18n.t("hts-vs-browser-column-url") }}</th>
-            <th scope="col">{{ chrome.i18n.t("hts-vs-browser-column-version") }}</th>
-            <th scope="col">{{ chrome.i18n.t("hts-vs-browser-column-status") }}</th>
-            <th scope="col" class="col-actions"><span class="visually-hidden">{{ chrome.i18n.t("hts-term-col-actions") }}</span></th>
-          </tr>
-        </thead>
-        <tbody aria-live="polite">
-          {% if let Some(page) = view.page() %}
-            {% if page.rows.is_empty() %}
-              {% if !view.count_over_max %}
-              <tr class="data-table__empty">
-                <td colspan="6">{{ chrome.i18n.t("hts-vs-browser-empty") }}</td>
-              </tr>
-              {% endif %}
-            {% else %}
-              {% for row in page.rows %}
-              {#- One row per canonical URL: the version a version-less
-                  request resolves to; "+N older" loads the others in
-                  place (`shell.js`, `versions::older_rows`). -#}
-              <tr data-system="{{ row.url }}">
-                <td class="col-name">
-                  {#- ValueSet ids have no version pipe, but the segment is
-                      encoded anyway so any future id shape stays safe. -#}
-                  <a href="{{ crate::paths::ui() }}/value-sets/{{ row.id|urlencode_strict }}" title="{% if !row.name.is_empty() %}{{ row.name }}{% else %}{{ row.id }}{% endif %}">
-                    {% if !row.name.is_empty() %}{{ row.name }}
-                    {%- else %}{{ row.id }}
-                    {%- endif %}
-                  </a>
-                  {% if row.version_count.clone() > 1 %}<button type="button" class="versions-toggle" data-versions-toggle data-versions-src="{{ kind.older_href(row.url) }}{{ view.filters.match_query() }}"{% if view.filters.misses(row.name.as_str(), row.title.as_str(), row.status.as_str()) %} data-autoexpand{% endif %} aria-expanded="false">{{ chrome.i18n.t_arg("hts-term-older", "count", (row.version_count.clone() - 1).to_string()) }}</button>{% endif %}
-                </td>
-                <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-title") }}">{% if row.title.is_empty() %}&mdash;{% else %}{{ row.title }}{% endif %}</td>
-                <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-url") }}">{% if row.url.is_empty() %}&mdash;{% else %}<span class="url url--clip" title="{{ row.url }}">{{ row.url }}</span>{% endif %}</td>
-                <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-version") }}"><span class="cell-version">{% if row.version.is_empty() %}&mdash;{% else %}{{ row.version }}{% endif %}{% if !row.date.is_empty() %} <span class="cell-sub">{{ row.date }}</span>{% endif %}</span></td>
-                <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-status") }}">
-                  {% if row.status.is_empty() %}
-                    &mdash;
-                  {% else %}
-                    <span class="tag tag--{{ row.status }}">{{ chrome.i18n.t(format!("hts-vs-status-{}", row.status).as_str()) }}</span>
-                  {% endif %}
-                </td>
-                <td class="col-actions">
-                  {% let m_id = row.id.clone() %}{% let m_url = row.url.clone() %}{% let m_version = row.version.clone() %}{% let m_current = true %}{% let m_count = row.version_count %}
-                  {% include "partials/hts-version-menu.html" %}
-                </td>
-              </tr>
-              {% endfor %}
-            {% endif %}
-          {% endif %}
-        </tbody>
-      </table>
-    </div>
-
-    {% if let Some(page) = view.page() %}
-      {% if !page.rows.is_empty() %}
-      {#-
-        Stable foot id + hx-select-oob: see hts-cs-rows.html. Same stale-
-        button duplication bug otherwise.
-      -#}
-      <div class="table-foot" id="hts-vs-rows-foot" aria-live="polite">
-        <span>
-          {{ chrome.i18n.t_arg("hts-vs-browser-showing-count", "count", page.showing_count()) }}
-          {% if let Some(total) = page.total %} · {{ chrome.i18n.t_arg("hts-browser-of-total", "total", *total) }}{% endif %}
-        </span>
-        {#-
-          Paging: Load more appends in place (its button is disabled while
-          the request runs and `list-paging.js` moves focus to the first
-          appended row); Previous/Next are real page links, so they work
-          without JavaScript and give the back button a page; the offset
-          form jumps anywhere in a 21k-row list.
-        -#}
-        <nav class="table-foot__pager" aria-label="{{ chrome.i18n.t("hts-browser-pager") }}">
-          {% if let Some(prev) = page.prev_offset() %}
-          <a class="btn" href="{{ view.filters.page_url_at(prev) }}" rel="prev">{{ chrome.i18n.t("hts-browser-page-prev") }}</a>
-          {% endif %}
-          {% if let Some(next) = page.next_offset() %}
-          <button type="button" class="btn" data-load-more
-                  hx-get="{{ view.filters.load_more_url(next) }}"
-                  hx-target="#hts-vs-rows tbody"
-                  hx-swap="beforeend"
-                  hx-select="#hts-vs-rows tbody > tr"
-                  hx-select-oob="#hts-vs-rows-foot"
-                  hx-disabled-elt="this">
-            {{ chrome.i18n.t("hts-vs-browser-load-more") }}
-          </button>
-          <a class="btn" href="{{ view.filters.page_url_at(next) }}" rel="next">{{ chrome.i18n.t("hts-browser-page-next") }}</a>
-          {% endif %}
-          <form class="table-foot__goto" method="get" action="{{ crate::paths::ui() }}/value-sets">
-            <input type="hidden" name="url" value="{% if let Some(v) = view.filters.url %}{{ v }}{% endif %}">
-            <input type="hidden" name="version" value="{% if let Some(v) = view.filters.version %}{{ v }}{% endif %}">
-            <input type="hidden" name="name" value="{% if let Some(v) = view.filters.name %}{{ v }}{% endif %}">
-            <input type="hidden" name="title" value="{% if let Some(v) = view.filters.title %}{{ v }}{% endif %}">
-            <input type="hidden" name="status" value="{% if let Some(v) = view.filters.status %}{{ v }}{% endif %}">
-            <input type="hidden" name="sort" value="{% if let Some(v) = view.filters.sort %}{{ v }}{% endif %}">
-            <input type="hidden" name="_count" value="{{ view.filters.effective_count() }}">
-            <label>
-              <span>{{ chrome.i18n.t("hts-browser-goto-offset") }}</span>
-              <input type="number" name="_offset" min="0" step="{{ view.filters.effective_count() }}" value="{{ view.filters.offset }}" inputmode="numeric">
-            </label>
-            <button type="submit" class="btn">{{ chrome.i18n.t("hts-browser-goto") }}</button>
-          </form>
-        </nav>
-      </div>
-      {% endif %}
-    {% endif %}
-  </div>
+  {% if let Some(page) = view.page() %}
+  {% call ds::table(view.cols(chrome.i18n), chrome.i18n.t("hts-vs-browser-table-caption"), false, true, page.rows.is_empty(), view.empty_text(chrome.i18n)) %}
+    {% for row in page.rows %}
+    <tr data-system="{{ row.url }}">
+      {% call ds::td_link(view.row_href(row.id.as_str()), view.row_name(row.name.as_str(), row.id.as_str()), view.row_sub(row.name.as_str(), row.title.as_str()), chrome.i18n.t("hts-vs-browser-column-name")) %}{% endcall %}
+      {% call ds::td_trunc(crate::ds_view::short_url(row.url.as_str()), chrome.i18n.t("hts-vs-browser-column-url"), true, row.url) %}{% endcall %}
+      {% call ds::td_meta(view.dash(row.version.as_str()), row.date, chrome.i18n.t("hts-vs-browser-column-version")) %}{% endcall %}
+      <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-status") }}">{% if row.status.is_empty() %}&mdash;{% else %}{% call ds::badge(crate::ds_view::status_tone(row.status.as_str()), chrome.i18n.t(format!("hts-vs-status-{}", row.status).as_str())) %}{% endcall %}{% endif %}</td>
+      {% call ds::td_actions(chrome.i18n.t("hts-term-col-actions")) %}
+        {% if row.version_count.clone() > 1 %}<button type="button" class="versions-toggle" data-versions-toggle data-versions-src="{{ kind.older_href(row.url) }}{{ view.filters.match_query() }}"{% if view.filters.misses(row.name.as_str(), row.title.as_str(), row.status.as_str()) %} data-autoexpand{% endif %} aria-expanded="false">{{ chrome.i18n.t_arg("hts-term-older", "count", (row.version_count.clone() - 1).to_string()) }}</button>{% endif %}
+        {% let m_id = row.id.clone() %}{% let m_url = row.url.clone() %}{% let m_version = row.version.clone() %}{% let m_current = true %}{% let m_count = row.version_count %}
+        {% include "partials/hts-version-menu.html" %}
+      {% endcall %}
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% if !page.rows.is_empty() || view.filters.offset > 0 %}
+  {% call ds::card_foot() %}
+    {% call ds::pagination(view.summary(chrome.i18n), chrome.i18n.t("hts-browser-pager"), view.prev_href(), view.next_href(), chrome.i18n.t("hts-browser-page-prev"), chrome.i18n.t("hts-browser-page-next")) %}{% endcall %}
+  {% endcall %}
+  {% endif %}
+  {% endif %}
 </div>

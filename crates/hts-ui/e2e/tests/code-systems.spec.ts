@@ -62,38 +62,22 @@ test.describe("HTS CodeSystem browser (§7.2)", () => {
       rows.getByRole("link", { name: "ExampleCodeSystem", exact: true }),
     ).toBeVisible();
     await expect(
-      rows.getByRole("cell", {
-        name: "Example Anatomy Code System",
-        exact: true,
-      }),
+      rows.getByText("Example Anatomy Code System", { exact: true }),
     ).toBeVisible();
   });
 
-  test("load-more appends the next page beforeend without replacing rows", async ({ page }) => {
-    // The seed loader injects 34 CodeSystems total (ex-cs-1 + ex-cs-2..
-    // ex-cs-31 + ex-cs-source + ex-cs-target + ex-cs-limbs). The default
-    // `_count=25` page shows 25 rows and Load-more fetches the remaining 9.
-    // The footer is OOB-swapped so the button's `_offset` advances; without
-    // that, a second click would re-append page 2 (duplicates).
+  test("the pagination foot pages through the list", async ({ page }) => {
+    // The seed loader injects 34 CodeSystems; the default page shows 25
+    // and the card foot reads "1–25 of 34" with a Next page link (Phase B:
+    // Previous / Next replaced Load more and the offset box, audit G4-09).
     await page.goto("/ui/hts/code-systems");
-    const rows = page.locator("table tbody tr");
-    const loadMore = page.getByRole("button", { name: "Load more", exact: true });
-    const before = await rows.count();
-    expect(before).toBeGreaterThanOrEqual(25);
-    await expect(loadMore).toBeVisible();
-    await loadMore.click();
-    await expect
-      .poll(async () => await rows.count(), { timeout: 3_000 })
-      .toBeGreaterThan(before);
-    const after = await rows.count();
-    expect(after).toBeLessThanOrEqual(34);
-    // Terminal page: fewer than `_count` rows returned → button gone.
-    await expect(loadMore).toHaveCount(0);
-    // Row identity must stay unique (guards the stale-offset duplication).
-    const hrefs = await page.locator("table tbody tr td.col-name a").evaluateAll((as) =>
-      as.map((a) => (a as HTMLAnchorElement).getAttribute("href")),
-    );
-    expect(new Set(hrefs).size).toBe(hrefs.length);
+    const rows = page.locator("#hts-cs-rows table tbody tr");
+    await expect(rows).toHaveCount(25);
+    await expect(page.locator(".ds-pagination__summary")).toHaveText(/1–25 of 34/);
+    await page.getByRole("link", { name: "Next page" }).click();
+    await expect(page).toHaveURL(/_offset=25/);
+    await expect(rows).toHaveCount(9);
+    await expect(page.locator(".ds-pagination__summary")).toHaveText(/26–34 of 34/);
   });
 });
 

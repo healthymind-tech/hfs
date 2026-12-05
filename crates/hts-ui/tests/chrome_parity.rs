@@ -254,37 +254,26 @@ const CM_DETAIL: &str = include_str!("../templates/pages/cm-detail.html");
 
 /// Assert one detail template carries the console's detail-page back link.
 ///
-/// The console's detail pages (CQL library, measure and plan, IG package)
-/// open with `<header class="page-head page-head--row">` and a
-/// `<p class="page-head__back">` link above the title; the terminology
-/// detail pages use the same markup so the two read as one console.
+/// Phase B: every terminology detail page opens with `ds::page_head` in the
+/// `page_head` block, its back link (`back_href` + `back_label`) pointing at
+/// the browser — the chevron `.back-link` every console detail page has.
 fn assert_back_link(source: &str, page: &str, href: &str, key: &str) {
-    assert!(
-        source.contains("<header class=\"page-head page-head--row\">"),
-        "{page} must wrap its header in `<header class=\"page-head page-head--row\">`",
-    );
-
-    // Templates spell the console prefix through `TerminologyPaths`
-    // (`/ui/hts` stand-alone, `/ui/terminology` embedded).
-    let templated = href.replacen("/ui/hts", "{{ crate::paths::ui() }}", 1);
-    let marker = format!(
-        "<p class=\"page-head__back\"><a href=\"{templated}\">← {{{{ chrome.i18n.t(\"{key}\") }}}}</a></p>"
-    );
+    let head = source
+        .find("{% block page_head %}")
+        .unwrap_or_else(|| panic!("{page} must put its head in the page_head block"));
+    let marker = format!("crate::paths::fixed(\"{href}\"), chrome.i18n.t(\"{key}\")");
     let back = source
         .find(&marker)
-        .unwrap_or_else(|| panic!("{page} must contain the console back link `{marker}`"));
+        .unwrap_or_else(|| panic!("{page} must pass the back link `{marker}` to ds::page_head"));
+    assert!(head < back, "{page}'s back link belongs to its page head");
     assert!(
-        !source.contains("class=\"row-link\""),
-        "{page} must not fall back to `.row-link` — that was the #801 regression",
+        source[head..back].contains("ds::page_head("),
+        "{page}'s head is a ds::page_head",
     );
     assert!(
-        !source.contains('\u{2039}'),
-        "{page} must not carry the former single-angle chevron",
+        !source.contains("class=\"row-link\"") && !source.contains("page-head__back"),
+        "{page} must not hand-write the old back link",
     );
-    let title = source
-        .find("class=\"page-head__title\"")
-        .unwrap_or_else(|| panic!("{page} must render a `.page-head__title`"));
-    assert!(back < title, "{page}'s back link must precede the title");
 }
 
 #[test]
@@ -459,24 +448,10 @@ fn home_chart_uses_only_classes_that_exist_in_the_shared_stylesheet() {
     // emitting them.
     let template = strip_askama_comments(include_str!("../templates/partials/hts-home-chart.html"));
     let template = template.as_str();
-    for class in [
-        "chart-card",
-        "chart-card__head",
-        "chart-card__tools",
-        "window-picker",
-        "window-picker__option",
-        "window-picker__option--active",
-        "chart-legend",
-        "chart-legend__item",
-        "chart-legend__item--active",
-        "chart-legend__total",
-        "chart-legend__dot",
-        "stat__label",
-        "stat__value",
-        "stat__sub",
-        "grid-line",
-        "axis-label",
-    ] {
+    // Phase B: the card, its head, the window picker and the series switch
+    // are ds macros now (ds::card / card_head / segmented); the plot keeps
+    // the shared `.chart` rules.
+    for class in ["chart-scroll", "chart", "grid-line", "axis-label", "series"] {
         assert!(
             template.contains(class),
             "the chart partial must still emit `{class}`",
@@ -824,16 +799,23 @@ fn workbench_input_group_wrappers_all_carry_the_field_class() {
                 continue;
             }
             groups += 1;
+            // Phase B: the forms are a `ds::stack`, whose gap gives every
+            // direct child — group wrappers included — the field rhythm;
+            // a group wrapper is a ds field or one of the validate halves.
             assert!(
-                tag.contains(r#"class="field""#),
-                "a `role=\"group\"` wrapper in {path} is missing `class=\"field\"`, \
-                 so it drops out of the form's vertical rhythm:\n\n<{tag}>",
+                tag.contains("ds-field") || tag.contains("validate-mode-panel"),
+                "a `role=\"group\"` wrapper in {path} is neither a `ds-field` nor a \
+                 validate half, so it has no place in the form's rhythm:\n\n<{tag}>",
             );
         }
+        assert!(
+            body.contains("{% call ds::stack() %}"),
+            "{path} must lay its fields out in a ds::stack",
+        );
     }
     assert_eq!(
-        groups, 8,
-        "expected the scan to reach all eight workbench group wrappers",
+        groups, 4,
+        "expected the scan to reach all four workbench group wrappers",
     );
 }
 

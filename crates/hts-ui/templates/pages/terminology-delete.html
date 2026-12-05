@@ -2,83 +2,71 @@
   Delete confirmation for one CodeSystem version (plan F.6): what will be
   removed, which resources depend on it, which version answers version-less
   requests afterwards. The operator types the canonical URL to confirm; the
-  POST queues a delete job and redirects to it.
+  POST queues a delete job and redirects to it. A detail page: back link,
+  no route tabs; facts card, dependents table, then the danger form.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-del-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(chrome.i18n.t("hts-del-title"), "", crate::paths::manage(), chrome.i18n.t("hts-term-title"), "", "", "hts-del-heading") %}{% endcall %}
+{% call ds::page_meta() %}<span class="ds-mono">{{ url }}</span><span>{{ chrome.i18n.t("hts-term-col-version") }} <code>{{ version_label }}</code></span>{% endcall %}
+{% endblock %}
+
 {% block content %}
-<section class="page-head">
-  <p class="page-head__back"><a href="{{ crate::paths::manage() }}">{{ chrome.i18n.t("hts-del-back") }}</a></p>
-  <h1 id="hts-del-heading" class="page-head__title">{{ chrome.i18n.t("hts-del-title") }}</h1>
-  <p class="page-head__lede"><span class="url">{{ url }}</span> · <code>{{ version_label }}</code></p>
-</section>
-
-{% if let Some(e) = error %}
-<p class="notice notice--danger" role="alert" data-flash="error">{% if e == "confirm" %}{{ chrome.i18n.t("hts-del-confirm-mismatch") }}{% else %}{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}{% endif %}</p>
+{% call ds::sections() %}
+{% if error.is_some() %}
+<div data-flash="error">{% call ds::alert("danger", "", self.error_text()) %}{% endcall %}</div>
 {% endif %}
-
 {% if let Some(u) = unavailable %}
   {% include "partials/hts-admin-unavailable.html" %}
 {% else %}
-<section class="card">
-  <div class="card-head"><h3>{{ chrome.i18n.t("hts-del-what") }}</h3></div>
-  <div class="panel kv-grid">
-    <div class="detail__field"><span>{{ chrome.i18n.t("hts-term-col-concepts") }}</span><div>{% if let Some(c) = concepts %}{{ c }}{% else %}&mdash;{% endif %}</div></div>
-    <div class="detail__field"><span>{{ chrome.i18n.t("hts-term-col-size") }}</span><div>{% if let Some(s) = size %}≈ {{ s }}{% else %}&mdash;{% endif %}</div></div>
-    <div class="detail__field detail__field--wide"><span>{{ chrome.i18n.t("hts-del-rows") }}</span><div>{{ chrome.i18n.t("hts-del-rows-value") }}</div></div>
-    <div class="detail__field detail__field--wide"><span>{{ chrome.i18n.t("hts-del-after") }}</span>
-      <div data-after-delete>{% if nothing_left %}{{ chrome.i18n.t("hts-del-after-none") }}{% else if let Some(v) = current_after %}{{ chrome.i18n.t_arg("hts-del-after-version", "version", v.to_string()) }}{% endif %}</div>
-    </div>
-    {% if is_pinned %}<div class="detail__field detail__field--wide"><span>{{ chrome.i18n.t("hts-term-pinned") }}</span><div>{{ chrome.i18n.t("hts-del-pinned-note") }}</div></div>{% endif %}
-  </div>
-</section>
+{% call ds::card(chrome.i18n.t("hts-del-what"), "", "hts-del-what", true) %}
+  {% call ds::card_body(true) %}
+  {% call ds::dl(true) %}
+    {% call ds::dl_row(chrome.i18n.t("hts-term-col-concepts")) %}{% if let Some(c) = concepts %}{{ c }}{% else %}&mdash;{% endif %}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-term-col-size")) %}{% if let Some(s) = size %}≈ {{ s }}{% else %}&mdash;{% endif %}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-del-rows")) %}{{ chrome.i18n.t("hts-del-rows-value") }}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-del-after")) %}<span data-after-delete>{{ self.after_text() }}</span>{% endcall %}
+    {% if is_pinned %}{% call ds::dl_row(chrome.i18n.t("hts-term-pinned")) %}{{ chrome.i18n.t("hts-del-pinned-note") }}{% endcall %}{% endif %}
+  {% endcall %}
+  {% endcall %}
+{% endcall %}
 
-<section class="card" aria-labelledby="hts-del-deps-heading">
-  <div class="card-head"><h3 id="hts-del-deps-heading">{{ chrome.i18n.t_arg("hts-del-deps", "n", deps.len()) }}</h3></div>
+{% call ds::card() %}
+  {% call ds::card_head(chrome.i18n.t_arg("hts-del-deps", "n", deps.len()), "", "hts-del-deps-heading") %}{% endcall %}
   {% if deps.is_empty() %}
-  <p class="empty-state">{{ chrome.i18n.t("hts-del-deps-none") }}</p>
+  {% call ds::empty_state(chrome.i18n.t("hts-del-deps-none"), "", "check-circle", true) %}{% endcall %}
   {% else %}
-  <div class="panel"><p class="notice notice--warn">{{ chrome.i18n.t("hts-del-deps-warning") }}</p></div>
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack" id="hts-del-deps">
-      <thead><tr>
-        <th scope="col">{{ chrome.i18n.t("hts-del-dep-type") }}</th>
-        <th scope="col" class="col-name">{{ chrome.i18n.t("hts-term-other-url") }}</th>
-        <th scope="col">{{ chrome.i18n.t("hts-term-col-version") }}</th>
-        <th scope="col">{{ chrome.i18n.t("hts-del-dep-binding") }}</th>
-      </tr></thead>
-      <tbody>
-        {% for d in deps %}
-        <tr>
-          <td data-label="{{ chrome.i18n.t("hts-del-dep-type") }}">{{ d.kind }}</td>
-          <td class="col-name"><span class="url" title="{{ d.url }}">{{ d.url }}</span></td>
-          <td data-label="{{ chrome.i18n.t("hts-term-col-version") }}">{% if d.version.is_empty() %}&mdash;{% else %}<code>{{ d.version }}</code>{% endif %}</td>
-          <td data-label="{{ chrome.i18n.t("hts-del-dep-binding") }}">{% if d.pins %}<span class="tag tag--danger">{{ chrome.i18n.t("hts-del-dep-pinned") }}</span>{% else %}<span class="tag tag--muted">{{ chrome.i18n.t("hts-del-dep-floating") }}</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {% call ds::card_body(true) %}{% call ds::alert("warn", "", chrome.i18n.t("hts-del-deps-warning")) %}{% endcall %}{% endcall %}
+  <div id="hts-del-deps">
+  {% call ds::table(self.dep_cols(), chrome.i18n.t_arg("hts-del-deps", "n", deps.len()), true, true) %}
+    {% for d in deps %}
+    <tr>
+      <td data-label="{{ chrome.i18n.t("hts-del-dep-type") }}">{{ d.kind }}</td>
+      {% call ds::td_trunc(d.url, chrome.i18n.t("hts-term-other-url"), true) %}{% endcall %}
+      <td data-label="{{ chrome.i18n.t("hts-term-col-version") }}">{% if d.version.is_empty() %}&mdash;{% else %}<code class="ds-mono">{{ d.version }}</code>{% endif %}</td>
+      <td data-label="{{ chrome.i18n.t("hts-del-dep-binding") }}">{% if d.pins %}{% call ds::badge("danger", chrome.i18n.t("hts-del-dep-pinned")) %}{% endcall %}{% else %}{% call ds::badge("muted", chrome.i18n.t("hts-del-dep-floating")) %}{% endcall %}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
   </div>
   {% endif %}
-</section>
+{% endcall %}
 
-<form class="card" method="post" action="{{ crate::paths::manage() }}/delete" aria-labelledby="hts-del-confirm-heading">
-  <div class="card-head"><h3 id="hts-del-confirm-heading">{{ chrome.i18n.t("hts-del-confirm-heading") }}</h3></div>
-  <div class="panel">
+{% call ds::settings_section("hts-del-confirm", chrome.i18n.t("hts-del-confirm-heading"), chrome.i18n.t("hts-del-confirm-hint")) %}
+  <form method="post" action="{{ crate::paths::manage() }}/delete" class="ds-stack ds-gap-md">
     <input type="hidden" name="url" value="{{ url }}">
     <input type="hidden" name="version" value="{{ version }}">
-    <label class="field">
-      <span class="field__label">{{ chrome.i18n.t("hts-del-confirm-label") }}</span>
-      <input class="field__input" name="confirm" autocomplete="off" spellcheck="false" required placeholder="{{ url }}">
-      <span class="field__hint">{{ chrome.i18n.t("hts-del-confirm-hint") }}</span>
-    </label>
-    <div class="form-actions">
-      <a class="btn" href="{{ crate::paths::manage() }}">{{ chrome.i18n.t("hts-del-cancel") }}</a>
-      <button class="btn btn--danger" type="submit">{{ chrome.i18n.t("hts-del-submit") }}</button>
-    </div>
-  </div>
-</form>
+    {% call ds::field_input(chrome.i18n.t("hts-del-confirm-label"), "confirm", "", "text", "", "", true, url, false, true, "hts-del-confirm-input") %}{% endcall %}
+    {% call ds::cluster("sm", "end") %}
+      {% call ds::link_button(chrome.i18n.t("hts-del-cancel"), crate::paths::manage()) %}{% endcall %}
+      {% call ds::button(chrome.i18n.t("hts-del-submit"), "danger", "submit", "trash") %}{% endcall %}
+    {% endcall %}
+  </form>
+{% endcall %}
 {% endif %}
+{% endcall %}
 {% endblock %}

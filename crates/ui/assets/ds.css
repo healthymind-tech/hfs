@@ -1338,4 +1338,141 @@
   .ds-gallery__space--s5 { width: var(--s5); }
   .ds-gallery__space--s6 { width: var(--s6); }
   .ds-gallery__space--s7 { width: var(--s7); }
+
+  /* ------------------------------------------- Phase B additions (step 8a) */
+  /* td_meta: a value and its quiet sub on one line that never wraps
+     (version + date in the terminology browsers, every locale). */
+  .ds-meta-cell {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .ds-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--s2);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* progress: one bar style for job and upload progress. */
+  .ds-progress {
+    display: block;
+    width: 100%;
+    height: var(--s2);
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--accent);
+    overflow: hidden;
+    appearance: none;
+  }
+
+  .ds-progress::-webkit-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+  }
+
+  .ds-progress::-webkit-progress-value {
+    border-radius: var(--r-full);
+    background: var(--accent);
+  }
+
+  .ds-progress::-moz-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--accent);
+  }
+
+  .ds-progress--ok::-webkit-progress-value { background: var(--ok); }
+  .ds-progress--ok::-moz-progress-bar { background: var(--ok); }
+  .ds-progress--warn::-webkit-progress-value { background: var(--warn); }
+  .ds-progress--warn::-moz-progress-bar { background: var(--warn); }
+  .ds-progress--danger::-webkit-progress-value { background: var(--danger); }
+  .ds-progress--danger::-moz-progress-bar { background: var(--danger); }
+
+  /* more_filters: the less-used filters of a toolbar behind one button;
+     open, they join the toolbar on a row of their own. */
+  .ds-more {
+    display: contents;
+  }
+
+  .ds-more::details-content {
+    display: contents;
+  }
+
+  .ds-more__toggle {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .ds-more__toggle::-webkit-details-marker {
+    display: none;
+  }
+
+  .ds-more[open] > .ds-more__toggle {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .ds-more__body {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    order: 10;
+  }
+
+  .ds-more:not([open]) > .ds-more__body {
+    display: none;
+  }
+
+  /* kpi: DESIGN.md § 3 caps a KPI tile at 96 px; with a sub line the
+     16 px padding and 1.45 line boxes made it 108 px. */
+  .ds-kpi {
+    gap: var(--ds-gap-2xs);
+    padding: var(--s3) var(--ds-card-pad);
+  }
+
+  .ds-kpi__label,
+  .ds-kpi__sub {
+    line-height: 1.3;
+  }
+
+  /* A bare list (no markers, no indent) — e.g. a list of radio choices
+     a script appends to. */
+  .ds-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A hint stays readable under a wide field or a field grid (G4-34). */
+  .ds-field__hint {
+    max-width: var(--ds-measure);
+  }
+
+  /* tabs_segmented: the wrapper adds nothing visible. */
+  .ds-segmented-wrap {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  @media (max-width: 640px) {
+    /* Stacked rows: the meta cell is a label / value row like the rest. */
+    .ds-table.data-table--stack .ds-meta-cell {
+      width: auto;
+    }
+
+    .ds-toolbar > .ds-search,
+    .ds-more__body > .ds-search {
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
 }

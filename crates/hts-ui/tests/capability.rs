@@ -403,7 +403,7 @@ async fn capability_page_mirrors_hfs_and_declares_terminology_capabilities() {
 
     // ── Terminology capabilities: real content, no duplication ──────────
     assert!(
-        html.contains("Terminology Capabilities"),
+        html.contains("Terminology capabilities"),
         "the terminology card should render",
     );
     assert!(
@@ -430,7 +430,7 @@ async fn capability_page_mirrors_hfs_and_declares_terminology_capabilities() {
         .nth(1)
         .expect("closure row renders");
     assert!(
-        closure_row.starts_with("</span><div>Yes"),
+        closure_row.starts_with("</dt><dd>Yes"),
         "a bare `closure: {{}}` means supported; got: {}",
         &closure_row[..closure_row.len().min(60)],
     );
@@ -731,7 +731,10 @@ async fn interactions_appear_when_declared_and_one_failure_degrades_only_its_car
 /// stays outside the `#[tokio::test]` budget this file works to.
 #[test]
 fn capability_markup_only_uses_classes_that_exist_in_app_css() {
-    const APP_CSS: &str = include_str!("../../ui/assets/app.css");
+    const APP_CSS: &str = concat!(
+        include_str!("../../ui/assets/app.css"),
+        include_str!("../../ui/assets/ds.css")
+    );
     const SOURCES: [(&str, &str); 5] = [
         (
             "the HTS page",

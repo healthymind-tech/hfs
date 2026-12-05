@@ -53,6 +53,7 @@ mod chart;
 mod code_systems;
 mod concept_maps;
 mod concepts;
+mod ds_view;
 mod explore;
 mod home;
 mod i18n;

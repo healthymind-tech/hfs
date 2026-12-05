@@ -269,27 +269,105 @@ impl BrowserRowsView {
         }
     }
 
-    /// The sort control's options: `(value, label key, selected)`.
-    fn sort_options(&self) -> Vec<(&'static str, &'static str, bool)> {
-        let current = self.filters.effective_sort();
-        crate::upstream::BROWSER_SORTS
-            .iter()
-            .map(|s| {
-                (
-                    *s,
-                    crate::upstream::browser_sort_label_key(s),
-                    *s == current,
-                )
-            })
-            .collect()
+    // ── design-system view models (templates/ds/macros.html) ──────────
+
+    /// The current value of one filter field, for echoing into the toolbar.
+    fn filter_value(&self, field: &str) -> &str {
+        let v = match field {
+            "url" => &self.filters.url,
+            "version" => &self.filters.version,
+            "name" => &self.filters.name,
+            "title" => &self.filters.title,
+            "status" => &self.filters.status,
+            _ => &None,
+        };
+        v.as_deref().unwrap_or_default()
     }
 
-    /// Whether `status` is the chip currently selected. Empty == "any".
-    fn status_is(&self, status: &str) -> bool {
-        match &self.filters.status {
-            Some(active) => active == status,
-            None => status.is_empty(),
+    fn cols(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Col> {
+        crate::ds_view::browser_cols(i18n, "hts-vs-browser")
+    }
+
+    fn status_items(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        crate::ds_view::status_tabs(i18n, "hts-vs-status", self.filters.status.as_deref(), |s| {
+            self.status_url(s)
+        })
+    }
+
+    fn sort_items(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Opt> {
+        crate::ds_view::sort_opts(i18n, self.filters.effective_sort())
+    }
+
+    /// How many of the "Filters" disclosure's fields are set.
+    fn more_count(&self) -> String {
+        crate::ds_view::set_count(&[
+            &self.filters.title,
+            &self.filters.url,
+            &self.filters.version,
+        ])
+    }
+
+    fn empty_text(&self, i18n: &I18n) -> String {
+        if self.count_over_max {
+            String::new()
+        } else {
+            i18n.t("hts-vs-browser-empty")
         }
+    }
+
+    /// The row link: the bare detail path (the id percent-encoded — CodeSystem
+    /// ids carry a version pipe, `icd9cm|2015`).
+    fn row_href(&self, id: &str) -> String {
+        format!(
+            "{}/value-sets/{}",
+            crate::paths::ui(),
+            crate::ds_view::enc_path(id)
+        )
+    }
+
+    /// The row link's second line: the title, unless it only repeats the
+    /// name (audit G4-11 merged the mostly empty Title column into it).
+    fn row_sub<'a>(&self, name: &str, title: &'a str) -> &'a str {
+        if title.eq_ignore_ascii_case(name) {
+            ""
+        } else {
+            title
+        }
+    }
+
+    fn row_name<'a>(&self, name: &'a str, id: &'a str) -> &'a str {
+        if name.is_empty() { id } else { name }
+    }
+
+    fn dash<'a>(&self, v: &'a str) -> &'a str {
+        if v.is_empty() { "—" } else { v }
+    }
+
+    fn summary(&self, i18n: &I18n) -> String {
+        match self.page() {
+            Some(p) => crate::ds_view::range_summary(
+                i18n,
+                self.filters.offset,
+                p.rows.len(),
+                p.total,
+                p.versions_total,
+            ),
+            None => String::new(),
+        }
+    }
+
+    fn prev_href(&self) -> String {
+        self.page()
+            .and_then(|p| p.prev_offset())
+            .map(|o| self.filters.page_url_at(&o))
+            .unwrap_or_default()
+    }
+
+    fn next_href(&self) -> String {
+        self.page()
+            .and_then(|p| p.next_offset())
+            .map(|o| self.filters.page_url_at(&o))
+            .unwrap_or_default()
     }
 }
 
@@ -433,6 +511,37 @@ impl<'a> DetailPageTemplate<'a> {
     fn tree_mode(&self) -> Option<bool> {
         self.workbench.as_ref().map(|w| w.tree_mode)
     }
+
+    /// Flat / tree as `ds::radio_cards` options (flat unless a tree result
+    /// is being shown).
+    fn mode_opts(&self, i18n: &I18n, tree_mode: &Option<bool>) -> Vec<helios_ui_chrome::ds::Opt> {
+        let tree = *tree_mode == Some(true);
+        vec![
+            helios_ui_chrome::ds::Opt::new("flat", i18n.t("hts-vs-expand-mode-flat"))
+                .selected(!tree),
+            helios_ui_chrome::ds::Opt::new("tree", i18n.t("hts-vs-expand-mode-tree"))
+                .selected(tree),
+        ]
+    }
+
+    fn threshold_value(&self, threshold: &Option<u64>) -> String {
+        threshold.map(|t| t.to_string()).unwrap_or_default()
+    }
+
+    /// The lede: the description, unless it only repeats the title.
+    fn lede(&self) -> String {
+        match self.summary() {
+            Some(s) => {
+                let d = s.description.trim_end_matches(" .").trim();
+                if d.is_empty() || d.eq_ignore_ascii_case(s.heading()) {
+                    String::new()
+                } else {
+                    d.to_owned()
+                }
+            }
+            None => String::new(),
+        }
+    }
 }
 
 /// Base detail URL — permanent-redirects to the default operation tab
@@ -532,6 +641,11 @@ pub struct ExpandResultView {
 }
 
 impl ExpandResultView {
+    /// The threshold echo for the too-costly retry input.
+    fn threshold_value(&self) -> String {
+        self.threshold.map(|t| t.to_string()).unwrap_or_default()
+    }
+
     fn empty() -> Self {
         Self {
             raw: RawFold::default(),
@@ -764,9 +878,19 @@ fn opt(form: &HashMap<String, Vec<String>>, key: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// Every value of a repeatable field. The form offers one input per
+/// repeatable parameter that takes several values separated by commas or
+/// new lines (audit G4-45); repeated keys still work too.
 fn multi(form: &HashMap<String, Vec<String>>, key: &str) -> Vec<String> {
     form.get(key)
-        .map(|v| v.iter().filter(|s| !s.trim().is_empty()).cloned().collect())
+        .map(|v| {
+            v.iter()
+                .flat_map(|s| s.split([',', '\n']))
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default()
 }
 

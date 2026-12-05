@@ -621,9 +621,13 @@ async fn translate_tab_htmx_returns_full_page_for_region_swap() {
     // `?direction=reverse&direction=reverse` and axum's
     // `Query<TranslateInputForm>` rejects the duplicate scalar field
     // with HTTP 400, silently skipping the swap.
+    // Phase B: the direction is a boosted ds::segmented pair of links
+    // (a GET link sends no form values, so `direction` cannot be doubled
+    // on the URL) that swaps the input form in place.
     assert!(
-        html.contains("hx-params=\"none\""),
-        "direction radios must set hx-params=\"none\" to avoid duplicating direction on the URL",
+        html.contains(r##"hx-boost="true" hx-target="#hts-workbench-input""##)
+            && html.contains("/translate?direction=reverse"),
+        "the direction switch must be boosted links that re-render the form",
     );
 }
 
@@ -911,7 +915,7 @@ async fn translate_r4_response_labels_column_as_equivalence() {
     // Askama emits `>` and content on separate lines and a literal
     // `>Equivalence<` substring would trip on whitespace.
     assert!(
-        html.contains("aria-label=\"Equivalence\""),
+        html.contains("<th scope=\"col\">Equivalence</th>"),
         "R4/R4B response must label the mapping column as 'Equivalence' \
          (aria-label was expected; body excerpt: {})",
         &html[..html.len().min(800)],
@@ -925,7 +929,7 @@ async fn translate_r4_response_labels_column_as_equivalence() {
     // Neither the default `Mapping` nor the R5-only `Relationship` label
     // should leak into an R4-shaped response.
     assert!(
-        !html.contains(">Relationship<") && !html.contains("aria-label=\"Relationship\""),
+        !html.contains(">Relationship<") && !html.contains("<th scope=\"col\">Relationship</th>"),
         "R4/R4B response must NOT surface 'Relationship' anywhere in the grid",
     );
     // Table renders (grid is present).
@@ -966,7 +970,7 @@ async fn translate_r5_response_labels_column_as_relationship() {
     // on the aria-label so whitespace between `>` and the cell text
     // doesn't influence the check.
     assert!(
-        html.contains("aria-label=\"Relationship\""),
+        html.contains("<th scope=\"col\">Relationship</th>"),
         "R5/R6 response must label the mapping column as 'Relationship' \
          (aria-label was expected; body excerpt: {})",
         &html[..html.len().min(800)],
@@ -976,7 +980,7 @@ async fn translate_r5_response_labels_column_as_relationship() {
         "R5/R6 response must render the label 'Relationship' in the grid",
     );
     assert!(
-        !html.contains("aria-label=\"Equivalence\""),
+        !html.contains("<th scope=\"col\">Equivalence</th>"),
         "R5/R6 response must NOT surface 'Equivalence' in the grid header",
     );
 }
@@ -1079,13 +1083,12 @@ async fn browser_renders_v2_top_strip_shell() {
     let html = body_text(response).await;
 
     for hook in [
-        r#"<body class="app-shell">"#,
-        r#"class="content content--app""#,
-        r#"class="card table-card""#,
-        r#"class="filter-form""#,
-        r#"class="field__input""#,
-        r#"class="segmented""#,
+        r#"class="card ds-card""#,
+        r#"class="ds-toolbar""#,
+        r#"class="ds-search__input""#,
+        r#"class="segmented ds-segmented""#,
         r#"class="segmented__item""#,
+        r#"class="ds-more""#,
     ] {
         assert!(
             html.contains(hook),
@@ -1096,8 +1099,8 @@ async fn browser_renders_v2_top_strip_shell() {
         "filter-rail",
         "filter-layout",
         "content--wide",
-        "btn--ghost",
-        "btn--secondary",
+        "app-shell",
+        "filter-form",
         r#"class="hts-degraded""#,
         r#"name="source""#,
         r#"name="target""#,
@@ -1108,7 +1111,7 @@ async fn browser_renders_v2_top_strip_shell() {
         );
     }
     assert!(
-        html.contains(r#"<aside class="notice notice--warn""#),
+        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
         "the degraded banner must use the shared `.notice.notice--warn` skin",
     );
     assert!(
@@ -1174,19 +1177,16 @@ async fn browser_rows_render_the_stacked_mapping_cell() {
         html.contains(r#"href="/ui/hts/concept-maps/example-cm""#),
         "the row must link to the detail page",
     );
+    // Phase B: one mono "source → target" cell, both sides shortened,
+    // the full pair in its tooltip.
     assert!(
-        html.contains(r#"<div class="cm-mapping">"#)
-            && html.contains(r#"<span class="cm-mapping__prefix""#),
-        "the Mapping column keeps its stacked S:/T: cell",
+        html.contains(r#"title="http://example.org/vs/source → http://example.org/vs/target""#)
+            && html.contains("example.org/vs/source → example.org/vs/target"),
+        "the Mapping column renders both sides of the mapping",
     );
     assert!(
-        html.contains("http://example.org/vs/source")
-            && html.contains("http://example.org/vs/target"),
-        "both sides of the mapping render",
-    );
-    assert!(
-        html.contains(r#"<span class="url url--clip" title="http://example.org/cm/example">http://example.org/cm/example</span>"#),
-        "the canonical URL column renders in a `.url` span",
+        html.contains(r#"<span class="ds-trunc ds-mono" title="http://example.org/cm/example">example.org/cm/example</span>"#),
+        "the canonical URL column renders shortened with the full URL as tooltip",
     );
 }
 
@@ -1217,7 +1217,10 @@ fn strip_template_comments(template: &str) -> String {
 /// zero new CSS.
 #[test]
 fn cm_detail_templates_only_use_classes_that_exist_in_app_css() {
-    const APP_CSS: &str = include_str!("../../ui/assets/app.css");
+    const APP_CSS: &str = concat!(
+        include_str!("../../ui/assets/app.css"),
+        include_str!("../../ui/assets/ds.css")
+    );
     let templates = [
         (
             "pages/cm-detail.html",
@@ -1251,7 +1254,7 @@ fn cm_detail_templates_only_use_classes_that_exist_in_app_css() {
         }
     }
     assert!(
-        checked >= 30,
+        checked >= 10,
         "expected the scan to reach the templates' class attributes, only saw {checked}",
     );
 }
@@ -1266,21 +1269,26 @@ fn cm_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/cm-detail.html");
     let body = strip_template_comments(PAGE);
 
+    // Phase B: ds::page_head (back link) + page_meta in the page_head
+    // block, then the workbench region and one facts card.
     for hook in [
-        r#"<header class="page-head page-head--row">"#,
-        r#"<p class="page-head__back">"#,
-        r#"class="page-head__title""#,
-        r#"<div class="page-head__actions">"#,
-        r#"<div class="detail-split">"#,
-        r#"class="card panel detail-split__aside""#,
-        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
-        r#"class="detail__field detail__field--wide""#,
-        r#"<nav class="batch-tabs" role="tablist""#,
-        r#"class="batch-tab""#,
+        r#"{% block page_head %}"#,
+        r#"ds::page_head("#,
+        r#"ds::page_meta()"#,
+        r#"id="hts-cm-detail-region""#,
+        r#"ds::dl(true)"#,
+        r#"ds::card_head("#,
+        r#"ds::split()"#,
     ] {
         assert!(body.contains(hook), "the detail page must render `{hook}`");
     }
     for dead in [
+        "batch-tabs",
+        r#"role="tablist""#,
+        "kv-grid",
+        "detail-split",
+        "page-head--row",
+        "page-head__back",
         "page-header",
         "addbox",
         "hts-cm-detail__",

@@ -367,8 +367,22 @@ struct ExplorePage<'a> {
 }
 
 impl ExplorePage<'_> {
+    /// The explorer kind's label. A flat list is called what its card is
+    /// called ("List", audit G4-29), not "Grouped list".
     fn kind_label_key(&self) -> String {
-        format!("tx-explore-kind-{}", self.kind)
+        if self.kind == "flat" {
+            "tx-explore-list".to_owned()
+        } else {
+            format!("tx-explore-kind-{}", self.kind)
+        }
+    }
+
+    fn cs_href(&self) -> String {
+        format!(
+            "{}/code-systems/{}/lookup",
+            crate::paths::ui(),
+            crate::ds_view::enc_path(&self.cs_id)
+        )
     }
 }
 

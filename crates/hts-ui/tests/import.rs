@@ -306,46 +306,38 @@ async fn import_page_renders_full_shell_with_upload_form() {
         "healthy upstream must NOT render the degraded banner",
     );
 
-    // ── V3 stepped layout (#551) ────────────────────────────────────
-    // Three numbered `.card` steps. The form IS step 1's card so all
-    // three stay direct children of `<main class="content">`, which is
-    // what `.content > .card ~ .card` in app.css needs to space them.
-    for step in ["Choose source", "Review", "Result"] {
-        assert!(
-            html.contains(step),
-            "the stepped layout must render the `{step}` step heading",
-        );
-    }
+    // ── Phase B layout (audit G4-33) ─────────────────────────────────
+    // One page head, two sibling ds cards with the same treatment
+    // (archive, Bundle); the Bundle form carries its own submit; the
+    // result region exists but stays empty until something is submitted.
     assert!(
-        html.contains(r#"<form class="card""#) && html.contains(r#"id="hts-import-form""#),
-        "step 1 must be the form itself, carrying the shared .card class",
+        html.contains(r#"id="hts-import-form""#) && html.contains("FHIR Bundle"),
+        "the Bundle card must render its form",
     );
     assert!(
-        html.matches(r#"class="card-head""#).count() >= 3,
-        "each of the three steps needs its own .card-head",
-    );
-    // Step 2's submit lives in a sibling card and is wired back to the
-    // form with the HTML `form=` attribute — the nojs POST contract
-    // depends on that association.
-    assert!(
-        html.contains(r#"form="hts-import-form""#),
-        "the submit must be associated with the form it lives outside of",
-    );
-    // Step 3 is the htmx swap target and is itself a card.
-    assert!(
-        html.contains(r#"id="hts-import-status""#) && html.contains(r#"aria-live="polite""#),
-        "the result step must be the polite live region htmx swaps into",
+        html.matches(r#"class="page-head__title ds-page-head__title""#)
+            .count()
+            == 1,
+        "one page head",
     );
     assert!(
-        html.contains(r#"data-import-status="empty""#),
-        "the untouched result step must announce the empty state",
+        !html.contains(r#"form="hts-import-form""#),
+        "the submit lives inside its form now; no detached Review card",
+    );
+    assert!(
+        html.contains(r#"id="hts-import-status" aria-live="polite""#),
+        "the result region must be the polite live region htmx swaps into",
+    );
+    assert!(
+        !html.contains("data-import-status="),
+        "no result is shown before a submit",
     );
     // Step 2 must not fabricate a pre-flight entry count: HTS reports
     // counts only in the POST /import response. It shows the real
     // target URL instead.
     assert!(
         html.contains("/import<") || html.contains("/import</code>"),
-        "the review step must name the real upstream target URL",
+        "the Bundle card must name the real upstream target URL",
     );
     // Some keys collide with element ids by design (`hts-import-heading`
     // on the H1, `hts-import-submit` on the button, `hts-import-bundle`
@@ -364,7 +356,6 @@ async fn import_page_renders_full_shell_with_upload_form() {
         "hts-import-step-review",
         "hts-import-step-result",
         "hts-import-file-hint",
-        "hts-import-bundle-hint",
         "hts-import-review-target",
         "hts-import-review-request",
         "hts-import-review-accepted",
@@ -408,8 +399,8 @@ async fn import_post_200_renders_success_summary() {
         &html[..html.len().min(400)],
     );
     assert!(
-        html.contains(r#"<span class="tag tag--matched">"#),
-        "success must be tagged with tag--matched",
+        html.contains(r#"class="notice notice--ok ds-alert ds-alert--ok""#),
+        "success must render the ok alert",
     );
     assert!(
         !html.contains("notice notice--warn"),
@@ -472,16 +463,12 @@ async fn import_post_207_renders_partial_success_with_issue_list() {
     // success — amber notice + a muted tag, not the plain notice + green
     // tag the 200 arm renders.
     assert!(
-        html.contains(r#"class="notice notice--warn""#),
-        "207 must render the amber warn notice",
+        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
+        "207 must render the amber warn alert",
     );
     assert!(
-        html.contains(r#"<span class="tag tag--muted">"#),
-        "207 must be tagged with tag--muted",
-    );
-    assert!(
-        !html.contains("tag tag--matched"),
-        "207 must NOT reuse the success (green) tag",
+        !html.contains("notice--ok"),
+        "207 must NOT reuse the success (green) alert",
     );
     assert!(
         html.contains("Import partially succeeded"),
@@ -530,12 +517,8 @@ async fn import_post_400_renders_outcome_partial() {
         "400 must render the rejected status marker",
     );
     assert!(
-        html.contains(r#"<span class="tag tag--excluded">"#),
-        "400 must be tagged with tag--excluded",
-    );
-    assert!(
-        html.contains(r#"class="notice notice--warn""#),
-        "400 must render the amber warn notice",
+        html.contains(r#"class="notice notice--danger ds-alert ds-alert--danger""#),
+        "400 must render the danger alert",
     );
     assert!(
         html.contains("Import rejected"),
@@ -576,8 +559,8 @@ async fn import_post_413_renders_too_large_guidance() {
         "413 must render the too-large status marker",
     );
     assert!(
-        html.contains(r#"class="notice notice--warn""#),
-        "413 must render the amber warn notice",
+        html.contains(r#"class="notice notice--danger ds-alert ds-alert--danger""#),
+        "413 must render the danger alert",
     );
     assert!(
         html.contains("Bundle too large"),

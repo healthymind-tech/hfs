@@ -342,15 +342,16 @@ async fn browser_renders_v2_top_strip_shell() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
+    // Phase B: one ds::card — toolbar (search, sort, "Filters", the
+    // status as ds::segmented) → table → pagination foot.
     for hook in [
-        r#"<body class="app-shell">"#,
-        r#"class="content content--app""#,
-        r#"class="card table-card""#,
-        r#"class="filter-form""#,
-        r#"class="field__input""#,
+        r#"class="card ds-card""#,
+        r#"class="ds-toolbar""#,
+        r#"class="ds-search__input""#,
         r#"name="sort""#,
-        r#"class="segmented""#,
+        r#"class="segmented ds-segmented""#,
         r#"class="segmented__item""#,
+        r#"class="ds-more""#,
     ] {
         assert!(
             html.contains(hook),
@@ -363,8 +364,9 @@ async fn browser_renders_v2_top_strip_shell() {
         "filter-rail",
         "filter-layout",
         "content--wide",
-        "btn--ghost",
-        "btn--secondary",
+        "app-shell",
+        "filter-form",
+        "table-foot__goto",
         r#"class="hts-degraded""#,
     ] {
         assert!(
@@ -388,7 +390,7 @@ async fn browser_degraded_banner_uses_the_shared_notice_primitive() {
         .unwrap();
     let html = body_text(response).await;
     assert!(
-        html.contains(r#"<aside class="notice notice--warn""#),
+        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
         "the degraded banner must use the shared `.notice.notice--warn` skin",
     );
     assert!(
@@ -563,17 +565,18 @@ async fn row_link_percent_encodes_the_id_path_segment() {
         html.contains(r#"href="/ui/hts/code-systems/urn%3Aoid%3A2.16.840.1.113883.6.238""#),
         "the id path segment must be percent-encoded",
     );
-    // Phase 5 column set survives the relayout: Name . Title . URL .
-    // Version . Status, with the canonical URL in a `.url` span.
+    // Phase B column set: Name (title second) · URL · Version · Status,
+    // the canonical URL shortened in a mono `ds::td_trunc` with the full
+    // URL as its tooltip (audit G4-07).
     assert!(
         html.contains(
-            r#"<span class="url url--clip" title="http://hl7.org/fhir/sid/icd-9-cm">http://hl7.org/fhir/sid/icd-9-cm</span>"#
+            r#"<span class="ds-trunc ds-mono" title="http://hl7.org/fhir/sid/icd-9-cm">hl7.org/fhir/sid/icd-9-cm</span>"#
         ),
-        "canonical URLs render in a clipped `.url` span with the full URL as tooltip",
+        "canonical URLs render in a one-line mono cell with the full URL as tooltip",
     );
     assert!(
-        html.contains(r#"<span class="tag tag--retired">"#),
-        "status renders as a `.tag--<status>` pill",
+        html.contains(r#"<span class="tag tag--muted ds-badge ds-badge--muted">"#),
+        "status renders as a ds::badge with its semantic tone (retired → muted)",
     );
 }
 
@@ -612,7 +615,10 @@ fn strip_template_comments(template: &str) -> String {
 /// template source cannot be matched literally.
 #[test]
 fn cs_detail_templates_only_use_classes_that_exist_in_app_css() {
-    const APP_CSS: &str = include_str!("../../ui/assets/app.css");
+    const APP_CSS: &str = concat!(
+        include_str!("../../ui/assets/app.css"),
+        include_str!("../../ui/assets/ds.css")
+    );
     let templates = [
         (
             "pages/cs-detail.html",
@@ -661,7 +667,7 @@ fn cs_detail_templates_only_use_classes_that_exist_in_app_css() {
         }
     }
     assert!(
-        checked >= 30,
+        checked >= 10,
         "expected the scan to reach the templates' class attributes, only saw {checked}",
     );
 }
@@ -676,21 +682,27 @@ fn cs_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/cs-detail.html");
     let body = strip_template_comments(PAGE);
 
+    // Phase B: ds::page_head (back link) + page_meta in the page_head
+    // block, then the workbench region and one facts card.
     for hook in [
-        r#"<header class="page-head page-head--row">"#,
-        r#"<p class="page-head__back">"#,
-        r#"class="page-head__title""#,
-        r#"<div class="page-head__actions">"#,
-        r#"<div class="detail-split">"#,
-        r#"class="card panel detail-split__aside""#,
-        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
-        r#"class="detail__field detail__field--wide""#,
-        r#"<nav class="batch-tabs" role="tablist""#,
-        r#"class="batch-tab""#,
+        r#"{% block page_head %}"#,
+        r#"ds::page_head("#,
+        r#"ds::page_meta()"#,
+        r#"id="hts-cs-detail-region""#,
+        r#"ds::dl(true)"#,
+        r#"ds::card_head("#,
+        r#"ds::split()"#,
+        r#"ds::tabs_segmented("#,
     ] {
         assert!(body.contains(hook), "the detail page must render `{hook}`");
     }
     for dead in [
+        "batch-tabs",
+        r#"role="tablist""#,
+        "kv-grid",
+        "detail-split",
+        "page-head--row",
+        "page-head__back",
         "page-header",
         "addbox",
         "hts-cs-detail__",
@@ -1084,8 +1096,9 @@ async fn grouped_rows_offer_older_versions_and_count_both() {
     );
     // The listed version is active, the filter asks for draft: it opens itself.
     assert!(html.contains("data-autoexpand"));
-    // "N code systems · M versions": 2 groups + 3 older versions.
-    assert!(html.contains("2 code systems · 5 versions"), "{html}");
+    // "1–2 of 2 · 5 versions" in the pagination foot (audit G4-08):
+    // 2 groups + 3 older versions.
+    assert!(html.contains("1–2 of 2 · 5 versions"), "{html}");
     // The listed version's day, not its second.
     assert!(html.contains("2022-01-01<") && !html.contains("T10:00:00Z"));
 }

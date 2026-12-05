@@ -1,75 +1,34 @@
 {#-
-  CodeSystem `$lookup` input form (design doc §7.3, ui-design-map §2).
-
-  Inputs mirror the parameter matrix at hts-details.md §CodeSystem `$lookup`
-  minus `expression` (HTS returns 501 for it - design doc §7.3 forbids
-  exposing). `useSupplement` is deferred to Slice E's standalone workbench;
-  the CS detail workbench keeps the field set small so the inline surface
-  reads at a glance.
-
-  V3 layout: the form IS the card. `.card-head` carries the heading (an
-  `<h3>` — the old `<h5>`-shaped hook rendered smaller than body text),
-  `.panel` carries the field stack. Field primitives are `.field` /
-  `.field__input`; code and version share a `.builder-grid` row (design
-  doc §9 form contract). The repeatable `property` checkboxes render as
-  `.chip` labels in a `.facets.facets--bare` row rather than a UA-styled
-  `<fieldset>`.
+  CodeSystem `$lookup` input form (design doc §7.3), inside the workbench
+  card's body: code and version on one row, display language beside the
+  property quick-picks, the run button last. Outlined 36 px ds fields
+  (audit G4-26). Inputs mirror hts-details.md §CodeSystem `$lookup` minus
+  `expression` (HTS answers 501 for it). `property=*` requests every
+  property; parent / child / definition are the hierarchy quick-picks.
 -#}
 <form id="hts-workbench-input"
-      class="card"
-      style="margin-bottom:16px"
       method="post"
-      action="{{ crate::paths::ui() }}/code-systems/{{ id }}/lookup"
-      hx-post="{{ crate::paths::ui() }}/code-systems/{{ id }}/lookup"
+      action="{{ crate::paths::ui() }}/code-systems/{{ self.id }}/lookup"
+      hx-post="{{ crate::paths::ui() }}/code-systems/{{ self.id }}/lookup"
       hx-target="#hts-workbench-result"
       hx-swap="outerHTML show:#hts-workbench-result:top"
       hx-disabled-elt="find button[type=submit]"
       aria-labelledby="hts-workbench-input-heading">
-  <div class="card-head">
-    <h2 id="hts-workbench-input-heading">{{ chrome.i18n.t("hts-cs-lookup-heading") }}</h2>
-  </div>
-
-  <div class="panel">
-    <div class="builder-grid">
-      <div class="field">
-        <label class="field__label" for="lookup-code">{{ chrome.i18n.t("hts-cs-lookup-code") }}</label>
-        <input class="field__input" id="lookup-code" name="code" type="text" required autocomplete="off" spellcheck="false">
-      </div>
-      <div class="field">
-        <label class="field__label" for="lookup-version">{{ chrome.i18n.t("hts-cs-lookup-version") }}</label>
-        <input class="field__input" id="lookup-version" name="version" type="text" autocomplete="off" spellcheck="false"
-               value="{% if let Some(s) = summary %}{{ s.version }}{% endif %}">
-      </div>
+{% call ds::stack() %}
+  {% call ds::grid(2) %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-lookup-code"), "code", "", "text", "", "", true, "", false, true, "lookup-code") %}{% endcall %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-lookup-version"), "version", self.cs_version(), "text", "", "", false, "", false, true, "lookup-version") %}{% endcall %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-lookup-display-language"), "displayLanguage", "", "text", "", "", false, chrome.i18n.t("hts-cs-lookup-display-language-placeholder"), false, false, "lookup-display-language") %}{% endcall %}
+    <div class="ds-field" role="group" aria-labelledby="lookup-properties-label">
+      <span class="ds-field__label" id="lookup-properties-label">{{ chrome.i18n.t("hts-cs-lookup-properties-legend") }}</span>
+      {% call ds::cluster("md") %}
+        {% call ds::field_checkbox("*", "property", true, "", false, "lookup-prop-all", "*") %}{% endcall %}
+        {% call ds::field_checkbox("parent", "property", false, "", false, "lookup-prop-parent", "parent") %}{% endcall %}
+        {% call ds::field_checkbox("child", "property", false, "", false, "lookup-prop-child", "child") %}{% endcall %}
+        {% call ds::field_checkbox("definition", "property", false, "", false, "lookup-prop-definition", "definition") %}{% endcall %}
+      {% endcall %}
     </div>
-
-    <div class="field">
-      <label class="field__label" for="lookup-display-language">{{ chrome.i18n.t("hts-cs-lookup-display-language") }}</label>
-      <input class="field__input" id="lookup-display-language" name="displayLanguage" type="text" autocomplete="off" spellcheck="false"
-             placeholder="{{ chrome.i18n.t("hts-cs-lookup-display-language-placeholder") }}">
-    </div>
-
-    {#-
-      Repeatable `property` values. Passing `*` requests all properties
-      (hts-details.md §CS `$lookup`); the other three are the most useful
-      quick-picks for hierarchy inspection. Hard-coded rather than
-      generated from a Rust array because Askama 0.16 has no
-      &&str == &str fallback for iteration variables.
-
-      `role="group"` + `aria-labelledby` replaces the <fieldset>/<legend>
-      pair so the labelled grouping survives without UA chrome.
-    -#}
-    <div class="field" role="group" aria-labelledby="lookup-properties-label">
-      <span class="field__label" id="lookup-properties-label">{{ chrome.i18n.t("hts-cs-lookup-properties-legend") }}</span>
-      <div class="facets facets--bare">
-        <label class="chip"><input type="checkbox" name="property" value="*" checked> <code>*</code></label>
-        <label class="chip"><input type="checkbox" name="property" value="parent"> <code>parent</code></label>
-        <label class="chip"><input type="checkbox" name="property" value="child"> <code>child</code></label>
-        <label class="chip"><input type="checkbox" name="property" value="definition"> <code>definition</code></label>
-      </div>
-    </div>
-
-    <div class="form-actions">
-      <button type="submit" class="btn btn--primary">{{ chrome.i18n.t("hts-workbench-run") }}</button>
-    </div>
-  </div>
+  {% endcall %}
+  {% call ds::cluster("sm", "end") %}{% call ds::button(chrome.i18n.t("hts-workbench-run"), "primary", "submit", "arrow-right") %}{% endcall %}{% endcall %}
+{% endcall %}
 </form>

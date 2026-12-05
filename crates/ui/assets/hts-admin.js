@@ -102,8 +102,13 @@
 
   function setProgress(received, total) {
     var pct = total ? Math.floor((received / total) * 1000) / 10 : 0;
-    fill.style.width = pct + "%";
-    bar.setAttribute("aria-valuenow", String(Math.floor(pct)));
+    // A native <progress> (ds::progress) takes the value; the older
+    // track/fill pair is sized instead.
+    if (bar.tagName === "PROGRESS") bar.value = pct;
+    else {
+      if (fill) fill.style.width = pct + "%";
+      bar.setAttribute("aria-valuenow", String(Math.floor(pct)));
+    }
     return pct;
   }
 
