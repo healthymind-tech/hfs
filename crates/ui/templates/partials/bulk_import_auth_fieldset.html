@@ -8,7 +8,7 @@
     token_url_value      — prefill for Token URL ("" on create)
     test_auth_result_id  — unique id for the htmx outcome target
 #}
-<fieldset class="field">
+<fieldset class="field" data-auth-fieldset>
   <legend class="field__label">{{ i18n.t("bulk-import-auth") }}</legend>
   {# No legend-level hint (#1108): the legend and the per-option hints
      already say everything it did. `field--choice` lays each radio out as
@@ -23,6 +23,9 @@
     <span class="field__choice-label">{{ i18n.t("bulk-import-auth-backend") }}</span>
     <span class="field__hint">{{ i18n.t("bulk-import-auth-backend-hint") }}</span>
   </label>
+  {# The backend-services fields show only with that option chosen (G3-20);
+     bulk-import.js toggles this group, without JS it stays visible. #}
+  <div class="ds-stack ds-gap-md" data-auth-backend>
   <label class="field">
     <span class="field__label">{{ i18n.t("bulk-import-field-client-id") }}</span>
     <input class="field__input" type="text" name="client_id" autocomplete="off"{% if !client_id_value.is_empty() %} value="{{ client_id_value }}"{% endif %}>
@@ -47,4 +50,5 @@
     {{ i18n.t("bulk-import-test-auth") }}
   </button>
   <div id="{{ test_auth_result_id }}" role="status"></div>
+  </div>
 </fieldset>

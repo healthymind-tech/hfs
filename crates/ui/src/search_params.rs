@@ -411,6 +411,35 @@ pub(crate) struct SpRow {
     pub selected: bool,
 }
 
+/// The design-system badge tone of a parameter's source: stored (this
+/// server's own resources) is the accent, configuration info, the spec's
+/// embedded set muted.
+fn source_tone(source: &str) -> &'static str {
+    match source {
+        "stored" => "accent",
+        "config" => "info",
+        _ => "muted",
+    }
+}
+
+impl SpRow {
+    pub(crate) fn source_tone(&self) -> &'static str {
+        source_tone(self.source)
+    }
+}
+
+impl SlotChip {
+    /// conflict = danger, duplicate = warn, overrides = info, shadowed = muted.
+    pub(crate) fn tone(&self) -> &'static str {
+        match self.kind {
+            "conflict" => "danger",
+            "duplicate" => "warn",
+            "overrides" => "info",
+            _ => "muted",
+        }
+    }
+}
+
 pub(crate) struct SpNote {
     /// "error" | "warn" | "info"
     pub severity: &'static str,
@@ -438,6 +467,12 @@ pub(crate) struct SpDetail {
     /// The stored FHIR resource behind this parameter, when there is one —
     /// the Edit deep-link and Delete need the id, not the canonical URL.
     pub resource_id: Option<String>,
+}
+
+impl SpDetail {
+    pub(crate) fn source_tone(&self) -> &'static str {
+        source_tone(self.source)
+    }
 }
 
 pub(crate) struct VersionLink {

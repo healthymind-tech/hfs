@@ -176,6 +176,10 @@
 
   function synchronizeTypes(clearIndividualTypes) {
     if (!allTypes) return;
+    // All Resources folds the 140-type grid away (G3-23); unchecking it
+    // (or Clear) brings the grid back to choose from.
+    var grid = form.querySelector(".typegrid");
+    if (grid) grid.hidden = allTypes.checked;
     types.forEach(function (type) {
       if (allTypes.checked) {
         type.checked = true;
@@ -189,7 +193,12 @@
 
   function synchronizeSince() {
     if (!sincePreset || !sinceCustom) return;
-    sinceCustom.disabled = sincePreset.value !== "custom";
+    var custom = sincePreset.value === "custom";
+    sinceCustom.disabled = !custom;
+    // The custom instant only matters for "Custom" (G3-24); a field still
+    // holding an error stays visible so the message is never hidden.
+    var field = sinceCustom.closest("[data-since-custom-field]");
+    if (field) field.hidden = !custom && sinceCustom.getAttribute("aria-invalid") !== "true";
   }
 
   function patientScopeSelected() {

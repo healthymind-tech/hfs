@@ -1,15 +1,15 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("packages-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title" id="packages-title">{{ i18n.t("packages-title") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("packages-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("packages-title"), lede=i18n.t("packages-lede"), title_id="packages-title") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 {% if !enabled %}
-<div class="card notice" id="pkg-disabled">{{ i18n.t("packages-disabled") }}</div>
+<div id="pkg-disabled">{% call ds::alert("info", "", i18n.t("packages-disabled")) %}{% endcall %}</div>
 {% else %}
 <!--
   FHIR package (IG) management. Everything below is driven by packages.js
@@ -18,32 +18,33 @@
   (FHIR/ig-registry, Taiwan first), registry search, `.tgz` upload, and the
   install wizard (dependency tree -> options -> live progress -> result).
 -->
-<div id="pkg-app" class="pkg">
+<div id="pkg-app" class="pkg ds-sections">
   <dl class="pkg-status" id="pkg-status" aria-live="polite">
     <div><dt>{{ i18n.t("packages-status-registry") }}</dt><dd id="pkg-status-registry">…</dd></div>
     <div><dt>{{ i18n.t("packages-status-terminology") }}</dt><dd id="pkg-status-terminology">…</dd></div>
     <div><dt>{{ i18n.t("packages-status-cache") }}</dt><dd id="pkg-status-cache"><code>…</code></dd></div>
   </dl>
 
-  <div id="pkg-views">
-    <div class="batch-tabs pkg-tabs" role="tablist" aria-label="{{ i18n.t("packages-tabs-label") }}">
-      <button type="button" class="batch-tab" id="pkg-tab-installed" role="tab" aria-selected="true" aria-controls="pkg-pane-installed" data-pkg-tab="installed"><span class="icon">{% include "icons/package.svg" %}</span> {{ i18n.t("packages-tab-installed") }}</button>
-      <button type="button" class="batch-tab" id="pkg-tab-market" role="tab" aria-selected="false" aria-controls="pkg-pane-market" tabindex="-1" data-pkg-tab="market"><span class="icon">{% include "icons/book.svg" %}</span> {{ i18n.t("packages-tab-market") }}</button>
-      <button type="button" class="batch-tab" id="pkg-tab-upload" role="tab" aria-selected="false" aria-controls="pkg-pane-upload" tabindex="-1" data-pkg-tab="upload"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("packages-tab-upload") }}</button>
-    </div>
+  <div id="pkg-views" class="ds-stack ds-gap-md">
+    {% call ds::segmented_tabs(i18n.t("packages-tabs-label")) %}
+      {% call ds::segmented_tab(i18n.t("packages-tab-installed"), "pkg-tab-installed", "pkg-pane-installed", true, "pkg-tab", "installed") %}{% endcall %}
+      {% call ds::segmented_tab(i18n.t("packages-tab-market"), "pkg-tab-market", "pkg-pane-market", false, "pkg-tab", "market") %}{% endcall %}
+      {% call ds::segmented_tab(i18n.t("packages-tab-upload"), "pkg-tab-upload", "pkg-pane-upload", false, "pkg-tab", "upload") %}{% endcall %}
+    {% endcall %}
 
     <!-- ============ Installed ============ -->
-    <div class="pkg-pane" id="pkg-pane-installed" role="tabpanel" aria-labelledby="pkg-tab-installed" tabindex="0">
-      <section class="card table-card">
-        <div class="toolbar">
-          <label class="toolbar__search">
-            {% include "icons/search.svg" %}
-            <input type="search" id="pkg-installed-filter" placeholder="{{ i18n.t("packages-installed-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-installed-search") }}">
+    <div class="pkg-pane ds-stack ds-gap-lg" id="pkg-pane-installed" role="tabpanel" aria-labelledby="pkg-tab-installed" tabindex="0">
+      {% call ds::card(flush=true) %}
+        {% call ds::card_head(i18n.t("packages-tab-installed")) %}
+          <span class="ds-card__sub" id="pkg-installed-count"></span>
+          <label class="ds-search">
+            <span class="ds-visually-hidden">{{ i18n.t("packages-installed-search") }}</span>
+            {% call ds::icon("search") %}{% endcall %}
+            <input class="ds-search__input" type="search" id="pkg-installed-filter" placeholder="{{ i18n.t("packages-installed-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-installed-search") }}">
           </label>
-          <span class="toolbar__count muted" id="pkg-installed-count"></span>
-        </div>
-        <div class="table-wrap" tabindex="0">
-          <table class="data-table data-table--stack pkg-table">
+        {% endcall %}
+        <div class="table-wrap ds-table-wrap" tabindex="0">
+          <table class="data-table ds-table data-table--stack pkg-table">
             <thead>
               <tr>
                 <th scope="col">{{ i18n.t("packages-col-name") }}</th>
@@ -56,41 +57,54 @@
               </tr>
             </thead>
             <tbody id="pkg-installed-rows">
-              <tr><td colspan="7" class="data-table__empty"><span class="spinner" aria-hidden="true"></span> {{ i18n.t("packages-detail-loading") }}</td></tr>
+              <tr class="data-table__empty"><td colspan="7"><span class="spinner" aria-hidden="true"></span> {{ i18n.t("packages-detail-loading") }}</td></tr>
             </tbody>
           </table>
         </div>
-      </section>
+        <footer class="ds-card__foot" id="pkg-installed-foot" hidden>
+          <nav class="ds-pagination" aria-label="{{ i18n.t("packages-tab-installed") }}">
+            <span class="ds-pagination__summary" id="pkg-installed-summary"></span>
+            <span class="ds-pagination__links">
+              <button type="button" class="btn ds-btn" id="pkg-installed-prev">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("packages-page-prev") }}</span></button>
+              <button type="button" class="btn ds-btn" id="pkg-installed-next"><span>{{ i18n.t("packages-page-next") }}</span>{% call ds::icon("arrow-right") %}{% endcall %}</button>
+            </span>
+          </nav>
+        </footer>
+      {% endcall %}
 
-      <section class="card pkg-jobs">
-        <div class="card-head"><h2><span class="icon">{% include "icons/layers-platforms.svg" %}</span> {{ i18n.t("packages-jobs-heading") }}</h2></div>
+      {% call ds::card() %}
+        {% call ds::card_head(i18n.t("packages-jobs-heading")) %}{% endcall %}
+        {% call ds::card_body(true) %}
         <ul class="pkg-job-list" id="pkg-jobs"></ul>
-      </section>
+        {% endcall %}
+      {% endcall %}
     </div>
 
     <!-- ============ Marketplace ============ -->
-    <div class="pkg-pane" id="pkg-pane-market" role="tabpanel" aria-labelledby="pkg-tab-market" tabindex="0" hidden>
-      <section class="card">
-        <form class="pkg-filters" id="pkg-market-form" role="search">
-          <label class="toolbar__search pkg-filters__search">
-            {% include "icons/search.svg" %}
-            <input type="search" id="pkg-market-q" name="q" placeholder="{{ i18n.t("packages-market-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-market-search") }}">
+    <div class="pkg-pane ds-stack ds-gap-lg" id="pkg-pane-market" role="tabpanel" aria-labelledby="pkg-tab-market" tabindex="0" hidden>
+      {% call ds::card() %}
+        {% call ds::card_head(i18n.t("packages-tab-market")) %}<p class="ds-card__sub" id="pkg-market-count" aria-live="polite"></p>{% endcall %}
+        {% call ds::card_body() %}
+        <form class="pkg-filters ds-cluster ds-gap-sm ds-align-end ds-form" id="pkg-market-form" role="search">
+          <div class="mfield ds-field ds-grow">
+            <label class="mfield__label ds-field__label" for="pkg-market-q">{{ i18n.t("packages-market-search") }}</label>
+            <input class="mfield__input ds-field__control" type="search" id="pkg-market-q" name="q" placeholder="{{ i18n.t("packages-market-search") }}" autocomplete="off">
+          </div>
+          <label class="mfield ds-field pkg-filters__field">
+            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-country") }}</span>
+            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-country" name="country"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
           </label>
-          <label class="field pkg-filters__field">
-            <span class="field__label">{{ i18n.t("packages-filter-country") }}</span>
-            <select class="field__input" id="pkg-market-country" name="country"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
+          <label class="mfield ds-field pkg-filters__field">
+            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-category") }}</span>
+            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-category" name="category"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
           </label>
-          <label class="field pkg-filters__field">
-            <span class="field__label">{{ i18n.t("packages-filter-category") }}</span>
-            <select class="field__input" id="pkg-market-category" name="category"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
+          <label class="mfield ds-field pkg-filters__field">
+            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-authority") }}</span>
+            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-authority" name="authority"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
           </label>
-          <label class="field pkg-filters__field">
-            <span class="field__label">{{ i18n.t("packages-filter-authority") }}</span>
-            <select class="field__input" id="pkg-market-authority" name="authority"><option value="">{{ i18n.t("packages-filter-any") }}</option></select>
-          </label>
-          <label class="field pkg-filters__field">
-            <span class="field__label">{{ i18n.t("packages-filter-fhir") }}</span>
-            <select class="field__input" id="pkg-market-fhir" name="fhirversion">
+          <label class="mfield ds-field pkg-filters__field">
+            <span class="mfield__label ds-field__label">{{ i18n.t("packages-filter-fhir") }}</span>
+            <select class="mfield__input ds-field__control ds-field__select" id="pkg-market-fhir" name="fhirversion">
               <option value="">{{ i18n.t("packages-filter-any") }}</option>
               <option value="R4" selected>R4</option>
               <option value="R4B">R4B</option>
@@ -98,19 +112,20 @@
             </select>
           </label>
         </form>
-        <p class="muted pkg-market__count" id="pkg-market-count" aria-live="polite"></p>
-        <div class="notice notice--warn" id="pkg-market-error" hidden></div>
+        <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-market-error" hidden></div>
         <ul class="pkg-cards" id="pkg-market-results"></ul>
         <div class="pkg-more"><button type="button" class="btn" id="pkg-market-more" hidden>{{ i18n.t("packages-market-more") }}</button></div>
         <div class="pkg-registry" id="pkg-registry" hidden>
           <h3 class="pkg-subhead">{{ i18n.t("packages-registry-results") }}</h3>
           <ul class="pkg-registry__list" id="pkg-registry-results"></ul>
         </div>
-      </section>
+        {% endcall %}
+      {% endcall %}
 
-      <section class="card">
-        <div class="card-head"><h2><span class="icon">{% include "icons/plus.svg" %}</span> {{ i18n.t("packages-install-by-name") }}</h2></div>
-        <form class="pkg-byname" id="pkg-byname" novalidate>
+      {% call ds::card() %}
+        {% call ds::card_head(i18n.t("packages-install-by-name")) %}{% endcall %}
+        {% call ds::card_body() %}
+        <form class="pkg-byname ds-cluster ds-gap-sm ds-align-end ds-form" id="pkg-byname" novalidate>
           <label class="field">
             <span class="field__label">{{ i18n.t("packages-install-name") }}</span>
             <input class="field__input" type="text" id="pkg-byname-name" required autocomplete="off" spellcheck="false" autocapitalize="off"
@@ -123,16 +138,17 @@
             <span class="field__hint" id="pkg-byname-hint">{{ i18n.t("packages-install-version-hint") }}</span>
           </label>
           <datalist id="pkg-byname-versions"></datalist>
-          <div class="pkg-byname__actions">
-            <button type="submit" class="btn btn--primary">{{ i18n.t("packages-install") }}</button>
-          </div>
+          <button type="submit" class="btn btn--primary ds-btn">{{ i18n.t("packages-install") }}</button>
         </form>
-      </section>
+        {% endcall %}
+      {% endcall %}
     </div>
 
     <!-- ============ Upload ============ -->
     <div class="pkg-pane" id="pkg-pane-upload" role="tabpanel" aria-labelledby="pkg-tab-upload" tabindex="0" hidden>
-      <section class="card pkg-upload">
+      {% call ds::card() %}
+        {% call ds::card_head(i18n.t("packages-tab-upload")) %}{% endcall %}
+        {% call ds::card_body() %}
         <button type="button" class="batch-drop" id="pkg-drop">
           <strong>{{ i18n.t("packages-upload-drop") }}</strong>
           <span>{{ i18n.t("packages-upload-browse") }}</span>
@@ -140,17 +156,19 @@
         <input type="file" id="pkg-file" accept=".tgz,.tar.gz,application/gzip,application/x-gzip" hidden>
         <p class="muted pkg-upload__hint">{{ i18n.t("packages-upload-hint") }}</p>
         <p class="busy-status" id="pkg-upload-status" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
-        <div class="notice notice--warn" id="pkg-upload-error" hidden></div>
-      </section>
+        <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-upload-error" hidden></div>
+        {% endcall %}
+      {% endcall %}
     </div>
   </div>
 
   <!-- ============ Install wizard ============ -->
-  <section class="card pkg-wizard" id="pkg-wizard" tabindex="-1" hidden aria-labelledby="pkg-wizard-title">
-    <div class="card-head">
-      <h3 id="pkg-wizard-title"></h3>
-      <button type="button" class="btn" id="pkg-wizard-close">{{ i18n.t("packages-close") }}</button>
-    </div>
+  <div class="pkg-wizard" id="pkg-wizard" tabindex="-1" hidden aria-labelledby="pkg-wizard-title">
+  {% call ds::card() %}
+    {% call ds::card_head("", "", "pkg-wizard-title") %}
+      <button type="button" class="btn ds-btn" id="pkg-wizard-close">{{ i18n.t("packages-close") }}</button>
+    {% endcall %}
+    {% call ds::card_body() %}
     <ol class="pkg-steps" aria-label="{{ i18n.t("packages-wizard-steps") }}">
       <li data-step="tree">{{ i18n.t("packages-step-tree") }}</li>
       <li data-step="options">{{ i18n.t("packages-step-options") }}</li>
@@ -252,7 +270,9 @@
         <button type="button" class="btn btn--primary" id="pkg-done">{{ i18n.t("packages-view-installed") }}</button>
       </div>
     </div>
-  </section>
+    {% endcall %}
+  {% endcall %}
+  </div>
 
 {% include "partials/packages-messages.html" %}
 </div>

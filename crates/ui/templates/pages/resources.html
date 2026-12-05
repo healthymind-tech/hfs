@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/type_rail.html" as rail %}
 {% import "partials/rail_recent.html" as recent %}
 
@@ -14,36 +15,37 @@
   scroll on their own) — and the centre is search + a "Create new" primary
   button + the results table.
 -->
-{% block content %}
-<section class="page-head page-head--row">
-  <div>
-    <h1 class="page-head__title">{{ i18n.t("resources-heading") }}</h1>
-    <p class="page-head__lede" id="resources-subtitle">{{ i18n.t("resources-lede") }}</p>
-    {# #1065: results may miss stored resources while the search index rebuilds,
-       #1125: or after the last rebuild left resources unindexed. #}
-    {% if let Some(activity) = rebuild %}
-    <p class="notice notice--warn" role="status" data-rebuild-notice data-rebuild-state="{{ self.rebuild_state(activity) }}">{{ self.rebuild_text(activity) }}</p>
-    {% endif %}
-  </div>
-  <div class="resources-create-wrap">
-    <button type="button" class="btn btn--primary resources-create" id="resource-create"
+{% block page_head %}
+{% call ds::page_head(i18n.t("resources-heading"), i18n.t("resources-lede")) %}
+    {#- When this type cannot be created the button hides and the reason
+        stays as a muted note (G6-31): the primary slot only ever holds an
+        action that works. search-builder.js keeps both in step with the
+        rail selection. -#}
+    <p class="ds-field__hint" id="resource-create-reason" {% if create_reason.is_empty() %}hidden{% endif %}>{{ create_reason }}</p>
+    <button type="button" class="btn btn--primary resources-create ds-btn" id="resource-create"
             aria-describedby="resource-create-reason"
             data-msg-create="{{ i18n.t_arg("resources-create-typed", "type", "{type}".to_string()) }}"
             data-msg-create-generic="{{ i18n.t("resources-create") }}"
-            {% if create_disabled %}disabled{% endif %}>
+            {% if create_disabled %}disabled hidden{% endif %}>
       <span class="icon">{% include "icons/plus.svg" %}</span>
       <span class="resources-create__label">{{ create_label }}</span>
     </button>
-    <p class="field__hint" id="resource-create-reason" {% if create_reason.is_empty() %}hidden{% endif %}>{{ create_reason }}</p>
-  </div>
-</section>
+{% endcall %}
+{# #1065: results may miss stored resources while the search index rebuilds,
+   #1125: or after the last rebuild left resources unindexed. #}
+{% if let Some(activity) = rebuild %}
+<p class="notice notice--warn ds-alert ds-alert--warn" role="status" data-rebuild-notice data-rebuild-state="{{ self.rebuild_state(activity) }}">{{ self.rebuild_text(activity) }}</p>
+{% endif %}
+{% endblock %}
+
+{% block content %}
 
 <div class="queries-layout search-page" data-mode="{% if nl.configured %}nl{% else %}builder{% endif %}">
   {#- hx-boost="false": search-builder.js handles a rail click in place
       (select, pushState, one queued settings write). Boosted, the persistent
       shell would also reload the page — a second, server-side settings write
       racing the client's into a 412. -#}
-  <aside class="filter-rail" id="resources" aria-label="{{ i18n.t("queries-rail-heading") }}" hx-boost="false" data-md-rail
+  <aside class="filter-rail ds-rail" id="resources" aria-label="{{ i18n.t("queries-rail-heading") }}" hx-boost="false" data-md-rail
          data-selected-type="{{ selected_type }}"
          data-create-eligible="{% if create_disabled %}false{% else %}true{% endif %}"
          data-create-target="{% if create_disabled %}{% else %}{{ selected_type }}{% endif %}"
@@ -116,17 +118,20 @@
       <!-- Collapsed by default (UI/UX review §3.2): the setup notes are for
            whoever configures the server, not for every visit to the
            workspace, so they no longer take the top of the card. -->
-      <details class="nl-setup" id="nl-setup">
+      {#- A one-line, collapsed hint (G2-38/G2-39): the operator notes stay
+          one click away and the docs link is secondary, never a second
+          primary next to Run. -#}
+      <details class="nl-setup ds-hint-disclosure" id="nl-setup">
         <summary class="nl-setup__head">
           <span class="icon">{% include "icons/sparkle.svg" %}</span>
-          <h2>{{ i18n.t("search-setup-heading") }}</h2>
+          <span class="ds-field__hint">{{ i18n.t("search-setup-heading") }}</span>
           <span class="nl-setup__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>
         </summary>
         <p>{{ i18n.t("search-setup-body") }}</p>
         <pre class="nl-setup__env"><code>HFS_NL_SEARCH_API_KEY=&lt;{{ i18n.t("search-setup-key-placeholder") }}&gt;
 HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
         <p class="nl-setup__note">{{ i18n.t("search-setup-disable") }}</p>
-        <a class="btn btn--primary" href="{{ docs_url }}" target="_blank" rel="noopener">
+        <a class="btn ds-btn" href="{{ docs_url }}" target="_blank" rel="noopener">
           {{ i18n.t("search-setup-docs") }}
         </a>
       </details>
@@ -171,10 +176,10 @@ HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
         <h2 id="resource-modal-title">{{ i18n.t("resources-edit-title") }}</h2>
         <span class="modal__subject" id="resource-modal-subject"></span>
       </div>
-      <div class="modal__tabs" role="tablist">
-        <button type="button" role="tab" class="modal__tab modal__tab--on" data-modal-tab="edit" aria-selected="true">{{ i18n.t("resources-tab-edit") }}</button>
-        <button type="button" role="tab" class="modal__tab" data-modal-tab="history" aria-selected="false">{{ i18n.t("resources-tab-history") }}</button>
-      </div>
+      {% call ds::segmented_tabs(i18n.t("resources-edit-title")) %}
+        {% call ds::segmented_tab(i18n.t("resources-tab-edit"), "", "", true, "modal-tab", "edit") %}{% endcall %}
+        {% call ds::segmented_tab(i18n.t("resources-tab-history"), "", "", false, "modal-tab", "history") %}{% endcall %}
+      {% endcall %}
       <div class="modal__actions">
         <button type="button" class="btn btn--busy-slot" id="resource-delete">{{ i18n.t("editor-delete") }}</button>
         <button type="button" class="btn btn--primary btn--busy-slot" id="resource-save">{{ i18n.t("editor-save") }}</button>

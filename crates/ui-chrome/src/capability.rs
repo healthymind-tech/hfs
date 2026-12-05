@@ -217,6 +217,38 @@ pub struct InteractionTag {
     pub tag_class: &'static str,
 }
 
+impl InteractionTag {
+    /// The one- or two-letter glyph the per-resource table shows (the full
+    /// code is the badge's title and the card head's legend): R V U P D Hi Ht
+    /// C S. Unknown codes show in full.
+    pub fn abbr(&self) -> &str {
+        match self.code.as_str() {
+            "read" => "R",
+            "vread" => "V",
+            "update" => "U",
+            "patch" => "P",
+            "delete" => "D",
+            "history-instance" => "Hi",
+            "history-type" => "Ht",
+            "create" => "C",
+            "search-type" => "S",
+            other => other,
+        }
+    }
+}
+
+/// One page of the per-resource table: the summary ("1–25 of 147") and the
+/// previous / next links (empty = that side disabled), already localized.
+#[derive(Clone, Debug, Default)]
+pub struct ResourcePager {
+    pub summary: String,
+    pub label: String,
+    pub prev_href: String,
+    pub next_href: String,
+    pub prev_label: String,
+    pub next_label: String,
+}
+
 /// One per-resource row (`rest[].resource[]`).
 #[derive(Clone, Debug, Default)]
 pub struct ResourceRow {
@@ -497,6 +529,7 @@ pub struct CapabilityCards<'a> {
     resources_empty_key: &'a str,
     show_include_columns: bool,
     filter: Option<ResourceFilter<'a>>,
+    pager: Option<&'a ResourcePager>,
 }
 
 impl<'a> CapabilityCards<'a> {
@@ -513,7 +546,15 @@ impl<'a> CapabilityCards<'a> {
             resources_empty_key: "cap-resources-empty",
             show_include_columns: false,
             filter: None,
+            pager: None,
         }
+    }
+
+    /// Page the per-resource table: the caller has already sliced
+    /// `view.resources` to one page and passes the pager for its footer.
+    pub fn pager(mut self, pager: Option<&'a ResourcePager>) -> Self {
+        self.pager = pager;
+        self
     }
 
     /// Replace every card *body* with this already-translated warning
@@ -617,6 +658,7 @@ impl<'a> CapabilityCards<'a> {
             // either — an input that cannot affect anything is worse than
             // no input.
             filter: self.filter.filter(|_| self.notice.is_none()),
+            pager: self.pager.filter(|_| self.notice.is_none()),
         }
         .render()
     }
@@ -698,6 +740,7 @@ struct ResourcesCardTemplate<'a> {
     show_include_columns: bool,
     empty_colspan: u8,
     filter: Option<ResourceFilter<'a>>,
+    pager: Option<&'a ResourcePager>,
 }
 
 #[cfg(test)]
@@ -1110,8 +1153,8 @@ mod tests {
         // The design-system suite asserts a card body holding one `.kv-grid`
         // of exactly seven `.detail__field` children; the grid's responsive
         // column rules key off that shape.
-        assert!(html.contains(r#"<div class="card__body">"#));
-        assert!(html.contains(r#"<div class="kv-grid kv-grid--flush">"#));
+        assert!(html.contains(r#"<div class="card__body ds-card__body">"#));
+        assert!(html.contains(r#"<div class="kv-grid kv-grid--flush ds-facts">"#));
         assert_eq!(html.matches(r#"class="detail__field"#).count(), 7);
         assert_eq!(html.matches("detail__field--wide").count(), 2);
         assert!(html.contains("Helios"));
@@ -1130,9 +1173,9 @@ mod tests {
         let view = sample_view();
         let html = CapabilityCards::new(&Labels, &view).interactions().unwrap();
         assert!(html.contains(
-            r#"<a class="tag tag--config" href="https://hl7.org/fhir/R4/http.html#transaction""#
+            r#"<a class="tag tag--config ds-badge ds-badge--link" href="https://hl7.org/fhir/R4/http.html#transaction""#
         ));
-        assert!(html.contains(r#"<span class="tag tag--excluded">delete</span>"#));
+        assert!(html.contains(r#"<span class="tag tag--excluded ds-badge">delete</span>"#));
     }
 
     #[test]
@@ -1145,7 +1188,7 @@ mod tests {
             .transaction_note_href(Some("https://example.test/roles"))
             .interactions()
             .unwrap();
-        assert!(noted.contains(r#"<p class="cap-transaction-note">"#));
+        assert!(noted.contains(r#"<p class="cap-transaction-note ds-field__hint">"#));
         assert!(noted.contains(r#"href="https://example.test/roles""#));
 
         // No `transaction` verb, no note — even when a href is supplied.
@@ -1165,9 +1208,9 @@ mod tests {
     fn operation_definitions_link_when_the_canonical_is_safe() {
         let view = sample_view();
         let html = CapabilityCards::new(&Labels, &view).operations().unwrap();
-        assert!(html.contains(r#"<td>$export</td>"#));
+        assert!(html.contains(r#">$export</td>"#));
         assert!(html.contains(
-            r#"<a class="url" href="http://x/OperationDefinition/export" target="_blank" rel="noopener">"#
+            r#"<a class="url ds-trunc ds-mono" href="http://x/OperationDefinition/export" target="_blank" rel="noopener""#
         ));
 
         let unsafe_definition = build_view(
@@ -1179,7 +1222,7 @@ mod tests {
             .operations()
             .unwrap();
         assert!(!html.contains("javascript:alert(1)</a>"));
-        assert!(html.contains(r#"<span class="url">javascript:alert(1)</span>"#));
+        assert!(html.contains(r#"<span class="url ds-trunc ds-mono" title="javascript:alert(1)">javascript:alert(1)</span>"#));
     }
 
     #[test]
@@ -1227,8 +1270,14 @@ mod tests {
         assert!(html.contains(
             r#"<a href="https://hl7.org/fhir/R4/patient.html" target="_blank" rel="noopener">Patient</a>"#
         ));
-        assert!(html.contains(r#"<span class="tag tag--member">read</span>"#));
-        assert!(html.contains(r#"<td class="col-num">1</td>"#));
+        assert!(
+            html.contains(
+                r#"<abbr class="tag tag--member ds-badge ds-glyph" title="read">R</abbr>"#
+            )
+        );
+        assert!(
+            html.contains(r#"<td class="num ds-num" data-label="cap-col-search-params">1</td>"#)
+        );
     }
 
     #[test]

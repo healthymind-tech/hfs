@@ -596,3 +596,62 @@
 {%- call segmented(items, label) %}{% endcall -%}
 </div>
 {% endmacro %}
+||||||| 3deed50d3
+
+{#- ======================================================= Segmented tablist
+    segmented_tabs(label, id="")  the segmented look on a script-driven ARIA
+      tablist (role="tablist"): the page's own script switches the panels
+      (roving tabindex, arrow keys). Slot: segmented_tab calls. Prefer
+      segmented (links) whenever the view can be a URL; use this only where
+      the panes live client-side (Batch upload / paste, a dialog's views).
+    segmented_tab(label, id="", controls="", selected=false, data_name="", data_value="")
+      one role="tab" button. `controls` is the tabpanel id (aria-controls);
+      unselected tabs get tabindex="-1". `data_name` + `data_value` add one
+      data-* hook for the script (data-pkg-tab="market").
+-#}
+{% macro segmented_tabs(label, id="") %}
+<div class="segmented ds-segmented ds-segmented--tabs" role="tablist" aria-label="{{ label }}"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>{{ caller() }}</div>
+{% endmacro %}
+
+{% macro segmented_tab(label, id="", controls="", selected=false, data_name="", data_value="") %}
+<button type="button" class="segmented__item"{% if !id.is_empty() %} id="{{ id }}"{% endif %} role="tab" aria-selected="{% if selected %}true{% else %}false{% endif %}"
+  {%- if !controls.is_empty() %} aria-controls="{{ controls }}"{% endif %}
+  {%- if !selected %} tabindex="-1"{% endif %}
+  {%- if !data_name.is_empty() %} data-{{ data_name }}="{{ data_value }}"{% endif %}>{{ label }}</button>
+{%- endmacro %}
+
+{#- table_live(cols, label, body_id, dense=false, stack=false)
+      ds::table for rows a page script writes: the same head and wrapper,
+      an empty <tbody id="{body_id}"> the script fills (history feeds,
+      client-side previews). Rows it writes use the td_* classes (ds-num,
+      ds-trunc-cell …) and data-label for the stacked phone layout. -#}
+{% macro table_live(cols, label, body_id, dense=false, stack=false) %}
+<div class="table-wrap ds-table-wrap" tabindex="0" role="region" aria-label="{{ label }}">
+  <table class="data-table ds-table{% if dense %} ds-table--dense{% endif %}{% if stack %} data-table--stack{% endif %}">
+    <thead>
+      <tr>
+        {%- for c in cols.iter() %}
+        <th scope="col"{% if c.num %} class="num ds-num"{% endif %}>
+          {%- if c.hidden_label %}<span class="ds-visually-hidden">{{ c.label }}</span>{% else %}{{ c.label }}{% endif -%}
+        </th>
+        {%- endfor %}
+      </tr>
+    </thead>
+    <tbody id="{{ body_id }}"></tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{#- card_head_link(title, href, sub="", id="")
+      card_head whose title is a link (a job, an export, a library in a
+      list of cards): the title opens the item's own page. Slot: actions. -#}
+{% macro card_head_link(title, href, sub="", id="") %}
+<header class="card-head ds-card__head">
+  <div class="ds-card__titles">
+    <h2 class="ds-card__title"{% if !id.is_empty() %} id="{{ id }}"{% endif %}><a class="ds-card__title-link" href="{{ href }}">{{ title }}</a></h2>
+    {%- if !sub.is_empty() %}<p class="ds-card__sub">{{ sub }}</p>{% endif %}
+  </div>
+  <div class="ds-card__actions">{{ caller() }}</div>
+</header>
+{% endmacro %}
+

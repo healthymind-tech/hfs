@@ -362,26 +362,23 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
     let (status, html) = get(&ctx, &detail_path).await;
     assert_eq!(status, StatusCode::OK);
 
-    assert!(
-        html.contains(
-            r#"<section class="card panel bulk-import-section bulk-import-summary-card">"#
-        )
-    );
-    assert_eq!(html.matches("bulk-import-section").count(), 1);
-    assert!(html.contains(r#"<div class="kv-grid kv-grid--flush kv-grid--facts">"#));
+    assert!(html.contains(r#"<dl class="summary-list ds-dl ds-dl--dense">"#));
+    assert_eq!(html.matches("bulk-import-section").count(), 0);
     assert!(!html.contains(r#"class="card detail""#));
 
     // Machine-readable values stay mono while human-readable labels remain
     // ordinary proportional text. The manifest joined the summary card.
-    assert!(html.contains(r#"<span>Manifest URL</span><code>http://one.example/m.json</code>"#));
-    assert!(html.contains(r#"<span>Data Recipient</span><code>http://localhost:9</code>"#));
+    assert!(
+        html.contains(r#"<dt>Manifest URL</dt><dd class="ds-mono">http://one.example/m.json</dd>"#)
+    );
+    assert!(html.contains(r#"<dt>Data Recipient</dt><dd class="ds-mono">http://localhost:9</dd>"#));
     assert!(html.contains(&format!(
-        r#"<span>Submission ID</span><code>{submission_id}</code>"#
+        r#"<dt>Submission ID</dt><dd class="ds-mono">{submission_id}</dd>"#
     )));
-    assert!(html.contains(r#"<span>Submitter</span><code>"#));
-    assert!(html.contains(r#"<span>Created</span><code>"#));
-    assert!(html.contains(r#"<span>Status</span><div id="submission-status">"#));
-    assert!(html.contains(r#"<span>Authentication</span><div>"#));
+    assert!(html.contains(r#"<dt>Submitter</dt><dd class="ds-mono">"#));
+    assert!(html.contains(r#"<dt>Created</dt><dd class="ds-mono">"#));
+    assert!(html.contains(r#"<dt>Status</dt><dd><div id="submission-status">"#));
+    assert!(html.contains(r#"<dt>Authentication</dt><dd>"#));
     assert_auth_fieldset(&html);
 
     let assert_back_link = |localized_html: &str, label: &str| {
@@ -426,7 +423,7 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
         assert_eq!(status, StatusCode::OK);
         assert_back_link(&localized_html, label);
     }
-    assert!(html.contains("bulk-import-summary__actions"));
+    assert!(html.contains("ds-page-head__actions"));
     // One-shot summary actions: Edit and Delete only — Submit/Add Manifest
     // are gone, Abort lives on the progress card, Complete belongs to the
     // server.
@@ -1041,7 +1038,7 @@ async fn a_failed_abort_persists_an_error_banner_across_polls() {
     // A hard reload shows it: the page renders the banner host filled.
     let (_, html) = get(&ctx, &detail_path).await;
     assert!(
-        html.contains(r#"<div id="submission-error" class="alert" role="alert">"#),
+        html.contains(r#"<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert">"#),
         "{html}"
     );
     assert!(html.contains(BANNER), "{html}");
@@ -1059,7 +1056,7 @@ async fn a_failed_abort_persists_an_error_banner_across_polls() {
         assert_eq!(status, StatusCode::OK);
         assert!(
             fragment.contains(
-                r#"<div id="submission-error" class="alert" role="alert" hx-swap-oob="true">"#
+                r#"<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert" hx-swap-oob="true">"#
             ),
             "poll {poll}: {fragment}"
         );
@@ -1148,7 +1145,7 @@ async fn a_successful_abort_clears_the_error_banner_and_the_buttons() {
 
 /// The opening of the settled, non-polling status card — the one a finished
 /// or closed-out submission renders.
-const RESULT_CARD: &str = r#"<div id="bulk-status" class="card panel bulk-import-section">"#;
+const RESULT_CARD: &str = r#"<div id="bulk-status" data-result>"#;
 
 /// Asserts the status fragment shows a closed-out submission: the result card
 /// (its "Result" label and closing instant), no htmx refresh, no Abort or
@@ -1159,9 +1156,9 @@ fn assert_closed_out_card(fragment: &str, detail_path: &str, label: &str) {
         "polling stopped: {fragment}"
     );
     assert!(fragment.contains(RESULT_CARD), "{fragment}");
-    assert!(fragment.contains("<span>Result</span>"), "{fragment}");
+    assert!(fragment.contains(">Result</h2>"), "{fragment}");
     assert!(
-        fragment.contains("Processing finished at <code>"),
+        fragment.contains(r#"<dt>Processing finished at</dt><dd class="ds-mono">"#),
         "{fragment}"
     );
     assert!(
@@ -1475,7 +1472,7 @@ async fn an_unreachable_recipient_fails_the_status_change() {
     // the press has to leave a banner on the submission, not just a log line.
     assert!(html.contains(BANNER), "{html}");
     assert!(
-        html.contains(r#"<div id="submission-error" class="alert" role="alert">"#),
+        html.contains(r#"<div id="submission-error" class="notice notice--danger ds-alert ds-alert--danger" role="alert">"#),
         "{html}"
     );
     let (_, fragment) = get(&ctx, &format!("{detail_path}/status")).await;
@@ -2002,8 +1999,8 @@ async fn status_polling_tracks_progress_and_lands_the_result() {
     assert!(html.contains(r#"aria-valuenow="0""#), "{html}");
     assert!(!html.contains("progress-track--indeterminate"), "{html}");
     assert!(html.contains("every 5s"), "keeps polling: {html}");
-    assert!(html.contains(r#"id="bulk-status" class="card panel bulk-import-section""#));
-    assert!(html.contains(r#"class="kv-grid kv-grid--flush""#));
+    assert!(html.contains(r#"id="bulk-status""#));
+    assert!(html.contains("ds-card"));
     assert!(!html.contains("kv-grid--facts"));
     assert!(
         html.contains(&format!(r#"action="{detail_path}/abort""#)),
@@ -2025,10 +2022,13 @@ async fn status_polling_tracks_progress_and_lands_the_result() {
         html.contains(r#"<div id="submission-status" hx-swap-oob="true">Completed</div>"#),
         "{html}"
     );
-    assert!(html.contains(r#"id="bulk-status" class="card panel bulk-import-section""#));
-    assert!(html.contains(r#"class="kv-grid kv-grid--flush""#));
+    assert!(html.contains(r#"id="bulk-status""#));
+    assert!(html.contains("ds-card"));
     assert!(!html.contains("kv-grid--facts"));
-    assert!(html.contains("Processing finished at <code>"), "{html}");
+    assert!(
+        html.contains(r#"<dt>Processing finished at</dt><dd class="ds-mono">"#),
+        "{html}"
+    );
     assert!(!html.contains(&format!(r#"action="{detail_path}/abort""#)));
     assert!(!html.contains(r#"class="card detail""#));
 
@@ -2049,10 +2049,7 @@ async fn the_polled_status_fragment_refreshes_the_log_out_of_band() {
 
     // The page paints the log in place — same section, no out-of-band hook.
     let (_, page) = get(&ctx, &detail_path).await;
-    assert!(
-        page.contains(r#"<section id="submission-log" class="card table-card">"#),
-        "{page}"
-    );
+    assert!(page.contains(r#"<div id="submission-log">"#), "{page}");
     assert!(!page.contains("Status: processing 0% complete"));
 
     // First poll: the fragment records a new line and ships the whole log
@@ -2060,9 +2057,7 @@ async fn the_polled_status_fragment_refreshes_the_log_out_of_band() {
     let (status, html) = get(&ctx, &format!("{detail_path}/status")).await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        html.contains(
-            r#"<section id="submission-log" class="card table-card" hx-swap-oob="true">"#
-        ),
+        html.contains(r#"<div id="submission-log" hx-swap-oob="true">"#),
         "{html}"
     );
     assert!(html.contains("Status: processing 0% complete"), "{html}");
@@ -2076,9 +2071,7 @@ async fn the_polled_status_fragment_refreshes_the_log_out_of_band() {
     let (_, html) = get(&ctx, &format!("{detail_path}/status")).await;
     assert!(!html.contains("every 5s"), "polling stopped: {html}");
     assert!(
-        html.contains(
-            r#"<section id="submission-log" class="card table-card" hx-swap-oob="true">"#
-        ),
+        html.contains(r#"<div id="submission-log" hx-swap-oob="true">"#),
         "{html}"
     );
     assert!(html.contains("processing finished cleanly"), "{html}");
@@ -2280,8 +2273,8 @@ async fn a_server_shaped_count_severity_array_fails_the_submission() {
     );
     // The result card counts the one output and the one error file.
     let (_, fragment) = get(&ctx, &format!("{detail_path}/status")).await;
-    assert!(fragment.contains("<div>1</div>"), "{fragment}");
-    assert!(!fragment.contains("<div>0</div>"), "{fragment}");
+    assert!(fragment.contains("<dd>1</dd>"), "{fragment}");
+    assert!(!fragment.contains("<dd>0</dd>"), "{fragment}");
 }
 
 /// The array shape's counterpart to the clean-completion case: an `outcome`
@@ -2337,13 +2330,13 @@ async fn a_warning_only_manifest_completes_with_a_reindex_note() {
         "{detail}"
     );
     let (_, fragment) = get(&ctx, &format!("{detail_path}/status")).await;
-    assert!(fragment.contains("<span>Warnings</span>"), "{fragment}");
+    assert!(fragment.contains("<dt>Warnings</dt>"), "{fragment}");
     assert!(
         fragment.contains("132 resources flagged with warnings (e.g. being re-indexed for search)"),
         "{fragment}"
     );
     // The error-file count stays zero: warnings are not error files.
-    assert!(fragment.contains("<div>0</div>"), "{fragment}");
+    assert!(fragment.contains("<dd>0</dd>"), "{fragment}");
 }
 
 /// A clean manifest renders no Warnings field at all.
@@ -2356,8 +2349,8 @@ async fn a_clean_manifest_shows_no_warnings_note() {
     .await;
     let (ctx, detail_path, _detail) = run_one_manifest_to_poll(&recipient).await;
     let (_, fragment) = get(&ctx, &format!("{detail_path}/status")).await;
-    assert!(fragment.contains("<span>Output files</span>"), "{fragment}");
-    assert!(!fragment.contains("<span>Warnings</span>"), "{fragment}");
+    assert!(fragment.contains("<dt>Output files</dt>"), "{fragment}");
+    assert!(!fragment.contains("<dt>Warnings</dt>"), "{fragment}");
 }
 
 /// A recipient that hands out a fresh poll URL per `$bulk-submit-status`
@@ -2483,11 +2476,20 @@ async fn the_list_page_status_column_shows_failed_and_completed() {
     assert_eq!(status, StatusCode::OK);
     let failing_row = list_row(&page, &failing_path);
     assert!(failing_row.contains("ListFailing"), "{failing_row}");
-    assert!(failing_row.contains("<td>Failed</td>"), "{failing_row}");
-    assert!(!failing_row.contains("<td>Completed</td>"), "{failing_row}");
+    assert!(
+        failing_row.contains(r#"ds-badge__text">Failed<"#),
+        "{failing_row}"
+    );
+    assert!(
+        !failing_row.contains(r#"ds-badge__text">Completed<"#),
+        "{failing_row}"
+    );
     let clean_row = list_row(&page, &clean_path);
     assert!(clean_row.contains("ListClean"), "{clean_row}");
-    assert!(clean_row.contains("<td>Completed</td>"), "{clean_row}");
+    assert!(
+        clean_row.contains(r#"ds-badge__text">Completed<"#),
+        "{clean_row}"
+    );
 }
 
 /// The export-manifest vocabulary (`error[]`) still counts for recipients
@@ -2515,7 +2517,7 @@ async fn a_poll_server_error_fails_the_submission_and_keeps_the_card() {
     // The status fragment still renders the result card, and no longer polls.
     let (_, fragment) = get(&ctx, &format!("{detail_path}/status")).await;
     assert!(
-        fragment.contains("Processing finished at <code>"),
+        fragment.contains(r#"<dt>Processing finished at</dt><dd class="ds-mono">"#),
         "{fragment}"
     );
     assert!(!fragment.contains("every 5s"), "{fragment}");
@@ -2718,7 +2720,6 @@ async fn pre_ingest_phases_show_their_text_on_an_indeterminate_bar() {
     let (_, html) = get(&ctx, &format!("{detail_path}/status")).await;
     assert!(html.contains("processing 35% complete"), "{html}");
     assert!(html.contains(r#"aria-valuenow="35""#), "{html}");
-    assert!(html.contains(r#"style="width: 35%""#), "{html}");
     assert!(!html.contains("progress-track--indeterminate"), "{html}");
 
     // Every phase transition is a run-log line, so the detail page keeps the

@@ -754,7 +754,7 @@
 
   function renderResponse(response, body) {
     overall.textContent = String(response.status);
-    overall.className = "batch-badge " + (response.ok ? "batch-badge--ok" : "batch-badge--error");
+    overall.className = "batch-badge tag ds-badge " + (response.ok ? "batch-badge--ok tag--ok ds-badge--ok" : "batch-badge--error tag--danger ds-badge--danger");
 
     outcomes.textContent = "";
     var created = 0, updated = 0, other = 0, failed = 0;
@@ -801,7 +801,7 @@
       var badge = document.createElement("span");
       var code = parseInt(status, 10) || 0;
       var ok = code >= 200 && code < 300;
-      badge.className = "batch-badge " + (ok ? "batch-badge--ok" : "batch-badge--error");
+      badge.className = "batch-badge tag ds-badge " + (ok ? "batch-badge--ok tag--ok ds-badge--ok" : "batch-badge--error tag--danger ds-badge--danger");
       badge.textContent = status;
 
       if (!ok) failed++;

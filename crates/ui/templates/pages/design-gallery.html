@@ -313,6 +313,50 @@
 {% endcall %}
 </div>
 
+{# ------------------------------------------------- Data-area additions #}
+{#- Phase B step 3 (endpoint data pages): the macros and helpers those pages
+    added. Not yet in design-gallery.spec.ts's SECTIONS list (no visual
+    baseline); add it there when the baselines are regenerated. -#}
+<div class="ds-gallery__section" id="data-kit" data-ds-section="data-kit">
+{% call ds::grid(2) %}
+  {% call ds::card() %}
+    {% call ds::card_head("Script-driven tabs and progress", "ds::segmented_tabs / segmented_tab: the segmented look on an ARIA tablist whose panes live client-side. ds::progress: a determinate bar.") %}{% endcall %}
+    {% call ds::card_body() %}
+      <p class="ds-gallery__label">ds::segmented_tabs</p>
+      {% call ds::segmented_tabs("Upload mode") %}
+        {% call ds::segmented_tab("Upload file", "gallery-tab-file", "", true) %}{% endcall %}
+        {% call ds::segmented_tab("Paste JSON", "gallery-tab-paste") %}{% endcall %}
+      {% endcall %}
+      <p class="ds-gallery__label">ds::progress — accent / ok / danger</p>
+      {% call ds::progress(42, "Export progress") %}{% endcall %}
+      {% call ds::progress(100, "Complete", "ok") %}{% endcall %}
+      {% call ds::progress(100, "Failed", "danger") %}{% endcall %}
+      <p class="ds-gallery__label">ds-facts — key facts in a 4 / 2 / 1 column grid</p>
+      <dl class="ds-facts">
+        <div class="detail__field detail__field--wide"><dt>Canonical</dt><dd class="ds-mono">http://hl7.org/fhir/uv/bulkdata</dd></div>
+        <div class="detail__field"><dt>Status</dt><dd>{% call ds::badge("ok", "active") %}{% endcall %}</dd></div>
+        <div class="detail__field"><dt>FHIR</dt><dd>4.0.1</dd></div>
+      </dl>
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card(flush=true) %}
+    {% call ds::card_head_link("Nightly patients", "#data-kit", "Since 2026-08-01") %}
+      {% call ds::badge("info", "In progress") %}{% endcall %}
+      {% call ds::button("Cancel") %}{% endcall %}
+    {% endcall %}
+    {% call ds::table(dense_cols, "Issues by severity", true) %}
+      <tr class="ds-group-row"><th scope="rowgroup" colspan="4">{% call ds::badge("danger", "error") %}{% endcall %}<span class="ds-group-row__title">Errors · 2 kinds</span></th></tr>
+      <tr><td class="ds-nowrap">code-invalid</td>{% call ds::td_trunc("Observation.code.coding[0]", "", true) %}{% endcall %}{% call ds::td_num("12") %}{% endcall %}<td>{% call ds::badge("muted", "stored") %}{% endcall %}</td></tr>
+      <tr><td class="ds-nowrap">not-found</td>{% call ds::td_trunc("Encounter.subject", "", true) %}{% endcall %}{% call ds::td_num("3") %}{% endcall %}<td>{% call ds::badge("muted", "stored") %}{% endcall %}</td></tr>
+    {% endcall %}
+    {% call ds::card_foot() %}
+      <span class="ds-cluster ds-gap-xs"><abbr class="tag tag--member ds-badge ds-glyph" title="read">R</abbr><abbr class="tag tag--member ds-badge ds-glyph" title="search-type">S</abbr></span>
+      <span class="ds-field__hint">ds-glyph · ds-group-row · ds-nowrap · card_head_link</span>
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
 {# --------------------------------------------------------------- Locales #}
 <div class="ds-gallery__section" id="locales" data-ds-section="locales">
 {% call ds::grid(4) %}

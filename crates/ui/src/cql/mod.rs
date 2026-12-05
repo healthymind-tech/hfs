@@ -365,6 +365,27 @@ pub(crate) struct LibraryPage {
     degraded: Option<String>,
 }
 
+impl LibraryPage {
+    /// The head's lede: the library title, or the generic sentence.
+    fn lede(&self) -> String {
+        match &self.title {
+            Some(t) => t.clone(),
+            None => self.i18n.t("cql-library-lede"),
+        }
+    }
+
+    /// The declaration tables' columns (G7-05): Name | Value | Detail | action.
+    fn decl_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        vec![
+            Col::new(self.i18n.t("cql-decl-col-name")),
+            Col::new(self.i18n.t("cql-decl-col-value")),
+            Col::new(self.i18n.t("cql-decl-col-detail")),
+            Col::actions(self.i18n.t("cql-decl-col-detail")),
+        ]
+    }
+}
+
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct LibraryQuery {
     define: Option<String>,
@@ -861,6 +882,34 @@ pub(crate) struct MeasurePage {
     degraded: Option<String>,
 }
 
+impl MeasurePage {
+    fn population_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        vec![
+            Col::new(self.i18n.t("cql-measure-population")),
+            Col::new(self.i18n.t("cql-measure-criteria")),
+            Col::new(self.i18n.t("cql-field-description")),
+        ]
+    }
+
+    fn supplemental_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        vec![
+            Col::new(self.i18n.t("cql-col-name")),
+            Col::new(self.i18n.t("cql-measure-criteria")),
+        ]
+    }
+
+    /// The <h1>: the artifact's title, else its name.
+    fn heading(&self) -> String {
+        self.view
+            .header
+            .title
+            .clone()
+            .unwrap_or_else(|| self.view.header.name.clone())
+    }
+}
+
 #[derive(Template)]
 #[template(path = "pages/cql-plan.html")]
 pub(crate) struct PlanPage {
@@ -871,6 +920,17 @@ pub(crate) struct PlanPage {
     status_class: &'static str,
     editor_href: String,
     degraded: Option<String>,
+}
+
+impl PlanPage {
+    /// The <h1>: the artifact's title, else its name.
+    fn heading(&self) -> String {
+        self.view
+            .header
+            .title
+            .clone()
+            .unwrap_or_else(|| self.view.header.name.clone())
+    }
 }
 
 async fn read_artifact(
