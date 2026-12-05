@@ -2,10 +2,11 @@
     keep, the typed-name confirmation. Rendered inside the full page and,
     on HX-Request, alone for the danger zone's modal <dialog>. -#}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 <div class="ep-delete" id="ep-delete">
   <h2 class="ep-delete__title" id="ep-delete-title">{{ i18n.t_arg("mgr-delete-title", "endpoint", head.name.clone()) }}</h2>
   {% if let Some(rev) = conflict %}
-  <div class="notice notice--warn" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ i18n.t_arg("mgr-delete-conflict", "revision", rev.to_string()) }}</span></div>
+  {% call ds::alert("warn", "", i18n.t_arg("mgr-delete-conflict", "revision", rev.to_string())) %}{% endcall %}
   {% endif %}
 
   <section class="ep-delete__data" aria-labelledby="ep-delete-data">
@@ -28,7 +29,7 @@
   </section>
 
   {% if !d.sync_jobs.is_empty() %}
-  <div class="notice notice--info ep-delete__jobs" data-sync-jobs="{{ d.sync_jobs.len() }}">{% call ui::icon("sync") %}{% endcall %}<span>{{ i18n.t_arg2("mgr-delete-sync-jobs", "count", d.sync_jobs.len(), "jobs", d.sync_jobs.join(", ")) }}</span></div>
+  <div class="ep-delete__jobs" data-sync-jobs="{{ d.sync_jobs.len() }}">{% call ds::alert("info", "", i18n.t_arg2("mgr-delete-sync-jobs", "count", d.sync_jobs.len(), "jobs", d.sync_jobs.join(", "))) %}{% endcall %}</div>
   {% endif %}
 
   <form method="post" action="/ui/e/{{ head.name }}/delete" class="ep-delete__form" data-typed-confirm="{{ head.name }}" data-busy-submit>
@@ -53,11 +54,11 @@
       {% if self.bad("data") %}<p class="mfield__error" id="f-data-err">{{ self.err("data") }}</p>{% endif %}
     </fieldset>
     <label class="mfield__label" for="f-delete-confirm">{{ i18n.t_arg("mgr-danger-type-name", "endpoint", head.name.clone()) }}</label>
-    <input class="mfield__input mfield__input--mono" id="f-delete-confirm" name="confirm" autocomplete="off" spellcheck="false"{% if self.bad("confirm") %} aria-invalid="true" aria-describedby="f-delete-confirm-err"{% endif %}>
+    <input class="mfield__input ds-field__control ds-mono" id="f-delete-confirm" name="confirm" autocomplete="off" spellcheck="false"{% if self.bad("confirm") %} aria-invalid="true" aria-describedby="f-delete-confirm-err"{% endif %}>
     {% if self.bad("confirm") %}<p class="mfield__error" id="f-delete-confirm-err">{{ self.err("confirm") }}</p>{% endif %}
     <div class="ep-delete__actions">
-      <a class="btn" href="/ui/e/{{ head.name }}/config" hx-boost="false" data-dialog-close>{{ i18n.t("action-cancel") }}</a>
-      <button type="submit" class="btn btn--danger" data-typed-confirm-submit data-busy-label="{{ i18n.t("mgr-delete-busy") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-delete-submit") }}</button>
+      <a class="btn btn--ghost ds-btn" href="/ui/e/{{ head.name }}/config" hx-boost="false" data-dialog-close>{{ i18n.t("action-cancel") }}</a>
+      <button type="submit" class="btn btn--danger ds-btn" data-typed-confirm-submit data-busy-label="{{ i18n.t("mgr-delete-busy") }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-delete-submit") }}</button>
     </div>
     <p class="ep-delete__status muted" role="status" aria-live="polite" data-busy-status></p>
   </form>

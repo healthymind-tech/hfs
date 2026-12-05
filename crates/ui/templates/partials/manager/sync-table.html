@@ -1,15 +1,20 @@
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{# Sync jobs touching one endpoint; expects `sync_rows`. Job pages are P6's /ui/sync/{id}. #}
+{#- Sync jobs touching one endpoint; expects `sync_rows`. Job pages are
+    /ui/sync/{id}. A finished run shows what it wrote and when, never a
+    stalled-looking bar (G2-29); the job id is a muted second line. -#}
 {% let sync_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-sync-col-job")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-sync-col-direction")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-sync-col-trigger")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-sync-col-last-run")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-sync-col-progress"))] %}
 {% call ds::table(sync_cols, i18n.t("mgr-sync-jobs"), false, true) %}
   {% for row in sync_rows %}
   <tr>
-    <td class="ds-primary-cell" data-label="{{ i18n.t("mgr-sync-col-job") }}"><a class="ds-row-link" href="/ui/sync/{{ row.id }}"><span class="ds-trunc" title="{{ row.name }}">{{ row.name }}</span></a>{% if !row.enabled %}{% call ds::badge("muted", i18n.t("mgr-disabled-short")) %}{% endcall %}{% endif %}</td>
-    <td data-label="{{ i18n.t("mgr-sync-col-direction") }}"><span class="sync-dir ds-mono">{{ row.source }} {% call ui::icon("arrow-right") %}{% endcall %} {{ row.target }}</span></td>
+    <td class="ds-primary-cell" data-label="{{ i18n.t("mgr-sync-col-job") }}"><a class="ds-row-link" href="/ui/sync/{{ row.id }}"><span class="ds-trunc" title="{{ row.name }}">{{ row.name }}</span></a><span class="ds-cell-sub ds-mono">{{ row.short_id }}{% if !row.enabled %} · {{ i18n.t("mgr-disabled-short") }}{% endif %}</span></td>
+    <td data-label="{{ i18n.t("mgr-sync-col-direction") }}"><span class="ds-mono">{{ row.source }} → {{ row.target }}</span></td>
     <td data-label="{{ i18n.t("mgr-sync-col-trigger") }}">{{ i18n.t(row.trigger_key) }}</td>
     <td data-label="{{ i18n.t("mgr-sync-col-last-run") }}">{% if let Some(b) = row.last_run %}{% call ui::pill(b) %}{% endcall %}{% else %}—{% endif %}</td>
-    <td data-label="{{ i18n.t("mgr-sync-col-progress") }}">{% call ui::job_progress(row.percent, i18n.t_arg("mgr-sync-written", "count", row.written)) %}{% endcall %}</td>
+    <td data-label="{{ i18n.t("mgr-sync-col-progress") }}">
+      {%- if row.active %}{% call ui::job_progress(row.percent, i18n.t_arg("mgr-sync-written", "count", i18n.num(row.written))) %}{% endcall %}
+      {%- else %}{{ i18n.t_arg("mgr-sync-written", "count", i18n.num(row.written)) }}{% if !row.finished.is_empty() %}<span class="ds-cell-sub">{{ row.finished }}</span>{% endif %}{% endif -%}
+    </td>
   </tr>
   {% endfor %}
 {% endcall %}
