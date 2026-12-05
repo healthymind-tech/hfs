@@ -21,7 +21,12 @@
 
   var TENANT = (document.querySelector('meta[name="hfs-tenant"]') || {}).content || "";
   var FHIR_BASE = ((document.querySelector('meta[name="hfs-fhir-base"]') || {}).content || "").replace(/\/+$/, "");
-  var API = FHIR_BASE + "/admin/packages";
+  // The package admin API is server-level (the tenant goes in X-Tenant-ID):
+  // under an endpoint scope FHIR_BASE carries the endpoint prefix
+  // (/fhir/sandbox), where /admin/packages does not exist.
+  var SERVER_META = document.querySelector('meta[name="hfs-server-base"]');
+  var SERVER_BASE = (SERVER_META ? SERVER_META.content : FHIR_BASE).replace(/\/+$/, "");
+  var API = SERVER_BASE + "/admin/packages";
   var MSG = (document.getElementById("pkg-messages") || { dataset: {} }).dataset;
 
   /* ---------------------------------------------------------- helpers */

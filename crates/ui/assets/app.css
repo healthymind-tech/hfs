@@ -13638,12 +13638,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   color: var(--danger-text);
 }
 
-/* Stacked radio cards (General → Console access to data) were glued
-   together, their borders doubling into one thick line. */
-.radio-cards > .radio-card + .radio-card {
-  margin-top: 8px;
-}
-
 /* Configuration history: a changed list value (SMART capabilities…) is one
    long JSON token; it pushed the page 150px wider than the window. */
 .diff-table td.mono {
@@ -16330,6 +16324,21 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .seg__btn[aria-pressed="true"] svg,
   .batch-tab[aria-selected="true"] svg {
     color: var(--accent);
+  }
+
+  /* User menu → language: the segmented switch spans the menu like the
+     sign-out row below it, with equal-width, centred options (it sat
+     left-aligned at its content width, options of uneven widths). */
+  .menu--user .user-menu__seg {
+    display: flex;
+    width: auto;
+    margin: 2px 2px 6px;
+  }
+
+  .menu--user .user-menu__seg a {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 6px;
   }
 
   .segmented__count,

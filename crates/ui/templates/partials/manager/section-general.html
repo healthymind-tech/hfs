@@ -37,21 +37,23 @@
 {% call ui::form_section("sec-console", i18n.t("mgr-sec-console"), i18n.t("mgr-sec-console-desc")) %}
   <fieldset class="radio-cards" id="f-console_access">
     <legend class="mfield__label">{{ i18n.t("mgr-field-console-access") }}</legend>
-    <label class="radio-card">
-      <input type="radio" name="console_access" value="role-based"{% if v.console_access == "role-based" %} checked{% endif %}>
-      <span class="radio-card__title">{{ i18n.t("mgr-console-access-role-based") }}</span>
-      <span class="radio-card__desc">{{ i18n.t("mgr-console-access-role-based-desc") }}</span>
-    </label>
-    <label class="radio-card">
-      <input type="radio" name="console_access" value="read-only"{% if v.console_access == "read-only" %} checked{% endif %}>
-      <span class="radio-card__title">{{ i18n.t("mgr-console-access-read-only") }}</span>
-      <span class="radio-card__desc">{{ i18n.t("mgr-console-access-read-only-desc") }}</span>
-    </label>
-    <label class="radio-card">
-      <input type="radio" name="console_access" value="off"{% if v.console_access == "off" %} checked{% endif %}>
-      <span class="radio-card__title">{{ i18n.t("mgr-console-access-off") }}</span>
-      <span class="radio-card__desc">{{ i18n.t("mgr-console-access-off-desc") }}</span>
-    </label>
+    <div class="radio-cards__grid">
+      <label class="radio-card">
+        <input type="radio" name="console_access" value="role-based"{% if v.console_access == "role-based" %} checked{% endif %}>
+        <span class="radio-card__title">{{ i18n.t("mgr-console-access-role-based") }}</span>
+        <span class="radio-card__desc">{{ i18n.t("mgr-console-access-role-based-desc") }}</span>
+      </label>
+      <label class="radio-card">
+        <input type="radio" name="console_access" value="read-only"{% if v.console_access == "read-only" %} checked{% endif %}>
+        <span class="radio-card__title">{{ i18n.t("mgr-console-access-read-only") }}</span>
+        <span class="radio-card__desc">{{ i18n.t("mgr-console-access-read-only-desc") }}</span>
+      </label>
+      <label class="radio-card">
+        <input type="radio" name="console_access" value="off"{% if v.console_access == "off" %} checked{% endif %}>
+        <span class="radio-card__title">{{ i18n.t("mgr-console-access-off") }}</span>
+        <span class="radio-card__desc">{{ i18n.t("mgr-console-access-off-desc") }}</span>
+      </label>
+    </div>
   </fieldset>
   {% if head.is_default %}
   {% call ui::checkbox(i18n.t("mgr-field-legacy-header"), "legacy_tenant_header", v.legacy_tenant_header, i18n.t("mgr-field-legacy-header-hint")) %}{% endcall %}
