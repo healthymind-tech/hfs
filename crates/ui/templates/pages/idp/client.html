@@ -7,7 +7,7 @@
 {% block title %}{{ client_id }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
 {% block page_head %}
 <link rel="stylesheet" href="/ui/assets/idp.css">
-<script src="/ui/assets/idp.js" defer></script>
+<script src="/ui/assets/idp.js" defer data-swap-safe></script>
 {% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-clients", "/clients"), i18n.t("breadcrumb-label")) %}{% endcall %}
 {% call ds::page_head(self.title(), eyebrow=i18n.t(kind_key)) %}{% endcall %}
 {% call ds::page_meta() %}

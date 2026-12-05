@@ -7,7 +7,7 @@
 {%- if crate::idp::security::available() %}
 {%- let current = crate::idp::security::endpoint_realm(head.name.as_str(), v.auth_issuer.as_str()) %}
 {%- let choices = crate::idp::security::realm_choices() %}
-<script src="/ui/assets/idp.js" defer></script>
+<script src="/ui/assets/idp.js" defer data-swap-safe></script>
 <fieldset class="idp-provider" data-idp-provider>
   <legend class="mfield__label">{{ i18n.t("idpc-sec-provider") }}</legend>
   <div class="radio-cards__grid">

@@ -2,7 +2,7 @@
     The form posts only `scopes_text` (one scope per line) and `accept_v1`;
     without JavaScript the text box is the editor. idp-scopes.js renders the
     presets, toggles, the grouped type list and keeps both views in sync. -#}
-<script src="/ui/assets/idp-scopes.js" defer></script>
+<script src="/ui/assets/idp-scopes.js" defer data-swap-safe></script>
 <div class="scopeb" id="f-scopes_text-group" data-scopeb
      data-check-url="{{ sb.check_url }}" data-kind="{{ sb.kind }}"
      data-msg-applied="{{ i18n.t("idps-js-applied") }}"

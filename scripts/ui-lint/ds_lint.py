@@ -17,6 +17,10 @@ Rules
   tpl-card             hand-written card markup (class token `card`)
   tpl-tabs             hand-written tab markup (role="tablist" or a *tabs class)
   tpl-inline-style     style="…" attribute
+  tpl-script-swap      a page's <script src> without data-swap-safe: the
+                       persistent shell would drop the in-place swap and load
+                       the page as a full document (crates/ui/assets/shell.js).
+                       Layout templates (the document <head>) are exempt.
 
 ds.css and ds/ templates have a zero baseline: any finding there fails.
 
@@ -61,6 +65,7 @@ RULES = {
     "tpl-card": "hand-written card markup — use ds::card",
     "tpl-tabs": "hand-written tabs — use ds::tabs / ds::route_tabs / ds::segmented",
     "tpl-inline-style": "inline style attribute — use a ds macro or class",
+    "tpl-script-swap": "page <script src> without data-swap-safe — make the script lifecycle-clean (HM.page) and mark it",
 }
 
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
@@ -215,9 +220,18 @@ CARD_TOKEN_RE = re.compile(r"(?<![\w-])card(?![\w-])")
 TABS_TOKEN_RE = re.compile(r"(?<![\w-])[\w-]*tabs(?![\w-])")
 
 
+SCRIPT_SRC_RE = re.compile(r"<script\b[^>]*\bsrc\s*=[^>]*>", re.I)
+
+
 def scan_template(rel: str, text: str, out: list):
     def line_at(pos: int) -> int:
         return text.count("\n", 0, pos) + 1
+
+    if "/layouts/" not in rel:
+        for m in SCRIPT_SRC_RE.finditer(text):
+            if not re.search(r"\sdata-swap-safe(?=[\s>=/])", m.group(0)):
+                src = re.search(r"src\s*=\s*\"([^\"]*)\"", m.group(0))
+                out.append((rel, "tpl-script-swap", src.group(1) if src else m.group(0), line_at(m.start())))
 
     for m in TABLE_RE.finditer(text):
         out.append((rel, "tpl-table", "<table>", line_at(m.start())))

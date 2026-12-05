@@ -5,7 +5,7 @@
 {%- import "ds/macros.html" as ds -%}
 {%- import "partials/components.html" as ui -%}
 <link rel="stylesheet" href="/ui/assets/idp.css">
-<script src="/ui/assets/idp.js" defer></script>
+<script src="/ui/assets/idp.js" defer data-swap-safe></script>
 {% call ds::page_head(head.display_name.clone(), back_href="/ui/idp", back_label=i18n.t("idpc-title"), id="idp-head") %}
   {%- if head.tab != "test" %}{% call ds::link_button(i18n.t("idpc-test-run"), head.href("/test")) %}{% endcall %}{% endif %}
 {% endcall %}

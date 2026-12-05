@@ -36,51 +36,157 @@
 
   /* ---- page-script registry ------------------------------------------- */
 
+  /* `HM.page(name, {selector?, init(el), destroy(el)})`: `init` runs once
+     for every `[data-page=name]` element — and every element matching
+     `selector`, when given — on load and after each in-place swap, in
+     registration order (script order), and `destroy` (or the function
+     `init` returned) before that element leaves the page. A page script
+     that is loaded once and kept for the whole session (`data-swap-safe`)
+     keeps all of its per-page state inside `init`. */
   var pages = {};
+  var order = [];
   var live = [];
+  // Page scripts a swap brought in are still loading: their own
+  // registration must not run ahead of the scripts they build on.
+  var scriptsPending = 0;
 
   function initPages(root) {
     if (!root || !root.querySelectorAll) return;
-    var nodes = [];
-    if (root.matches && root.matches("[data-page]")) nodes.push(root);
-    var found = root.querySelectorAll("[data-page]");
-    for (var i = 0; i < found.length; i++) nodes.push(found[i]);
-    nodes.forEach(function (el) {
-      var def = pages[el.getAttribute("data-page")];
-      if (!def || el.__hmPage) return;
-      el.__hmPage = true;
-      try {
-        if (def.init) def.init(el);
-      } catch (e) {
-        if (window.console) console.error(e);
-      }
-      live.push({ el: el, def: def });
+    sweepPages();
+    order.forEach(function (name) {
+      var def = pages[name];
+      var nodes = [];
+      var sel = '[data-page="' + name + '"]' + (def.selector ? ", " + def.selector : "");
+      if (root.matches && root.matches(sel)) nodes.push(root);
+      var found = root.querySelectorAll(sel);
+      for (var i = 0; i < found.length; i++) nodes.push(found[i]);
+      nodes.forEach(function (el) {
+        var done = el.__hmPages || (el.__hmPages = {});
+        if (done[name]) return;
+        done[name] = true;
+        var entry = { el: el, def: def, name: name, cleanup: null };
+        try {
+          var ret = def.init ? def.init(el) : null;
+          if (typeof ret === "function") entry.cleanup = ret;
+        } catch (e) {
+          if (window.console) console.error(e);
+        }
+        live.push(entry);
+      });
     });
+  }
+
+  function teardown(entry) {
+    try {
+      if (entry.cleanup) entry.cleanup(entry.el);
+      if (entry.def.destroy) entry.def.destroy(entry.el);
+    } catch (e) {
+      if (window.console) console.error(e);
+    }
+    if (entry.el.__hmPages) delete entry.el.__hmPages[entry.name];
   }
 
   function destroyPages(scope) {
     live = live.filter(function (entry) {
       if (scope && !scope.contains(entry.el)) return true;
-      try {
-        if (entry.def.destroy) entry.def.destroy(entry.el);
-      } catch (e) {
-        if (window.console) console.error(e);
-      }
+      teardown(entry);
+      return false;
+    });
+  }
+
+  // Elements a fragment swap (a filter, a pager) took out of the page.
+  function sweepPages() {
+    live = live.filter(function (entry) {
+      if (entry.el.isConnected) return true;
+      teardown(entry);
       return false;
     });
   }
 
   window.HM = window.HM || {};
   window.HM.page = function (name, def) {
-    pages[name] = def;
-    if (document.readyState !== "loading") initPages(document.getElementById("main"));
+    if (!pages[name]) order.push(name);
+    pages[name] = def || {};
+    if (document.readyState !== "loading" && !scriptsPending) initPages(document.getElementById("main"));
   };
+
+  /* ---- page scripts: each loaded once per document --------------------
+     A page's own `<script src>` tags never run from the swapped markup:
+     shell.js turns them into inert markers (`<template data-hm-src>`, which
+     history snapshots keep too) and loads the ones this document has not
+     run yet, in order, before the page's `init`s and `hm:navigated`. */
+
+  var loaded = {};
+
+  function scriptKey(src) {
+    try {
+      var u = new URL(src, location.href);
+      u.hash = "";
+      return u.href;
+    } catch (e) {
+      return src;
+    }
+  }
+
+  (function seed() {
+    var all = document.querySelectorAll("script[src]");
+    for (var i = 0; i < all.length; i++) loaded[scriptKey(all[i].getAttribute("src"))] = true;
+  })();
+
+  function markScripts(root) {
+    var scripts = root.querySelectorAll("script[src]");
+    for (var i = 0; i < scripts.length; i++) {
+      var s = scripts[i];
+      var mark = (s.ownerDocument || document).createElement("template");
+      mark.setAttribute("data-hm-src", s.getAttribute("src"));
+      s.replaceWith(mark);
+    }
+    return scripts.length;
+  }
+
+  var navSeq = 0;
+
+  function ensureScripts(root, done) {
+    var marks = root ? root.querySelectorAll("template[data-hm-src]") : [];
+    var queue = [];
+    for (var i = 0; i < marks.length; i++) {
+      var key = scriptKey(marks[i].getAttribute("data-hm-src"));
+      if (!loaded[key] && queue.indexOf(key) < 0) queue.push(key);
+    }
+    if (!queue.length) {
+      done();
+      return;
+    }
+    scriptsPending++;
+    (function next() {
+      if (!queue.length) {
+        scriptsPending--;
+        done();
+        return;
+      }
+      var src = queue.shift();
+      loaded[src] = true;
+      var el = document.createElement("script");
+      el.src = src;
+      el.async = false;
+      el.onload = el.onerror = function (e) {
+        if (e && e.type === "error" && window.console) console.error("[hm] page script failed to load: " + src);
+        next();
+      };
+      document.head.appendChild(el);
+    })();
+  }
 
   /* ---- what may be swapped in place ----------------------------------- */
 
+  // The safety net's memory: a page whose markup still carries a script
+  // that is not lifecycle-clean loads as a full document, directly the
+  // next time. Kept per build, so a fixed page is swapped again after an
+  // upgrade.
   function learned() {
     try {
-      return JSON.parse(sessionStorage.getItem(FULL_LOAD_KEY) || "[]");
+      var v = JSON.parse(sessionStorage.getItem(FULL_LOAD_KEY) || "null");
+      return v && v.build === build && Array.isArray(v.paths) ? v.paths : [];
     } catch (e) {
       return [];
     }
@@ -96,8 +202,49 @@
     if (list.indexOf(key) >= 0) return;
     list.push(key);
     try {
-      sessionStorage.setItem(FULL_LOAD_KEY, JSON.stringify(list.slice(-200)));
+      sessionStorage.setItem(FULL_LOAD_KEY, JSON.stringify({ build: build, paths: list.slice(-200) }));
     } catch (e) {}
+  }
+
+  /* ---- the page that is already shown ---------------------------------
+     A link to the address on screen (the current sidebar entry, route tab,
+     segmented option or breadcrumb) asks for nothing: no request, no swap,
+     no reload. It only does what arriving would: open menus close and the
+     page scrolls back to its top; focus stays on the link and nothing is
+     announced. `data-refresh` on a link opts back into a fetch; F5 still
+     reloads. */
+  // The current entry (`aria-current="page"`: the sidebar, route tabs,
+  // segmented controls) names the page without the query it is showing
+  // (Resources is `/data/resources`, on screen as `?type=Patient`): it is
+  // the page on screen whatever its query.
+  function samePage(url, elt) {
+    if (url.origin !== location.origin) return false;
+    var strip = function (p) { return p.replace(/\/+$/, "") || "/"; };
+    if (strip(url.pathname) !== strip(location.pathname)) return false;
+    if (url.search === location.search) return true;
+    var cur = elt ? elt.getAttribute("aria-current") : null;
+    return !url.search && (cur === "page" || cur === "true");
+  }
+
+  function stayOnPage(url) {
+    if (url.hash.length > 1 && url.hash !== location.hash) {
+      location.hash = url.hash;
+      return;
+    }
+    var menus = document.querySelectorAll("details.menu[open], #sidebar details[open], .topbar details[open]");
+    for (var k = 0; k < menus.length; k++) menus[k].open = false;
+    var main = document.getElementById("main");
+    var smooth = REDUCED ? "auto" : "smooth";
+    if (main && main.scrollTop > 0 && main.scrollHeight > main.clientHeight) main.scrollTo({ top: 0, behavior: smooth });
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: smooth });
+    document.dispatchEvent(new CustomEvent("hm:same-page", { detail: { url: url.href } }));
+  }
+
+  function staysHere(url, elt) {
+    if (!elt || elt.tagName !== "A" || !samePage(url, elt)) return false;
+    if (elt.hasAttribute("data-refresh") || elt.hasAttribute("download")) return false;
+    var target = elt.getAttribute("target");
+    return !target || target === "_self";
   }
 
   /* Never in place: other origins, other apps on this origin (/fhir, /tx,
@@ -450,6 +597,7 @@
   }
 
   function mdReplace(cur, nxt) {
+    destroyPages(cur);
     var fresh = document.importNode(nxt, true);
     cur.replaceWith(fresh);
     if (window.htmx) window.htmx.process(fresh);
@@ -659,7 +807,12 @@
     var announcer = document.getElementById("nav-announcer");
     if (announcer) announcer.textContent = document.title;
     rememberPage();
-    document.dispatchEvent(new CustomEvent("hm:navigated", { detail: { main: main, md: true } }));
+    var seq = navSeq;
+    ensureScripts(main, function () {
+      if (seq !== navSeq) return;
+      initPages(main);
+      document.dispatchEvent(new CustomEvent("hm:navigated", { detail: { main: main, md: true } }));
+    });
   }
 
   function mdFocusHead(det) {
@@ -842,6 +995,11 @@
         url.search = new URLSearchParams(new FormData(elt, cfg.triggeringEvent && cfg.triggeringEvent.submitter)).toString();
       } catch (e) {}
     }
+    if (staysHere(url, elt)) {
+      event.preventDefault();
+      stayOnPage(url);
+      return;
+    }
     if (fullLoad(url, elt)) {
       event.preventDefault();
       go(url.href);
@@ -850,9 +1008,46 @@
     // A request the old page still has in flight (a filter that fired on
     // blur when the link was clicked) is dropped when it answers after the
     // new page is in (see the beforeSwap guard below).
+    navSeq++;
     startProgress();
     var xhr = detail.xhr;
     if (xhr) xhr.addEventListener("loadend", stopProgress);
+  });
+
+  // htmx asks `htmx:confirm` before every request — ahead of the unsaved
+  // guard (unsaved.js, registered after this script), so a click on the
+  // page already shown never asks to discard a draft it does not discard.
+  document.addEventListener("htmx:confirm", function (event) {
+    var detail = event.detail || {};
+    var elt = detail.elt;
+    if (!elt || elt.tagName !== "A" || explicitHx(elt) || String(detail.verb || "get").toLowerCase() !== "get") return;
+    var url;
+    try {
+      url = new URL(elt.href, location.href);
+    } catch (e) {
+      return;
+    }
+    if (!staysHere(url, elt)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    stayOnPage(url);
+  }, true);
+
+  // A link htmx does not boost (inside `hx-boost="false"`) to the page on
+  // screen: the browser would reload the document for it.
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest("a[href]");
+    if (!a || (a.getAttribute("href") || "").charAt(0) === "#") return;
+    var url;
+    try {
+      url = new URL(a.href, location.href);
+    } catch (err) {
+      return;
+    }
+    if (url.hash || url.pathname.indexOf("/ui") !== 0 || !staysHere(url, a)) return;
+    e.preventDefault();
+    stayOnPage(url);
   });
 
   // The answer to a request whose element has left the page (a filter that
@@ -902,31 +1097,24 @@
       return;
     }
     var scripts = next.querySelectorAll("script[src]");
-    var unsafe = false;
+    var unsafe = [];
     for (var si = 0; si < scripts.length; si++) {
-      if (!scripts[si].hasAttribute("data-swap-safe")) unsafe = true;
+      if (!scripts[si].hasAttribute("data-swap-safe")) unsafe.push(scripts[si].getAttribute("src"));
     }
-    if (unsafe) {
-      // Page scripts expect a fresh document: load it as one, and go there
-      // directly next time.
+    if (unsafe.length) {
+      // The safety net: a script that expects a fresh document gets one
+      // (and the page loads as one directly next time). Every console
+      // page script is lifecycle-clean (ds_lint.py checks the templates),
+      // so this is a regression worth seeing.
+      if (window.console) console.warn("[hm] full page load for " + url + ": not swap-safe: " + unsafe.join(", "));
       detail.shouldSwap = false;
       learn(new URL(url, location.href).pathname);
       go(url);
       return;
     }
-    if (scripts.length) {
-      // `data-swap-safe` scripts only delegate from `document` (and redo
-      // their per-page work on `hm:navigated`): load each once, never twice.
-      var stripped = false;
-      for (var sj = 0; sj < scripts.length; sj++) {
-        var src = scripts[sj].getAttribute("src");
-        if (document.querySelector('script[src="' + src + '"]')) {
-          scripts[sj].remove();
-          stripped = true;
-        }
-      }
-      if (stripped) detail.serverResponse = "<!doctype html>" + doc.documentElement.outerHTML;
-    }
+    // The page's scripts run once per document: never from the swapped
+    // markup (see ensureScripts).
+    if (markScripts(next)) detail.serverResponse = "<!doctype html>" + doc.documentElement.outerHTML;
     // Master-detail pages: the same view under a new selection swaps only
     // the regions that changed (rail, list, detail), with their own motion;
     // the rest of #main, the scroll positions and the focus stay.
@@ -986,7 +1174,14 @@
   });
 
   document.addEventListener("htmx:afterSettle", function (event) {
-    if (!navigated) return;
+    if (!navigated) {
+      // A fragment swap: its old elements' pages end, its new ones start.
+      sweepPages();
+      var t = event.detail && event.detail.target;
+      var host = t && t.isConnected ? t : document.getElementById("main");
+      if (host && host.closest && host.closest("#main")) initPages(host);
+      return;
+    }
     var info = navigated;
     navigated = false;
     var main = document.getElementById("main");
@@ -1027,7 +1222,6 @@
         main.removeEventListener("animationend", done);
       });
     }
-    initPages(main);
     var heading = main && main.querySelector("h1");
     if (heading) {
       if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
@@ -1038,7 +1232,12 @@
     var announcer = document.getElementById("nav-announcer");
     if (announcer) announcer.textContent = document.title;
     rememberPage();
-    document.dispatchEvent(new CustomEvent("hm:navigated", { detail: { main: main } }));
+    var seq = navSeq;
+    ensureScripts(main, function () {
+      if (seq !== navSeq) return;
+      initPages(main);
+      document.dispatchEvent(new CustomEvent("hm:navigated", { detail: { main: main } }));
+    });
   });
 
   // A list filter that pushes its URL is the same page under a new address.
@@ -1081,6 +1280,8 @@
   }
   document.addEventListener("htmx:beforeHistorySave", function () {
     var main = document.getElementById("main");
+    // A snapshot names the page's scripts but never runs them again.
+    if (main && !needsFreshDocument(main)) markScripts(main);
     if (main) {
       var fields = main.querySelectorAll("input, select, textarea");
       for (var i = 0; i < fields.length; i++) {
@@ -1128,8 +1329,12 @@
       main.removeAttribute("data-active-page");
     }
     markActive();
-    initPages(main);
-    document.dispatchEvent(new CustomEvent("hm:navigated", { detail: { main: main } }));
+    var seq = ++navSeq;
+    ensureScripts(main, function () {
+      if (seq !== navSeq) return;
+      initPages(main);
+      document.dispatchEvent(new CustomEvent("hm:navigated", { detail: { main: main } }));
+    });
   });
 
   window.addEventListener("pagehide", saveSidebarScroll);
