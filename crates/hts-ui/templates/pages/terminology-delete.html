@@ -10,13 +10,13 @@
 
 {% block content %}
 <section class="page-head">
-  <a class="back-link" href="{{ crate::paths::manage() }}">{{ chrome.i18n.t("hts-del-back") }}</a>
+  <p class="page-head__back"><a href="{{ crate::paths::manage() }}">{{ chrome.i18n.t("hts-del-back") }}</a></p>
   <h1 id="hts-del-heading" class="page-head__title">{{ chrome.i18n.t("hts-del-title") }}</h1>
   <p class="page-head__lede"><span class="url">{{ url }}</span> · <code>{{ version_label }}</code></p>
 </section>
 
 {% if let Some(e) = error %}
-<p class="alert" role="alert" data-flash="error">{% if e == "confirm" %}{{ chrome.i18n.t("hts-del-confirm-mismatch") }}{% else %}{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}{% endif %}</p>
+<p class="notice notice--danger" role="alert" data-flash="error">{% if e == "confirm" %}{{ chrome.i18n.t("hts-del-confirm-mismatch") }}{% else %}{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}{% endif %}</p>
 {% endif %}
 
 {% if let Some(u) = unavailable %}
@@ -38,7 +38,7 @@
 <section class="card" aria-labelledby="hts-del-deps-heading">
   <div class="card-head"><h3 id="hts-del-deps-heading">{{ chrome.i18n.t_arg("hts-del-deps", "n", deps.len()) }}</h3></div>
   {% if deps.is_empty() %}
-  <div class="panel"><p class="query-empty">{{ chrome.i18n.t("hts-del-deps-none") }}</p></div>
+  <p class="empty-state">{{ chrome.i18n.t("hts-del-deps-none") }}</p>
   {% else %}
   <div class="panel"><p class="notice notice--warn">{{ chrome.i18n.t("hts-del-deps-warning") }}</p></div>
   <div class="table-wrap" tabindex="0">

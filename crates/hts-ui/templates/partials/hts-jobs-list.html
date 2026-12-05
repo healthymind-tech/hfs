@@ -5,7 +5,7 @@
   {% if let Some(u) = unavailable %}
     {% include "partials/hts-admin-unavailable.html" %}
   {% else if jobs.is_empty() %}
-  <section class="card"><div class="panel"><p class="query-empty">{{ chrome.i18n.t("hts-jobs-empty") }}</p></div></section>
+  <section class="card"><p class="empty-state">{{ chrome.i18n.t("hts-jobs-empty") }}</p></section>
   {% else %}
     {% for job in jobs %}
     <article class="card job-card" id="job-{{ job.id }}" data-status="{{ job.status }}">
@@ -25,7 +25,7 @@
         {% if job.active && !job.phase.is_empty() %}{{ chrome.i18n.t(job.phase_key.as_str()) }}{% if let Some(c) = job.counter %} · {{ c }}{% endif %}{% if let Some(c) = job.concepts %} · {{ chrome.i18n.t_arg("hts-job-concepts", "n", c.to_string()) }}{% endif %} · {{ job.percent }}% · {% endif %}
         {{ chrome.i18n.t_arg("hts-job-created-by", "who", job.who.to_string()) }} · {{ job.created }}{% if let Some(d) = job.duration %} · {{ d }}{% endif %}
       </p>
-      {% if let Some(e) = job.error %}<p class="alert">{{ e }}</p>{% endif %}
+      {% if let Some(e) = job.error %}<p class="notice notice--danger">{{ e }}</p>{% endif %}
     </article>
     {% endfor %}
   {% endif %}

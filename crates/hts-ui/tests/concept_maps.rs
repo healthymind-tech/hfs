@@ -1082,14 +1082,14 @@ async fn browser_renders_v2_top_strip_shell() {
         r#"<body class="app-shell">"#,
         r#"class="content content--app""#,
         r#"class="card table-card""#,
-        r#"class="toolbar__search""#,
-        r#"class="facets facets--bare""#,
-        r#"class="chip""#,
-        r#"class="field__hint""#,
+        r#"class="filter-form""#,
+        r#"class="field__input""#,
+        r#"class="segmented""#,
+        r#"class="segmented__item""#,
     ] {
         assert!(
             html.contains(hook),
-            "V2 top-strip layout must render `{hook}`",
+            "the browser filter card must render `{hook}`",
         );
     }
     for dead in [
@@ -1138,7 +1138,7 @@ async fn status_chips_mark_the_active_facet_and_carry_text_filters() {
         "the active status chip must carry aria-current=\"true\"",
     );
     assert_eq!(
-        html.matches(r#"class="chip" href"#).count(),
+        html.matches(r#"class="segmented__item" href"#).count(),
         5,
         "five chips: any + draft/active/retired/unknown",
     );
@@ -1256,36 +1256,29 @@ fn cm_detail_templates_only_use_classes_that_exist_in_app_css() {
     );
 }
 
-/// The V3 compact header on the ConceptMap detail page. Since #801 it also
-/// takes the HFS back-link idiom: a `.page-head--back-link` modifier, a
-/// leading `.back-link`, and the rest of the head wrapped in
-/// `.page-head__copy`.
+/// The detail page follows the console's detail-page pattern (CQL library,
+/// package detail): a `.page-head--row` with a `.page-head__back` link and
+/// `.page-head__actions`, then `.detail-split` — the work area beside one
+/// `.card.panel` of facts (`.kv-grid--facts`, every field visible) — and the
+/// operation tabs on the console's in-page tab control (`.batch-tabs`).
 #[test]
-fn cm_detail_page_uses_the_v3_compact_header_shape() {
+fn cm_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/cm-detail.html");
     let body = strip_template_comments(PAGE);
 
     for hook in [
-        r#"<header class="page-head page-head--back-link">"#,
-        r#"class="back-link""#,
-        r#"class="page-head__copy "#, // may carry modifiers like --spaced
+        r#"<header class="page-head page-head--row">"#,
+        r#"<p class="page-head__back">"#,
         r#"class="page-head__title""#,
-        r#"class="facets facets--bare""#,
+        r#"<div class="page-head__actions">"#,
+        r#"<div class="detail-split">"#,
+        r#"class="card panel detail-split__aside""#,
+        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
         r#"class="detail__field detail__field--wide""#,
-        // #806: the facts fold uses HFS's shared `.disclosure` pattern, so
-        // the summary is a `list-item` with a chevron and a pointer cursor.
-        // The summary now spans several lines, so the class and the label
-        // are pinned separately rather than as one `<summary …>…</summary>`.
-        r#"<details class="disclosure">"#,
-        r#"<summary class="disclosure__summary">"#,
-        r#"<span class="icon disclosure__chevron" aria-hidden="true">"#,
-        r#"{% include "icons/chevron-down.svg" %}"#,
-        r#"{{ chrome.i18n.t("hts-cm-detail-facts-summary") }}"#,
+        r#"<nav class="batch-tabs" role="tablist""#,
+        r#"class="batch-tab""#,
     ] {
-        assert!(
-            body.contains(hook),
-            "V3 compact header must render `{hook}`"
-        );
+        assert!(body.contains(hook), "the detail page must render `{hook}`");
     }
     for dead in [
         "page-header",
@@ -1293,17 +1286,16 @@ fn cm_detail_page_uses_the_v3_compact_header_shape() {
         "hts-cm-detail__",
         "backlink",
         "row-link",
-        "<dl",
+        "page-head--back-link",
+        "facets--bare",
+        r#"<details class="disclosure">"#,
+        r#"<nav class="tabs""#,
     ] {
         assert!(
             !body.contains(dead),
-            "`{dead}` belongs to the pre-V3 stacked layout and must be gone",
+            "`{dead}` belongs to the retired detail layout and must be gone",
         );
     }
-    assert!(
-        !body.contains("<details open"),
-        "the facts disclosure must render collapsed",
-    );
 }
 
 /// #806 / #898 regression guard: a `<summary>` carrying `.field__label` is
@@ -1327,7 +1319,7 @@ fn cm_detail_folds_never_reintroduce_the_markerless_field_label_summary() {
         (
             "pages/cm-detail.html",
             include_str!("../templates/pages/cm-detail.html"),
-            Some("disclosure"), // fact-set fold, not raw JSON
+            None, // facts are a visible card now, no fold
         ),
         (
             "partials/hts-cm-translate-result.html",

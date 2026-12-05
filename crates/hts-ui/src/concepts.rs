@@ -229,13 +229,26 @@ impl ConceptView {
     /// Deliberately an outcome at HTTP 200, not a 400: the operator needs to
     /// read what is missing, and a bare status code in the network tab is not
     /// that.
+    ///
+    /// A bare `/concepts` (neither half) is not an error: it is the landing
+    /// page, which renders the address form alone (see [`Self::is_landing`]).
     pub(crate) fn address_outcome(&self) -> Option<OutcomeView> {
+        if self.is_landing() {
+            return None;
+        }
         self.reference.missing_parameter().map(|missing| {
             OutcomeView::invalid_input(format!(
                 "Missing required query parameter: {missing}. \
-                 A concept permalink is /ui/hts/concepts?system=<canonical-uri>&code=<code>."
+                 A concept permalink is {}/concepts?system=<canonical-uri>&code=<code>.",
+                crate::paths::ui()
             ))
         })
+    }
+
+    /// Neither the system nor the code was given: the page is a landing with
+    /// the address form, not a concept.
+    pub(crate) fn is_landing(&self) -> bool {
+        self.reference.missing_parameter() == Some("system+code")
     }
 
     /// Page heading: the concept's display once identity has loaded, the bare

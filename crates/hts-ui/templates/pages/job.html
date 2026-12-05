@@ -5,16 +5,16 @@
 
 {% block content %}
 <section class="page-head">
-  <a class="back-link" href="{{ crate::paths::ui() }}/jobs">{{ chrome.i18n.t("hts-job-back") }}</a>
+  <p class="page-head__back"><a href="{{ crate::paths::ui() }}/jobs">{{ chrome.i18n.t("hts-job-back") }}</a></p>
   <h1 id="hts-job-heading" class="page-head__title">{% if let Some(j) = job_opt %}{{ j.label }}{% else %}{{ chrome.i18n.t("hts-job-title") }}{% endif %}</h1>
 </section>
-{% if let Some(n) = flash.notice %}<p class="notice" role="status">{{ chrome.i18n.t(format!("hts-job-notice-{}", n).as_str()) }}</p>{% endif %}
-{% if let Some(e) = flash.error %}<p class="alert" role="alert">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>{% endif %}
+{% if let Some(n) = flash.notice %}<p class="notice notice--ok" role="status">{{ chrome.i18n.t(format!("hts-job-notice-{}", n).as_str()) }}</p>{% endif %}
+{% if let Some(e) = flash.error %}<p class="notice notice--danger" role="alert">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>{% endif %}
 {% if let Some(u) = unavailable %}
   {% include "partials/hts-admin-unavailable.html" %}
 {% else if let Some(job) = job_opt %}
   {% include "partials/hts-job-detail.html" %}
 {% else %}
-  <p class="alert" role="alert">{{ chrome.i18n.t("hts-job-not-found") }}</p>
+  <p class="notice notice--danger" role="alert">{{ chrome.i18n.t("hts-job-not-found") }}</p>
 {% endif %}
 {% endblock %}

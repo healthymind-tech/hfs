@@ -141,7 +141,7 @@
                     {%- if row.code.is_empty() %}&mdash;{% else %}<code class="code">{{ row.code }}</code>{% endif -%}
                   </td>
                   <td>{% if row.display.is_empty() %}&mdash;{% else %}{{ row.display }}{% endif %}</td>
-                  <td>{% if row.system.is_empty() %}&mdash;{% else %}<code class="url">{{ row.system }}</code>{% endif %}</td>
+                  <td>{% if row.system.is_empty() %}&mdash;{% else %}<code class="url url--clip" title="{{ row.system }}">{{ row.system }}</code>{% endif %}</td>
                 </tr>
                 {% endfor %}
               {% else %}
@@ -149,7 +149,7 @@
                 <tr>
                   <td>{% if c.code.is_empty() %}&mdash;{% else %}<code class="code">{{ c.code }}</code>{% endif %}</td>
                   <td>{% if c.display.is_empty() %}&mdash;{% else %}{{ c.display }}{% endif %}</td>
-                  <td>{% if c.system.is_empty() %}&mdash;{% else %}<code class="url">{{ c.system }}</code>{% endif %}</td>
+                  <td>{% if c.system.is_empty() %}&mdash;{% else %}<code class="url url--clip" title="{{ c.system }}">{{ c.system }}</code>{% endif %}</td>
                 </tr>
                 {% endfor %}
               {% endif %}

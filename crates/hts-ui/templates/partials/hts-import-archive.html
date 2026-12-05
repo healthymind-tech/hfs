@@ -31,7 +31,7 @@
     <h2 id="hts-import-archive-heading">{{ chrome.i18n.t("hts-import-archive-heading") }}</h2>
   </div>
   <div class="panel">
-    <aside class="notice" data-licence-note>
+    <aside class="notice notice--info" data-licence-note>
       <p><strong>{{ chrome.i18n.t("hts-import-licence-title") }}</strong></p>
       <p>{{ chrome.i18n.t("hts-import-licence-body") }}</p>
     </aside>
@@ -64,7 +64,7 @@
           <button type="button" class="btn" id="hts-up-resume" hidden>{{ chrome.i18n.t("hts-up-resume") }}</button>
         </div>
       </div>
-      <p class="alert" id="hts-up-error" role="alert" hidden></p>
+      <p class="notice notice--danger" id="hts-up-error" role="alert" hidden></p>
       <div id="hts-up-detection" class="kv-grid" hidden>
         <div class="detail__field"><span>{{ chrome.i18n.t("hts-up-format") }}</span><div id="hts-up-det-format"></div></div>
         <div class="detail__field"><span>{{ chrome.i18n.t("hts-term-col-version") }}</span><div id="hts-up-det-version"></div></div>
@@ -95,7 +95,7 @@
     {% if let Some(dir) = a.import_dir %}
     <div role="group" class="field" data-source-panel="import-dir" id="hts-src-dir">
       <span class="field__label">{{ chrome.i18n.t("hts-import-src-dir") }} <code>{{ dir }}</code></span>
-      {% if let Some(e) = a.dir_error %}<p class="alert">{{ e }}</p>{% endif %}
+      {% if let Some(e) = a.dir_error %}<p class="notice notice--danger">{{ e }}</p>{% endif %}
       {% if a.dir_entries.is_empty() %}<p class="query-empty">{{ chrome.i18n.t("hts-dir-empty") }}</p>{% else %}
       <div class="table-wrap" tabindex="0">
         <table class="data-table data-table--stack" id="hts-dir-table">
