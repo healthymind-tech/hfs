@@ -110,8 +110,8 @@
             <form data-tenant-delete="/ui/tenants/{{ row.id }}">
               <p class="tenant-delete__impact">{{ i18n.t_arg2("tenants-delete-impact", "id", row.id.clone(), "count", row.impact_count(i18n)) }}</p>
               <label class="mfield ds-field">
-                <span class="mfield__label ds-field__label">{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}</span>
-                <input class="mfield__input ds-field__control ds-mono" name="confirm" type="text" required autocomplete="off" spellcheck="false"
+                <span class="ds-field__label">{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}</span>
+                <input class="ds-field__control ds-mono" name="confirm" type="text" required autocomplete="off" spellcheck="false"
                        pattern="{{ row.id }}" title="{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}" data-addbox-initial-focus>
               </label>
               <div class="addbox__actions">

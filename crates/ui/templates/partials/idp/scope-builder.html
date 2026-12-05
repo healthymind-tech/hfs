@@ -103,7 +103,7 @@
         <div class="filter-bar__search scopeb__search">
           <label class="visually-hidden" for="scopeb-q">{{ i18n.t("idps-search") }}</label>
           <span class="filter-bar__icon" aria-hidden="true">{% call ui::icon("search") %}{% endcall %}</span>
-          <input id="scopeb-q" class="mfield__input" type="search" placeholder="{{ i18n.t("idps-search") }}" autocomplete="off" spellcheck="false" data-scopeb-q>
+          <input id="scopeb-q" class="ds-field__control" type="search" placeholder="{{ i18n.t("idps-search") }}" autocomplete="off" spellcheck="false" data-scopeb-q>
         </div>
         <div class="seg segmented scopeb-seg" role="group" aria-label="{{ i18n.t("idps-show") }}">
           <button type="button" class="seg__btn segmented__item" aria-pressed="true" data-scopeb-show="all">{{ i18n.t("idps-show-all") }}</button>
@@ -126,17 +126,17 @@
   </ul>
 
   <div class="mcheck scopeb__v1">
-    <input type="checkbox" class="mcheck__input" id="f-accept_v1" name="accept_v1"{% if sb.accept_v1 %} checked{% endif %} data-scopeb-v1>
-    <label class="mcheck__label" for="f-accept_v1">{{ i18n.t("idps-accept-v1") }}</label>
+    <input type="checkbox" class="ds-check__input" id="f-accept_v1" name="accept_v1"{% if sb.accept_v1 %} checked{% endif %} data-scopeb-v1>
+    <label class="ds-check__label" for="f-accept_v1">{{ i18n.t("idps-accept-v1") }}</label>
     <p class="mcheck__hint">{{ i18n.t("idps-accept-v1-hint") }}</p>
   </div>
 
   <details class="disclosure scopeb__raw" data-scopeb-raw open>
     <summary class="disclosure__summary">{% call ui::icon("code") %}{% endcall %}<span>{{ i18n.t("idps-raw") }}</span><span class="scopeb__raw-n" data-scopeb-raw-n></span></summary>
     <div class="disclosure__body">
-      <label class="mfield__label" for="f-scopes_text">{{ i18n.t("idps-raw-label") }}</label>
-      <textarea id="f-scopes_text" name="scopes_text" class="mfield__input mono scopeb__text{% if !sb.error.is_empty() %} mfield__input--error{% endif %}" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="openid&#10;fhirUser&#10;launch/patient&#10;patient/*.rs"{% if !sb.error.is_empty() %} aria-invalid="true" aria-describedby="f-scopes_text-error"{% endif %} data-scopeb-text>{{ sb.text }}</textarea>
-      <p class="mfield__hint">{{ i18n.t("idps-raw-hint") }}</p>
+      <label class="ds-field__label" for="f-scopes_text">{{ i18n.t("idps-raw-label") }}</label>
+      <textarea id="f-scopes_text" name="scopes_text" class="ds-field__control mono scopeb__text{% if !sb.error.is_empty() %} mfield__input--error{% endif %}" rows="8" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="openid&#10;fhirUser&#10;launch/patient&#10;patient/*.rs"{% if !sb.error.is_empty() %} aria-invalid="true" aria-describedby="f-scopes_text-error"{% endif %} data-scopeb-text>{{ sb.text }}</textarea>
+      <p class="ds-field__hint">{{ i18n.t("idps-raw-hint") }}</p>
       {% if !sb.error.is_empty() %}<p class="mfield__error" id="f-scopes_text-error">{{ sb.error }}</p>{% endif %}
     </div>
   </details>
@@ -152,8 +152,8 @@
       </header>
       <div class="access-dialog__body">
         <label class="visually-hidden" for="scopeb-paste-text">{{ i18n.t("idps-paste-title") }}</label>
-        <textarea id="scopeb-paste-text" class="mfield__input mono" rows="8" spellcheck="false" autocomplete="off" placeholder="openid fhirUser launch/patient patient/*.rs" data-scopeb-paste-text></textarea>
-        <p class="mfield__hint">{{ i18n.t("idps-paste-hint") }}</p>
+        <textarea id="scopeb-paste-text" class="ds-field__control mono" rows="8" spellcheck="false" autocomplete="off" placeholder="openid fhirUser launch/patient patient/*.rs" data-scopeb-paste-text></textarea>
+        <p class="ds-field__hint">{{ i18n.t("idps-paste-hint") }}</p>
         <div class="seg segmented scopeb-seg" role="group" aria-label="{{ i18n.t("idpa-mode") }}">
           <button type="button" class="seg__btn segmented__item" aria-pressed="true" data-scopeb-paste-mode="add">{{ i18n.t("idpa-mode-add") }}</button>
           <button type="button" class="seg__btn segmented__item" aria-pressed="false" data-scopeb-paste-mode="replace">{{ i18n.t("idpa-mode-replace") }}</button>

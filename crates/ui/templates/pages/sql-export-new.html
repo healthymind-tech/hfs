@@ -71,8 +71,8 @@
     {% call ds::card_head(i18n.t("bulk-export-basics")) %}{% endcall %}
     {% call ds::card_body() %}
     <div class="mfield ds-field bulk-export-form__name">
-      <label class="mfield__label ds-field__label" for="sql-export-name">{{ i18n.t("bulk-export-field-name") }}</label>
-      <input class="mfield__input ds-field__control" id="sql-export-name" type="text" name="name" autocomplete="off"
+      <label class="ds-field__label" for="sql-export-name">{{ i18n.t("bulk-export-field-name") }}</label>
+      <input class="ds-field__control" id="sql-export-name" type="text" name="name" autocomplete="off"
              value="{{ name }}"
              placeholder="{{ i18n.t("sql-export-name-placeholder") }}">
     </div>
@@ -229,8 +229,8 @@
           [i18n.t("sql-export-since-all"), i18n.t("sql-export-since-day"), i18n.t("sql-export-since-week"), i18n.t("sql-export-since-month"), i18n.t("sql-export-since-custom")]
         ) %}{% endcall %}
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="sql-export-since-custom">{{ i18n.t("sql-export-field-since-custom") }}</label>
-          <input class="mfield__input ds-field__control ds-mono" id="sql-export-since-custom" type="text" name="since_custom" autocomplete="off" value="{{ since_custom }}" data-pattern="([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?(Z|[+\-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))" placeholder="2026-08-01T00:00:00Z"{% if since_custom_error.is_some() %} autofocus aria-invalid="true" aria-describedby="sql-export-since-custom-error"{% endif %}>
+          <label class="ds-field__label" for="sql-export-since-custom">{{ i18n.t("sql-export-field-since-custom") }}</label>
+          <input class="ds-field__control ds-mono" id="sql-export-since-custom" type="text" name="since_custom" autocomplete="off" value="{{ since_custom }}" data-pattern="([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?(Z|[+\-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))" placeholder="2026-08-01T00:00:00Z"{% if since_custom_error.is_some() %} autofocus aria-invalid="true" aria-describedby="sql-export-since-custom-error"{% endif %}>
           <span id="sql-export-since-custom-error" class="field__hint field__hint--error" role="alert"{% if since_custom_error.is_none() %} hidden{% endif %}>{% match since_custom_error %}{% when Some(message) %}{{ message }}{% when None %}{{ i18n.t("sql-export-since-invalid") }}{% endmatch %}</span>
         </div>
       {% endcall %}
@@ -250,8 +250,8 @@
          state; without JavaScript it is always shown, and the server ignores
          it for other formats. -->
     <div class="mcheck ds-check sql-export-header-option" data-csv-header-option>
-      <input type="checkbox" class="mcheck__input ds-check__input" id="sql-export-header" name="header"{% if header_checked %} checked{% endif %} aria-describedby="sql-export-header-hint">
-      <label class="mcheck__label ds-check__label" for="sql-export-header">{{ i18n.t("sql-export-field-header") }}</label>
+      <input type="checkbox" class="ds-check__input" id="sql-export-header" name="header"{% if header_checked %} checked{% endif %} aria-describedby="sql-export-header-hint">
+      <label class="ds-check__label" for="sql-export-header">{{ i18n.t("sql-export-field-header") }}</label>
       <p class="mcheck__hint ds-check__hint" id="sql-export-header-hint">{{ i18n.t("sql-export-field-header-hint") }}</p>
     </div>
 
@@ -264,9 +264,9 @@
       <summary class="disclosure__summary"><span class="icon disclosure__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>{{ i18n.t("sql-export-advanced") }}</summary>
       <div class="disclosure__body">
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="sql-export-tracking-id">{{ i18n.t("sql-export-field-tracking-id") }}</label>
-          <input class="mfield__input ds-field__control" id="sql-export-tracking-id" type="text" name="client_tracking_id" autocomplete="off" value="{{ client_tracking_id }}"{% if client_tracking_id_error.is_some() %} autofocus aria-invalid="true" aria-describedby="sql-export-tracking-id-error"{% else %} aria-describedby="sql-export-tracking-id-hint"{% endif %}>
-          <p class="mfield__hint ds-field__hint" id="sql-export-tracking-id-hint">{{ i18n.t("sql-export-field-tracking-id-hint") }}</p>
+          <label class="ds-field__label" for="sql-export-tracking-id">{{ i18n.t("sql-export-field-tracking-id") }}</label>
+          <input class="ds-field__control" id="sql-export-tracking-id" type="text" name="client_tracking_id" autocomplete="off" value="{{ client_tracking_id }}"{% if client_tracking_id_error.is_some() %} autofocus aria-invalid="true" aria-describedby="sql-export-tracking-id-error"{% else %} aria-describedby="sql-export-tracking-id-hint"{% endif %}>
+          <p class="ds-field__hint" id="sql-export-tracking-id-hint">{{ i18n.t("sql-export-field-tracking-id-hint") }}</p>
           <span id="sql-export-tracking-id-error" class="field__hint field__hint--error" role="alert"{% if client_tracking_id_error.is_none() %} hidden{% endif %}>{% match client_tracking_id_error %}{% when Some(message) %}{{ message }}{% when None %}{{ i18n.t("sql-export-tracking-id-too-long") }}{% endmatch %}</span>
         </div>
       </div>

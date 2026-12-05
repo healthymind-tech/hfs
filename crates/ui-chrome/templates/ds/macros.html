@@ -373,9 +373,9 @@
 {%- else %}
 <a class="card kpi ds-kpi ds-kpi--link{% if !tone.is_empty() %} ds-kpi--{{ tone }}{% endif %}" href="{{ href }}">
 {%- endif %}
-  <span class="kpi__label ds-kpi__label">{{ label }}</span>
+  <span class="ds-kpi__label">{{ label }}</span>
   <span class="kpi__value ds-kpi__value">{{ value }}</span>
-  {%- if !sub.is_empty() %}<span class="kpi__sub ds-kpi__sub">{{ sub }}</span>{% endif %}
+  {%- if !sub.is_empty() %}<span class="ds-kpi__sub">{{ sub }}</span>{% endif %}
 {%- if href.is_empty() %}
 </div>
 {%- else %}
@@ -391,14 +391,14 @@
 {% macro summary(rows, dense=false) %}
 <dl class="summary-list ds-dl{% if dense %} ds-dl--dense{% endif %}">
   {%- for r in rows.iter() %}
-  <div class="summary-list__row ds-dl__row"><dt>{{ r.term }}</dt><dd{% if r.mono %} class="ds-mono"{% endif %}>{{ r.value }}</dd></div>
+  <div class="ds-dl__row"><dt>{{ r.term }}</dt><dd{% if r.mono %} class="ds-mono"{% endif %}>{{ r.value }}</dd></div>
   {%- endfor %}
 </dl>
 {% endmacro %}
 
 {% macro dl(dense=false) %}<dl class="summary-list ds-dl{% if dense %} ds-dl--dense{% endif %}">{{ caller() }}</dl>{% endmacro %}
 
-{% macro dl_row(term, mono=false) %}<div class="summary-list__row ds-dl__row"><dt>{{ term }}</dt><dd{% if mono %} class="ds-mono"{% endif %}>{{ caller() }}</dd></div>{% endmacro %}
+{% macro dl_row(term, mono=false) %}<div class="ds-dl__row"><dt>{{ term }}</dt><dd{% if mono %} class="ds-mono"{% endif %}>{{ caller() }}</dd></div>{% endmacro %}
 
 {#- ================================================================== Buttons
     button(label, variant="secondary", kind="button", icon_name="",
@@ -449,15 +449,15 @@
 {% macro field_input(label, name, value="", kind="text", hint="", error="", required=false, placeholder="", disabled=false, mono=false, id="", autocomplete="off", short=false) %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
 <div class="mfield ds-field{% if !error.is_empty() %} mfield--error ds-field--error{% endif %}">
-  <label class="mfield__label ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
-  <input class="mfield__input ds-field__control{% if mono %} ds-mono{% endif %}{% if short %} ds-field__control--short{% endif %}" id="{{ fid }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}" autocomplete="{{ autocomplete }}"
+  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
+  <input class="ds-field__control ds-field__control{% if mono %} ds-mono{% endif %}{% if short %} ds-field__control--short{% endif %}" id="{{ fid }}" name="{{ name }}" type="{{ kind }}" value="{{ value }}" autocomplete="{{ autocomplete }}"
     {%- if required %} required aria-required="true"{% endif %}
     {%- if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}
     {%- if disabled %} disabled{% endif %}
     {%- if !error.is_empty() %} aria-invalid="true"{% endif %}
     {%- if !error.is_empty() || !hint.is_empty() %} aria-describedby="{% if !hint.is_empty() %}{{ fid }}-hint{% endif %}{% if !error.is_empty() && !hint.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ fid }}-err{% endif %}"{% endif %}>
   {%- if !hint.is_empty() %}
-  <p class="mfield__hint ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
+  <p class="ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
   {%- if !error.is_empty() %}
   <p class="mfield__error ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
@@ -468,8 +468,8 @@
 {% macro field_select(label, name, options, hint="", error="", required=false, disabled=false, id="") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
 <div class="mfield ds-field{% if !error.is_empty() %} mfield--error ds-field--error{% endif %}">
-  <label class="mfield__label ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
-  <select class="mfield__input ds-field__control ds-field__select" id="{{ fid }}" name="{{ name }}"
+  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
+  <select class="ds-field__control ds-field__select" id="{{ fid }}" name="{{ name }}"
     {%- if required %} required aria-required="true"{% endif %}
     {%- if disabled %} disabled{% endif %}
     {%- if !error.is_empty() %} aria-invalid="true"{% endif %}
@@ -479,7 +479,7 @@
     {%- endfor %}
   </select>
   {%- if !hint.is_empty() %}
-  <p class="mfield__hint ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
+  <p class="ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
   {%- if !error.is_empty() %}
   <p class="mfield__error ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
@@ -490,15 +490,15 @@
 {% macro field_textarea(label, name, value="", rows=4, hint="", error="", required=false, placeholder="", disabled=false, mono=false, id="") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
 <div class="mfield ds-field{% if !error.is_empty() %} mfield--error ds-field--error{% endif %}">
-  <label class="mfield__label ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
-  <textarea class="mfield__input mfield__area ds-field__control ds-field__area{% if mono %} ds-mono{% endif %}" id="{{ fid }}" name="{{ name }}" rows="{{ rows }}"
+  <label class="ds-field__label" for="{{ fid }}">{{ label }}{% if required %} <span class="mfield__req" aria-hidden="true">*</span>{% endif %}</label>
+  <textarea class="ds-field__area ds-field__control ds-field__area{% if mono %} ds-mono{% endif %}" id="{{ fid }}" name="{{ name }}" rows="{{ rows }}"
     {%- if required %} required aria-required="true"{% endif %}
     {%- if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}
     {%- if disabled %} disabled{% endif %}
     {%- if !error.is_empty() %} aria-invalid="true"{% endif %}
     {%- if !error.is_empty() || !hint.is_empty() %} aria-describedby="{% if !hint.is_empty() %}{{ fid }}-hint{% endif %}{% if !error.is_empty() && !hint.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ fid }}-err{% endif %}"{% endif %}>{{ value }}</textarea>
   {%- if !hint.is_empty() %}
-  <p class="mfield__hint ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
+  <p class="ds-field__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
   {%- if !error.is_empty() %}
   <p class="mfield__error ds-field__error" id="{{ fid }}-err">{% call icon("alert") %}{% endcall %}<span>{{ error }}</span></p>
@@ -509,8 +509,8 @@
 {% macro field_checkbox(label, name, checked=false, hint="", disabled=false, id="", value="on") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
 <div class="mcheck ds-check">
-  <input type="checkbox" class="mcheck__input ds-check__input" id="{{ fid }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
-  <label class="mcheck__label ds-check__label" for="{{ fid }}">{{ label }}</label>
+  <input type="checkbox" class="ds-check__input" id="{{ fid }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
+  <label class="ds-check__label" for="{{ fid }}">{{ label }}</label>
   {%- if !hint.is_empty() %}
   <p class="mcheck__hint ds-check__hint" id="{{ fid }}-hint">{{ hint }}</p>
   {%- endif %}
@@ -746,9 +746,9 @@
 {%- else %}
 <a class="card kpi ds-kpi ds-kpi--link" href="{{ href }}">
 {%- endif %}
-  <span class="kpi__label ds-kpi__label">{{ label }}</span>
+  <span class="ds-kpi__label">{{ label }}</span>
   <span class="kpi__value ds-kpi__value ds-kpi__value--unknown" role="img" aria-label="{{ unknown_label }}">&mdash;</span>
-  {%- if !sub.is_empty() %}<span class="kpi__sub ds-kpi__sub">{{ sub }}</span>{% endif %}
+  {%- if !sub.is_empty() %}<span class="ds-kpi__sub">{{ sub }}</span>{% endif %}
 {%- if href.is_empty() %}
 </div>
 {%- else %}

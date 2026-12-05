@@ -1203,7 +1203,8 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
     // Phase C: the Wizard page template names the list in the head's
     // context line (a crumb), before the title the name field retitles.
     let assert_back_link = |localized_html: &str, label: &str| {
-        let marker = format!(r#"<li class="ds-crumbs__item"><a href="/ui/bulk-export">{label}</a></li>"#);
+        let marker =
+            format!(r#"<li class="ds-crumbs__item"><a href="/ui/bulk-export">{label}</a></li>"#);
         let crumb = localized_html.find(&marker).expect("crumb to the list");
         let title = localized_html
             .find(r#"data-bulk-export-name-heading"#)

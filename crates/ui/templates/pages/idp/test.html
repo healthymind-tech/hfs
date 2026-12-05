@@ -21,12 +21,12 @@
       <div class="disclosure__body">
         {% call ds::grid(3) %}
           <div class="mfield ds-field">
-            <label class="mfield__label ds-field__label" for="f-app_client">{{ i18n.t("idpc-test-app") }}</label>
-            <select class="mfield__input ds-field__control ds-field__select" id="f-app_client" name="app_client" data-idp-app-select aria-describedby="f-app_client-hint">
+            <label class="ds-field__label" for="f-app_client">{{ i18n.t("idpc-test-app") }}</label>
+            <select class="ds-field__control ds-field__select" id="f-app_client" name="app_client" data-idp-app-select aria-describedby="f-app_client-hint">
               <option value="">{{ i18n.t("idpc-test-app-none") }}</option>
               {% for (cid, ru) in clients %}<option value="{{ cid }}" data-redirect="{{ ru }}"{% if self.v("app_client") == cid.as_str() %} selected{% endif %}>{{ cid }}</option>{% endfor %}
             </select>
-            <p class="mfield__hint ds-field__hint" id="f-app_client-hint">{{ i18n.t("idpc-test-app-hint") }}</p>
+            <p class="ds-field__hint" id="f-app_client-hint">{{ i18n.t("idpc-test-app-hint") }}</p>
           </div>
           {% call ds::field_input(i18n.t("idpc-test-app-redirect"), "app_redirect", self.v("app_redirect"), kind="url", hint=i18n.t("idpc-test-app-redirect-hint"), placeholder="https://app.example.org/callback", mono=true) %}{% endcall %}
           {% call ds::field_input(i18n.t("idpc-test-patient"), "patient", self.v("patient"), hint=i18n.t("idpc-test-patient-hint"), placeholder="example", mono=true) %}{% endcall %}

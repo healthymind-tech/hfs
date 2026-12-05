@@ -384,7 +384,8 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
     // Phase C: the Detail page template names the list in the head's
     // context line (a crumb), before the title.
     let assert_back_link = |localized_html: &str, label: &str| {
-        let marker = format!(r#"<li class="ds-crumbs__item"><a href="/ui/bulk-import">{label}</a></li>"#);
+        let marker =
+            format!(r#"<li class="ds-crumbs__item"><a href="/ui/bulk-import">{label}</a></li>"#);
         let crumb = localized_html.find(&marker).expect("crumb to the list");
         let title = localized_html
             .find(r#"<h1 class="page-head__title ds-page-head__title">"#)

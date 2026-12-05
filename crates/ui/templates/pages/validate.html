@@ -48,17 +48,17 @@
       </div>
 
       <div class="mfield ds-field">
-        <label class="mfield__label ds-field__label" for="validate-profile">{{ i18n.t("validate-profile") }}</label>
-        <input class="mfield__input ds-field__control" type="text" id="validate-profile" name="profile" list="validate-profiles"
+        <label class="ds-field__label" for="validate-profile">{{ i18n.t("validate-profile") }}</label>
+        <input class="ds-field__control" type="text" id="validate-profile" name="profile" list="validate-profiles"
                inputmode="url" autocomplete="off" spellcheck="false"
                placeholder="{{ i18n.t("validate-profile-placeholder") }}" aria-describedby="validate-profile-hint">
-        <p class="mfield__hint ds-field__hint" id="validate-profile-hint">{{ i18n.t("validate-profile-hint") }}</p>
+        <p class="ds-field__hint" id="validate-profile-hint">{{ i18n.t("validate-profile-hint") }}</p>
       </div>
       <datalist id="validate-profiles"></datalist>
 
       <div class="mcheck ds-check" id="validate-per-entry-option" hidden>
-        <input type="checkbox" class="mcheck__input ds-check__input" id="validate-per-entry" aria-describedby="validate-per-entry-hint">
-        <label class="mcheck__label ds-check__label" for="validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
+        <input type="checkbox" class="ds-check__input" id="validate-per-entry" aria-describedby="validate-per-entry-hint">
+        <label class="ds-check__label" for="validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
         <p class="mcheck__hint ds-check__hint" id="validate-per-entry-hint" hidden>{{ i18n.t("validate-per-entry-hint") }}</p>
       </div>
       <div class="ds-cluster ds-gap-sm ds-justify-end">

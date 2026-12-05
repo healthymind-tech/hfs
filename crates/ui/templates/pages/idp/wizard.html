@@ -71,14 +71,14 @@
   {% call ds::card_body() %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     <fieldset class="checks{% if !self.err("signingAlgs").is_empty() %} checks--error{% endif %}" id="f-signingAlgs">
-      <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-algs") }}</legend>
+      <legend class="ds-field__label">{{ i18n.t("idpc-algs") }}</legend>
       {% call ds::grid(3) %}
       {% for a in algs %}
-      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-alg-{{ a.value }}" name="alg" value="{{ a.value }}"{% if a.checked %} checked{% endif %} aria-describedby="f-alg-{{ a.value }}-hint"><label class="mcheck__label ds-check__label" for="f-alg-{{ a.value }}">{{ i18n.t(a.label_key) }}</label><p class="mcheck__hint ds-check__hint" id="f-alg-{{ a.value }}-hint">{{ i18n.t(a.hint_key) }}</p></div>
+      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-alg-{{ a.value }}" name="alg" value="{{ a.value }}"{% if a.checked %} checked{% endif %} aria-describedby="f-alg-{{ a.value }}-hint"><label class="ds-check__label" for="f-alg-{{ a.value }}">{{ i18n.t(a.label_key) }}</label><p class="mcheck__hint ds-check__hint" id="f-alg-{{ a.value }}-hint">{{ i18n.t(a.hint_key) }}</p></div>
       {% endfor %}
       {% endcall %}
       {% if !self.err("signingAlgs").is_empty() %}<p class="mfield__error ds-field__error">{% call ds::icon("alert") %}{% endcall %}<span>{{ self.err("signingAlgs") }}</span></p>{% endif %}
-      {% if oidc_on %}<p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-algs-oidc-note") }}</p>{% endif %}
+      {% if oidc_on %}<p class="ds-field__hint">{{ i18n.t("idpc-algs-oidc-note") }}</p>{% endif %}
     </fieldset>
     {% call ds::grid(3) %}
       {% call ds::field_select(i18n.t("idpc-rsa-bits"), "rsa_bits", self.rsa_opts()) %}{% endcall %}
@@ -108,7 +108,7 @@
       {% call ds::field_input(i18n.t("idpc-password-min"), "security.passwordMinLength", password_min, kind="number", hint=i18n.t("idpc-password-min-hint"), error=self.err("security.passwordMinLength"), placeholder="12", short=true) %}{% endcall %}
       {% call ds::field_input(i18n.t("idpc-lockout"), "security.lockoutThreshold", lockout, kind="number", hint=i18n.t("idpc-lockout-hint"), error=self.err("security.lockoutThreshold"), placeholder="5", short=true) %}{% endcall %}
     {% endcall %}
-    <p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-fhiruser-explain") }}</p>
+    <p class="ds-field__hint">{{ i18n.t("idpc-fhiruser-explain") }}</p>
     <p class="ds-field__label">{{ i18n.t("idpc-users-in-realm") }}</p>
     {% if users.is_empty() %}<p class="ds-page-meta__muted">{{ i18n.t("idpc-users-none") }}</p>{% else %}
     {% call ds::table(crate::idp::cols(i18n, "idpc-user-username idpc-user-kind idpc-user-link"), i18n.t("idpc-users-in-realm"), dense=true, stack=true) %}
@@ -166,7 +166,7 @@
       <div class="ds-stack ds-gap-md">{% include "partials/idp/capabilities.html" %}</div>
       <div class="idp-preview-pane ds-stack ds-gap-sm">
         <p class="ds-field__label">{{ i18n.t("idpc-smart-preview") }}</p>
-        <p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-smart-preview-hint") }}</p>
+        <p class="ds-field__hint">{{ i18n.t("idpc-smart-preview-hint") }}</p>
         <div id="smart-preview" hx-post="/ui/idp/new/{{ realm }}/preview" hx-include="#caps-form" hx-trigger="change from:#caps-form delay:300ms" aria-live="polite"><pre class="json-preview"><code>{{ smart_preview }}</code></pre></div>
       </div>
     {% endcall %}
@@ -184,8 +184,8 @@
     <div class="idp-eps">
     {% for e in endpoints %}
       <label class="mcheck mcheck--card idp-ep" id="ep-{{ e.name }}">
-        <input type="checkbox" class="mcheck__input" name="endpoint" value="{{ e.name }}"{% if e.chosen %} checked{% endif %}>
-        <span class="mcheck__label"><strong>{{ e.name }}</strong> <code class="ds-mono">{{ e.base_url }}</code></span>
+        <input type="checkbox" class="ds-check__input" name="endpoint" value="{{ e.name }}"{% if e.chosen %} checked{% endif %}>
+        <span class="ds-check__label"><strong>{{ e.name }}</strong> <code class="ds-mono">{{ e.base_url }}</code></span>
         <span class="mcheck__hint">{{ i18n.t("idpc-ep-current") }}: {{ i18n.t(e.state_key) }}{% if !e.state_detail.is_empty() %} (<code class="ds-mono">{{ e.state_detail }}</code>){% endif %}&nbsp;·&nbsp;{{ i18n.t("idpc-ep-mode") }} {{ e.mode_before }}
         {% if e.changes %}<br><span class="idp-warn">{% call ui::icon("alert") %}{% endcall %}{{ i18n.t("idpc-ep-switch-warning") }}</span>{% endif %}</span>
       </label>

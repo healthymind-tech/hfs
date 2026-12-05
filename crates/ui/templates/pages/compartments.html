@@ -123,12 +123,12 @@
         <input type="hidden" name="{{ field.0 }}" value="{{ field.1 }}">
         {% endfor %}
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="cmp-tester-id">{{ i18n.t("cmp-tester-id") }}</label>
-          <input class="mfield__input ds-field__control ds-mono" id="cmp-tester-id" name="id" value="{{ view.tester.id }}" autocomplete="off">
+          <label class="ds-field__label" for="cmp-tester-id">{{ i18n.t("cmp-tester-id") }}</label>
+          <input class="ds-field__control ds-mono" id="cmp-tester-id" name="id" value="{{ view.tester.id }}" autocomplete="off">
         </div>
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="cmp-tester-target">{{ i18n.t("cmp-tester-target") }}</label>
-          <input class="mfield__input ds-field__control" id="cmp-tester-target" name="target" value="{{ view.tester.target }}" list="cmp-type-options" autocomplete="off">
+          <label class="ds-field__label" for="cmp-tester-target">{{ i18n.t("cmp-tester-target") }}</label>
+          <input class="ds-field__control" id="cmp-tester-target" name="target" value="{{ view.tester.target }}" list="cmp-type-options" autocomplete="off">
         </div>
         <datalist id="cmp-type-options">
           <option value="*"></option>

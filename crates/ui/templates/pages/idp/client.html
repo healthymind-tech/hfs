@@ -59,10 +59,10 @@
       {% call ds::field_textarea(i18n.t("idpc-client-redirects"), "redirectUris", self.v("redirectUris"), rows=2, hint=i18n.t("idpc-client-redirects-hint"), error=self.err("redirectUris"), placeholder="https://app.example.org/callback", mono=true) %}{% endcall %}
     {% endcall %}
     <fieldset id="f-launchTypes">
-      <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
+      <legend class="ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
       {% call ds::cluster("lg") %}
-      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="mcheck__label ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
-      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="mcheck__label ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
+      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
+      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
       {% endcall %}
     </fieldset>
     {% if uses_key %}

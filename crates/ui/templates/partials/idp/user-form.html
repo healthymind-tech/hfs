@@ -8,8 +8,8 @@
   {% call ds::field_input(i18n.t("idpc-user-password"), "user_password", "", kind="password", hint=i18n.t_arg("idpc-user-password-hint", "min", password_min.to_string()), error=self.err("user_password"), autocomplete="new-password") %}{% endcall %}
 {% endcall %}
 <fieldset class="idp-link">
-  <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-user-link") }}</legend>
-  <p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-user-link-hint") }}</p>
+  <legend class="ds-field__label">{{ i18n.t("idpc-user-link") }}</legend>
+  <p class="ds-field__hint">{{ i18n.t("idpc-user-link-hint") }}</p>
   {% call ds::grid(3) %}
     {% call ds::field_select(i18n.t("idpc-user-endpoint"), "user_endpoint", crate::idp::endpoint_opts(i18n, "idpc-user-endpoint-none", endpoint_names, self.v("user_endpoint"))) %}{% endcall %}
     {% call ds::field_input(i18n.t("idpc-user-reference"), "user_reference", self.v("user_reference"), hint=i18n.t("idpc-user-reference-hint"), error=self.err("user_reference"), placeholder="Patient/123", mono=true) %}{% endcall %}

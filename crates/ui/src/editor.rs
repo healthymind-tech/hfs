@@ -290,7 +290,6 @@ impl EditorPage {
         }
         crumbs
     }
-
 }
 
 #[derive(Template)]
