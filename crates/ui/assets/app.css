@@ -20108,7 +20108,11 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   }
 
   .sp-table .md-col-type {
-    width: 100px;
+    width: 116px;
+  }
+
+  .sp-table td > .tag:first-child {
+    margin-left: 0;
   }
 
   .sp-table .md-col-base {

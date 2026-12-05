@@ -2134,7 +2134,7 @@ async fn search_parameters_without_a_selection_render_no_detail_column() {
                 "{uri}: {col}"
             );
             assert!(
-                html.contains(&format!(r#"<td class="{col}">"#)),
+                html.contains(&format!(r#"<td class="{col}""#)),
                 "{uri}: {col}"
             );
         }
