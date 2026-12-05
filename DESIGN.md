@@ -123,6 +123,26 @@ macro in the file. All take already-localized strings.
 | Settings topic | `settings_section(id, title, desc)` + slot: fields, then the save button |
 | Wizard progress | `steps(items: [Step], label)` |
 | Icons | `icon(name)` — `helios_ui_chrome::ds::ICONS` |
+| Tabs whose panes live client-side (Batch upload / paste, a dialog's views) | `segmented_tabs(label, id)` + `segmented_tab(label, id, controls, selected, data_name, data_value)` — the segmented look on a real ARIA tablist; the page script switches panels. Prefer `segmented` (links) whenever the view can be a URL |
+| A table a script fills | `table_live(cols, label, body_id, dense, stack)` — the `table` head and wrapper with an empty `<tbody id>` (history feeds, package dependencies) |
+| A card whose title opens the item (job cards) | `card_head_link(title, href, sub, id)` + slot: actions |
+| Job / scan progress | `progress(value, label, tone)` — native `<progress>`, 0–100, tones accent / ok / warn / danger / muted |
+
+**Layout and content helpers** (classes in `ds.css`, used with the macros
+above where a macro would add nothing): `ds-align-end` (a cluster of labelled
+fields + its button, bottom-aligned), `ds-grow` (the one cluster item that
+takes the free width), `ds-nowrap` (codes such as `code-invalid` never break),
+`ds-facts` (key facts as a 4 / 2 / 1 column grid of `label + value` pairs,
+`detail__field--wide` spans two), `ds-group-row` (a group header row inside a
+`table`, e.g. issues by severity), `ds-glyph` (a one- or two-letter badge with
+the full code in `title`), `ds-badge--link` (a badge that is a link),
+`ds-subhead` (a small heading inside a card body), `ds-scroll-x` (a wide
+drawing scrolls inside its card), `ds-table--fixed` (shared column widths
+across several tables), `ds-rail` (the resource-type rail as a card; capped
+and scrolling below 1250 px so the content comes first), `ds-form` (a form
+that embeds a shared combobox: its `.field__input` controls take the one
+outlined 36 px look), `ds-hint-disclosure` (a one-line collapsed operator
+note inside a card, no box of its own).
 
 Tones: `ok | warn | danger | info | accent | muted` (`helios_ui_chrome::ds::TONES`). Buttons: at most one
 primary per view; danger only for destructive actions (and those confirm via

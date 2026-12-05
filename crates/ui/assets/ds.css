@@ -1339,3 +1339,286 @@
   .ds-gallery__space--s6 { width: var(--s6); }
   .ds-gallery__space--s7 { width: var(--s7); }
 }
+
+/* ===================================================== segmented tablist
+   ds::segmented_tabs / segmented_tab (DESIGN.md § 5): the segmented track on
+   a script-driven ARIA tablist. The selected tab is aria-selected instead of
+   aria-current; everything else is the segmented look above. */
+@layer ds {
+  .ds-segmented--tabs .segmented__item {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .ds-segmented--tabs .segmented__item[aria-selected="true"] {
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: var(--surface-shadow), 0 0 0 var(--ds-border) var(--border);
+  }
+}
+
+/* ======================================================== data area kit
+   Small layout helpers the endpoint data pages (Phase B step 3) compose
+   with the macros above; documented in DESIGN.md § 5 ("Layout helpers"). */
+@layer ds {
+  /* A cluster whose items line up on their bottom edge: a row of labelled
+     fields followed by its button (History locate, filter rows). */
+  .ds-align-end {
+    align-items: flex-end;
+  }
+
+  /* The one item in a cluster that takes the free width (an id field). */
+  .ds-grow {
+    flex: 1 1 calc(var(--s7) * 4);
+    min-width: 0;
+  }
+}
+
+@layer ds {
+  /* A cell or label that must stay on one line (issue codes like
+     "code-invalid" broke at the hyphen). */
+  .ds-nowrap {
+    white-space: nowrap;
+  }
+}
+
+/* ============================================= card title link, progress
+   ds::card_head_link and ds::progress (DESIGN.md § 5). */
+@layer ds {
+  .ds-card__title-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ds-card__title-link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-progress {
+    display: block;
+    width: 100%;
+    height: var(--s2);
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--accent);
+    overflow: hidden;
+    appearance: none;
+  }
+
+  .ds-progress::-webkit-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+  }
+
+  .ds-progress::-webkit-progress-value {
+    border-radius: var(--r-full);
+    background: currentcolor;
+    transition: width var(--dur-3) var(--ease-out);
+  }
+
+  .ds-progress::-moz-progress-bar {
+    border-radius: var(--r-full);
+    background: currentcolor;
+  }
+
+  .ds-progress--ok { color: var(--ok); }
+  .ds-progress--warn { color: var(--warn); }
+  .ds-progress--danger { color: var(--danger); }
+  .ds-progress--muted { color: var(--text-3); }
+}
+
+@layer ds {
+  /* A group header inside a ds::table (issues grouped by severity): one
+     full-width row on --surface-2 with the group's badge and title. */
+  .ds-table .ds-group-row th {
+    height: var(--ds-row-h-dense);
+    padding: var(--s1) var(--ds-card-pad);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  .ds-group-row__title {
+    margin-inline-start: var(--s2);
+  }
+
+  .ds-table tbody .ds-group-row:hover th {
+    background: var(--surface-2);
+  }
+
+  @media (max-width: 640px) {
+    .ds-table.data-table--stack .ds-group-row th {
+      display: block;
+      padding: var(--s2) 0;
+    }
+  }
+}
+
+@layer ds {
+  .ds-progress--info,
+  .ds-progress--accent { color: var(--accent); }
+}
+
+@layer ds {
+  /* ds-form: a form composed from ds fields that still embeds one of the
+     shared comboboxes (partials/combobox.html, .field__input). Inside it the
+     combobox controls take the one outlined 36 px input look (audit X5 /
+     G3-26), so a form never mixes the filled and the outlined style. */
+  .ds-form .field__input {
+    min-height: var(--ds-control-h);
+    height: auto;
+    border-color: var(--border-strong);
+    border-radius: var(--r-sm);
+    background-color: var(--surface);
+    font-size: var(--fs-md);
+  }
+
+  .ds-form .field__label {
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .ds-form .field__hint {
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+  }
+}
+
+@layer ds {
+  /* ds-facts: a key → value fact grid (CapabilityStatement summary, package
+     facts) — 4 columns at 1440, 2 on tablet, 1 on phone; a --wide fact
+     spans two. Labels 12 px / 600 muted above flush-left values. */
+  .ds-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s4) var(--s5);
+    margin: 0;
+  }
+
+  .ds-facts > * {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+    margin: 0;
+  }
+
+  .ds-facts > * > :first-child {
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  .ds-facts > * > :last-child {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-facts .detail__field--wide {
+    grid-column: span 2;
+  }
+
+  @media (max-width: 1100px) {
+    .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 640px) {
+    .ds-facts { grid-template-columns: minmax(0, 1fr); }
+    .ds-facts .detail__field--wide { grid-column: auto; }
+  }
+
+  /* A badge that is a link (a spec section): no underline, accent on hover. */
+  .ds-badge--link {
+    text-decoration: none;
+  }
+
+  .ds-badge--link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  /* A one- or two-letter glyph badge (interaction codes R V U …) with the
+     full code in its title; fixed width so the glyph columns line up. */
+  .ds-glyph {
+    justify-content: center;
+    min-width: calc(var(--s5) + var(--s1));
+    padding-inline: var(--s1);
+    text-decoration: none;
+    cursor: help;
+  }
+}
+
+@layer ds {
+  /* ds-rail: the resource-type rail of Resources, Search and Search
+     Parameters as a card (audit G3-08, G1-44). Below 1250 px, where the
+     rail stacks above the content, it is capped to a short scrolling box
+     and drops the "Recently used" group (it repeats the list's top), so
+     the query and results start on the first screen (G3-12, G2-38, G6-33). */
+  .ds-rail {
+    border: var(--ds-border) solid var(--surface-border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+
+  @media (max-width: 1250px) {
+    .ds-rail {
+      max-height: calc(var(--s7) * 6);
+      overflow-y: auto;
+    }
+
+    .ds-rail .filter-rail__group,
+    .ds-rail .filter-rail__divider {
+      display: none;
+    }
+  }
+}
+
+@layer ds {
+  /* A small heading inside a card body (declaration groups). */
+  .ds-subhead {
+    margin: 0;
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  /* A wide drawing (dependency graphs) scrolls sideways inside its card. */
+  .ds-scroll-x {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* A table whose columns keep fixed widths across several groups. */
+  .ds-table--fixed {
+    table-layout: fixed;
+  }
+}
+
+@layer ds {
+  /* A one-line collapsed hint inside a card (operator notes such as the
+     natural-language search setup): no box of its own, so it never reads
+     as a card inside the card; opened, its body sits on --surface-2. */
+  .ds-hint-disclosure {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .ds-hint-disclosure[open] {
+    padding: var(--s3);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+}
