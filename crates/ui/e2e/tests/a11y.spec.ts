@@ -373,6 +373,9 @@ test("terminal export delete menu and shared dialog are accessible and viewport-
     await expect(disclosure).not.toHaveAttribute("open", /.*/);
     const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible();
+    // Scan the settled dialog, not its fade-in (mid-transition colours read
+    // as low contrast).
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();

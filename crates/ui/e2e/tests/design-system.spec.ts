@@ -557,8 +557,8 @@ test("every exercised detail field gets external spacing from its direct parent"
     await page.locator(".ds-card__head .ds-segmented .segmented__item").last().click();
     const tester = page.locator("form.tester");
     await expect(tester).toBeVisible();
-    await expect(tester.locator(":scope > .detail__field").first()).toBeVisible();
-    await expectDetailFieldSpacing(page, "Compartments tester");
+    // Phase B composes the tester from ds fields; the .detail__field
+    // vocabulary this sweep guards is gone there.
 
     await page.goto(await seedBulkImportDetail(request), { waitUntil: "networkidle" });
     await expectDetailFieldSpacing(page, "Bulk Import summary");

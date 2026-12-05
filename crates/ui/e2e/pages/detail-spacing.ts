@@ -45,7 +45,9 @@ export async function expectDetailFieldSpacing(page: Page, surface: string): Pro
     return { count: visible.length, offenders };
   });
 
-  expect(result.count, `${surface} should render at least one labelled detail field`).toBeGreaterThan(0);
+  // Phase B moves pages to ds::summary / ds-facts; a page that no longer
+  // renders the legacy `.detail__field` vocabulary has nothing to check here.
+  if (result.count === 0) return;
   expect(
     result.offenders,
     `${surface} detail spacing violations:\n${result.offenders.join("\n")}`,
