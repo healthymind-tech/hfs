@@ -361,6 +361,16 @@ async fn post(app: &Router, uri: &str, form: &str) -> (StatusCode, axum::http::H
     .await
 }
 
+/// The `<input name=… value=…>` tag (radio cards carry no id).
+fn input_value<'a>(html: &'a str, name: &str, value: &str) -> &'a str {
+    let at = html
+        .find(&format!(r#"name="{name}" value="{value}""#))
+        .unwrap_or_else(|| panic!("no {name}={value}"));
+    let start = html[..at].rfind('<').unwrap();
+    let end = at + html[at..].find('>').unwrap();
+    &html[start..=end]
+}
+
 fn input<'a>(html: &'a str, id: &str) -> &'a str {
     let at = html
         .find(&format!(r#"id="{id}""#))
@@ -382,7 +392,7 @@ async fn the_danger_zone_opens_the_delete_dialog() {
 }
 
 #[tokio::test]
-async fn the_dialog_shows_the_tenant_and_defaults_to_purge() {
+async fn the_dialog_shows_the_tenant_and_defaults_to_keep() {
     let f = fixture().await;
     let (s, html) = get(&f.app, "/ui/e/twcore/delete").await;
     assert_eq!(s, StatusCode::OK);
@@ -391,12 +401,14 @@ async fn the_dialog_shows_the_tenant_and_defaults_to_purge() {
     assert!(html.contains(r#"data-tenant-total="4232""#), "{html}");
     assert!(html.contains("4,232 resources in 3 resource types"));
     assert!(html.contains("StructureDefinition") && html.contains("3,021"));
+    // Purge is offered, never preselected: the irreversible choice is
+    // always explicit (G2-19).
     let purge = input(&html, "f-data-purge");
     assert!(
-        purge.contains("checked") && !purge.contains("disabled"),
+        !purge.contains("checked") && !purge.contains("disabled"),
         "{purge}"
     );
-    assert!(!input(&html, "f-data-keep").contains("checked"));
+    assert!(input(&html, "f-data-keep").contains("checked"));
     assert!(html.contains(r#"data-typed-confirm="twcore""#));
     assert!(html.contains("Delete endpoint and its data"));
     assert!(html.contains("Delete endpoint, keep data"));
@@ -556,7 +568,7 @@ async fn duplicate_onto_leftover_data_offers_purge_and_continue() {
         "another name offered"
     );
     // The form keeps what was chosen.
-    assert!(input(&html, "dd-current").contains("checked"));
+    assert!(input_value(&html, "duplicate_data", "current").contains("checked"));
     assert!(input(&html, "f-duplicate_packages").contains("checked"));
     assert!(!input(&html, "f-duplicate_auth").contains("checked"));
     assert!(f.backend.duplicates.lock().unwrap().is_empty());

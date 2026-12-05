@@ -29,7 +29,6 @@ pub(crate) struct StepView {
     pub n: u8,
     pub title: String,
     pub status: &'static str,
-    pub icon: &'static str,
     pub status_label: String,
     pub duration: String,
     pub checks: Vec<CheckView>,
@@ -39,13 +38,16 @@ pub(crate) struct StepView {
 
 pub(crate) struct VerifyView {
     pub status: &'static str,
-    pub icon: &'static str,
     pub headline: String,
     pub detail: String,
     pub when: String,
     pub steps: Vec<StepView>,
     /// The first failing check (fix this first).
     pub first_problem: Option<CheckView>,
+    /// Steps that passed (incl. "passed with notes") / all steps, for the
+    /// one-line summary on Overview.
+    pub steps_ok: usize,
+    pub steps_total: usize,
 }
 
 pub(crate) fn look(s: Status) -> (&'static str, &'static str, &'static str) {
@@ -176,13 +178,22 @@ pub(crate) fn view(i18n: &I18n, r: &Report, in_wizard: bool) -> VerifyView {
         .steps
         .iter()
         .map(|s| {
-            let (status, icon, label) = look(s.status);
+            let (mut status, _, label) = look(s.status);
+            let mut status_label = i18n.t(label);
+            // A step reported as skipped whose checks partly ran and passed
+            // reads "Passed with notes" (G5-24): the skipped check itself
+            // keeps its muted info icon and reason.
+            if s.status == Status::Skipped && s.checks.iter().any(|c| c.status == Status::Pass) {
+                status = "info";
+                status_label = i18n.t("idpc-verify-pass-notes");
+            }
             StepView {
-                n: s.n,
+                // Numbered from 1 for people; the report counts from 0.
+                n: s.n
+                    .saturating_add(u8::from(r.steps.first().is_some_and(|f| f.n == 0))),
                 title: step_title(i18n, s),
                 status,
-                icon,
-                status_label: i18n.t(label),
+                status_label,
                 duration: format!("{} ms", s.duration_ms),
                 checks: s
                     .checks
@@ -193,9 +204,14 @@ pub(crate) fn view(i18n: &I18n, r: &Report, in_wizard: bool) -> VerifyView {
             }
         })
         .collect();
+    let steps_ok = steps
+        .iter()
+        .filter(|s| matches!(s.status, "ok" | "info"))
+        .count();
+    let steps_total = steps.len();
     let problems = r.problems();
     let warnings = r.warnings();
-    let (status, icon, _) = look(r.status);
+    let (status, _, _) = look(r.status);
     let (headline, detail) = match r.status {
         Status::Pass if warnings.is_empty() => (
             i18n.t("idpc-verify-all-passed"),
@@ -213,7 +229,6 @@ pub(crate) fn view(i18n: &I18n, r: &Report, in_wizard: bool) -> VerifyView {
     };
     VerifyView {
         status,
-        icon,
         headline,
         detail,
         when: r.finished_at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
@@ -221,6 +236,8 @@ pub(crate) fn view(i18n: &I18n, r: &Report, in_wizard: bool) -> VerifyView {
         first_problem: problems
             .first()
             .map(|c| check_view(i18n, realm, c, in_wizard)),
+        steps_ok,
+        steps_total,
     }
 }
 

@@ -186,7 +186,7 @@ test("a long unbroken Name stays inside the heading and card at narrow width", a
   }, longName);
 
   const card = page.locator(".job-card");
-  const cardName = card.locator(".job-card__name");
+  const cardName = card.locator(".ds-card__title");
   await expect(cardName).toHaveText(longName);
   const cardGeometry = await cardName.evaluate((name) => {
     const nameRect = name.getBoundingClientRect();
@@ -1683,7 +1683,7 @@ test("terminal polls refresh the export summary and slow cards share one request
     await expect(page.locator(".job-card[hx-get]")).toHaveCount(1);
     await expect(summary).toHaveText("2 exports · 0 running", { timeout: 20_000 });
     await expect(page.locator(".job-card[hx-get]")).toHaveCount(0);
-    await expect(page.locator(".job-card .tag--complete")).toHaveCount(2);
+    await expect(page.locator(".job-card .ds-badge--ok")).toHaveCount(2);
     await expect(page.locator(".job-card__meta").filter({ hasText: "1 file" })).toHaveCount(2);
     expect(arrivals, "no queued callback may poll a replaced terminal card").toBe(2);
     expect(maxInFlight).toBe(1);
@@ -1787,7 +1787,7 @@ test.describe("pending Bulk Export Patients (#1575)", () => {
     const ownEntry = Object.entries(settings.bulkExport.jobs).find(([, value]) => (value as { name: string }).name === name)!;
     ownJobId = ownEntry[0];
     expect((ownEntry[1] as { patientRefs: string[] }).patientRefs).toEqual([`Patient/${id}`]);
-    const card = page.locator(".job-card").filter({ has: page.locator(".job-card__name", { hasText: name }) });
+    const card = page.locator(".job-card").filter({ has: page.locator(".ds-card__title", { hasText: name }) });
     await expect(card.locator(".tag")).toHaveText("Complete", { timeout: 30_000 });
   });
 
@@ -2066,9 +2066,9 @@ test("status precedes every export card action at desktop and narrow widths", as
       await expect(page.locator(".job-card")).toHaveCount(states.length);
       for (const state of states) {
         const card = page.locator(`#job-${state}`);
-        await expect(card.locator(".job-card__actions .btn:visible")).toHaveCount(
+        await expect(card.locator(".ds-card__actions .btn:visible")).toHaveCount(
           state === "complete" || state === "failed" ? 2 : 1);
-        expect(await card.locator(".job-card__actions").evaluate((group) => {
+        expect(await card.locator(".ds-card__actions").evaluate((group) => {
           const status = group.querySelector(".tag")!;
           const box = status.getBoundingClientRect();
           return Array.from(group.querySelectorAll(".btn"))
@@ -2116,7 +2116,7 @@ test("export Delete sits in the overflow menu and confirms in the shared dialog"
     await expect(disclosure).not.toHaveAttribute("open", /.*/);
     // Nothing of the first card covers the second card's actions.
     await expect(first.locator(".job-card__delete-confirm")).toBeHidden();
-    const secondActions = await second.locator(".job-card__actions").boundingBox();
+    const secondActions = await second.locator(".ds-card__actions").boundingBox();
     expect(secondActions).not.toBeNull();
     await dismissConfirm(page);
     await expect(page.locator(".job-card")).toHaveCount(2);
@@ -2160,14 +2160,14 @@ test("Retry on a failed export and Run again on a complete one add new cards and
     await expect(failed.getByRole("button", { name: "Run again" })).toHaveCount(0);
     await failed.getByRole("button", { name: "Retry" }).click();
     await expect(page.locator(".job-card")).toHaveCount(3);
-    await expect(failed.locator(".tag--failed")).toBeVisible();
+    await expect(failed.locator(".ds-badge--danger")).toBeVisible();
     await expect(failed).toContainText("seeded failure");
 
     const complete = page.locator("#job-rerun-complete");
     await complete.locator("details.menu > summary").click();
     await complete.getByRole("button", { name: "Run again" }).click();
     await expect(page.locator(".job-card")).toHaveCount(4);
-    await expect(complete.locator(".tag--complete")).toBeVisible();
+    await expect(complete.locator(".ds-badge--ok")).toBeVisible();
   } finally {
     await request.patch("/_user/settings", { data: { bulkExport: null } });
     await request.patch("/_user/settings", { data: { bulkExport: previous } });
@@ -2186,7 +2186,7 @@ test("a finished export's own page lists its output files and downloads one", as
     await bulkExport.scopeRadio("system").check();
     await bulkExport.startButton.click();
     await expect(page).toHaveURL(/\/ui\/bulk-export$/);
-    const card = page.locator(".job-card").filter({ has: page.locator(".job-card__name", { hasText: name }) });
+    const card = page.locator(".job-card").filter({ has: page.locator(".ds-card__title", { hasText: name }) });
     await expect(card.locator(".tag")).toHaveText("Complete", { timeout: 30_000 });
     jobId = ((await card.getAttribute("id")) ?? "").replace(/^job-/, "");
     expect(jobId).not.toBe("");

@@ -130,13 +130,17 @@
     }
   }
 
+  // One badge vocabulary (DESIGN.md: ds::badge): the legacy kind names map
+  // onto the design-system tones; the tag--kind class stays for old hooks.
+  var TONES = { complete: "ok", "in-progress": "info", failed: "danger", cancelled: "muted", conflict: "warn", type: "muted", muted: "muted", ok: "ok", warn: "warn", danger: "danger", info: "info" };
   function tag(text, kind) {
-    return h("span", { class: "tag" + (kind ? " tag--" + kind : ""), text: text });
+    var tone = TONES[kind] || "muted";
+    return h("span", { class: "tag ds-badge ds-badge--" + tone + (kind ? " tag--" + kind : "") }, [h("span", { class: "ds-badge__text", text: text })]);
   }
 
-  function stateTag(status) {
+  function stateTag(status, role) {
     var kinds = { installed: "complete", installing: "in-progress", failed: "failed", cancelled: "cancelled" };
-    return tag(M("state-" + status), kinds[status] || "muted");
+    return tag(M("state-" + status) + (role ? "\u00a0·\u00a0" + role : ""), kinds[status] || "muted");
   }
 
   function jobTag(status) {
@@ -270,6 +274,14 @@
     var installed = [];
     var rows = document.getElementById("pkg-installed-rows");
     var filter = document.getElementById("pkg-installed-filter");
+    // The Installed table pages at 25 rows (G3-34); the filter resets it.
+    var PAGE = 25;
+    var installedPage = 0;
+    var foot = document.getElementById("pkg-installed-foot");
+    var prevBtn = document.getElementById("pkg-installed-prev");
+    var nextBtn = document.getElementById("pkg-installed-next");
+    if (prevBtn) prevBtn.addEventListener("click", function () { installedPage -= 1; renderInstalled(); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { installedPage += 1; renderInstalled(); });
     function renderInstalled() {
       clear(rows);
       var q = (filter.value || "").trim().toLowerCase();
@@ -278,10 +290,21 @@
       });
       document.getElementById("pkg-installed-count").textContent = M("installed-count", { count: num(installed.length) });
       if (!list.length) {
-        rows.appendChild(h("tr", null, [h("td", { colspan: "7", class: "data-table__empty", text: installed.length ? M("market-empty") : M("installed-empty") })]));
+        if (foot) foot.hidden = true;
+        rows.appendChild(h("tr", { class: "data-table__empty" }, [h("td", { colspan: "7", text: installed.length ? M("market-empty") : M("installed-empty") })]));
         return;
       }
-      list.forEach(function (p) {
+      var pages = Math.ceil(list.length / PAGE);
+      installedPage = Math.max(0, Math.min(installedPage, pages - 1));
+      var start = installedPage * PAGE;
+      var end = Math.min(start + PAGE, list.length);
+      if (foot) {
+        foot.hidden = pages < 2;
+        document.getElementById("pkg-installed-summary").textContent = M("page-summary", { from: num(start + 1), to: num(end), total: num(list.length) });
+        prevBtn.disabled = installedPage === 0;
+        nextBtn.disabled = installedPage >= pages - 1;
+      }
+      list.slice(start, end).forEach(function (p) {
         var deps = Object.keys(p.resolved || p.dependencies || {}).filter(function (d) {
           var v = (p.resolved || {})[d];
           return v !== "embedded" && v !== "skipped";
@@ -294,13 +317,13 @@
             ]),
             h("td", { "data-label": M("col-version") }, [h("code", { text: p.version })]),
             h("td", { "data-label": M("col-fhir"), text: (p.fhirVersions || []).join(", ") }),
-            h("td", { "data-label": M("col-installed"), text: when(p.installedAt) }),
+            h("td", { class: "ds-nowrap", "data-label": M("col-installed"), text: when(p.installedAt) }),
             h("td", { class: "num", "data-label": M("col-resources"), text: num(p.resourceCount || 0) }),
             h("td", { "data-label": M("col-dependencies") }, [
               h("span", { title: deps.join("\n"), text: num(deps.length) }),
-              p.dependents && p.dependents.length ? h("div", { class: "muted pkg-subtitle", text: M("detail-dependents") + ": " + p.dependents.join(", ") }) : null,
+              p.dependents && p.dependents.length ? h("div", { class: "ds-cell-sub", title: p.dependents.join("\n"), text: M("required-by", { count: num(p.dependents.length) }) }) : null,
             ]),
-            h("td", { "data-label": M("col-status") }, [stateTag(p.status), " ", tag(p.explicit ? M("explicit") : M("dependency-of"), "muted")]),
+            h("td", { "data-label": M("col-status") }, [stateTag(p.status, p.explicit ? "" : M("dependency-of"))]),
           ])
         );
       });
@@ -315,7 +338,7 @@
         renderInstalled();
       });
     }
-    filter.addEventListener("input", renderInstalled);
+    filter.addEventListener("input", function () { installedPage = 0; renderInstalled(); });
 
     // ---- jobs
     var jobsList = document.getElementById("pkg-jobs");
@@ -339,7 +362,7 @@
             item.appendChild(
               h("button", {
                 type: "button",
-                class: "btn btn--small",
+                class: "btn",
                 text: M("step-progress"),
                 onclick: function () {
                   wizard.watch(j.id, j.package);
@@ -1044,43 +1067,59 @@
       dl.appendChild(h("div", { class: "detail__field" }, [h("dt", { text: label }), h("dd", null, [typeof value === "string" ? value : value])]));
     }
 
-    function resourcesTable(type, rows) {
-      var tbody = h("tbody");
-      rows.forEach(function (r) {
-        var idCell = h("td", { class: "col-name", "data-label": M("col-id") });
-        if (r.target === "hfs" && r.id) {
-          idCell.appendChild(h("a", { href: "/ui/resources?url=" + encodeURIComponent(type + "?_id=" + r.id), text: r.id }));
-        } else {
-          idCell.appendChild(h("span", { class: "muted", text: "—" }));
-        }
+    // One type's resources (G7-12): fixed column widths shared by every
+    // group, the Canonical / Note columns only when some row has a value,
+    // and the first 25 rows with a "Show all" for longer lists (G7-10).
+    function resourcesTable(type, rows, all) {
+      var hasUrl = rows.some(function (r) { return !!r.url; });
+      var notes = rows.map(function (r) {
         var note = [];
         if (r.preexisting) note.push(M("res-preexisting"));
         if (r.sharedWith && r.sharedWith.length) note.push(M("res-shared", { packages: r.sharedWith.join(", ") }));
-        tbody.appendChild(
-          h("tr", null, [
-            idCell,
-            h("td", { "data-label": M("col-url") }, [r.url ? h("code", { text: r.url + (r.version ? "|" + r.version : "") }) : ""]),
-            h("td", { "data-label": M("col-where"), text: r.target === "hts" ? M("target-hts") : M("target-hfs") }),
-            h("td", { "data-label": M("col-note"), text: note.join("\u00a0·\u00a0") }),
-          ])
-        );
+        return note.join("\u00a0·\u00a0");
       });
-      return h("div", { class: "table-wrap", tabindex: "0" }, [
-        h("table", { class: "data-table data-table--stack" }, [
-          h("thead", null, [h("tr", null, [
-            h("th", { scope: "col", text: M("col-id") }),
-            h("th", { scope: "col", text: M("col-url") }),
-            h("th", { scope: "col", text: M("col-where") }),
-            h("th", { scope: "col", text: M("col-note") }),
-          ])]),
-          tbody,
+      var hasNote = notes.some(function (n) { return !!n; });
+      var shown = all ? rows : rows.slice(0, 25);
+      var tbody = h("tbody");
+      shown.forEach(function (r, i) {
+        var idCell = h("td", { class: "ds-trunc-cell", "data-label": M("col-id") });
+        if (r.target === "hfs" && r.id) {
+          idCell.appendChild(h("a", { class: "ds-trunc", title: r.id, href: "/ui/resources?url=" + encodeURIComponent(type + "?_id=" + r.id), text: r.id }));
+        } else {
+          idCell.appendChild(h("span", { class: "muted", text: "—" }));
+        }
+        var cells = [idCell];
+        if (hasUrl) {
+          var url = r.url ? r.url + (r.version ? "|" + r.version : "") : "";
+          cells.push(h("td", { class: "ds-trunc-cell", "data-label": M("col-url") }, [url ? h("span", { class: "ds-trunc ds-mono", title: url, text: url }) : ""]));
+        }
+        cells.push(h("td", { class: "ds-nowrap", "data-label": M("col-where"), text: r.target === "hts" ? M("target-hts") : M("target-hfs") }));
+        if (hasNote) cells.push(h("td", { "data-label": M("col-note"), text: notes[i] }));
+        tbody.appendChild(h("tr", null, cells));
+      });
+      var head = [h("th", { scope: "col", text: M("col-id") })];
+      if (hasUrl) head.push(h("th", { scope: "col", text: M("col-url") }));
+      head.push(h("th", { scope: "col", text: M("col-where") }));
+      if (hasNote) head.push(h("th", { scope: "col", text: M("col-note") }));
+      var wrap = h("div", { class: "ds-stack ds-gap-sm" }, [
+        h("div", { class: "table-wrap ds-table-wrap", tabindex: "0" }, [
+          h("table", { class: "data-table ds-table ds-table--dense ds-table--fixed data-table--stack" }, [h("thead", null, [h("tr", null, head)]), tbody]),
         ]),
       ]);
+      if (!all && rows.length > shown.length) {
+        var more = h("button", { type: "button", class: "btn btn--ghost ds-btn", text: M("show-all", { count: num(rows.length) }) });
+        more.addEventListener("click", function () {
+          wrap.replaceWith(resourcesTable(type, rows, true));
+        });
+        wrap.appendChild(h("div", null, [more]));
+      }
+      return wrap;
     }
 
     function render(d) {
       detail = d;
-      document.getElementById("pkg-detail-lede").textContent = d.title || d.description || "";
+      // The title is a fact below; the lede carries the description (G7-13).
+      document.getElementById("pkg-detail-lede").textContent = d.description || "";
       var meta = clear(document.getElementById("pkg-meta"));
       kv(meta, M("meta-status"), stateTag(d.status));
       kv(meta, M("meta-title"), d.title || "");
@@ -1094,7 +1133,7 @@
       var deps = clear(document.getElementById("pkg-deps"));
       var resolved = d.resolved || {};
       var depNames = Object.keys(d.dependencies || {});
-      if (!depNames.length) deps.appendChild(h("li", { class: "muted", text: M("detail-no-dependencies") }));
+      if (!depNames.length) deps.appendChild(h("tr", { class: "data-table__empty" }, [h("td", { colspan: "2", text: M("detail-no-dependencies") })]));
       depNames.forEach(function (dep) {
         var target = resolved[dep] || "";
         var label;
@@ -1104,7 +1143,10 @@
           var p = target.split("#");
           label = h("a", { href: packageHref(p[0], p[1]), text: target });
         } else label = tag(M("dep-missing"), "failed");
-        deps.appendChild(h("li", null, [h("code", { text: dep + "#" + d.dependencies[dep] }), " → ", label]));
+        deps.appendChild(h("tr", null, [
+          h("td", { class: "ds-trunc-cell", "data-label": M("col-requested") }, [h("span", { class: "ds-trunc ds-mono", title: dep + "#" + d.dependencies[dep], text: dep + "#" + d.dependencies[dep] })]),
+          h("td", { "data-label": M("col-resolved") }, [label]),
+        ]));
       });
       var dependents = clear(document.getElementById("pkg-dependents"));
       if (!(d.dependents || []).length) dependents.appendChild(h("li", { class: "muted", text: M("detail-no-dependents") }));
@@ -1121,29 +1163,51 @@
       if (cqlLink && ["Library", "Measure", "PlanDefinition"].some(function (t) {
         return (resources[t] || []).some(function (r) { return r.target === "hfs"; });
       })) {
-        cqlLink.appendChild(h("a", { class: "btn", href: "/ui/cql?package=" + encodeURIComponent(name + "#" + version), text: M("cql-link") }));
+        cqlLink.appendChild(h("a", { class: "btn ds-btn", href: "/ui/cql?package=" + encodeURIComponent(name + "#" + version), text: M("cql-link") }));
       }
       show(cqlLink, !!(cqlLink && cqlLink.firstChild));
+      // One table of types (G7-10): Type | Resources | Browse, each row
+      // expanding in place into that type's resources.
+      var typeRows = h("tbody");
       Object.keys(resources).forEach(function (type) {
         var rows = resources[type];
-        var details = h("details", { class: "pkg-type disclosure" }, [
-          h("summary", null, [
-            h("strong", { text: type }),
-            " ",
-            h("span", { class: "muted", text: num(rows.length) }),
-          ]),
+        var expand = h("button", { type: "button", class: "btn btn--ghost ds-btn", "aria-expanded": "false", text: M("show-resources") });
+        var browse = rows.some(function (r) { return r.target === "hfs"; })
+          ? h("a", { href: "/ui/resources?type=" + encodeURIComponent(type), text: M("res-browse-type", { type: type }) })
+          : "";
+        var row = h("tr", null, [
+          h("td", { class: "ds-nowrap", "data-label": M("col-type") }, [h("strong", { text: type })]),
+          h("td", { class: "num ds-num", "data-label": M("col-resources"), text: num(rows.length) }),
+          h("td", { "data-label": "" }, [browse]),
+          h("td", { class: "ds-actions-cell" }, [h("div", { class: "ds-row-actions" }, [expand])]),
         ]);
-        var filled = false;
-        details.addEventListener("toggle", function () {
-          if (!details.open || filled) return;
-          filled = true;
-          if (rows.some(function (r) { return r.target === "hfs"; })) {
-            details.appendChild(h("p", null, [h("a", { href: "/ui/resources?type=" + encodeURIComponent(type), text: M("res-browse-type", { type: type }) })]));
+        var detailRow = null;
+        expand.addEventListener("click", function () {
+          var open = expand.getAttribute("aria-expanded") === "true";
+          expand.setAttribute("aria-expanded", open ? "false" : "true");
+          if (open) {
+            if (detailRow) detailRow.hidden = true;
+            return;
           }
-          details.appendChild(resourcesTable(type, rows));
+          if (!detailRow) {
+            detailRow = h("tr", { class: "pkg-type-row" }, [h("td", { colspan: "4" }, [resourcesTable(type, rows, false)])]);
+            row.after(detailRow);
+          }
+          detailRow.hidden = false;
         });
-        types.appendChild(details);
+        typeRows.appendChild(row);
       });
+      types.appendChild(h("div", { class: "table-wrap ds-table-wrap", tabindex: "0" }, [
+        h("table", { class: "data-table ds-table ds-table--dense data-table--stack" }, [
+          h("thead", null, [h("tr", null, [
+            h("th", { scope: "col", text: M("col-type") }),
+            h("th", { scope: "col", class: "num ds-num", text: M("col-resources") }),
+            h("th", { scope: "col" }, [h("span", { class: "ds-visually-hidden", text: M("res-browse-type", { type: "" }) })]),
+            h("th", { scope: "col" }, [h("span", { class: "ds-visually-hidden", text: M("show-resources") })]),
+          ])]),
+          typeRows,
+        ]),
+      ]));
       show(body, true);
     }
 

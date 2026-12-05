@@ -59,7 +59,7 @@ async fn editor_names_the_resource_and_trails_back_to_resources() {
         title(&html)
     );
     assert!(
-        html.contains(r#"<h1 class="page-head__title">Patient/abc</h1>"#),
+        html.contains(r#"<h1 class="page-head__title ds-page-head__title">Patient/abc</h1>"#),
         "h1 names the resource"
     );
     assert!(html.contains(r#"<nav class="breadcrumb" aria-label="Breadcrumb">"#));
@@ -73,7 +73,9 @@ async fn editor_names_the_resource_and_trails_back_to_resources() {
 #[tokio::test]
 async fn editor_without_an_id_is_titled_as_a_new_resource() {
     let (_, _, html) = page(app(), "/ui/editor?type=Observation").await;
-    assert!(html.contains(r#"<h1 class="page-head__title">New Observation</h1>"#));
+    assert!(
+        html.contains(r#"<h1 class="page-head__title ds-page-head__title">New Observation</h1>"#)
+    );
     assert!(html.contains(r#"<span aria-current="page">New</span>"#));
     assert!(title(&html).starts_with("New Observation — "));
 }
@@ -89,7 +91,7 @@ async fn history_deep_link_names_the_instance_and_links_its_editor() {
     let (status, _, html) = page(app(), "/ui/history?type=Patient&id=abc").await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        html.contains("<h1 class=\"page-head__title\">History\u{a0}·\u{a0}Patient/abc</h1>"),
+        html.contains("<h1 class=\"page-head__title ds-page-head__title\">History\u{a0}·\u{a0}Patient/abc</h1>"),
         "{html}"
     );
     assert!(title(&html).starts_with("History\u{a0}·\u{a0}Patient/abc — "));
@@ -108,9 +110,11 @@ async fn history_deep_link_names_the_instance_and_links_its_editor() {
 
     let (_, _, html) = page(app(), "/ui/history").await;
     assert!(
-        html.contains("<h1 class=\"page-head__title\">History &#38; Versions</h1>")
-            || html.contains("<h1 class=\"page-head__title\">History &amp; Versions</h1>")
-            || html.contains("<h1 class=\"page-head__title\">History & Versions</h1>")
+        html.contains(
+            "<h1 class=\"page-head__title ds-page-head__title\">History &#38; Versions</h1>"
+        ) || html.contains(
+            "<h1 class=\"page-head__title ds-page-head__title\">History &amp; Versions</h1>"
+        ) || html.contains("<h1 class=\"page-head__title\">History & Versions</h1>")
     );
     assert!(html.contains(r#"<span aria-current="page">History</span>"#));
     assert!(!html.contains(r#"href="/ui/resources?type="#));
@@ -145,8 +149,8 @@ async fn resources_natural_language_setup_notes_start_collapsed() {
     let (status, _, html) = page(app(), "/ui/resources").await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        html.contains(r#"<details class="nl-setup" id="nl-setup">"#),
+        html.contains(r#"<details class="nl-setup ds-hint-disclosure" id="nl-setup">"#),
         "{html}"
     );
-    assert!(!html.contains(r#"<details class="nl-setup" id="nl-setup" open"#));
+    assert!(!html.contains(r#"<details class="nl-setup ds-hint-disclosure" id="nl-setup" open"#));
 }

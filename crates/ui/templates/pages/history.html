@@ -1,6 +1,13 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ self.heading() }} — {{ i18n.t("app-title") }}{% endblock %}
+
+{% block page_head %}
+{{ self.breadcrumb()?|safe }}
+{% call ds::page_head(self.heading(), lede=i18n.t("history-lede")) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 
 {% block content %}
 <!--
@@ -11,11 +18,6 @@
   crates/ui/docs/history-diff-rendering.md) — the browser only fetches the versions and
   posts them to /ui/history/diff.
 -->
-<section class="page-head">
-  {{ self.breadcrumb()?|safe }}
-  <h1 class="page-head__title">{{ self.heading() }}</h1>
-  <p class="page-head__lede">{{ i18n.t("history-lede") }}</p>
-</section>
 
 <div id="history"
      data-msg-load-error="{{ i18n.t("history-load-error") }}"
@@ -29,88 +31,91 @@
      data-msg-feed-empty="{{ i18n.t("history-feed-empty") }}"
      data-msg-feed-error="{{ i18n.t("history-feed-error") }}">
 
+  {% call ds::sections() %}
   <!-- Locate the instance. A plain GET form: loading an instance is a
        navigation to /ui/history?type=…&id=…, so the URL, the breadcrumb and
        the back button always describe what is on screen. -->
+  {% call ds::card() %}
+    {% call ds::card_body() %}
   <form class="history__locate" id="history-locate" method="get" action="/ui/history">
-    <input class="history__type" name="type" value="{{ self.type_value() }}" spellcheck="false"
-           aria-label="{{ i18n.t("history-type-label") }}">
-    <span class="history__slash">/</span>
-    <input class="history__id" name="id" value="{{ resource_id }}" placeholder="{{ i18n.t("history-id-placeholder") }}"
-           spellcheck="false" required aria-label="{{ i18n.t("history-id-label") }}">
-    <button class="btn btn--primary" type="submit">{{ i18n.t("history-load") }}</button>
+    <div class="ds-cluster ds-gap-sm ds-align-end">
+      <div class="mfield ds-field">
+        <label class="mfield__label ds-field__label" for="history-type">{{ i18n.t("history-type-label") }}</label>
+        <input class="mfield__input ds-field__control ds-mono" id="history-type" name="type" value="{{ self.type_value() }}" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="mfield ds-field ds-grow">
+        <label class="mfield__label ds-field__label" for="history-id">{{ i18n.t("history-id-label") }}</label>
+        <input class="mfield__input ds-field__control ds-mono" id="history-id" name="id" value="{{ resource_id }}" placeholder="{{ i18n.t("history-id-placeholder") }}"
+               spellcheck="false" required autocomplete="off">
+      </div>
+      <button class="btn btn--primary ds-btn" type="submit">{{ i18n.t("history-load") }}</button>
+    </div>
   </form>
+    {% endcall %}
+  {% endcall %}
 
-  <div class="batch-tabs history-tabs" role="tablist" aria-label="{{ i18n.t("history-tabs-label") }}">
-    <button type="button" role="tab" class="batch-tab" id="history-tab-instance" data-tab="instance" aria-selected="true" aria-controls="history-panel-instance">{{ i18n.t("history-tab-instance") }}</button>
-    <button type="button" role="tab" class="batch-tab" id="history-tab-type" data-tab="type" aria-selected="false" aria-controls="history-panel-feed" tabindex="-1">{{ i18n.t("history-tab-type") }}</button>
-    <button type="button" role="tab" class="batch-tab" id="history-tab-system" data-tab="system" aria-selected="false" aria-controls="history-panel-feed" tabindex="-1">{{ i18n.t("history-tab-system") }}</button>
-  </div>
+  {% call ds::segmented_tabs(i18n.t("history-tabs-label")) %}
+    {% call ds::segmented_tab(i18n.t("history-tab-instance"), "history-tab-instance", "history-panel-instance", true, "tab", "instance") %}{% endcall %}
+    {% call ds::segmented_tab(i18n.t("history-tab-type"), "history-tab-type", "history-panel-feed", false, "tab", "type") %}{% endcall %}
+    {% call ds::segmented_tab(i18n.t("history-tab-system"), "history-tab-system", "history-panel-feed", false, "tab", "system") %}{% endcall %}
+  {% endcall %}
 
   <!-- Type Feed and System Feed (#1674): /{type}/_history and /_history,
        newest first, one page at a time; each row links to that resource's
        instance view. -->
-  <section class="card history__feed" id="history-panel-feed" role="tabpanel" aria-labelledby="history-feed-path" hidden>
-    <div class="card-head history__rail-head">
-      <span class="icon">{% include "icons/history.svg" %}</span>
-      <span id="history-feed-path"></span>
-    </div>
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ i18n.t("history-feed-resource") }}</th>
-            <th>{{ i18n.t("history-feed-version") }}</th>
-            <th>{{ i18n.t("history-feed-interaction") }}</th>
-            <th>{{ i18n.t("history-feed-when") }}</th>
-          </tr>
-        </thead>
-        <tbody id="history-feed-rows"></tbody>
-      </table>
-    </div>
-    <p class="history__empty" id="history-feed-status" hidden></p>
-    <div class="history__feed-more">
-      <button type="button" class="btn" id="history-feed-more" hidden>{{ i18n.t("history-feed-more") }}</button>
-    </div>
-  </section>
+  <div id="history-panel-feed" role="tabpanel" aria-labelledby="history-feed-path" hidden>
+  {% call ds::card(flush=true) %}
+    {% call ds::card_head(i18n.t("history-feed-heading")) %}<code class="ds-card__sub" id="history-feed-path"></code>{% endcall %}
+    {% let feed_cols = [helios_ui_chrome::ds::Col::new(i18n.t("history-feed-resource")), helios_ui_chrome::ds::Col::new(i18n.t("history-feed-version")), helios_ui_chrome::ds::Col::new(i18n.t("history-feed-interaction")), helios_ui_chrome::ds::Col::new(i18n.t("history-feed-when"))] %}
+    {% call ds::table_live(feed_cols, i18n.t("history-tab-type"), "history-feed-rows") %}{% endcall %}
+    <p class="ds-empty ds-empty--compact" id="history-feed-status" hidden></p>
+    {% call ds::card_foot() %}
+      <button type="button" class="btn ds-btn" id="history-feed-more" hidden>{{ i18n.t("history-feed-more") }}</button>
+    {% endcall %}
+  {% endcall %}
+  </div>
 
-  <div class="history__split" id="history-panel-instance" role="tabpanel" aria-labelledby="history-tab-instance">
+  <div id="history-panel-instance" role="tabpanel" aria-labelledby="history-tab-instance">
+  {% call ds::split("left") %}
     <!-- Version rail: newest first, each with the interaction that produced it
          (create / update / patch), fetched from /{type}/{id}/_history. -->
-    <aside class="card history__rail" aria-labelledby="history-subject">
-      <div class="history__rail-head">
-        <span class="icon">{% include "icons/history.svg" %}</span>
-        <span id="history-subject">{{ i18n.t("history-versions-label") }}</span>
-      </div>
-      <div class="history__rail-path" id="history-path"></div>
+    {% call ds::card(dense=true) %}
+      {% call ds::card_head(i18n.t("history-versions-label"), id="history-subject") %}{% endcall %}
+      {% call ds::card_body(true) %}
+      <div class="history__rail-path ds-mono" id="history-path"></div>
       <div class="history__versions" id="history-versions"></div>
-    </aside>
+      {% endcall %}
+    {% endcall %}
 
-    <div>
+    {% call ds::card() %}
+      {% call ds::card_body() %}
       <!-- Comparison controls: which two versions, and whether to show the
            metadata churn (versionId/lastUpdated move on every version). -->
-      <div class="history__controls" id="history-controls" hidden>
-        <div class="history__select">
-          <span id="history-from-label">{{ i18n.t("history-from") }}</span>
-          <select id="history-from" aria-labelledby="history-from-label" data-combobox-select></select>
+      <div class="ds-cluster ds-gap-md ds-align-end" id="history-controls" hidden>
+        <div class="mfield ds-field">
+          <label class="mfield__label ds-field__label" id="history-from-label" for="history-from">{{ i18n.t("history-from") }}</label>
+          <select class="mfield__input ds-field__control ds-field__select" id="history-from" aria-labelledby="history-from-label" data-combobox-select></select>
         </div>
-        <span class="history__arrow">→</span>
-        <div class="history__select">
-          <span id="history-to-label">{{ i18n.t("history-to") }}</span>
-          <select id="history-to" aria-labelledby="history-to-label" data-combobox-select></select>
+        <span class="history__arrow" aria-hidden="true">→</span>
+        <div class="mfield ds-field">
+          <label class="mfield__label ds-field__label" id="history-to-label" for="history-to">{{ i18n.t("history-to") }}</label>
+          <select class="mfield__input ds-field__control ds-field__select" id="history-to" aria-labelledby="history-to-label" data-combobox-select></select>
         </div>
-        <label class="history__meta-toggle">
-          <input type="checkbox" id="history-show-metadata">
-          {{ i18n.t("history-show-metadata") }}
-        </label>
+        <div class="mcheck ds-check">
+          <input type="checkbox" class="mcheck__input ds-check__input" id="history-show-metadata">
+          <label class="mcheck__label ds-check__label" for="history-show-metadata">{{ i18n.t("history-show-metadata") }}</label>
+        </div>
       </div>
 
       <!-- The rendered diff drops in here on every selection change. -->
       <div id="history-diff">
-        <p class="history__empty">{{ i18n.t("history-empty") }}</p>
+        {% call ds::empty_state(i18n.t("history-empty"), "", "info", true) %}{% endcall %}
       </div>
-    </div>
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
   </div>
+  {% endcall %}
 </div>
 
 <script src="/ui/assets/combobox.js" defer></script>

@@ -11,9 +11,9 @@
           {%- if searchable %}
           <form method="get" action="{{ action }}" class="idp-search" role="search" id="idp-picker-search">
             <input type="hidden" name="ix" value="{{ ix }}">
-            <label class="auth-label" for="idp-q">{{ shell.i18n.t("idp-picker-search") }}</label>
+            <label class="mfield__label ds-field__label" for="idp-q">{{ shell.i18n.t("idp-picker-search") }}</label>
             <div class="idp-search__row">
-              <input class="auth-input" id="idp-q" type="search" name="q" value="{{ query }}" maxlength="100" aria-describedby="idp-q-hint" autocomplete="off">
+              <input class="mfield__input ds-field__control" id="idp-q" type="search" name="q" value="{{ query }}" maxlength="100" aria-describedby="idp-q-hint" autocomplete="off">
               <button class="btn" type="submit">{{ shell.i18n.t("idp-picker-search-button") }}</button>
             </div>
             <p class="auth-hint" id="idp-q-hint">{{ shell.i18n.t("idp-picker-search-hint") }}</p>
@@ -37,7 +37,7 @@
               </label>
               {%- endfor %}
             </fieldset>
-            <button class="btn btn--primary auth-btn" type="submit" id="idp-picker-submit">{{ shell.i18n.t("idp-picker-continue") }}</button>
+            <button class="btn btn--primary ds-btn ds-btn--block" type="submit" id="idp-picker-submit">{{ shell.i18n.t("idp-picker-continue") }}</button>
           </form>
           {%- endif %}
 {% endblock %}

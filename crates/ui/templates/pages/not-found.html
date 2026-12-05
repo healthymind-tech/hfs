@@ -1,25 +1,24 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
   The generic "not found" page (#835): a route naming something this request
   cannot see — an unknown id, or one belonging to another user/tenant —
   renders this instead of a bare status code, so the sidebar and shell stay
   intact and the visitor gets a way back. Deliberately reveals nothing about
-  which of "unknown" or "not yours" applies, nor the id itself.
+  which of "unknown" or "not yours" applies, nor the id itself. The standard
+  page head (code as eyebrow) like the manager error page.
 #}
 
 {% block title %}{{ i18n.t("not-found-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
 {% block breadcrumb %}{% endblock %}
+{% block route_tabs %}{% endblock %}
 
-{% block content %}
-{#- Same shape as the manager error page (pages/manager/error.html). #}
-<div class="error-page">
-  <p class="error-page__code" aria-hidden="true">404</p>
-  <h1 class="page-head__title">{{ i18n.t("not-found-title") }}</h1>
-  <p class="error-page__text">{{ i18n.t("not-found-text") }}</p>
-  <div class="error-page__actions">
-    <a class="btn btn--primary" href="{{ back_href }}">{{ back_label }}</a>
-  </div>
-</div>
+{% block page_head %}
+{% call ds::page_head(i18n.t("not-found-title"), i18n.t("not-found-text"), "", "", "404", "error-page") %}
+  {% call ds::link_button(self.back_label.clone(), self.back_href.clone(), variant="primary") %}{% endcall %}
+{% endcall %}
 {% endblock %}
+
+{% block content %}{% endblock %}

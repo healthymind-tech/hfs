@@ -238,6 +238,14 @@ pub struct UserIdentity<'a> {
     pub links: &'a [MenuLink<'a>],
 }
 
+impl<'a> UserIdentity<'a> {
+    /// The account card's second line: the secondary value, unless it only
+    /// repeats the display name ("admin" / "admin", audit G1-02).
+    pub fn secondary_line(&self) -> Option<&'a str> {
+        self.secondary.filter(|s| Some(*s) != self.display)
+    }
+}
+
 /// One entry of the account menu.
 #[derive(Clone, Copy, Debug)]
 pub struct MenuLink<'a> {

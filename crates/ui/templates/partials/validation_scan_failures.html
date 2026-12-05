@@ -1,39 +1,38 @@
-{% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 {#- The failing resources of one scan (src/validation_scan.rs
     FailuresFragment, the "Failing resources" tab): filter by type and issue
     code, paged, each linking to the resource editor and listing its issues.
     Re-fetched every 2 s while the scan runs. -#}
-<section class="card vscan-panel" id="vscan-failures" aria-labelledby="vscan-failures-title"
-         {% if let Some(url) = poll %}hx-get="{{ url }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
-  <div class="card-head vscan-failures__head">
-    <h2 id="vscan-failures-title">{{ i18n.t("vscan-failures") }} <span class="card-head__meta muted" id="vscan-failures-total">{{ total_label }}</span></h2>
-    <div class="vscan-failures__downloads">
-      <a class="btn btn--small" href="{{ csv }}" download id="vscan-csv">{% call ui::icon("export") %}{% endcall %}CSV</a>
-      <a class="btn btn--small" href="{{ ndjson }}" download id="vscan-ndjson">{% call ui::icon("export") %}{% endcall %}NDJSON</a>
-    </div>
-  </div>
-  <form class="toolbar vscan-filter" method="get" action="{{ base }}#vscan-failures" role="search">
-    <input type="hidden" name="scan" value="{{ id }}">
+<div id="vscan-failures" class="vscan-panel"
+     {% if let Some(url) = poll %}hx-get="{{ url }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("vscan-failures"), id="vscan-failures-title") %}
+    <span class="ds-card__sub" id="vscan-failures-total">{{ total_label }}</span>
+    {% call ds::link_button("CSV", csv, "secondary") %}{% endcall %}
+    {% call ds::link_button("NDJSON", ndjson, "secondary") %}{% endcall %}
+  {% endcall %}
+  {% call ds::card_body(true) %}
+  {% call ds::toolbar(i18n.t("vscan-failures"), self.filter_action()) %}
+    <input type="hidden" name="scan" value="{{ self.id }}">
     <input type="hidden" name="tab" value="failures">
-    <label class="field vscan-filter__field">
-      <span class="field__label">{{ i18n.t("vscan-col-type") }}</span>
-      <select class="field__input" name="type" id="vscan-filter-type">
-        <option value="">{{ i18n.t("vscan-filter-any") }}</option>
+    <label class="ds-filter">
+      <span class="ds-visually-hidden">{{ i18n.t("vscan-col-type") }}</span>
+      <select class="ds-filter__select" name="type" id="vscan-filter-type" aria-label="{{ i18n.t("vscan-col-type") }}">
+        <option value="">{{ i18n.t("vscan-col-type") }}: {{ i18n.t("vscan-filter-any") }}</option>
         {% for t in type_options %}<option value="{{ t }}"{% if *t == filter_type %} selected{% endif %}>{{ t }}</option>{% endfor %}
       </select>
     </label>
-    <label class="field vscan-filter__field">
-      <span class="field__label">{{ i18n.t("vscan-col-code") }}</span>
-      <select class="field__input" name="code" id="vscan-filter-code">
-        <option value="">{{ i18n.t("vscan-filter-any") }}</option>
+    <label class="ds-filter">
+      <span class="ds-visually-hidden">{{ i18n.t("vscan-col-code") }}</span>
+      <select class="ds-filter__select" name="code" id="vscan-filter-code" aria-label="{{ i18n.t("vscan-col-code") }}">
+        <option value="">{{ i18n.t("vscan-col-code") }}: {{ i18n.t("vscan-filter-any") }}</option>
         {% for c in code_options %}<option value="{{ c }}"{% if *c == filter_code %} selected{% endif %}>{{ c }}</option>{% endfor %}
       </select>
     </label>
-    <div class="vscan-filter__actions">
-      <button class="btn" type="submit" id="vscan-filter-apply">{% call ui::icon("search") %}{% endcall %}{{ i18n.t("vscan-filter-apply") }}</button>
-      {% if let Some(h) = clear %}<a class="btn btn--ghost" href="{{ h }}" id="vscan-filter-clear">{{ i18n.t("vscan-filter-clear") }}</a>{% endif %}
-    </div>
-  </form>
+    {% call ds::button(i18n.t("vscan-filter-apply"), "secondary", "submit", "search", false, false, "", "", "vscan-filter-apply") %}{% endcall %}
+    {% if let Some(h) = clear %}<a class="btn btn--ghost ds-btn" href="{{ h }}" id="vscan-filter-clear">{% call ds::icon("x") %}{% endcall %}<span>{{ i18n.t("vscan-filter-clear") }}</span></a>{% endif %}
+  {% endcall %}
+  {% endcall %}
   <ul class="vscan-list" id="vscan-list">
     {% for r in rows %}
     <li class="vscan-item" data-ref="{{ r.reference }}">
@@ -41,28 +40,25 @@
         <a class="vscan-item__ref" href="{{ r.href }}">{{ r.reference }}</a>
         {% if !r.version.is_empty() %}<span class="vscan-item__meta">v{{ r.version }}</span>{% endif %}
         <span class="vscan-item__tags">
-          <span class="tag tag--danger">{{ i18n.t_arg2("vscan-errors", "n", r.error_n, "count", r.errors.clone()) }}</span>
-          {% if r.warning_n > 0 %}<span class="tag tag--warn">{{ i18n.t_arg2("vscan-warnings", "n", r.warning_n, "count", r.warnings.clone()) }}</span>{% endif %}
+          {% call ds::badge("danger", i18n.t_arg2("vscan-errors", "n", r.error_n, "count", r.errors.clone())) %}{% endcall %}
+          {% if r.warning_n > 0 %}{% call ds::badge("warn", i18n.t_arg2("vscan-warnings", "n", r.warning_n, "count", r.warnings.clone())) %}{% endcall %}{% endif %}
         </span>
       </div>
       <ul class="vscan-item__issues">
         {% for i in r.issues %}
-        <li class="vscan-issue"><span class="tag tag--{{ i.tone }}">{{ i.severity }}</span><span class="vscan-item__code">{{ i.code }}</span><code class="vscan-path">{{ i.path }}</code>{% if i.long %}<details class="vscan-clamp vscan-item__msg"><summary><span class="vscan-clamp__text">{{ i.message }}</span><span class="vscan-clamp__more">{{ i18n.t("vscan-show-more") }}</span></summary></details>{% else %}<span class="vscan-item__msg">{{ i.message }}</span>{% endif %}</li>
+        <li class="vscan-issue">{% call ds::badge(i.tone, i.severity) %}{% endcall %}<span class="vscan-item__code">{{ i.code }}</span><code class="vscan-path">{{ i.path }}</code><span class="vscan-item__msg ds-clamp" title="{{ i.message }}">{{ i.message }}</span></li>
         {% endfor %}
         {% if !r.more.is_empty() %}<li class="vscan-item__more">{{ r.more }}</li>{% endif %}
       </ul>
     </li>
     {% else %}
-    <li class="vscan-list__empty">{{ i18n.t("vscan-no-failures") }}</li>
+    <li class="vscan-list__empty">{% call ds::empty_state(i18n.t("vscan-no-failures"), "", "check-circle", true) %}{% endcall %}</li>
     {% endfor %}
   </ul>
   {% if prev.is_some() || next.is_some() %}
-  <nav class="table-foot vscan-pager" aria-label="{{ i18n.t("vscan-pages") }}">
-    <span></span>
-    <span class="pagination">
-    {% if let Some(h) = prev %}<a class="btn" href="{{ h }}" rel="prev" id="vscan-prev">{{ i18n.t("vscan-prev") }}</a>{% endif %}
-    {% if let Some(h) = next %}<a class="btn" href="{{ h }}" rel="next" id="vscan-next">{{ i18n.t("vscan-next") }}{% call ui::icon("arrow-right") %}{% endcall %}</a>{% endif %}
-    </span>
-  </nav>
+  {% call ds::card_foot() %}
+    {% call ds::pagination(total_label, i18n.t("vscan-pages"), prev.as_deref().unwrap_or(""), next.as_deref().unwrap_or(""), i18n.t("vscan-prev"), i18n.t("vscan-next")) %}{% endcall %}
+  {% endcall %}
   {% endif %}
-</section>
+{% endcall %}
+</div>

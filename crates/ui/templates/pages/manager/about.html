@@ -1,40 +1,43 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
-{# About (design §10.2): product, version, MedWeave logo (light / dark cut), Helios attribution, licenses. #}
+{% import "ds/macros.html" as ds %}
+{#- About (design §10.2, G1-30): the standard page head, the logo with the
+    version facts (no second wordmark), Helios attribution, licenses as a
+    flush table card. -#}
 {% block title %}{{ i18n.t("mgr-nav-about") }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-about"), i18n.t("app-tagline")) %}{% endcall %}
+{% endblock %}
 {% block content %}
-<section class="about-hero card">
-  <div class="brand-band brand-band--card" aria-hidden="true"></div>
-  <img class="about-hero__logo theme-img--light" src="/ui/assets/brand/medweave-logo@2x.png" srcset="/ui/assets/brand/medweave-logo@3x.png 2x" alt="MedWeave" width="234" height="56">
-  <img class="about-hero__logo theme-img--dark" src="/ui/assets/brand/medweave-logo-dark@2x.png" srcset="/ui/assets/brand/medweave-logo-dark@3x.png 2x" alt="MedWeave" width="234" height="56">
-  <div class="about-hero__text">
-    <h1 class="page-head__title">{{ i18n.t("app-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("app-tagline") }}</p>
-    <dl class="about-facts">
-      <div><dt>{{ i18n.t("mgr-about-version") }}</dt><dd class="mono">v{{ status.version }}</dd></div>
-      <div><dt>{{ i18n.t("mgr-about-default-fhir") }}</dt><dd>FHIR {{ default_version }}</dd></div>
-      <div><dt>{{ i18n.t("mgr-about-endpoints") }}</dt><dd>{{ i18n.num(endpoints) }}</dd></div>
-    </dl>
-  </div>
-</section>
-<section class="card form-section" aria-labelledby="attr-title">
-  <header class="form-section__head"><h2 class="form-section__title" id="attr-title">{{ i18n.t("mgr-about-attribution") }}</h2></header>
-  <div class="form-section__body">
-    <p>{{ i18n.t("mgr-about-attribution-text") }}</p>
-    <p><a class="link-icon" href="https://github.com/HeliosSoftware/hfs" rel="noopener noreferrer">{% call ui::icon("external") %}{% endcall %}github.com/HeliosSoftware/hfs</a></p>
-  </div>
-</section>
-<section class="card table-card" aria-labelledby="lic-title">
-  <div class="card-head"><h2 id="lic-title">{{ i18n.t("mgr-about-licenses") }}</h2></div>
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack">
-      <thead><tr><th scope="col">{{ i18n.t("mgr-about-component") }}</th><th scope="col">{{ i18n.t("mgr-about-license") }}</th></tr></thead>
-      <tbody>
-        {% for l in licenses %}
-        <tr><td data-label="{{ i18n.t("mgr-about-component") }}"><a href="{{ l.url }}" rel="noopener noreferrer">{{ l.name }}</a></td><td data-label="{{ i18n.t("mgr-about-license") }}">{{ l.license }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+{% call ds::sections() %}
+{% call ds::grid(2) %}
+  {% call ds::card() %}
+    {% call ds::card_body() %}
+      <img class="theme-img--light" src="/ui/assets/brand/medweave-logo@2x.png" srcset="/ui/assets/brand/medweave-logo@3x.png 2x" alt="{{ i18n.t("app-title") }}" width="234" height="56">
+      <img class="theme-img--dark" src="/ui/assets/brand/medweave-logo-dark@2x.png" srcset="/ui/assets/brand/medweave-logo-dark@3x.png 2x" alt="{{ i18n.t("app-title") }}" width="234" height="56">
+      {% call ds::dl(true) %}
+        {% call ds::dl_row(i18n.t("mgr-about-version"), true) %}v{{ status.version }}{% endcall %}
+        {% call ds::dl_row(i18n.t("mgr-about-default-fhir")) %}FHIR {{ default_version }}{% endcall %}
+        {% call ds::dl_row(i18n.t("mgr-about-endpoints")) %}{{ i18n.num(endpoints.clone()) }}{% endcall %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card() %}
+    {% call ds::card_head(i18n.t("mgr-about-attribution"), "", "attr-title") %}{% endcall %}
+    {% call ds::card_body() %}
+      <p>{{ i18n.t("mgr-about-attribution-text") }}</p>
+      {% call ds::cluster() %}{% call ds::link_button("github.com/HeliosSoftware/hfs", "https://github.com/HeliosSoftware/hfs", variant="ghost", external=true) %}{% endcall %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+{% let lic_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-about-component")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-about-license"))] %}
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("mgr-about-licenses"), "", "lic-title") %}{% endcall %}
+  {% call ds::table(lic_cols, i18n.t("mgr-about-licenses"), true, true) %}
+    {% for l in licenses %}
+    <tr><td class="ds-primary-cell" data-label="{{ i18n.t("mgr-about-component") }}"><a class="ds-row-link" href="{{ l.url }}" rel="noopener noreferrer">{{ l.name }}</a></td><td data-label="{{ i18n.t("mgr-about-license") }}">{% call ds::badge("muted", l.license) %}{% endcall %}</td></tr>
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

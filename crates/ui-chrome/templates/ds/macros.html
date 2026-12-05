@@ -78,14 +78,24 @@
 {% macro split(aside="right") %}<div class="ds-split ds-split--{{ aside }}">{{ caller() }}</div>{% endmacro %}
 
 {#- ================================================================= Page head
-    page_head(title, lede="", back_href="", back_label="", eyebrow="", id="")
+    page_head(title, lede="", back_href="", back_label="", eyebrow="", id="", title_id="")
       The page's single <h1> (.page-head__title). Anatomy (audit X9): back
       link or breadcrumb above, then the title with the actions on its
-      baseline, then the lede; route_tabs follow. Slot: the page's actions
-      (one primary at most). Never repeat the tab label as the title. `back_href` + `back_label` render a back link
-      above the title (detail pages). `eyebrow` is a small type/kind label.
+      baseline, then the lede (and page_meta); route_tabs follow. Slot: the
+      page's actions (one primary at most). Never repeat the tab label as
+      the title: on a sectioned page the title names the sidebar entry
+      ("Settings", "Data tools") and the current route tab names the page.
+      `back_href` + `back_label` render a back link above the title (detail
+      pages). `eyebrow` is a small type/kind label. `title_id` ids the <h1>
+      (aria-labelledby targets).
+    page_meta()  slot: a one-line row of facts under the head (status dot,
+                 base URL, version, revision). Call it right after page_head.
+
+    In the console layouts the head goes in `{% block page_head %}`: the
+    shell renders the section's route tabs right after that block, so every
+    sectioned page reads head → tabs → content.
 -#}
-{% macro page_head(title, lede="", back_href="", back_label="", eyebrow="", id="") %}
+{% macro page_head(title, lede="", back_href="", back_label="", eyebrow="", id="", title_id="") %}
 <header class="page-head ds-page-head"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
   {%- if !back_href.is_empty() %}
   <a class="back-link ds-back" href="{{ back_href }}">{% call icon("chevron-left") %}{% endcall %}<span>{{ back_label }}</span></a>
@@ -94,7 +104,7 @@
   <p class="ds-page-head__eyebrow">{{ eyebrow }}</p>
   {%- endif %}
   <div class="ds-page-head__row">
-    <h1 class="page-head__title ds-page-head__title">{{ title }}</h1>
+    <h1 class="page-head__title ds-page-head__title"{% if !title_id.is_empty() %} id="{{ title_id }}"{% endif %}>{{ title }}</h1>
     <div class="ds-page-head__actions">{{ caller() }}</div>
   </div>
   {%- if !lede.is_empty() %}
@@ -102,6 +112,8 @@
   {%- endif %}
 </header>
 {% endmacro %}
+
+{% macro page_meta() %}<div class="ds-page-meta">{{ caller() }}</div>{% endmacro %}
 
 {#- breadcrumbs(items, label): Crumb list; the last crumb has no href. -#}
 {% macro breadcrumbs(items, label) %}
@@ -131,8 +143,10 @@
 
 {#- segmented(items, label): THE in-page switch (audit X6) — views of one
     card or 2–5 filters of one list (Tab list), e.g. All / Active / Failed.
-    Equal-width, centred segments; links with aria-current, so it works
-    without JS. Page-level navigation between routes is route_tabs. -#}
+    Centred segments sized to their label over a shared minimum width (a
+    label never breaks inside a word, counts stay on its line; when they do
+    not fit the track scrolls inside itself); links with aria-current, so it
+    works without JS. Page-level navigation between routes is route_tabs. -#}
 {% macro segmented(items, label) %}
 <nav class="segmented ds-segmented" aria-label="{{ label }}">
   {%- for t in items.iter() %}
@@ -187,33 +201,39 @@
 {% macro card_foot() %}<footer class="ds-card__foot">{{ caller() }}</footer>{% endmacro %}
 
 {#- ================================================================== Toolbar
-    toolbar(label, action="", method="get")
+    toolbar(label, action="", method="get", id="", hx_get="", hx_target="")
       Filter bar above a list: a GET <form role="search"> so it works without
       JS (htmx may enhance it). Slot: search, filter_select, chip,
       toolbar_spacer, buttons. `label` names the search landmark.
-    search(name, label, value="", placeholder="")  the search input (label is visually hidden)
-    filter_select(name, label, options)            compact select; label visually hidden
+      `hx_get` + `hx_target` make it a live filter: every input / change
+      (debounced 300 ms) GETs `hx_get` with the form's fields, picks
+      `hx_target` out of the response (a fragment or the whole page) and
+      swaps it (outerHTML); `action` stays the no-JS fallback.
+    search(name, label, value="", placeholder="", id="")  the search input (label is visually hidden)
+    filter_select(name, label, options, id="")            compact select; label visually hidden
     chip(label, href, active=false, count="")      toggle filter as a link
     toolbar_spacer()                               pushes what follows to the end
 -#}
-{% macro toolbar(label, action="", method="get") %}
-<form class="ds-toolbar" role="search" aria-label="{{ label }}" method="{{ method }}"{% if !action.is_empty() %} action="{{ action }}"{% endif %}>
+{% macro toolbar(label, action="", method="get", id="", hx_get="", hx_target="") %}
+<form class="ds-toolbar" role="search" aria-label="{{ label }}" method="{{ method }}"{% if !action.is_empty() %} action="{{ action }}"{% endif %}
+  {%- if !id.is_empty() %} id="{{ id }}"{% endif %}
+  {%- if !hx_get.is_empty() %} hx-get="{{ hx_get }}" hx-target="{{ hx_target }}" hx-select="{{ hx_target }}" hx-swap="outerHTML" hx-trigger="input changed delay:300ms, change, submit" hx-sync="this:replace"{% endif %}>
   {{ caller() }}
 </form>
 {% endmacro %}
 
-{% macro search(name, label, value="", placeholder="") %}
+{% macro search(name, label, value="", placeholder="", id="") %}
 <label class="ds-search">
   <span class="ds-visually-hidden">{{ label }}</span>
   {% call icon("search") %}{% endcall %}
-  <input class="ds-search__input" type="search" name="{{ name }}" value="{{ value }}" autocomplete="off"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}>
+  <input class="ds-search__input" type="search" name="{{ name }}" value="{{ value }}" autocomplete="off" spellcheck="false"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
 </label>
 {% endmacro %}
 
-{% macro filter_select(name, label, options) %}
+{% macro filter_select(name, label, options, id="") %}
 <label class="ds-filter">
   <span class="ds-visually-hidden">{{ label }}</span>
-  <select class="ds-filter__select" name="{{ name }}">
+  <select class="ds-filter__select" name="{{ name }}"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
     {%- for o in options.iter() %}
     <option value="{{ o.value }}"{% if o.selected %} selected{% endif %}{% if o.disabled %} disabled{% endif %}>{{ o.label }}</option>
     {%- endfor %}
@@ -238,7 +258,9 @@
       rows into cards below 640px (give every td a `label`). `dense` = 36px
       rows; default 40px. The wrapper scrolls horizontally, never the page.
     td_num(value, label="")            right-aligned tabular figure
-    td_trunc(text, label="", mono=false) one line, ellipsis, full text in title
+    td_trunc(text, label="", mono=false, title="") one line, ellipsis, full text
+                                       in title (`title` overrides it, e.g. the
+                                       full URL behind a shortened one)
     td_clamp(text, label="")           long prose (issue examples): 2 lines, full text in title
     td_link(href, text, sub="", label="") primary cell: row link + secondary line
     td_actions(label="")               slot: row action buttons (ghost/icon)
@@ -270,7 +292,7 @@
 
 {% macro td_num(value, label="") %}<td class="num ds-num"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}>{{ value }}</td>{% endmacro %}
 
-{% macro td_trunc(text, label="", mono=false) %}<td class="ds-trunc-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-trunc{% if mono %} ds-mono{% endif %}" title="{{ text }}">{{ text }}</span></td>{% endmacro %}
+{% macro td_trunc(text, label="", mono=false, title="") %}<td class="ds-trunc-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-trunc{% if mono %} ds-mono{% endif %}" title="{% if title.is_empty() %}{{ text }}{% else %}{{ title }}{% endif %}">{{ text }}</span></td>{% endmacro %}
 
 {% macro td_clamp(text, label="") %}<td class="ds-clamp-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-clamp" title="{{ text }}">{{ text }}</span></td>{% endmacro %}
 
@@ -324,20 +346,23 @@
 {% endmacro %}
 
 {#- ============================================================ Badges, KPIs
-    badge(tone, text, icon_name="")  THE badge (audit X4: one style for status,
-                                     kind, version, count). ok/warn/danger always
-                                     carry their icon (never colour alone);
+    badge(tone, text, icon_name="", note="")  THE badge (audit X4: one style for
+                                     status, kind, version, count). ok/warn/danger
+                                     always carry their icon (never colour alone);
                                      info/accent/muted show icon_name if given.
+                                     `note` is a qualifier after the value
+                                     ("server" for an inherited setting).
     kpi_row()                       slot: 2–4 kpi tiles; 4 / 2 / 1 columns at 1440 / 834 / 390
     kpi(label, value, sub="", href="", tone="")  one stat tile; with href the tile is a link
 -#}
-{% macro badge(tone, text, icon_name="") %}
+{% macro badge(tone, text, icon_name="", note="") %}
 <span class="tag tag--{{ tone }} ds-badge ds-badge--{{ tone }}">
   {%- if !icon_name.is_empty() %}{% call icon(icon_name) %}{% endcall %}
   {%- else if tone == "ok" %}{% call icon("check-circle") %}{% endcall %}
   {%- else if tone == "warn" %}{% call icon("alert") %}{% endcall %}
   {%- else if tone == "danger" %}{% call icon("x-circle") %}{% endcall %}
-  {%- endif %}<span class="ds-badge__text">{{ text }}</span></span>
+  {%- endif %}<span class="ds-badge__text">{{ text }}</span>
+  {%- if !note.is_empty() %}<span class="ds-badge__note">{{ note }}</span>{% endif %}</span>
 {%- endmacro %}
 
 {% macro kpi_row() %}<div class="ds-kpi-row">{{ caller() }}</div>{% endmacro %}
@@ -378,9 +403,10 @@
 {#- ================================================================== Buttons
     button(label, variant="secondary", kind="button", icon_name="",
            icon_only=false, disabled=false, name="", value="", id="", form="")
-      variant: primary | secondary | ghost | danger. One size (30px, the
-      canonical button scale the design-system guard enforces); icon_only
-      makes the 30px square and moves `label` to aria-label.
+      variant: primary | secondary | ghost | danger. One size (32px, 13px
+      text, 6px radius: the canonical button scale the design-system guard
+      enforces); icon_only makes the 32px square and moves `label` to
+      aria-label.
       kind: button | submit | reset.
     link_button(label, href, variant="secondary", icon_name="", icon_only=false, external=false)
       the same look on an <a> (navigation, never an action with side effects).
@@ -417,7 +443,8 @@
     field_select(label, name, options, hint="", error="", required=false, disabled=false, id="")
     field_textarea(label, name, value="", rows=4, hint="", error="",
                    required=false, placeholder="", disabled=false, mono=false, id="")
-    field_checkbox(label, name, checked=false, hint="", disabled=false, id="")
+    field_checkbox(label, name, checked=false, hint="", disabled=false, id="", value="on")
+                   `value` for repeatable checkboxes sharing one name
 -#}
 {% macro field_input(label, name, value="", kind="text", hint="", error="", required=false, placeholder="", disabled=false, mono=false, id="", autocomplete="off", short=false) %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
@@ -479,10 +506,10 @@
 </div>
 {% endmacro %}
 
-{% macro field_checkbox(label, name, checked=false, hint="", disabled=false, id="") %}
+{% macro field_checkbox(label, name, checked=false, hint="", disabled=false, id="", value="on") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
 <div class="mcheck ds-check">
-  <input type="checkbox" class="mcheck__input ds-check__input" id="{{ fid }}" name="{{ name }}" value="on"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
+  <input type="checkbox" class="mcheck__input ds-check__input" id="{{ fid }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
   <label class="mcheck__label ds-check__label" for="{{ fid }}">{{ label }}</label>
   {%- if !hint.is_empty() %}
   <p class="mcheck__hint ds-check__hint" id="{{ fid }}-hint">{{ hint }}</p>
@@ -535,3 +562,263 @@
   {%- endfor %}
 </ol>
 {% endmacro %}
+
+{#- ===================================================== Phase B additions (8a)
+    td_meta(text, sub="", label="")
+      one-line "value + quiet sub" cell that never wraps (a version and its
+      date, a size and its unit note); the sub sits on the same line.
+    progress(value, label, tone="")
+      a native <progress> bar 0–100 (`value` is a number); `label` becomes its
+      accessible name. tone: "" (accent) | ok | warn | danger.
+    more_filters(label, count="")
+      a disclosure in a toolbar holding the less-used filters (a "Filters"
+      button that opens a panel under it); `count` shows how many of them
+      are set. Slot: search / filter_select / field_* controls.
+    tabs_segmented(items, label, hx_target="")
+      ds::segmented whose links swap `hx_target` in place (hx-boost: the
+      href is fetched, the same element is picked out of the response and
+      swapped, the URL is pushed), so a view switch inside a page keeps the
+      rest of it; without JS the links simply navigate.
+-#}
+{% macro td_meta(text, sub="", label="") %}<td class="ds-meta-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-meta">{{ text }}{% if !sub.is_empty() %}<span class="ds-cell-sub">{{ sub }}</span>{% endif %}</span></td>{% endmacro %}
+
+{% macro progress(value, label, tone="") %}<progress class="ds-progress{% if !tone.is_empty() %} ds-progress--{{ tone }}{% endif %}" max="100" value="{{ value }}" aria-valuenow="{{ value }}" aria-label="{{ label }}">{{ value }}%</progress>{% endmacro %}
+
+{% macro more_filters(label, count="") %}
+<details class="ds-more"{% if !count.is_empty() %} open{% endif %}>
+  <summary class="btn btn--ghost ds-btn ds-more__toggle">{% call icon("sliders") %}{% endcall %}<span>{{ label }}</span>{% if !count.is_empty() %}<span class="ds-count">{{ count }}</span>{% endif %}</summary>
+  <div class="ds-more__body">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{% macro tabs_segmented(items, label, hx_target="") %}
+<div class="ds-segmented-wrap"{% if !hx_target.is_empty() %} hx-boost="true" hx-target="{{ hx_target }}" hx-select="{{ hx_target }}" hx-swap="outerHTML"{% endif %}>
+{%- call segmented(items, label) %}{% endcall -%}
+</div>
+{% endmacro %}
+
+{#- ======================================================= Segmented tablist
+    segmented_tabs(label, id="")  the segmented look on a script-driven ARIA
+      tablist (role="tablist"): the page's own script switches the panels
+      (roving tabindex, arrow keys). Slot: segmented_tab calls. Prefer
+      segmented (links) whenever the view can be a URL; use this only where
+      the panes live client-side (Batch upload / paste, a dialog's views).
+    segmented_tab(label, id="", controls="", selected=false, data_name="", data_value="")
+      one role="tab" button. `controls` is the tabpanel id (aria-controls);
+      unselected tabs get tabindex="-1". `data_name` + `data_value` add one
+      data-* hook for the script (data-pkg-tab="market").
+-#}
+{% macro segmented_tabs(label, id="") %}
+<div class="segmented ds-segmented ds-segmented--tabs" role="tablist" aria-label="{{ label }}"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>{{ caller() }}</div>
+{% endmacro %}
+
+{% macro segmented_tab(label, id="", controls="", selected=false, data_name="", data_value="") %}
+<button type="button" class="segmented__item"{% if !id.is_empty() %} id="{{ id }}"{% endif %} role="tab" aria-selected="{% if selected %}true{% else %}false{% endif %}"
+  {%- if !controls.is_empty() %} aria-controls="{{ controls }}"{% endif %}
+  {%- if !selected %} tabindex="-1"{% endif %}
+  {%- if !data_name.is_empty() %} data-{{ data_name }}="{{ data_value }}"{% endif %}>{{ label }}</button>
+{%- endmacro %}
+
+{#- table_live(cols, label, body_id, dense=false, stack=false)
+      ds::table for rows a page script writes: the same head and wrapper,
+      an empty <tbody id="{body_id}"> the script fills (history feeds,
+      client-side previews). Rows it writes use the td_* classes (ds-num,
+      ds-trunc-cell …) and data-label for the stacked phone layout. -#}
+{% macro table_live(cols, label, body_id, dense=false, stack=false) %}
+<div class="table-wrap ds-table-wrap" tabindex="0" role="region" aria-label="{{ label }}">
+  <table class="data-table ds-table{% if dense %} ds-table--dense{% endif %}{% if stack %} data-table--stack{% endif %}">
+    <thead>
+      <tr>
+        {%- for c in cols.iter() %}
+        <th scope="col"{% if c.num %} class="num ds-num"{% endif %}>
+          {%- if c.hidden_label %}<span class="ds-visually-hidden">{{ c.label }}</span>{% else %}{{ c.label }}{% endif -%}
+        </th>
+        {%- endfor %}
+      </tr>
+    </thead>
+    <tbody id="{{ body_id }}"></tbody>
+  </table>
+</div>
+{% endmacro %}
+
+
+{#- ============================================================ Action rows
+    action_row(title, desc="", id="")  (Phase B step 5)
+      One row of a list of standalone actions — a danger zone ("Delete
+      app", "Disable", "Emergency rotation"), key rotation, "Sign everyone
+      out": what it does on the left (title + one-line description), the
+      control on the right, centred against both lines (audit G5-31).
+      Rows stack with a divider; below 640px the control drops under the
+      text. Slot: the control (a form with a button, optionally a short
+      type-to-confirm input). Put rows in a card_body or settings_section.
+-#}
+{% macro action_row(title, desc="", id="") %}
+<div class="ds-action-row"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
+  <div class="ds-action-row__text">
+    <p class="ds-action-row__title">{{ title }}</p>
+    {%- if !desc.is_empty() %}<p class="ds-action-row__desc">{{ desc }}</p>{% endif %}
+  </div>
+  <div class="ds-action-row__control">{{ caller() }}</div>
+</div>
+{% endmacro %}
+
+{#- ======================================================== Linked wizard steps
+    steps_links(items, label, summary)  (Phase B step 5)
+      ds::steps whose done steps link back to their page (a wizard that
+      saves a draft per step). items: any list of structs with `label`,
+      `state` (done | current | todo) and `href` (String; empty = no link;
+      only done steps link). `summary` is the "Step 4 of 7 · Apps" line,
+      shown instead of the labels below 640px (audit G5-35). Links carry
+      no underline at rest, only on hover.
+-#}
+{% macro steps_links(items, label, summary) %}
+<div class="ds-steps-nav">
+<ol class="ds-steps" aria-label="{{ label }}">
+  {%- for s in items.iter() %}
+  <li class="ds-steps__step ds-steps__step--{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
+    {%- if s.state == "done" && !s.href.is_empty() %}<a class="ds-steps__link" href="{{ s.href }}">{% endif -%}
+    <span class="ds-steps__marker" aria-hidden="true">{% if s.state == "done" %}{% call icon("check") %}{% endcall %}{% else %}{{ loop.index }}{% endif %}</span>
+    <span class="ds-steps__label">{{ s.label }}</span>
+    {%- if s.state == "done" && !s.href.is_empty() %}</a>{% endif -%}
+  </li>
+  {%- endfor %}
+</ol>
+<p class="ds-steps-nav__summary" aria-hidden="true">{{ summary }}</p>
+</div>
+{% endmacro %}
+
+{#- ============================================ Admin area additions (Phase B)
+    Appended for the console admin pages (overview, endpoint home and
+    settings, sync, tenants, dashboard). Same rules as above.
+
+    card_head_link(title, href, sub="", id="", level=2)
+                           card_head whose title is a link (an entity in a
+                           grid of cards: endpoint, job). Slot: header actions.
+    kpi_unknown(label, sub, unknown_label, href="")
+                           a kpi whose figure is not known (yet): an em dash
+                           named `unknown_label` for assistive tech; `sub`
+                           says why. Never a made-up figure.
+    metrics(label="")      slot: metric calls — a compact row of figures
+                           inside a card (4 / 2 columns). In a ds::grid card
+                           it sits at the bottom, so rows of cards align.
+    metric(label, value)   one figure: label above, tabular value.
+    status_item(tone, label, value="")
+                           one "dot · label · value" fact of a health strip;
+                           put several in a ds::cluster. ok/warn/danger
+                           also carry their icon.
+    meter(label, percent, known=true, value_text="")
+                           a <progress> bar with its label and value line;
+                           known=false = indeterminate (busy).
+    bar_list(label)        slot: bar_row calls — a ranked list (top types).
+    bar_row(name, href, value, percent)
+                           name link, proportional bar, right-aligned value.
+    search_live(name, label, value, placeholder, id, get, target, swap="innerHTML",
+                select="", sync="", push_url=false)
+                           ds::search that also filters as you type (htmx):
+                           GETs `get` with the enclosing form, swaps `target`.
+    wizard_steps(items, label)
+                           ds::steps whose steps are buttons
+                           (data-wizard-go=index) for a JS stepper; hidden
+                           until the script shows it.
+    save_bar(label)        slot: a form's sticky save bar (preview, revision,
+                           actions). The form gets class ds-save-form.
+    copy_value(value, label)
+                           read-only mono value with a copy button
+                           (base URLs, redirect URIs).
+-#}
+{% macro card_head_link(title, href, sub="", id="", level=2) %}
+<header class="card-head ds-card__head">
+  <div class="ds-card__titles">
+    {%- if level == 3 %}
+    <h3 class="ds-card__title"{% if !id.is_empty() %} id="{{ id }}"{% endif %}><a class="ds-card__title-link" href="{{ href }}">{{ title }}</a></h3>
+    {%- else %}
+    <h2 class="ds-card__title"{% if !id.is_empty() %} id="{{ id }}"{% endif %}><a class="ds-card__title-link" href="{{ href }}">{{ title }}</a></h2>
+    {%- endif %}
+    {%- if !sub.is_empty() %}<p class="ds-card__sub ds-trunc" title="{{ sub }}">{{ sub }}</p>{% endif %}
+  </div>
+  <div class="ds-card__actions">{{ caller() }}</div>
+</header>
+{% endmacro %}
+
+{% macro kpi_unknown(label, sub, unknown_label, href="") %}
+{%- if href.is_empty() %}
+<div class="card kpi ds-kpi">
+{%- else %}
+<a class="card kpi ds-kpi ds-kpi--link" href="{{ href }}">
+{%- endif %}
+  <span class="kpi__label ds-kpi__label">{{ label }}</span>
+  <span class="kpi__value ds-kpi__value ds-kpi__value--unknown" role="img" aria-label="{{ unknown_label }}">&mdash;</span>
+  {%- if !sub.is_empty() %}<span class="kpi__sub ds-kpi__sub">{{ sub }}</span>{% endif %}
+{%- if href.is_empty() %}
+</div>
+{%- else %}
+</a>
+{%- endif %}
+{% endmacro %}
+
+{% macro metrics(label="") %}<dl class="ds-metrics"{% if !label.is_empty() %} aria-label="{{ label }}"{% endif %}>{{ caller() }}</dl>{% endmacro %}
+
+{% macro metric(label, value) %}<div class="ds-metric"><dt class="ds-metric__label">{{ label }}</dt><dd class="ds-metric__value">{{ value }}</dd></div>{% endmacro %}
+
+{% macro status_item(tone, label, value="") %}
+<span class="ds-status ds-status--{{ tone }}">
+  {%- if tone == "ok" %}{% call icon("check-circle") %}{% endcall %}
+  {%- else if tone == "warn" %}{% call icon("alert") %}{% endcall %}
+  {%- else if tone == "danger" %}{% call icon("x-circle") %}{% endcall %}
+  {%- else %}<span class="ds-status__dot" aria-hidden="true"></span>{% endif %}
+  <span class="ds-status__label">{{ label }}</span>
+  {%- if !value.is_empty() %}<span class="ds-status__value">{{ value }}</span>{% endif -%}
+</span>
+{%- endmacro %}
+
+{% macro meter(label, percent, known=true, value_text="") %}
+<div class="ds-meter" aria-live="polite">
+  <div class="ds-meter__line"><span class="ds-meter__label">{{ label }}</span>{% if !value_text.is_empty() %}<span class="ds-meter__value">{{ value_text }}</span>{% endif %}</div>
+  {%- if known %}
+  <progress class="ds-meter__bar" max="100" value="{{ percent }}" aria-label="{{ label }}">{{ percent }}%</progress>
+  {%- else %}
+  <progress class="ds-meter__bar ds-meter__bar--busy" max="100" aria-label="{{ label }}"></progress>
+  {%- endif %}
+</div>
+{% endmacro %}
+
+{% macro bar_list(label) %}<ul class="ds-bars" role="list" aria-label="{{ label }}">{{ caller() }}</ul>{% endmacro %}
+
+{% macro bar_row(name, href, value, percent) %}
+<li class="ds-bars__row">
+  <a class="ds-bars__name ds-trunc" href="{{ href }}" title="{{ name }}">{{ name }}</a>
+  <progress class="ds-bars__bar" max="100" value="{{ percent }}" aria-hidden="true"></progress>
+  <span class="ds-bars__value">{{ value }}</span>
+</li>
+{% endmacro %}
+
+{% macro search_live(name, label, value, placeholder, id, get, target, swap="innerHTML", select="", sync="", push_url=false) %}
+<label class="ds-search" for="{{ id }}">
+  <span class="ds-visually-hidden">{{ label }}</span>
+  {% call icon("search") %}{% endcall %}
+  <input class="ds-search__input" type="search" id="{{ id }}" name="{{ name }}" value="{{ value }}" autocomplete="off"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}
+    hx-get="{{ get }}" hx-trigger="input changed delay:250ms, search" hx-target="{{ target }}" hx-swap="{{ swap }}"
+    {%- if !select.is_empty() %} hx-select="{{ select }}"{% endif %}
+    {%- if !sync.is_empty() %} hx-sync="{{ sync }}"{% endif %}
+    {%- if push_url %} hx-push-url="true" hx-include="closest form"{% endif %}>
+</label>
+{% endmacro %}
+
+{% macro wizard_steps(items, label) %}
+<ol class="ds-steps ds-steps--nav" aria-label="{{ label }}" data-wizard-steps hidden>
+  {%- for s in items.iter() %}
+  <li class="ds-steps__step ds-steps__step--{{ s.state }}">
+    <button type="button" class="ds-steps__btn" data-wizard-go="{{ loop.index0 }}"{% if s.state == "current" %} aria-current="step"{% endif %}>
+      <span class="ds-steps__marker" aria-hidden="true"><span class="ds-steps__num">{{ loop.index }}</span>{% call icon("check") %}{% endcall %}</span>
+      <span class="ds-steps__label">{{ s.label }}</span>
+    </button>
+  </li>
+  {%- endfor %}
+</ol>
+{% endmacro %}
+
+{% macro save_bar(label) %}<div class="save-bar ds-save-bar" role="region" aria-label="{{ label }}">{{ caller() }}</div>{% endmacro %}
+
+{% macro copy_value(value, label) %}
+<span class="ds-copy" title="{{ value }}"><code class="ds-copy__value">{{ value }}</code><button type="button" class="btn btn--ghost btn--icon ds-btn ds-copy__btn" data-copy="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{% include "ds/icons/copy.svg" %}</button></span>
+{%- endmacro %}

@@ -1,56 +1,64 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
-{# Duplicate an endpoint (design §9.3): new name/path, which data, packages, auth, keep in sync. #}
+{% import "ds/macros.html" as ds %}
+{#- Duplicate an endpoint (design §9.3): a create form — a back link to the
+    source instead of its status line (G2-22), the new identity in General's
+    field order, the data choice as three explained cards and the other
+    options under their own label (G6-26); authentication is not copied
+    unless asked (G2-21). -#}
 {% block title %}{{ i18n.t("mgr-action-duplicate") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ds::page_head(i18n.t_arg("mgr-dup-title", "endpoint", head.display_name.clone()), i18n.t("mgr-dup-target-desc"), format!("/ui/e/{}", self.head.name), head.display_name.clone()) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-action-duplicate"), false, false, false) %}{% endcall %}
+{% call ds::sections() %}
 {% if let Some(l) = leftover %}
-<div class="notice notice--warn dup-leftover" role="alert" tabindex="-1" data-autofocus data-leftover-tenant="{{ l.tenant }}">
-  {% call ui::icon("alert") %}{% endcall %}
-  <div class="dup-leftover__body">
-    <p class="dup-leftover__text">{% if l.purgeable %}{{ i18n.t_arg3("mgr-dup-leftover", "tenant", l.tenant.clone(), "count", l.resources.clone(), "endpoint", l.endpoint.clone()) }}{% else %}{{ i18n.t_arg2("mgr-dup-unbound-data", "tenant", l.tenant.clone(), "count", l.resources.clone()) }}{% endif %}</p>
-    <div class="dup-leftover__actions">
-      {% if l.purgeable && can_admin %}
-      <button type="submit" form="dup-form" name="purge_leftover" value="1" class="btn btn--danger" data-confirm="{{ i18n.t_arg2("mgr-leftover-confirm", "tenant", l.tenant.clone(), "count", l.resources.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-dup-purge-continue") }}</button>
-      {% endif %}
-      {% if !l.alternative.is_empty() && l.alternative != l.tenant %}
-      <button type="button" class="btn" data-fill-input="f-name" data-fill-value="{{ l.alternative }}">{{ i18n.t_arg("mgr-dup-use-name", "name", l.alternative.clone()) }}</button>
-      {% endif %}
-    </div>
-    <p class="dup-leftover__hint muted">{{ i18n.t("mgr-dup-other-name") }}</p>
-  </div>
+<div class="dup-leftover" tabindex="-1" data-autofocus data-leftover-tenant="{{ l.tenant }}">
+{% call ds::alert("warn", "", self.leftover_text(l)) %}
+  {% call ds::cluster("sm") %}
+    {% if l.purgeable && can_admin %}
+    <button type="submit" form="dup-form" name="purge_leftover" value="1" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t_arg2("mgr-leftover-confirm", "tenant", l.tenant.clone(), "count", l.resources.clone()) }}">{% call ui::icon("trash") %}{% endcall %}<span>{{ i18n.t("mgr-dup-purge-continue") }}</span></button>
+    {% endif %}
+    {% if !l.alternative.is_empty() && l.alternative != l.tenant %}
+    <button type="button" class="btn ds-btn" data-fill-input="f-name" data-fill-value="{{ l.alternative }}"><span>{{ i18n.t_arg("mgr-dup-use-name", "name", l.alternative.clone()) }}</span></button>
+    {% endif %}
+  {% endcall %}
+  <p class="ds-alert__text">{{ i18n.t("mgr-dup-other-name") }}</p>
+{% endcall %}
 </div>
 {% else if !errors.is_empty() %}
-<div class="notice notice--danger" role="alert" tabindex="-1" data-autofocus>{% call ui::icon("alert") %}{% endcall %}<span>{{ i18n.t_arg("mgr-form-errors", "count", errors.len()) }}{% if !self.err("").is_empty() %} — {{ self.err("") }}{% endif %}</span></div>
+<div tabindex="-1" data-autofocus>
+{% call ds::alert("danger", i18n.t_arg("mgr-form-errors", "count", errors.len()), self.err("")) %}{% endcall %}
+</div>
 {% endif %}
 {% if !can_admin %}
-<div class="notice notice--info">{% call ui::icon("lock") %}{% endcall %}<span>{{ i18n.t("mgr-locked-role") }}</span></div>
+{% call ds::alert("info", "", i18n.t("mgr-locked-role")) %}{% endcall %}
 {% else %}
-<form method="post" action="/ui/e/{{ head.name }}/duplicate" class="config-form" id="dup-form" novalidate data-unsaved-form data-busy-submit>
+<form method="post" action="/ui/e/{{ head.name }}/duplicate" class="config-form ds-fieldset ds-fieldset--sections" id="dup-form" novalidate data-unsaved-form data-busy-submit>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
   {% call ui::form_section("dup-target", i18n.t("mgr-dup-target"), i18n.t("mgr-dup-target-desc")) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("mgr-field-name"), "name", suggested, self.err("name"), i18n.t("mgr-field-name-rules"), "text", true, "", false, true) %}{% endcall %}
-      {% call ui::field_text(i18n.t("mgr-field-display-name"), "display_name", suggested_display, self.err("displayName"), "", "text", true) %}{% endcall %}
-    </div>
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("mgr-field-display-name"), "display_name", suggested_display, error=self.err("displayName"), required=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("mgr-field-name"), "name", suggested, hint=i18n.t("mgr-field-name-rules"), error=self.err("name"), required=true, mono=true) %}{% endcall %}
+    {% endcall %}
   {% endcall %}
   {% call ui::form_section("dup-data", i18n.t("mgr-dup-data"), i18n.t("mgr-dup-data-desc")) %}
-    <fieldset class="checks">
-      <legend class="visually-hidden">{{ i18n.t("mgr-dup-data") }}</legend>
-      <div class="mcheck"><input class="mcheck__input" type="radio" id="dd-none" name="duplicate_data" value="none"{% if data_choice == "none" %} checked{% endif %}><label class="mcheck__label" for="dd-none">{{ i18n.t("mgr-dup-data-none") }}</label></div>
-      <div class="mcheck"><input class="mcheck__input" type="radio" id="dd-current" name="duplicate_data" value="current"{% if data_choice == "current" %} checked{% endif %}><label class="mcheck__label" for="dd-current">{{ i18n.t("mgr-dup-data-current") }}</label></div>
-      <div class="mcheck"><input class="mcheck__input" type="radio" id="dd-history" name="duplicate_data" value="history"{% if data_choice == "history" %} checked{% endif %}><label class="mcheck__label" for="dd-history">{{ i18n.t("mgr-dup-data-history") }}</label></div>
+    {% call ds::radio_cards("duplicate_data", i18n.t("mgr-data-duplicate-what"), self.data_options()) %}{% endcall %}
+    <fieldset class="ds-fieldset">
+      <legend class="ds-field__label">{{ i18n.t("mgr-dup-also") }}</legend>
+      {% call ds::field_checkbox(i18n.t("mgr-dup-packages"), "duplicate_packages", packages.clone()) %}{% endcall %}
+      {% call ds::field_checkbox(i18n.t("mgr-dup-auth"), "duplicate_auth", auth.clone(), hint=i18n.t("mgr-dup-auth-hint")) %}{% endcall %}
+      {% call ds::field_checkbox(i18n.t("mgr-dup-keep-in-sync"), "duplicate_keep_in_sync", keep_in_sync.clone(), hint=i18n.t("mgr-dup-keep-in-sync-hint")) %}{% endcall %}
     </fieldset>
-    {% call ui::checkbox(i18n.t("mgr-dup-packages"), "duplicate_packages", packages) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("mgr-dup-auth"), "duplicate_auth", auth, i18n.t("mgr-dup-auth-hint")) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("mgr-dup-keep-in-sync"), "duplicate_keep_in_sync", keep_in_sync, i18n.t("mgr-dup-keep-in-sync-hint")) %}{% endcall %}
   {% endcall %}
   {#- A create form, never "dirty": its actions are a static row, not the
-      settings pages' floating save bar (hidden until something changes). -#}
-  <div class="form-actions">
-    <a class="btn" href="/ui/e/{{ head.name }}">{{ i18n.t("action-cancel") }}</a>
-    <button type="submit" class="btn btn--primary">{% call ui::icon("duplicate") %}{% endcall %}{{ i18n.t("mgr-action-duplicate") }}</button>
-  </div>
+      settings pages' floating save bar. -#}
+  {% call ds::cluster("sm", "end") %}
+    {% call ds::link_button(i18n.t("action-cancel"), format!("/ui/e/{}", self.head.name), variant="ghost") %}{% endcall %}
+    <button type="submit" class="btn btn--primary ds-btn">{% call ui::icon("duplicate") %}{% endcall %}<span>{{ i18n.t("mgr-action-duplicate") }}</span></button>
+  {% endcall %}
 </form>
 {% endif %}
+{% endcall %}
 {% endblock %}

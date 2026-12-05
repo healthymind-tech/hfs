@@ -373,6 +373,16 @@ test("terminal export delete menu and shared dialog are accessible and viewport-
     await expect(disclosure).not.toHaveAttribute("open", /.*/);
     const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible();
+    // Scan the settled dialog, not its fade-in (mid-transition colours read
+    // as low contrast).
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
     expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
     const box = await dialog.boundingBox();
     expect(box).not.toBeNull();

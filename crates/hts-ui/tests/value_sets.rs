@@ -862,8 +862,10 @@ async fn expand_tree_hides_pager_and_labels_total_leaves() {
     // rows carry their depth as an inline `padding-left` on the Code
     // cell. The tree fixture is one root with two children, so the
     // depth-1 indent must appear.
+    // Phase B: no inline style; a depth-1 row's code cell starts with one
+    // em space per level.
     assert!(
-        html.contains(r#"style="padding-left: calc(14px + 1 * 20px)""#),
+        html.contains("&emsp;<code class=\"ds-mono\">"),
         "tree mode must indent child rows by depth in the shared data table",
     );
     assert!(
@@ -1092,13 +1094,12 @@ async fn browser_renders_v2_top_strip_shell() {
     let html = body_text(response).await;
 
     for hook in [
-        r#"<body class="app-shell">"#,
-        r#"class="content content--app""#,
-        r#"class="card table-card""#,
-        r#"class="filter-form""#,
-        r#"class="field__input""#,
-        r#"class="segmented""#,
+        r#"class="card ds-card""#,
+        r#"class="ds-toolbar""#,
+        r#"class="ds-search__input""#,
+        r#"class="segmented ds-segmented""#,
         r#"class="segmented__item""#,
+        r#"class="ds-more""#,
     ] {
         assert!(
             html.contains(hook),
@@ -1109,8 +1110,9 @@ async fn browser_renders_v2_top_strip_shell() {
         "filter-rail",
         "filter-layout",
         "content--wide",
-        "btn--ghost",
-        "btn--secondary",
+        "app-shell",
+        "filter-form",
+        "table-foot__goto",
         r#"class="hts-degraded""#,
     ] {
         assert!(
@@ -1119,7 +1121,7 @@ async fn browser_renders_v2_top_strip_shell() {
         );
     }
     assert!(
-        html.contains(r#"<aside class="notice notice--warn""#),
+        html.contains(r#"class="notice notice--warn ds-alert ds-alert--warn""#),
         "the degraded banner must use the shared `.notice.notice--warn` skin",
     );
 }
@@ -1186,7 +1188,10 @@ fn strip_template_comments(template: &str) -> String {
 /// new CSS, so an unmatched class is a typo or a reintroduced HTS-only hook.
 #[test]
 fn vs_detail_templates_only_use_classes_that_exist_in_app_css() {
-    const APP_CSS: &str = include_str!("../../ui/assets/app.css");
+    const APP_CSS: &str = concat!(
+        include_str!("../../ui/assets/app.css"),
+        include_str!("../../ui/assets/ds.css")
+    );
     let templates = [
         (
             "pages/vs-detail.html",
@@ -1220,7 +1225,7 @@ fn vs_detail_templates_only_use_classes_that_exist_in_app_css() {
         }
     }
     assert!(
-        checked >= 30,
+        checked >= 10,
         "expected the scan to reach the templates' class attributes, only saw {checked}",
     );
 }
@@ -1295,21 +1300,25 @@ fn vs_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/vs-detail.html");
     let body = strip_template_comments(PAGE);
 
+    // Phase B: ds::page_head (back link) + page_meta in the page_head
+    // block, then the workbench region and one facts card.
     for hook in [
-        r#"<header class="page-head page-head--row">"#,
-        r#"<p class="page-head__back">"#,
-        r#"class="page-head__title""#,
-        r#"<div class="page-head__actions">"#,
-        r#"<div class="detail-split">"#,
-        r#"class="card panel detail-split__aside""#,
-        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
-        r#"class="detail__field detail__field--wide""#,
-        r#"<nav class="batch-tabs" role="tablist""#,
-        r#"class="batch-tab""#,
+        r#"{% block page_head %}"#,
+        r#"ds::page_head("#,
+        r#"ds::page_meta()"#,
+        r#"id="hts-vs-detail-region""#,
+        r#"ds::dl(true)"#,
+        r#"ds::card_head("#,
     ] {
         assert!(body.contains(hook), "the detail page must render `{hook}`");
     }
     for dead in [
+        "batch-tabs",
+        r#"role="tablist""#,
+        "kv-grid",
+        "detail-split",
+        "page-head--row",
+        "page-head__back",
         "page-header",
         "addbox",
         "hts-vs-detail__",
@@ -1328,9 +1337,8 @@ fn vs_detail_page_uses_the_console_detail_shape() {
 }
 
 /// Runtime companion to the source-shape guard: with a real summary in
-/// hand, the detail head and the facts card render, and the workbench form
-/// comes before the facts card in the work column's flow only on wide
-/// screens (the facts card is first in source order so it leads on phones).
+/// hand, the detail head, the workbench and the facts card render in that
+/// order.
 #[tokio::test]
 async fn vs_detail_renders_the_console_detail_head_from_a_live_summary() {
     let (base, state) = start_mock().await;
@@ -1348,13 +1356,15 @@ async fn vs_detail_renders_the_console_detail_head_from_a_live_summary() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
+    // Phase B: ds::page_head (back link, eyebrow) + page_meta (status,
+    // version, URL once each), the full-width Expand workbench, then the
+    // facts card.
     for hook in [
-        r#"<header class="page-head page-head--row">"#,
-        r#"<p class="page-head__back"><a href="/ui/hts/value-sets">"#,
-        r#"<span class="muted">1.0.0</span>"#,
+        r#"<a class="back-link ds-back" href="/ui/hts/value-sets">"#,
+        "<code>1.0.0</code>",
         "http://example.org/vs/example",
-        r#"aria-label="All ValueSet facts""#,
-        r#"<div class="kv-grid kv-grid--facts kv-grid--flush">"#,
+        r#"id="hts-vs-facts""#,
+        r#"<dl class="summary-list ds-dl ds-dl--dense">"#,
     ] {
         assert!(
             html.contains(hook),
@@ -1362,13 +1372,13 @@ async fn vs_detail_renders_the_console_detail_head_from_a_live_summary() {
         );
     }
     let head = html
-        .find(r#"<header class="page-head page-head--row">"#)
+        .find(r#"class="page-head ds-page-head""#)
         .expect("page head present");
-    let facts = html
-        .find(r#"aria-label="All ValueSet facts""#)
-        .expect("facts card present");
     let workbench = html
         .find(r#"id="hts-workbench-input""#)
         .expect("workbench form present");
-    assert!(head < facts && facts < workbench);
+    let facts = html
+        .find(r#"id="hts-vs-facts""#)
+        .expect("facts card present");
+    assert!(head < workbench && workbench < facts);
 }

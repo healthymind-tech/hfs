@@ -174,8 +174,10 @@
 {% block content_class %}{% endblock %}
 {%- if let Some(host) = chrome.host() -%}{{ host.seg(3)|safe }}{%- else -%}" id="main" tabindex="-1">
       {%- endif -%}
+{% block page_head %}{% endblock %}
+{%- if let Some(host) = chrome.host() -%}{{ host.seg(4)|safe }}{%- endif -%}
 {% block content %}{% endblock %}
-{%- if let Some(host) = chrome.host() -%}{{ host.seg(4)|safe }}{%- else -%}
+{%- if let Some(host) = chrome.host() -%}{{ host.seg(5)|safe }}{%- else -%}
 {{ chrome.site_footer()?|safe }}{# markup: crates/ui-chrome/templates/partials/site-footer.html #}
     </main>
   </div>

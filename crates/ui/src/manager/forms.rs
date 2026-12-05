@@ -703,6 +703,107 @@ pub fn warnings(spec: &EndpointSpec, others: &[&EndpointSpec]) -> Vec<&'static s
     out
 }
 
+/// A notice of an endpoint page (Home, Settings): a risky state, named, with
+/// the way to fix it (audit G2-07, G2-09, G2-20). Validation being enforced
+/// is not risky and gets no notice: the mode's own hint says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    /// `warn` or `info`.
+    pub tone: &'static str,
+    /// Fluent key of the text; `{$endpoint}` is [`Notice::other`].
+    pub key: &'static str,
+    /// The other endpoint involved (shared audience), else empty.
+    pub other: String,
+    /// Where to fix it (a settings anchor), else empty.
+    pub fix_href: String,
+    /// Fluent key of the fix link.
+    pub fix_key: &'static str,
+}
+
+/// The notices of endpoint `spec` among `others`; `env_auth` is the server's
+/// auth mode an endpoint without its own auth settings inherits.
+pub fn notices(spec: &EndpointSpec, others: &[&EndpointSpec], env_auth: AuthMode) -> Vec<Notice> {
+    let name = spec.name.to_string();
+    let security = |anchor: &str| format!("/ui/e/{name}/security{anchor}");
+    let mut out = Vec::new();
+    let mode = spec.auth.as_ref().map(|a| a.mode).unwrap_or(env_auth);
+    if mode == AuthMode::Off {
+        out.push(Notice {
+            tone: "warn",
+            key: "mgr-warn-auth-off",
+            other: String::new(),
+            fix_href: security("#sec-auth"),
+            fix_key: "mgr-fix-auth",
+        });
+    }
+    for key in warnings(spec, others) {
+        let notice = match key {
+            "mgr-info-enforce" => continue,
+            "mgr-warn-shared-audience" => {
+                let auth = spec.auth.as_ref();
+                let other = others
+                    .iter()
+                    .find(|o| {
+                        o.name != spec.name
+                            && o.auth.as_ref().is_some_and(|a| {
+                                a.mode != AuthMode::Off
+                                    && auth.is_some_and(|s| {
+                                        a.issuer == s.issuer && a.audience == s.audience
+                                    })
+                            })
+                    })
+                    .map(|o| o.name.to_string())
+                    .unwrap_or_default();
+                Notice {
+                    tone: "warn",
+                    key: if other.is_empty() {
+                        "mgr-warn-shared-audience"
+                    } else {
+                        "mgr-warn-shared-audience-named"
+                    },
+                    other,
+                    fix_href: security("#f-auth_audience"),
+                    fix_key: "mgr-fix-audience",
+                }
+            }
+            "mgr-warn-no-audience" => Notice {
+                tone: "warn",
+                key,
+                other: String::new(),
+                fix_href: security("#f-auth_audience"),
+                fix_key: "mgr-fix-audience",
+            },
+            "mgr-warn-http-jwks" => Notice {
+                tone: "warn",
+                key,
+                other: String::new(),
+                fix_href: security("#f-auth_jwks_url"),
+                fix_key: "mgr-fix-in-security",
+            },
+            "mgr-info-cors-any" => Notice {
+                tone: "info",
+                key,
+                other: String::new(),
+                fix_href: security("#sec-cors"),
+                fix_key: "mgr-fix-in-security",
+            },
+            other => Notice {
+                tone: if other.starts_with("mgr-warn") {
+                    "warn"
+                } else {
+                    "info"
+                },
+                key: other,
+                other: String::new(),
+                fix_href: String::new(),
+                fix_key: "",
+            },
+        };
+        out.push(notice);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -838,6 +939,35 @@ mod tests {
         ))
         .unwrap_err();
         assert!(errs.contains_key("auth.issuer"), "{errs:?}");
+    }
+
+    #[test]
+    fn notices_name_the_other_endpoint_and_skip_enforce() {
+        let mut spec = base();
+        let mut other = EndpointSpec::named(EndpointName::parse("twin").unwrap(), "Twin");
+        let auth = EndpointAuth {
+            mode: AuthMode::Full,
+            issuer: Some("https://idp".into()),
+            audience: Some("aud".into()),
+            ..Default::default()
+        };
+        spec.auth = Some(auth.clone());
+        other.auth = Some(auth);
+        spec.validation = Some(ValidationSettings {
+            mode: ValidationMode::Enforce,
+            ..Default::default()
+        });
+        let n = notices(&spec, &[&other], AuthMode::Off);
+        let shared = n
+            .iter()
+            .find(|n| n.key == "mgr-warn-shared-audience-named")
+            .unwrap();
+        assert_eq!(shared.other, "twin");
+        assert_eq!(shared.fix_href, "/ui/e/lab/security#f-auth_audience");
+        assert!(n.iter().all(|n| n.key != "mgr-info-enforce"));
+        let open = notices(&base(), &[], AuthMode::Off);
+        assert_eq!(open[0].key, "mgr-warn-auth-off");
+        assert!(notices(&base(), &[], AuthMode::Full).is_empty());
     }
 
     #[test]

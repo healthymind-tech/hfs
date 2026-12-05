@@ -355,20 +355,6 @@
     }
   }
 
-  /* ---- the no-JavaScript results page ---- */
-  .gs-page-form {
-    display: flex;
-    gap: 8px;
-    max-width: 640px;
-    margin: 0 0 16px;
-  }
-  .gs-page-form .mfield__input {
-    flex: 1 1 auto;
-  }
-  .gs-page-results {
-    padding: 6px;
-  }
-
   /* ---- tablets and phones: an icon that expands over the topbar ---- */
   @media (max-width: 1024px) {
     .gsearch {

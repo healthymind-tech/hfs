@@ -36,9 +36,8 @@ fn name_cells_keep_tags_beside_a_truncating_url() {
     ] {
         assert!(url.contains(decl), "{decl} on .col-name .url");
     }
-    let line = rule(".data-table .col-name__line");
-    assert!(line.contains("display: flex") && line.contains("min-width: 0"));
-    assert!(rule(".data-table .col-name__line > .tag").contains("flex: none"));
+    // The terminology browsers' name/tag line moved to ds::table cells
+    // (Phase B step 8a); `.col-name__line` is gone with its markup.
 }
 
 #[test]

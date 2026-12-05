@@ -1,41 +1,43 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("bulk-export-active-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
 {% block breadcrumb %}{% endblock %}
 
-{% block content %}
-<header class="page-head page-head--row">
-  <div>
-    <h1 class="page-head__title">{{ i18n.t("bulk-export-active-title") }}</h1>
-    {% if available %}
-    {% include "partials/bulk_export_summary.html" %}
-    {% endif %}
-  </div>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-data-tools")) %}
   {% if available %}
-  <a class="btn btn--primary" href="/ui/bulk-export/new">
-    <span class="icon">{% include "icons/plus.svg" %}</span> {{ i18n.t("bulk-export-new") }}
-  </a>
+  {% call ds::link_button(i18n.t("bulk-export-new"), "/ui/bulk-export/new", variant="primary", icon_name="plus") %}{% endcall %}
   {% endif %}
-</header>
+{% endcall %}
+{% if available %}
+{% call ds::page_meta() %}{% include "partials/bulk_export_summary.html" %}{% endcall %}
+{% endif %}
+{% endblock %}
 
+{% block content %}
+{% call ds::sections() %}
 {% if delete_error %}
-<div class="card notice notice--warn" role="alert">{{ i18n.t("bulk-export-delete-error") }}</div>
+{% call ds::alert("warn", "", i18n.t("bulk-export-delete-error")) %}{% endcall %}
 {% endif %}
 
 {% if !available %}
-<div class="card notice">{{ i18n.t("bulk-export-unavailable") }}</div>
+{% call ds::alert("info", "", i18n.t("bulk-export-unavailable")) %}{% endcall %}
 {% else %}
 {% if cards.is_empty() %}
-<div class="card notice">{{ i18n.t("bulk-export-none") }}</div>
+{% call ds::card() %}
+  {% call ds::empty_state(i18n.t("bulk-export-empty-title"), i18n.t("bulk-export-empty-text"), "info", true) %}{% endcall %}
+{% endcall %}
 {% endif %}
 
 {# Share one request slot on this stable list. Dropped ticks retry on the
    existing timer; no queued callback can retain a replaced terminal card. #}
-<div id="bulk-export-jobs" class="export-jobs" hx-sync="#bulk-export-jobs:drop">
+<div id="bulk-export-jobs" class="export-jobs ds-stack ds-gap-md" hx-sync="#bulk-export-jobs:drop">
 {% for card in cards %}
 {% include "partials/bulk_export_card.html" %}
 {% endfor %}
 </div>
 {% endif %}
+{% endcall %}
 {% endblock %}

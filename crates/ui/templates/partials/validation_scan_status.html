@@ -1,125 +1,101 @@
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 {#- One scan's live status (src/validation_scan.rs StatusFragment): the
     summary (state, verdict, progress, KPI tiles), the result tab strip and
     — on the issue and type tabs — that tab's table. While the scan is
     queued or running it re-fetches itself every 2 s (the poll URL carries
     the tab); a finished scan carries no trigger, so polling stops. -#}
-<div id="vscan-status" class="vscan-status" data-scan="{{ id }}" data-tab="{{ tab }}"
+<div id="vscan-status" class="vscan-status ds-sections" data-scan="{{ id }}" data-tab="{{ tab }}"
      {% if let Some(url) = poll %}hx-get="{{ url }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
-  <section class="card" aria-labelledby="vscan-run-title">
-    <div class="card-head vscan-run__head">
-      <h2 id="vscan-run-title">{% call ui::pill_raw(tone, icon, state) %}{% endcall %} <span class="vscan-run__when">{{ started }}{% if !finished.is_empty() %} → {{ finished }}{% endif %}</span></h2>
+  {% call ds::card() %}
+    {% call ds::card_head(self.run_title(), id="vscan-run-title") %}
+      <span id="vscan-run-state">{% call ds::badge(tone, state) %}{% endcall %}</span>
       {% if can_run %}
-      <div class="vscan-run__actions">
-        {% if can_pause %}<form method="post" action="/ui/validation-scan/{{ id }}/pause">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--small" type="submit" id="vscan-pause">{% call ui::icon("stop-circle") %}{% endcall %}{{ i18n.t("vscan-pause") }}</button></form>{% endif %}
-        {% if can_resume %}<form method="post" action="/ui/validation-scan/{{ id }}/resume">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--small" type="submit" id="vscan-resume">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("vscan-resume") }}</button></form>{% endif %}
-        {% if can_cancel %}<form method="post" action="/ui/validation-scan/{{ id }}/cancel" data-confirm="{{ i18n.t("vscan-cancel-confirm") }}">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--small btn--danger" type="submit" id="vscan-cancel">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("vscan-cancel") }}</button></form>{% endif %}
-      </div>
+        {% if can_pause %}<form method="post" action="/ui/validation-scan/{{ self.id }}/pause">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}{% call ds::button(i18n.t("vscan-pause"), "secondary", "submit", "", false, false, "", "", "vscan-pause") %}{% endcall %}</form>{% endif %}
+        {% if can_resume %}<form method="post" action="/ui/validation-scan/{{ self.id }}/resume">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}{% call ds::button(i18n.t("vscan-resume"), "secondary", "submit", "", false, false, "", "", "vscan-resume") %}{% endcall %}</form>{% endif %}
+        {% if can_cancel %}<form method="post" action="/ui/validation-scan/{{ self.id }}/cancel" data-confirm="{{ i18n.t("vscan-cancel-confirm") }}">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}{% call ds::button(i18n.t("vscan-cancel"), "danger", "submit", "x", false, false, "", "", "vscan-cancel") %}{% endcall %}</form>{% endif %}
       {% endif %}
-    </div>
-    <div class="card__body vscan-summary__body">
-      <p class="notice notice--{{ verdict_tone }} vscan-verdict" id="vscan-verdict" role="status">{% call ui::icon(verdict_icon) %}{% endcall %}<span>{{ verdict }}</span></p>
+    {% endcall %}
+    {% call ds::card_body() %}
+      <div id="vscan-verdict">{% call ds::alert(verdict_tone, "", verdict) %}{% endcall %}</div>
       {% if live || (percent.is_some() && finished.is_empty()) %}{% call ui::job_progress(percent, progress_label) %}{% endcall %}{% endif %}
-      {% if pausing %}<p class="mfield__hint" id="vscan-pausing">{{ i18n.t("vscan-pausing") }}</p>{% endif %}
-      {% if cancelling %}<p class="mfield__hint" id="vscan-cancelling">{{ i18n.t("vscan-cancelling") }}</p>{% endif %}
-      <div class="kpi-grid vscan-kpis" id="vscan-kpis">
+      {% if pausing %}<p class="ds-field__hint" id="vscan-pausing">{{ i18n.t("vscan-pausing") }}</p>{% endif %}
+      {% if cancelling %}<p class="ds-field__hint" id="vscan-cancelling">{{ i18n.t("vscan-cancelling") }}</p>{% endif %}
+      <div id="vscan-kpis">
+      {% call ds::kpi_row() %}
         {% for k in kpis %}
-        <a class="kpi{% if !k.tone.is_empty() %} kpi--{{ k.tone }}{% endif %}" href="{{ k.href }}" data-kpi="{{ k.id }}">
-          <span class="kpi__label">{{ k.label }}</span>
-          <span class="kpi__value">{{ k.value }}</span>
-          <span class="kpi__sub">{{ k.sub }}</span>
-        </a>
+        {% call ds::kpi(k.label, k.value, k.sub, k.href, k.tone) %}{% endcall %}
         {% endfor %}
+      {% endcall %}
       </div>
       {% if !skipped.is_empty() %}<ul class="vscan-skipped" id="vscan-skipped">{% for line in skipped %}<li>{% call ui::icon("info") %}{% endcall %}<span>{{ line }}</span></li>{% endfor %}</ul>{% endif %}
-      {% if !error.is_empty() %}<p class="notice notice--danger" role="alert" id="vscan-run-error">{% call ui::icon("alert") %}{% endcall %}<span>{{ error }}</span></p>{% endif %}
-      {% if !dropped_note.is_empty() %}<p class="notice notice--warn" id="vscan-dropped">{% call ui::icon("info") %}{% endcall %}<span>{{ dropped_note }}</span></p>{% endif %}
+      {% if !error.is_empty() %}<div id="vscan-run-error">{% call ds::alert("danger", "", error) %}{% endcall %}</div>{% endif %}
+      {% if !dropped_note.is_empty() %}<div id="vscan-dropped">{% call ds::alert("warn", "", dropped_note) %}{% endcall %}</div>{% endif %}
       <details class="vscan-run__settings disclosure">
-        <summary>{{ i18n.t("vscan-run-settings") }}</summary>
-        <dl class="summary-list summary-list--flush summary-list--cols">
+        <summary class="disclosure__summary"><span class="icon disclosure__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>{{ i18n.t("vscan-run-settings") }}</summary>
+        <dl class="summary-list ds-dl ds-dl--dense">
           {% for r in settings %}
-          <div class="summary-list__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="summary-list__mono vscan-pre"{% else %} class="vscan-pre"{% endif %}>{{ r.value }}</dd></div>
+          <div class="summary-list__row ds-dl__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="ds-mono vscan-pre"{% else %} class="vscan-pre"{% endif %}>{{ r.value }}</dd></div>
           {% endfor %}
-          <div class="summary-list__row"><dt>{{ i18n.t("vscan-limits-label") }}</dt><dd>{{ limits }}</dd></div>
-          {% if !created_by.is_empty() %}<div class="summary-list__row"><dt>{{ i18n.t("vscan-started-by") }}</dt><dd>{{ created_by }}</dd></div>{% endif %}
+          <div class="summary-list__row ds-dl__row"><dt>{{ i18n.t("vscan-limits-label") }}</dt><dd>{{ limits }}</dd></div>
+          {% if !created_by.is_empty() %}<div class="summary-list__row ds-dl__row"><dt>{{ i18n.t("vscan-started-by") }}</dt><dd>{{ created_by }}</dd></div>{% endif %}
         </dl>
       </details>
-    </div>
-  </section>
+    {% endcall %}
+  {% endcall %}
 
-  <nav class="vscan-tabs" aria-label="{{ i18n.t("vscan-tabs-label") }}">
-    <div class="segmented" id="vscan-tabs">
-      {% for t in tabs %}
-      <a class="segmented__item" href="{{ t.href }}" data-tab="{{ t.key }}"{% if t.current %} aria-current="true"{% endif %}>{{ t.label }}{% if let Some(n) = t.count %} <span class="segmented__count">{{ n }}</span>{% endif %}</a>
-      {% endfor %}
-    </div>
-  </nav>
+  <div id="vscan-tabs">{% call ds::segmented(tabs, i18n.t("vscan-tabs-label")) %}{% endcall %}</div>
 
   {% if tab == "issues" %}
-  <section class="card vscan-panel" id="vscan-panel-issues" aria-labelledby="vscan-issues-title">
-    <div class="card-head"><h2 id="vscan-issues-title">{{ i18n.t("vscan-by-issue") }}</h2></div>
+  {% call ds::card(id="vscan-panel-issues", flush=true) %}
+    {% call ds::card_head(i18n.t("vscan-by-issue"), id="vscan-issues-title") %}{% endcall %}
     <div id="vscan-by-issue">
+    {% let issue_cols = [helios_ui_chrome::ds::Col::new(i18n.t("vscan-col-code")), helios_ui_chrome::ds::Col::new(i18n.t("vscan-col-path")), helios_ui_chrome::ds::Col::num(i18n.t("vscan-col-resources")), helios_ui_chrome::ds::Col::new(i18n.t("vscan-col-example"))] %}
+    {% if issue_groups.is_empty() %}
+    {% call ds::table(issue_cols, i18n.t("vscan-by-issue"), false, true, true, i18n.t("vscan-no-issues")) %}{% endcall %}
+    {% else %}
+    {% call ds::table(issue_cols, i18n.t("vscan-by-issue"), false, true) %}
       {% for g in issue_groups %}
-      <div class="vscan-group" data-severity="{{ g.severity }}">
-        <h3 class="vscan-group__title"><span class="tag tag--{{ g.tone }}">{{ g.rows[0].severity }}</span>{{ g.title }}</h3>
-        <div class="table-wrap" tabindex="0">
-          <table class="data-table data-table--stack vscan-issues" id="vscan-by-issue-{{ g.severity }}">
-            <thead><tr>
-              <th scope="col">{{ i18n.t("vscan-col-code") }}</th>
-              <th scope="col">{{ i18n.t("vscan-col-path") }}</th>
-              <th scope="col" class="col-num">{{ i18n.t("vscan-col-resources") }}</th>
-              <th scope="col">{{ i18n.t("vscan-col-example") }}</th>
-            </tr></thead>
-            <tbody>
-              {% for i in g.rows %}
-              <tr data-severity="{{ i.severity }}">
-                <td data-label="{{ i18n.t("vscan-col-code") }}" class="vscan-code">{% if let Some(h) = i.href %}<a href="{{ h }}">{{ i.code }}</a>{% else %}{{ i.code }}{% endif %}</td>
-                <td data-label="{{ i18n.t("vscan-col-path") }}"><code class="vscan-path">{{ i.path }}</code></td>
-                <td data-label="{{ i18n.t("vscan-col-resources") }}" class="col-num" title="{{ i18n.t_arg("vscan-occurrences", "count", i.count.clone()) }}">{{ i.resources }}</td>
-                <td data-label="{{ i18n.t("vscan-col-example") }}" class="vscan-sample">{% if i.long %}<details class="vscan-clamp"><summary><span class="vscan-clamp__text">{{ i.sample }}</span><span class="vscan-clamp__more">{{ i18n.t("vscan-show-more") }}</span></summary></details>{% else %}{{ i.sample }}{% endif %}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      {% else %}
-      <div class="card__body"><p class="data-table__empty vscan-empty">{{ i18n.t("vscan-no-issues") }}</p></div>
+      {% let group_label = g.label() %}
+      <tr class="ds-group-row" data-group="{{ g.severity }}"><th scope="rowgroup" colspan="4">{% call ds::badge(g.tone, group_label) %}{% endcall %}<span class="ds-group-row__title">{{ g.title }}</span></th></tr>
+      {% for i in g.rows %}
+      <tr data-severity="{{ i.severity }}">
+        <td data-label="{{ i18n.t("vscan-col-code") }}" class="ds-nowrap">{% if let Some(h) = i.href %}<a href="{{ h }}">{{ i.code }}</a>{% else %}{{ i.code }}{% endif %}</td>
+        {% call ds::td_trunc(i.path, i18n.t("vscan-col-path"), true) %}{% endcall %}
+        <td data-label="{{ i18n.t("vscan-col-resources") }}" class="num ds-num" title="{{ i18n.t_arg("vscan-occurrences", "count", i.count.clone()) }}">{{ i.resources }}</td>
+        {% call ds::td_clamp(i.sample, i18n.t("vscan-col-example")) %}{% endcall %}
+      </tr>
       {% endfor %}
+      {% endfor %}
+    {% endcall %}
+    {% endif %}
     </div>
-    {% if !issues_more.is_empty() %}<p class="table-foot vscan-note">{{ issues_more }}</p>{% endif %}
-  </section>
+    {% if !issues_more.is_empty() %}{% call ds::card_foot() %}<p class="ds-field__hint vscan-note">{{ issues_more }}</p>{% endcall %}{% endif %}
+  {% endcall %}
   {% else if tab == "types" %}
-  <section class="card vscan-panel" id="vscan-panel-types" aria-labelledby="vscan-types-title">
-    <div class="card-head">
-      <h2 id="vscan-types-title">{{ i18n.t("vscan-by-type") }}</h2>
-      <a class="btn btn--small" href="{{ types_toggle }}" id="vscan-types-toggle"{% if all_types %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ types_toggle_label }}</a>
+  {% call ds::card(id="vscan-panel-types", flush=true) %}
+    {% call ds::card_head(i18n.t("vscan-by-type"), id="vscan-types-title") %}
+      <a class="btn ds-btn" href="{{ types_toggle }}" id="vscan-types-toggle"{% if all_types %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ types_toggle_label }}</a>
+    {% endcall %}
+    {% let type_cols = self.type_cols() %}
+    <div id="vscan-by-type">
+    {% if types.is_empty() %}
+    {% call ds::table(type_cols, i18n.t("vscan-by-type"), false, true, true, self.types_empty_text()) %}{% endcall %}
+    {% else %}
+    {% call ds::table(type_cols, i18n.t("vscan-by-type"), false, true) %}
+      {% for t in types %}
+      <tr data-type="{{ t.resource_type }}">
+        <td class="ds-primary-cell" data-label="{{ i18n.t("vscan-col-type") }}">{% if t.invalid_n > 0 %}<a class="ds-row-link" href="{{ t.href }}">{{ t.resource_type }}</a>{% else %}<span class="ds-trunc">{{ t.resource_type }}</span>{% endif %}</td>
+        <td data-label="{{ i18n.t("vscan-col-invalid") }}" class="num ds-num" data-invalid="{{ t.invalid_n }}">{% if t.invalid_n > 0 %}{% call ds::badge("danger", t.invalid) %}{% endcall %}{% else %}<span class="muted">0</span>{% endif %}</td>
+        <td data-label="{{ i18n.t("vscan-col-warnings") }}" class="num ds-num">{% if t.warnings_n > 0 %}{% call ds::badge("warn", t.warnings) %}{% endcall %}{% else %}<span class="muted">0</span>{% endif %}</td>
+        <td data-label="{{ i18n.t("vscan-col-scanned") }}" class="num ds-num">{{ t.scanned }} / {{ t.planned }}</td>
+        {% if show_skipped %}<td data-label="{{ i18n.t("vscan-col-skipped") }}" class="num ds-num" data-skipped="{{ t.skipped }}">{{ t.skipped }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    {% endcall %}
+    {% endif %}
     </div>
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table data-table--stack" id="vscan-by-type">
-        <thead><tr>
-          <th scope="col">{{ i18n.t("vscan-col-type") }}</th>
-          <th scope="col" class="col-num">{{ i18n.t("vscan-col-invalid") }}</th>
-          <th scope="col" class="col-num">{{ i18n.t("vscan-col-warnings") }}</th>
-          <th scope="col" class="col-num">{{ i18n.t("vscan-col-scanned") }}</th>
-          {% if show_skipped %}<th scope="col" class="col-num">{{ i18n.t("vscan-col-skipped") }}</th>{% endif %}
-        </tr></thead>
-        <tbody>
-          {% for t in types %}
-          <tr data-type="{{ t.resource_type }}"{% if t.invalid_n == 0 && t.warnings_n == 0 %} class="vscan-row--clean"{% endif %}>
-            <td data-label="{{ i18n.t("vscan-col-type") }}">{% if t.invalid_n > 0 %}<a href="{{ t.href }}">{{ t.resource_type }}</a>{% else %}{{ t.resource_type }}{% endif %}</td>
-            <td data-label="{{ i18n.t("vscan-col-invalid") }}" class="col-num" data-invalid="{{ t.invalid_n }}">{% if t.invalid_n > 0 %}<span class="tag tag--danger">{{ t.invalid }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
-            <td data-label="{{ i18n.t("vscan-col-warnings") }}" class="col-num">{% if t.warnings_n > 0 %}<span class="tag tag--warn">{{ t.warnings }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
-            <td data-label="{{ i18n.t("vscan-col-scanned") }}" class="col-num">{{ t.scanned }} / {{ t.planned }}</td>
-            {% if show_skipped %}<td data-label="{{ i18n.t("vscan-col-skipped") }}" class="col-num" data-skipped="{{ t.skipped }}">{{ t.skipped }}</td>{% endif %}
-          </tr>
-          {% else %}
-          <tr class="data-table__empty"><td colspan="{% if show_skipped %}5{% else %}4{% endif %}">{% if live %}{{ i18n.t("vscan-progress-planning") }}{% else %}{{ i18n.t("vscan-types-all-clean") }}{% endif %}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% if !types_hidden.is_empty() %}<p class="table-foot vscan-note">{{ types_hidden }}</p>{% endif %}
-  </section>
+    {% if !types_hidden.is_empty() %}{% call ds::card_foot() %}<p class="ds-field__hint vscan-note">{{ types_hidden }}</p>{% endcall %}{% endif %}
+  {% endcall %}
   {% endif %}
 </div>

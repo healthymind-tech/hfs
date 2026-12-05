@@ -43,13 +43,13 @@
     </div>
     <div class="scopeb__actions" data-scopeb-actions hidden>
       <details class="menu menu--end scopeb__copy">
-        <summary class="btn btn--small" aria-haspopup="menu">{% call ui::icon("copy") %}{% endcall %}<span>{{ i18n.t("idpa-copy-all") }}</span></summary>
+        <summary class="btn" aria-haspopup="menu">{% call ui::icon("copy") %}{% endcall %}<span>{{ i18n.t("idpa-copy-all") }}</span></summary>
         <div class="menu__panel menu__panel--right menu__panel--compact scopeb__menu" role="menu">
           <button type="button" class="menu__option" role="menuitem" data-scopeb-copy="lines"><span class="menu__option-text">{{ i18n.t("idps-copy-lines") }}</span><span class="scopeb__menu-eg">openid⏎patient/*.rs</span></button>
           <button type="button" class="menu__option" role="menuitem" data-scopeb-copy="space"><span class="menu__option-text">{{ i18n.t("idps-copy-space") }}</span><span class="scopeb__menu-eg">openid patient/*.rs</span></button>
         </div>
       </details>
-      <button type="button" class="btn btn--small" data-scopeb-paste-open>{% call ui::icon("import") %}{% endcall %}<span>{{ i18n.t("idpa-paste") }}</span></button>
+      <button type="button" class="btn" data-scopeb-paste-open>{% call ui::icon("import") %}{% endcall %}<span>{{ i18n.t("idpa-paste") }}</span></button>
     </div>
   </div>
   <script type="application/json" data-scopeb-catalog>{{ sb.catalog_json|safe }}</script>
@@ -88,10 +88,10 @@
       <h4 class="scopeb__h" id="scopeb-data-h">{{ i18n.t("idps-data") }}</h4>
       <div class="scopeb__ctx">
         <span class="scopeb__label" id="scopeb-ctx-label">{{ i18n.t("idps-ctx-label") }}</span>
-        <div class="seg scopeb-seg" role="group" aria-labelledby="scopeb-ctx-label" data-scopeb-ctxs>
-          <button type="button" class="seg__btn" aria-pressed="false" data-scopeb-ctx="patient"><span class="scopeb-seg__tick" aria-hidden="true">{% call ui::icon("check") %}{% endcall %}</span><code>patient/</code><span class="scopeb-seg__name">{{ i18n.t("idps-ctx-patient") }}</span><span class="scopeb-seg__n" data-scopeb-ctx-n="patient"></span></button>
-          <button type="button" class="seg__btn" aria-pressed="false" data-scopeb-ctx="user"><span class="scopeb-seg__tick" aria-hidden="true">{% call ui::icon("check") %}{% endcall %}</span><code>user/</code><span class="scopeb-seg__name">{{ i18n.t("idps-ctx-user") }}</span><span class="scopeb-seg__n" data-scopeb-ctx-n="user"></span></button>
-          <button type="button" class="seg__btn" aria-pressed="false" data-scopeb-ctx="system"><span class="scopeb-seg__tick" aria-hidden="true">{% call ui::icon("check") %}{% endcall %}</span><code>system/</code><span class="scopeb-seg__name">{{ i18n.t("idps-ctx-system") }}</span><span class="scopeb-seg__n" data-scopeb-ctx-n="system"></span></button>
+        <div class="seg segmented scopeb-seg" role="group" aria-labelledby="scopeb-ctx-label" data-scopeb-ctxs>
+          <button type="button" class="seg__btn segmented__item" aria-pressed="false" data-scopeb-ctx="patient"><code>patient/</code><span class="scopeb-seg__name">{{ i18n.t("idps-ctx-patient") }}</span><span class="segmented__count scopeb-seg__n" data-scopeb-ctx-n="patient"></span></button>
+          <button type="button" class="seg__btn segmented__item" aria-pressed="false" data-scopeb-ctx="user"><code>user/</code><span class="scopeb-seg__name">{{ i18n.t("idps-ctx-user") }}</span><span class="segmented__count scopeb-seg__n" data-scopeb-ctx-n="user"></span></button>
+          <button type="button" class="seg__btn segmented__item" aria-pressed="false" data-scopeb-ctx="system"><code>system/</code><span class="scopeb-seg__name">{{ i18n.t("idps-ctx-system") }}</span><span class="segmented__count scopeb-seg__n" data-scopeb-ctx-n="system"></span></button>
         </div>
         <ul class="scopeb__ctx-help">
           <li data-scopeb-ctx-help="patient"><code>patient/</code> {{ i18n.t("idps-ctx-patient-hint") }}</li>
@@ -105,9 +105,9 @@
           <span class="filter-bar__icon" aria-hidden="true">{% call ui::icon("search") %}{% endcall %}</span>
           <input id="scopeb-q" class="mfield__input" type="search" placeholder="{{ i18n.t("idps-search") }}" autocomplete="off" spellcheck="false" data-scopeb-q>
         </div>
-        <div class="seg scopeb-seg scopeb-seg--small" role="group" aria-label="{{ i18n.t("idps-show") }}">
-          <button type="button" class="seg__btn" aria-pressed="true" data-scopeb-show="all">{{ i18n.t("idps-show-all") }}</button>
-          <button type="button" class="seg__btn" aria-pressed="false" data-scopeb-show="selected">{{ i18n.t("idps-show-selected") }}</button>
+        <div class="seg segmented scopeb-seg" role="group" aria-label="{{ i18n.t("idps-show") }}">
+          <button type="button" class="seg__btn segmented__item" aria-pressed="true" data-scopeb-show="all">{{ i18n.t("idps-show-all") }}</button>
+          <button type="button" class="seg__btn segmented__item" aria-pressed="false" data-scopeb-show="selected">{{ i18n.t("idps-show-selected") }}</button>
         </div>
         <span class="scopeb__source">{{ sb.source_note }}</span>
       </div>
@@ -154,9 +154,9 @@
         <label class="visually-hidden" for="scopeb-paste-text">{{ i18n.t("idps-paste-title") }}</label>
         <textarea id="scopeb-paste-text" class="mfield__input mono" rows="8" spellcheck="false" autocomplete="off" placeholder="openid fhirUser launch/patient patient/*.rs" data-scopeb-paste-text></textarea>
         <p class="mfield__hint">{{ i18n.t("idps-paste-hint") }}</p>
-        <div class="seg scopeb-seg scopeb-seg--small" role="group" aria-label="{{ i18n.t("idpa-mode") }}">
-          <button type="button" class="seg__btn" aria-pressed="true" data-scopeb-paste-mode="add">{{ i18n.t("idpa-mode-add") }}</button>
-          <button type="button" class="seg__btn" aria-pressed="false" data-scopeb-paste-mode="replace">{{ i18n.t("idpa-mode-replace") }}</button>
+        <div class="seg segmented scopeb-seg" role="group" aria-label="{{ i18n.t("idpa-mode") }}">
+          <button type="button" class="seg__btn segmented__item" aria-pressed="true" data-scopeb-paste-mode="add">{{ i18n.t("idpa-mode-add") }}</button>
+          <button type="button" class="seg__btn segmented__item" aria-pressed="false" data-scopeb-paste-mode="replace">{{ i18n.t("idpa-mode-replace") }}</button>
         </div>
       </div>
       <footer class="access-dialog__foot">

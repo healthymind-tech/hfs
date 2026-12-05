@@ -1,42 +1,54 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-apis") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
-<section class="card table-card" id="apis">
-  <header class="card-head"><h2>{{ i18n.t("idpc-apis-title") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-apis-desc") }}</p></header>
+{% call ds::card(id="apis", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-apis-title"), i18n.t("idpc-apis-desc")) %}{% endcall %}
   {% if rows.is_empty() %}
-  <div class="card__body"><p class="idp-sub">{{ i18n.t("idpc-apis-empty") }}</p></div>
+  {% call ds::empty_state(i18n.t("idpc-apis-empty"), "", "info", true) %}{% endcall %}
   {% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-api-name") }}</th><th scope="col">{{ i18n.t("idpc-api-identifier") }}</th><th scope="col">{{ i18n.t("idpc-api-scopes") }}</th><th scope="col">{{ i18n.t("idpc-api-ttl") }}</th><th scope="col">{{ i18n.t("idpc-api-clients") }}</th><th scope="col"><span class="visually-hidden">{{ i18n.t("idpc-api-actions") }}</span></th></tr></thead>
-    <tbody>{% for r in rows %}<tr>
-      <td data-label="{{ i18n.t("idpc-api-name") }}">{{ r.name }}</td>
-      <td data-label="{{ i18n.t("idpc-api-identifier") }}"><code class="idp-wrap">{{ r.identifier }}</code></td>
-      <td data-label="{{ i18n.t("idpc-api-scopes") }}">{% if r.scopes.is_empty() %}—{% else %}<code class="idp-wrap">{{ r.scopes }}</code>{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-api-ttl") }}">{% if r.ttl.is_empty() %}{{ i18n.t("idpc-api-ttl-realm") }}{% else %}{{ r.ttl }} s{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-api-clients") }}">{% if r.clients.is_empty() %}—{% else %}{{ r.clients }}{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-api-actions") }}"><div class="form-actions form-actions--start">
-        <a class="btn" href="/ui/idp/{{ head.name }}/apis?edit={{ r.index }}#api-form">{{ i18n.t_arg("idpc-api-edit", "name", r.name.clone()) }}</a>
-        <form method="post" action="/ui/idp/{{ head.name }}/apis/{{ r.index }}/delete"><input type="hidden" name="revision" value="{{ revision }}"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-api-delete-confirm", "name", r.name.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t_arg("idpc-api-delete", "name", r.name.clone()) }}</button></form>
-      </div></td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+  {% call ds::table(crate::idp::cols(i18n, "idpc-api-name idpc-api-identifier idpc-api-scopes idpc-api-ttl idpc-api-clients !idpc-api-actions"), i18n.t("idpc-apis-title"), stack=true) %}
+  {% for r in rows %}<tr>
+    {% call ds::td_trunc(r.name.clone(), i18n.t("idpc-api-name")) %}{% endcall %}
+    {% call ds::td_trunc(r.identifier.clone(), i18n.t("idpc-api-identifier"), true) %}{% endcall %}
+    {% if r.scopes.is_empty() %}<td data-label="{{ i18n.t("idpc-api-scopes") }}">—</td>{% else %}{% call ds::td_trunc(r.scopes.clone(), i18n.t("idpc-api-scopes"), true) %}{% endcall %}{% endif %}
+    <td data-label="{{ i18n.t("idpc-api-ttl") }}">{% if r.ttl.is_empty() %}{{ i18n.t("idpc-api-ttl-realm") }}{% else %}{{ r.ttl }} s{% endif %}</td>
+    {% if r.clients.is_empty() %}<td data-label="{{ i18n.t("idpc-api-clients") }}">—</td>{% else %}{% call ds::td_trunc(r.clients.clone(), i18n.t("idpc-api-clients"), true) %}{% endcall %}{% endif %}
+    {% call ds::td_actions(i18n.t("idpc-api-actions")) %}
+      <a class="btn btn--ghost ds-btn" href="{{ head.href("/apis") }}?edit={{ r.index }}#api-form" aria-label="{{ i18n.t_arg("idpc-api-edit", "name", r.name.clone()) }}">{{ i18n.t("idpc-edit") }}</a>
+      <form method="post" action="{{ head.href("/apis") }}/{{ r.index }}/delete"><input type="hidden" name="revision" value="{{ revision }}"><button type="submit" class="btn btn--ghost btn--icon ds-btn" aria-label="{{ i18n.t_arg("idpc-api-delete", "name", r.name.clone()) }}" title="{{ i18n.t_arg("idpc-api-delete", "name", r.name.clone()) }}" data-confirm="{{ i18n.t_arg("idpc-api-delete-confirm", "name", r.name.clone()) }}">{% call ds::icon("trash") %}{% endcall %}</button></form>
+    {% endcall %}
+  </tr>{% endfor %}
+  {% endcall %}
   {% endif %}
-</section>
-<form method="post" action="/ui/idp/{{ head.name }}/apis" novalidate data-idp-track id="api-form">
+{% endcall %}
+<form method="post" action="{{ head.href("/apis") }}" novalidate data-idp-track id="api-form">
   <input type="hidden" name="revision" value="{{ revision }}">
   {% if let Some(i) = editing %}<input type="hidden" name="index" value="{{ i }}">{% endif %}
-  {% call ui::form_section("api", self.form_title(), i18n.t("idpc-api-form-desc")) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-api-name"), "name", self.v("name"), self.err("name"), "", "text", true, "Orders API") %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-api-identifier"), "identifier", self.v("identifier"), self.err("identifier"), i18n.t("idpc-api-identifier-hint"), "text", true, "https://api.example.org", false, true) %}{% endcall %}
-    </div>
-    {% call ui::field_area(i18n.t("idpc-api-scopes"), "scopes", self.v("scopes"), self.err("scopes"), i18n.t("idpc-api-scopes-hint"), 2, "api.read api.write") %}{% endcall %}
-    {% call ui::field_text(i18n.t("idpc-api-ttl"), "ttl", self.v("ttl"), self.err("ttl"), i18n.t("idpc-api-ttl-hint"), "number", false, "") %}{% endcall %}
+  {% call ds::card(id="api") %}
+    {% call ds::card_head(self.form_title(), i18n.t("idpc-api-form-desc")) %}{% endcall %}
+    {% call ds::card_body() %}
+      {% call ds::grid(2) %}
+        {% call ds::field_input(i18n.t("idpc-api-name"), "name", self.v("name"), error=self.err("name"), required=true, placeholder="Orders API") %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-api-identifier"), "identifier", self.v("identifier"), hint=i18n.t("idpc-api-identifier-hint"), error=self.err("identifier"), required=true, placeholder="https://api.example.org", mono=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-api-scopes"), "scopes", self.v("scopes"), hint=i18n.t("idpc-api-scopes-hint"), error=self.err("scopes"), placeholder="api.read api.write", mono=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-api-ttl"), "ttl", self.v("ttl"), kind="number", hint=i18n.t("idpc-api-ttl-hint"), error=self.err("ttl"), short=true) %}{% endcall %}
+      {% endcall %}
+    {% endcall %}
+    {% call ds::card_foot() %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::cluster("sm", "end") %}
+        {% if editing.is_some() %}{% call ds::link_button(i18n.t("idpc-cancel"), head.href("/apis")) %}{% endcall %}{% endif %}
+        {% call ds::button(i18n.t("idpc-save"), "primary", "submit") %}{% endcall %}
+      {% endcall %}
+    {% endcall %}
   {% endcall %}
-  <div class="form-actions">{% if editing.is_some() %}<a class="btn" href="/ui/idp/{{ head.name }}/apis">{{ i18n.t("idpc-cancel") }}</a>{% endif %}<button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
 </form>
+{% endcall %}
 {% endblock %}

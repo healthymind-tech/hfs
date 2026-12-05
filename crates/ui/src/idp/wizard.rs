@@ -42,9 +42,15 @@ pub(crate) const STEPS: [(&str, &str); 7] = [
 ];
 
 pub(crate) struct StepNav {
-    pub n: u8,
     pub label_key: &'static str,
     /// `done` | `current` | `todo`.
+    pub state: &'static str,
+    pub href: String,
+}
+
+/// One step for `ds::steps_links` (localized label; done steps link).
+pub(crate) struct StepLink {
+    pub label: String,
     pub state: &'static str,
     pub href: String,
 }
@@ -171,9 +177,6 @@ impl WizardPage {
     pub fn finished_ok(&self) -> bool {
         self.finish.as_ref().is_some_and(|f| f.not_bound.is_empty())
     }
-    pub fn is_v(&self, k: &str, val: &str) -> bool {
-        self.v(k) == val
-    }
     pub fn v(&self, k: &str) -> &str {
         self.form.get(k).map(String::as_str).unwrap_or("")
     }
@@ -182,6 +185,60 @@ impl WizardPage {
     }
     pub fn step_label(&self) -> String {
         self.i18n.t(STEPS[(self.step - 1) as usize].1)
+    }
+    /// The step strip (`ds::steps_links`).
+    pub fn step_links(&self) -> Vec<StepLink> {
+        self.nav
+            .iter()
+            .map(|s| StepLink {
+                label: self.i18n.t(s.label_key),
+                state: s.state,
+                href: s.href.clone(),
+            })
+            .collect()
+    }
+    /// "Step 4 of 7 · Apps" (phone summary of the step strip).
+    pub fn step_summary(&self) -> String {
+        format!(
+            "{} · {}",
+            self.i18n.t_arg2(
+                "idpc-step-of",
+                "step",
+                self.step.to_string(),
+                "total",
+                STEPS.len().to_string()
+            ),
+            self.step_label()
+        )
+    }
+    /// The step's description key (`idpc-step-<id>-desc`).
+    pub fn step_desc(&self) -> String {
+        let key = STEPS[(self.step - 1) as usize].1;
+        self.i18n.t(&format!("{key}-desc"))
+    }
+    pub fn rsa_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        ["2048", "3072", "4096"]
+            .iter()
+            .map(|b| {
+                helios_ui_chrome::ds::Opt::new(
+                    *b,
+                    self.i18n
+                        .t_arg("idpc-rsa-bits-option", "bits", b.to_string()),
+                )
+                .selected(self.rsa_bits == *b)
+            })
+            .collect()
+    }
+    pub fn bind_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        super::opts(
+            &self.i18n,
+            &[
+                ("keep", "idpc-bind-mode-keep"),
+                ("write-protect", "idpc-bind-mode-write-protect"),
+                ("full", "idpc-bind-mode-full"),
+            ],
+            &self.bind_mode,
+        )
     }
 }
 
@@ -192,7 +249,6 @@ fn nav(realm: &str, current: u8, reached: u8) -> Vec<StepNav> {
         .map(|(i, (_, key))| {
             let n = i as u8 + 1;
             StepNav {
-                n,
                 label_key: key,
                 state: if n == current {
                     "current"

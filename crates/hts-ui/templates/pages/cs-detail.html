@@ -1,16 +1,17 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#-
-  CodeSystem detail page, on the console's detail-page pattern (the CQL
-  library and package detail pages): `.page-head--row` with a
-  `.page-head__back` link, the title carrying version and status, the
-  version switcher and the Visualize action in `.page-head__actions`, then
-  one `.card.panel` of facts (`.kv-grid--facts`), the operation tabs on
-  the console's in-page tab control (`.batch-tabs`, as on IG packages) and
-  the workbench card.
+  CodeSystem detail page on the console's detail pattern (DESIGN.md § 6):
+  page_head (back link, eyebrow, title, version switcher + Visualize in the
+  action slot) → page_meta (status, version, canonical URL — once each,
+  audit G4-19) → ds::split: the workbench (operation switch as
+  ds::segmented, form, result) beside one facts card.
 
-  Every class here has a rule in `crates/ui/assets/app.css` (guarded by
-  `cs_detail_templates_only_use_classes_that_exist_in_app_css`).
+  `#hts-cs-detail-region` is the unit an operation switch swaps (htmx
+  boost on the segmented links, hx-select of the same id) so the switch's
+  aria-current stays in sync with the visible form; without JS the links
+  simply navigate.
 -#}
 
 {% block title %}
@@ -21,22 +22,31 @@
 {%- endif %} · {{ chrome.i18n.t("hts-app-title") }}
 {% endblock %}
 
+{% block page_head %}
+{% if let Some(summary) = self.summary() %}
+{% call ds::page_head(summary.heading(), self.lede(), crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title"), "CodeSystem", "", "hts-cs-detail-heading") %}
+  {%- let kind = crate::versions::Kind::CodeSystem %}
+  {% include "partials/hts-version-switch.html" %}
+  {#- Terminology explorer (MedWeave fork, src/explore.rs). -#}
+  {% if !summary.url.is_empty() %}
+  {% call ds::link_button(chrome.i18n.t("tx-explore-action"), format!("{}/explore?system={}{}", crate::paths::ui(), crate::ds_view::enc_path(summary.url.as_str()), self.version_query()), "secondary", "sliders") %}{% endcall %}
+  {% endif %}
+{% endcall %}
+{% call ds::page_meta() %}
+  {% if !summary.status.is_empty() %}<span>{% call ds::badge(crate::ds_view::status_tone(summary.status.as_str()), chrome.i18n.t(format!("hts-cs-status-{}", summary.status).as_str())) %}{% endcall %}</span>{% endif %}
+  {% if !summary.version.is_empty() %}<span>{{ chrome.i18n.t("hts-detail-version-label") }} <code>{{ summary.version }}</code></span>{% endif %}
+  {% if !summary.url.is_empty() %}<span class="ds-mono" title="{{ chrome.i18n.t("hts-detail-canonical-url") }}">{{ summary.url }}</span>{% endif %}
+{% endcall %}
+{% else %}
+{% call ds::page_head(chrome.i18n.t("hts-cs-detail-title-fallback"), "", crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title"), "", "", "hts-cs-detail-heading") %}{% endcall %}
+{% endif %}
+{% endblock %}
+
 {% block content %}
-{#-
-  `id`, not a class: the scaffold marker must survive a template that
-  ships no CSS hooks of its own.
--#}
 <section id="hts-cs-detail" aria-labelledby="hts-cs-detail-heading">
-  {#-
-    Inline degraded banner (see hts-cs-rows.html for the rationale).
-    Rendered as the shared `.notice.notice--warn` primitive.
-  -#}
+{% call ds::sections() %}
   {% if let Some(reason) = self.degraded_reason() %}
-  <aside class="notice notice--warn" role="alert" aria-live="assertive">
-    <strong>{{ chrome.i18n.t("hts-degraded-title") }}</strong>
-    {{ chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str()) }}
-    {{ chrome.i18n.t("hts-degraded-body") }}
-  </aside>
+  {% call ds::alert("warn", chrome.i18n.t("hts-degraded-title"), chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}<p class="ds-alert__text">{{ chrome.i18n.t("hts-degraded-body") }}</p>{% endcall %}
   {% endif %}
 
   {% if let Some(outcome) = self.outcome() %}
@@ -44,183 +54,57 @@
   {% endif %}
 
   {% if let Some(summary) = self.summary() %}
-    {#-
-      Console detail head (as on the CQL library and package pages): back
-      link, title with version and status, lede, and the page's actions on
-      the right. The facts sit in one summary card below.
-    -#}
-    <header class="page-head page-head--row">
-      <div>
-        <p class="page-head__back"><a href="{{ crate::paths::ui() }}/code-systems">← {{ chrome.i18n.t("hts-cs-browser-title") }}</a></p>
-        <h1 id="hts-cs-detail-heading" class="page-head__title">
-          {{ summary.heading() }}
-          {%- if !summary.version.is_empty() %} <span class="muted">{{ summary.version }}</span>{% endif %}
-          {%- if !summary.status.is_empty() %}
-          <span class="tag tag--{{ summary.status }}">{{ chrome.i18n.t(format!("hts-cs-status-{}", summary.status).as_str()) }}</span>
-          {%- endif %}
-        </h1>
-        {% if !summary.description.is_empty() %}
-        <p class="page-head__lede">{{ summary.description.trim_end_matches(" .") }}</p>
-        {% endif %}
-      </div>
-      <div class="page-head__actions">
-      {%- let kind = crate::versions::Kind::CodeSystem %}
-      {% include "partials/hts-version-switch.html" %}
-      {#- Terminology explorer (MedWeave fork, src/explore.rs). -#}
-      {% if !summary.url.is_empty() %}
-      <a class="btn" href="{{ crate::paths::ui() }}/explore?system={{ summary.url|urlencode_strict }}{% if !summary.version.is_empty() %}&amp;version={{ summary.version|urlencode_strict }}{% endif %}" title="{{ chrome.i18n.t("tx-explore-action-hint") }}">{{ chrome.i18n.t("tx-explore-action") }}</a>
-      {% endif %}
-      </div>
-    </header>
-
-    {#- Workbench and facts side by side on wide screens (`.detail-split`):
-        the facts card is the narrow right column, first in source order so
-        it leads on phones. -#}
-    <div class="detail-split">
-    {#- Full fact set: one summary card, every field visible. -#}
-    <section class="card panel detail-split__aside" aria-label="{{ chrome.i18n.t("hts-cs-detail-facts-summary") }}">
-        <div class="kv-grid kv-grid--facts kv-grid--flush">
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-detail-canonical-url") }}</span>
-            {% if summary.url.is_empty() %}<div>&mdash;</div>{% else %}<code>{{ summary.url }}</code>{% endif %}
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cs-browser-column-name") }}</span>
-            {% if summary.name.is_empty() %}<div>&mdash;</div>{% else %}<code>{{ summary.name }}</code>{% endif %}
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cs-detail-publisher") }}</span>
-            <div>{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}</div>
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cs-detail-jurisdiction") }}</span>
-            <div>
-              {%- if summary.jurisdiction.is_empty() -%}
-                &mdash;
-              {%- else -%}
-                {%- for j in summary.jurisdiction %}{% if !loop.first %} · {% endif %}{{ j }}{% endfor -%}
-              {%- endif -%}
-            </div>
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cs-detail-content-mode") }}</span>
-            {% if summary.content.is_empty() %}<div>&mdash;</div>{% else %}<code>{{ summary.content }}</code>{% endif %}
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cs-detail-count") }}</span>
-            <div>
-              {%- match summary.count -%}
-                {%- when Some(n) -%}{{ chrome.i18n.num(n) }}
-                {%- when None -%}&mdash;
-              {%- endmatch -%}
-            </div>
-          </div>
-
-          {% if !summary.supersedes.is_empty() %}
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-cs-detail-supersedes") }}</span>
-            <div>
-              {%- for s in summary.supersedes %}{% if !loop.first %} · {% endif %}<code>{{ s }}</code>{% endfor -%}
-            </div>
-          </div>
-          {% endif %}
-
-          {% if let Some(sb) = summary.superseded_by %}
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-cs-detail-superseded-by") }}</span>
-            <code>{{ sb }}</code>
-          </div>
-          {% endif %}
-        </div>
-    </section>
-
-    {#-
-      Region wrapper (design doc §8.1 + §8.3). Tabs strip + workbench
-      live inside #hts-cs-detail-region so a tab click can swap them as
-      one unit — this keeps the tabs' aria-current in sync with the
-      visible panel. The header and the facts card above stay
-      outside the region: they are derived from `read_code_system` and do
-      not change when the operation tab switches, so re-rendering them on
-      every swap would only cost latency.
-    -#}
-    <div id="hts-cs-detail-region">
-    {#-
-      Tabs strip. Every tab is a real <a> so the nojs fallback works;
-      htmx attributes hijack the click to swap the region without a
-      full page reload. `role="tab"` + `aria-selected` + `aria-controls`
-      wire the WAI-ARIA tabs pattern per design doc §7.3 a11y clause.
-    -#}
-    <nav class="batch-tabs" role="tablist" aria-label="{{ chrome.i18n.t("hts-cs-detail-tabs-label") }}">
-      <a role="tab"
-         class="batch-tab"
-         aria-selected="{% if tab == CsTab::Lookup %}true{% else %}false{% endif %}"
-         {% if tab == CsTab::Lookup %}aria-current="true"{% endif %}
-         aria-controls="hts-cs-workbench"
-         href="{{ crate::paths::ui() }}/code-systems/{{ id }}/lookup"
-         hx-get="{{ crate::paths::ui() }}/code-systems/{{ id }}/lookup"
-         hx-target="#hts-cs-detail-region"
-         hx-select="#hts-cs-detail-region"
-         hx-swap="outerHTML"
-         hx-push-url="true">
-        {{ chrome.i18n.t("hts-cs-detail-tab-lookup") }}
-      </a>
-      <a role="tab"
-         class="batch-tab"
-         aria-selected="{% if tab == CsTab::Validate %}true{% else %}false{% endif %}"
-         {% if tab == CsTab::Validate %}aria-current="true"{% endif %}
-         aria-controls="hts-cs-workbench"
-         href="{{ crate::paths::ui() }}/code-systems/{{ id }}/validate"
-         hx-get="{{ crate::paths::ui() }}/code-systems/{{ id }}/validate"
-         hx-target="#hts-cs-detail-region"
-         hx-select="#hts-cs-detail-region"
-         hx-swap="outerHTML"
-         hx-push-url="true">
-        {{ chrome.i18n.t("hts-cs-detail-tab-validate") }}
-      </a>
-      <a role="tab"
-         class="batch-tab"
-         aria-selected="{% if tab == CsTab::Subsumes %}true{% else %}false{% endif %}"
-         {% if tab == CsTab::Subsumes %}aria-current="true"{% endif %}
-         aria-controls="hts-cs-workbench"
-         href="{{ crate::paths::ui() }}/code-systems/{{ id }}/subsumes"
-         hx-get="{{ crate::paths::ui() }}/code-systems/{{ id }}/subsumes"
-         hx-target="#hts-cs-detail-region"
-         hx-select="#hts-cs-detail-region"
-         hx-swap="outerHTML"
-         hx-push-url="true">
-        {{ chrome.i18n.t("hts-cs-detail-tab-subsumes") }}
-      </a>
-    </nav>
-
-    <div id="hts-cs-workbench" role="tabpanel" aria-labelledby="hts-cs-detail-heading">
-      {% match tab %}
-        {% when CsTab::Lookup %}
-          {% let summary = Some(summary.clone()) %}
-          {% include "partials/hts-cs-lookup-input.html" %}
-        {% when CsTab::Validate %}
-          {% let summary = Some(summary.clone()) %}
-          {% let mode = self.mode() %}
-          {% include "partials/hts-cs-validate-input.html" %}
-        {% when CsTab::Subsumes %}
-          {% let summary = Some(summary.clone()) %}
-          {% include "partials/hts-cs-subsumes-input.html" %}
-      {% endmatch %}
+  {% call ds::split() %}
+    <div id="hts-cs-detail-region" class="ds-stack ds-gap-md">
+      {% call ds::card() %}
+        {% call ds::card_head(self.op_heading(chrome.i18n), "", "hts-workbench-input-heading") %}
+          {% call ds::tabs_segmented(self.op_tabs(chrome.i18n), chrome.i18n.t("hts-cs-detail-tabs-label"), "#hts-cs-detail-region") %}{% endcall %}
+        {% endcall %}
+        {% call ds::card_body() %}
+          {% match tab %}
+            {% when CsTab::Lookup %}
+              {% let summary = Some(summary.clone()) %}
+              {% include "partials/hts-cs-lookup-input.html" %}
+            {% when CsTab::Validate %}
+              {% let summary = Some(summary.clone()) %}
+              {% let mode = self.mode() %}
+              {% include "partials/hts-cs-validate-input.html" %}
+            {% when CsTab::Subsumes %}
+              {% let summary = Some(summary.clone()) %}
+              {% include "partials/hts-cs-subsumes-input.html" %}
+          {% endmatch %}
+        {% endcall %}
+      {% endcall %}
 
       {% if let Some(view) = workbench %}
         {% include "partials/hts-cs-workbench-result.html" %}
       {% else %}
-        <div id="hts-workbench-result" class="card" aria-live="polite">
-          <p class="empty-state">{{ chrome.i18n.t("hts-cs-detail-result-empty") }}</p>
+        <div id="hts-workbench-result" aria-live="polite">
+          {% call ds::card() %}{% call ds::empty_state(chrome.i18n.t("hts-cs-detail-result-empty"), "", "arrow-right", true) %}{% endcall %}{% endcall %}
         </div>
       {% endif %}
     </div>
-    </div>{# /#hts-cs-detail-region #}
-    </div>{# /.detail-split #}
+
+    {#- The facts the head does not already show (G4-19). -#}
+    {% call ds::card(chrome.i18n.t("hts-cs-detail-facts-summary"), "", "hts-cs-facts", true) %}
+      {% call ds::card_body(true) %}
+      {% call ds::dl(true) %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-browser-column-name"), true) %}{% if summary.name.is_empty() %}&mdash;{% else %}{{ summary.name }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-publisher")) %}{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-jurisdiction")) %}{%- if summary.jurisdiction.is_empty() -%}&mdash;{%- else -%}{%- for j in summary.jurisdiction %}{% if !loop.first %} · {% endif %}{{ j }}{% endfor -%}{%- endif -%}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-content-mode"), true) %}{% if summary.content.is_empty() %}&mdash;{% else %}{{ summary.content }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-count")) %}{%- match summary.count -%}{%- when Some(n) -%}{{ chrome.i18n.num(n) }}{%- when None -%}&mdash;{%- endmatch -%}{% endcall %}
+        {% if !summary.supersedes.is_empty() %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-supersedes"), true) %}{%- for s in summary.supersedes %}{% if !loop.first %} · {% endif %}{{ s }}{% endfor -%}{% endcall %}
+        {% endif %}
+        {% if let Some(sb) = summary.superseded_by %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-superseded-by"), true) %}{{ sb }}{% endcall %}
+        {% endif %}
+      {% endcall %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
   {% endif %}
+{% endcall %}
 </section>
 {% endblock %}

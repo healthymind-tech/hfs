@@ -1042,28 +1042,33 @@ html.theme-fade *::after {
   object-fit: cover;
 }
 
-/* Account-card layout (#725, proposal B): centered identity block, the
-   language selector as a segmented row, Sign out full width. */
+/* Account card (audit G1-02): a compact identity row — 40px avatar, the
+   name, and a second line only when it adds something (an e-mail, a role),
+   then the menu rows; Sign out is the last row, not a full-width button. */
 .user-menu__id {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
-  padding: 14px 4px 12px;
-  text-align: center;
+  column-gap: var(--s3);
+  padding: var(--s2);
+  text-align: left;
 }
 
 .user-menu__avatar {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   overflow: hidden;
   background: var(--accent-strong);
   color: var(--on-accent-strong);
   font-weight: 600;
-  font-size: var(--fs-xl);
+  font-size: var(--fs-md);
+}
+
+.user-menu__id:has(.user-menu__hint) .user-menu__avatar {
+  grid-row: span 2;
 }
 
 .user-menu__name {
@@ -1124,25 +1129,32 @@ html.theme-fade *::after {
 .user-menu__out {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  gap: 8px;
-  width: calc(100% - 4px);
-  margin: 4px 2px 2px;
-  padding: 8px 0;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
+  justify-content: flex-start;
+  min-height: 34px;
+  gap: var(--s2);
+  width: 100%;
+  margin: var(--s1) 0 0;
+  padding: 0 var(--s2);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
   background: none;
   font: inherit;
-  font-weight: 500;
+  font-size: var(--fs-sm);
   color: var(--text);
   text-decoration: none;
   cursor: pointer;
 }
 
 .user-menu__out:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.user-menu__out .icon,
+.user-menu__out .icon svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
 }
 
 .content {
@@ -1376,13 +1388,6 @@ html.theme-fade *::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* The single accent moment on a stat tile — used sparingly (currently only
-   the "up" state of the HTS dashboard Status tile). Reuses the accent token
-   already tuned for AA contrast per theme, so no new palette values enter. */
-.stat__value--ok {
-  color: var(--accent-text);
-}
-
 .stat__sub {
   display: block;
   font-size: 12.5px;
@@ -1391,20 +1396,6 @@ html.theme-fade *::after {
 }
 
 @layer components {
-.stat--link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
-.stat--link:hover {
-  border-color: var(--accent);
-}
-
-.stat--link:focus-visible {
-  outline: 2px solid var(--outline);
-  outline-offset: 2px;
-}
 
 .stat__value--unavailable {
   color: var(--muted);
@@ -1802,11 +1793,6 @@ button.pill {
 @layer components {
 /* ---------- Tenant maintenance (/ui/tenants) ---------- */
 
-.stat-grid--2 {
-  grid-template-columns: repeat(2, 1fr);
-  max-width: 620px;
-}
-
 /* Accessible sr-only helper — hides the element visually while keeping it
    in the accessibility tree. Referenced by row headings in the HTS
    dashboard partial and by outcome/import announcements. Without this rule
@@ -1851,16 +1837,6 @@ html.js .needs-js {
   display: flex;
 }
 
-.stat-grid--5 {
-  grid-template-columns: repeat(5, 1fr);
-}
-
-@media (max-width: 1100px) {
-  .stat-grid--5 {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
 .table-card {
   padding: 20px;
 }
@@ -1880,15 +1856,6 @@ html.js .needs-js {
 }
 
 /* Same scale as .card-head h3 — a toolbar is the in-card section header. */
-.toolbar__title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-strong);
-}
 
 .toolbar__count {
   font-size: var(--fs-xs);
@@ -2540,11 +2507,11 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -2598,32 +2565,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   margin-bottom: 16px;
 }
 
-.history__type,
-.history__id {
-  height: 36px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-strong, var(--surface-border));
-  border-radius: var(--r-sm);
-}
-
-.history__type:focus-visible,
-.history__id:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 1px;
-}
-
-.history__type {
-  width: 120px;
-  font-weight: 500;
-}
-/* Wide enough for a whole UUID (36 characters) — the review found ids cut at 27. */
-.history__id { width: 38ch; max-width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.history__slash { color: var(--muted); }
-
 /* Tabs — one definition for both tab designs (history's underline feed
    switcher and the compartment viewer's pill links); the blocks used to be
    defined twice and render their cascade-merge, which this preserves. */
@@ -2656,19 +2597,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 .tab--on {
   color: var(--text-strong);
   border-bottom-color: var(--accent);
-}
-
-/* The Type Feed / System Feed panel (#1674). */
-.history__feed {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
-}
-
-.history__feed-more {
-  display: flex;
-  justify-content: center;
 }
 
 .history__split {
@@ -2804,11 +2732,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   justify-self: start;
 }
 
-.page-head--back-link > .page-head__copy {
-  grid-area: copy;
-  min-width: 0;
-}
-
 .page-head--back-link > .page-head__action {
   grid-area: action;
   min-width: 0;
@@ -2889,19 +2812,21 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 }
 
 @layer components {
+/* The one button scale (DESIGN.md § Density): 32px, 13px / 500, the input
+   radius. Emphasis variants never change geometry. */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   font: inherit;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   box-shadow: var(--surface-shadow);
   cursor: pointer;
   text-decoration: none;
@@ -2936,7 +2861,7 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 }
 
 .btn--icon {
-  width: 30px;
+  width: 32px;
   padding: 0;
   justify-content: center;
 }
@@ -3481,9 +3406,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 
 /* The "nothing to export yet" card's actions (SQL Export, #834): left-aligned
    like the rest of that card's body copy, not trailing off to the right. */
-.form-actions--start {
-  justify-content: flex-start;
-}
 
 /* Shared labelled-value compositions. The flush modifier sets the value that
    the existing key/value grid consumes in the later page layer, so component
@@ -3600,13 +3522,6 @@ details.json-fold[open] > summary .icon {
 /* HTS browsers: bound Name column so long computer-friendly names
    (`hl7.terminology.r4.CodeSystem-*`) don't crowd Title. */
 .data-table .col-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* HTS ConceptMap stacked source/target cell (Phase-5 §7.5 Gate 1):
-   two vertically-stacked lines with a monospace `S:` / `T:` prefix
-   so the mapping direction stays scannable in-row. */
-.cm-mapping { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cm-mapping__line { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
-.cm-mapping__prefix { font-size: 11px; font-weight: 600; color: var(--muted); flex: none; }
-.cm-mapping__line .url { min-width: 0; }
 
 /* Facet chip rows */
 
@@ -3616,17 +3531,6 @@ details.json-fold[open] > summary .icon {
   gap: 6px;
   align-items: center;
   padding: 12px 14px;
-}
-
-.facets--bare {
-  padding: 0 0 12px;
-}
-
-.facet-label {
-  margin-right: 4px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--muted);
 }
 
 .chip {
@@ -3998,31 +3902,6 @@ tr:hover .result-id__copy,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.table-foot__goto {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-
-.table-foot__goto label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.table-foot__goto input {
-  width: 8ch;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
-  background: var(--input-bg, var(--surface));
-  color: var(--text);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 
 .pagination {
@@ -4465,13 +4344,6 @@ tr:hover .result-id__copy,
   font-size: var(--fs-xs);
 }
 
-.subs-sort__chevron {
-  transition: transform 120ms ease;
-}
-
-.subs-sort[open] .subs-sort__chevron {
-  transform: rotate(180deg);
-}
 }
 
 @layer pages {
@@ -4489,9 +4361,6 @@ tr:hover .result-id__copy,
 }
 
 /* Bulk Import detail: consistent rhythm between its non-empty cards. */
-.bulk-import-section {
-  margin-bottom: 16px;
-}
 
 /* The processing card's Abort row: .detail__actions carries a 10px bottom
    margin that doubled up with the card padding (#789). */
@@ -4541,13 +4410,6 @@ tr:hover .result-id__copy,
     width: 100%;
     opacity: 0.5;
   }
-}
-
-.bulk-import-summary-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px 24px;
-  align-items: start;
 }
 
 .bulk-import-summary__actions {
@@ -4610,21 +4472,12 @@ tr:hover .result-id__copy,
   padding-top: 8px;
 }
 
-.bulk-import-section button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
 @media (max-width: 900px) {
-  .bulk-import-summary-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+  
   .bulk-import-summary__actions {
     justify-content: flex-start;
   }
 }
-
 
 /* Detail panel (right rail on the SearchParameter viewer) */
 
@@ -4970,24 +4823,6 @@ tr:hover .result-id__copy,
    second column halfway across the page, far from the values it belongs
    with, and ids rendered in `code` were smaller (11.5px) than the other
    13px values. Wide fields (manifest URL, subjects) take a row of their own. */
-.kv-grid--facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 40px;
-}
-
-.kv-grid--facts > .detail__field {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.kv-grid--facts > .detail__field--wide {
-  flex-basis: 100%;
-}
-
-.kv-grid--facts .detail__field code {
-  font-size: inherit;
-}
 
 .members {
   display: flex;
@@ -5003,21 +4838,6 @@ tr:hover .result-id__copy,
   padding: 8px 6px;
   border-bottom: 1px solid var(--surface-border);
   font-size: var(--fs-sm);
-}
-
-.member__name {
-  flex-shrink: 0;
-  width: 220px;
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
-.member__params {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 5px;
-  align-items: center;
 }
 
 .tester {
@@ -5042,15 +4862,6 @@ tr:hover .result-id__copy,
   border-radius: var(--r-md);
 }
 
-.tester-result__title {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-strong);
-}
-
-.tester-result__title--ok { color: var(--ok); }
-.tester-result__title--danger { color: var(--danger); }
-
 @media (max-width: 1250px) {
   .filter-layout {
     grid-template-columns: 1fr;
@@ -5062,10 +4873,7 @@ tr:hover .result-id__copy,
     max-height: none;
   }
 
-  .member__name {
-    width: 150px;
-  }
-
+  
   .kv-grid {
     grid-template-columns: 1fr;
   }
@@ -5085,12 +4893,6 @@ tr:hover .result-id__copy,
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
-}
-
-.builder-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 18px;
 }
 
 .builder-rows {
@@ -5302,9 +5104,6 @@ tr:hover .result-id__copy,
 }
 
 @media (max-width: 900px) {
-  .builder-grid {
-    grid-template-columns: 1fr;
-  }
 
   .builder-row {
     flex-wrap: wrap;
@@ -5625,13 +5424,6 @@ tr:hover .result-id__copy,
   box-shadow: var(--surface-shadow);
 }
 
-.editor__title h2 {
-  margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
 .editor__subject {
   font-size: var(--fs-xs);
   color: var(--muted);
@@ -5661,10 +5453,6 @@ tr:hover .result-id__copy,
 #editor .editor__bar,
 #editor .editor__actions {
   flex-wrap: wrap;
-}
-#editor .editor__title {
-  min-width: 0;
-  flex: 1 1 180px;
 }
 #editor .editor__subject {
   overflow-wrap: anywhere;
@@ -6510,7 +6298,6 @@ details.card > summary.card-head::-webkit-details-marker {
   color: #cf222e;
 }
 
-
 }
 @layer components {
 /* ---------------------------------------------------------------------------
@@ -6608,23 +6395,6 @@ details.card > summary.card-head::-webkit-details-marker {
   color: var(--muted);
 }
 
-.modal__tabs {
-  display: flex;
-  gap: 4px;
-  margin-left: 8px;
-}
-
-.modal__tab {
-  padding: 6px 12px;
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--r-md);
-  cursor: pointer;
-}
 .modal__tab--on {
   color: var(--text-strong);
   background: var(--input-bg);
@@ -7549,10 +7319,6 @@ details.card > summary.card-head::-webkit-details-marker {
   margin: 0 0 12px;
 }
 
-.batch-footer--end {
-  justify-content: flex-end;
-}
-
 .batch-badge {
   margin-left: auto;
   padding: 2px 10px;
@@ -7702,36 +7468,6 @@ button.batch-check__at {
   overflow-wrap: anywhere;
 }
 
-/* ---- $validate results (fhir-validate.js), Batch and Validate pages ---- */
-
-.batch-validate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 0 0 12px;
-}
-
-.batch-validate__option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-}
-
-.batch-validate__hint {
-  font-size: var(--fs-xs);
-}
-
-.validate-card {
-  margin-bottom: 14px;
-}
-
-.validate-card > .busy-status,
-.validate-card > .validate-results {
-  margin: 0 14px 12px;
-}
-
 .validate-results:empty {
   display: none;
 }
@@ -7844,31 +7580,8 @@ button.batch-check__at {
   padding: 0 12px 10px;
 }
 
-/* ---- The Validate page (/ui/validate) ---- */
-
-.validate-form {
-  display: grid;
-  gap: 12px;
-}
-
-.validate-form__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.validate-form .field {
-  margin-bottom: 0;
-}
-
 @media (max-width: 640px) {
-  .batch-validate .btn,
-  .validate-form__row .btn {
-    flex: 1 1 100%;
-    justify-content: center;
-  }
-
+  
   .validate-entry-result__head .validate-badge {
     margin-left: 0;
   }
@@ -8414,47 +8127,6 @@ button.batch-check__at {
   gap: 14px;
 }
 
-.choice-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
-  cursor: pointer;
-}
-
-.choice-card:has(input:checked) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.choice-card:has(input:focus-visible) {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.choice-card input[type="radio"] {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.choice-card__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
-.choice-card__hint {
-  margin-left: 26px;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
 /* SQL Export's CSV header switch (#1716): a CSV-only sub-option right under
    the format cards, its hint indented to line up with the checkbox label. */
 .sql-export-header-option {
@@ -8563,28 +8235,6 @@ button.batch-check__at {
   border-radius: 999px;
   background: var(--accent-soft);
   overflow: hidden;
-}
-
-.progress__bar {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-}
-
-.progress--in-progress .progress__bar {
-  background: var(--accent);
-}
-
-.progress--complete .progress__bar {
-  background: var(--ok);
-}
-
-.progress--failed .progress__bar {
-  background: var(--danger);
-}
-
-.progress--cancelled .progress__bar {
-  background: var(--muted);
 }
 
 .job-card__meta {
@@ -9418,8 +9068,7 @@ body.app-shell .pane {
   .query-results__sort { margin-left: 0; min-width: 0; }
   .query-results__sort select { min-width: 0; max-width: 100%; }
   .history__locate { flex-wrap: wrap; }
-  .history__id { flex: 1; min-width: 0; }
-  .history__split { grid-template-columns: minmax(0, 1fr); }
+    .history__split { grid-template-columns: minmax(0, 1fr); }
   .history__controls { flex-wrap: wrap; }
   .diff-change__was,
   .diff-change__value { overflow-wrap: anywhere; min-width: 0; }
@@ -9477,16 +9126,10 @@ body.app-shell .pane {
 .pkg-node__name,
 .pkg-registry__item code,
 .pkg-job code,
-.pkg-deps code,
-.pkg-type code {
+.pkg-deps code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
-}
-
-.pkg-tabs {
-  flex-wrap: wrap;
-  margin-bottom: 14px;
 }
 
 .pkg-subtitle {
@@ -9524,11 +9167,6 @@ body.app-shell .pane {
   border-bottom: 0;
 }
 
-.btn--small {
-  padding: 4px 10px;
-  font-size: var(--fs-xs);
-}
-
 /* Marketplace */
 .pkg-filters {
   display: grid;
@@ -9540,15 +9178,6 @@ body.app-shell .pane {
 
 .pkg-filters .field {
   margin-bottom: 0;
-}
-
-.pkg-filters__search {
-  align-self: end;
-}
-
-.pkg-market__count {
-  margin: 10px 14px 0;
-  font-size: var(--fs-xs);
 }
 
 .pkg-pane .notice {
@@ -9670,22 +9299,9 @@ body.app-shell .pane {
   margin-bottom: 0;
 }
 
-.pkg-byname__actions {
-  padding-top: 22px;
-}
-
-.pkg-upload {
-  padding: 14px;
-}
-
 .pkg-upload__hint {
   margin: 10px 2px 0;
   font-size: var(--fs-xs);
-}
-
-.pkg-upload .notice,
-.pkg-upload .busy-status {
-  margin: 10px 0 0;
 }
 
 /* Wizard */
@@ -9897,45 +9513,12 @@ body.app-shell .pane {
   font-size: var(--fs-sm);
 }
 
-.pkg-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
 .pkg-meta {
   padding: 14px;
 }
 
-.pkg-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
 .pkg-types {
   padding: 8px 14px 14px;
-}
-
-.pkg-type {
-  border-bottom: 1px solid var(--surface-border);
-}
-
-.pkg-type summary {
-  padding: 9px 0;
-  cursor: pointer;
-}
-
-.pkg-type > p {
-  margin: 0 0 8px;
-  font-size: var(--fs-xs);
-}
-
-.pkg-type .table-wrap {
-  margin-bottom: 10px;
 }
 
 .pkg-dialog {
@@ -9981,14 +9564,8 @@ body.app-shell .pane {
     grid-template-columns: 1fr 1fr;
   }
 
-  .pkg-filters__search {
-    grid-column: 1 / -1;
+  
   }
-
-  .pkg-columns {
-    grid-template-columns: 1fr;
-  }
-}
 
 @media (max-width: 640px) {
   .pkg-filters,
@@ -9996,11 +9573,7 @@ body.app-shell .pane {
     grid-template-columns: 1fr;
   }
 
-  .pkg-byname__actions {
-    padding-top: 0;
-  }
-
-  .pkg-byname__actions .btn,
+  
   .pkg-card__actions .btn,
   .pkg-step__actions .btn {
     flex: 1 1 auto;
@@ -10195,11 +9768,6 @@ body.app-shell .pane {
   color: var(--text-strong);
 }
 
-.mfield__label--sub {
-  font-weight: 500;
-  color: var(--muted);
-}
-
 .mfield__req {
   color: var(--danger-text);
 }
@@ -10224,7 +9792,6 @@ body.app-shell .pane {
 
 .mfield__input:focus-visible,
 .mcheck__input:focus-visible,
-.inherit__input:focus-visible,
 .radio-card input:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
@@ -10258,16 +9825,6 @@ body.app-shell .pane {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--muted);
-}
-
-.mfield__static {
-  margin: 0;
-  min-height: 40px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-md);
 }
 
 .mfield__error {
@@ -10329,80 +9886,7 @@ body.app-shell .pane {
   margin-bottom: 10px;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  column-gap: 20px;
-}
-
-.form-grid--3 {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-}
-
-.input-prefix {
-  display: flex;
-  align-items: stretch;
-  min-width: 0;
-}
-
-.input-prefix__text {
-  display: flex;
-  align-items: center;
-  max-width: 50%;
-  padding: 0 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: ui-monospace, monospace;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  background: var(--muted-soft);
-  border: 1px solid var(--surface-border);
-  border-right: 0;
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.input-prefix .mfield__input {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
 /* A titled card of form fields. */
-.form-section {
-  margin-bottom: 20px;
-}
-
-.form-section__head {
-  padding: 18px 20px 0;
-}
-
-.form-section__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--text-strong);
-}
-
-.form-section__desc {
-  margin: 6px 0 0;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--muted);
-  max-width: 72ch;
-}
-
-.form-section__body {
-  padding: 16px 20px 6px;
-}
-
-.form-section__body--row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-bottom: 20px;
-}
 
 /* "Inherit from server" switch. */
 .inherit {
@@ -10416,63 +9900,6 @@ body.app-shell .pane {
   border-radius: var(--radius);
   background: var(--accent-soft);
   border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-.inherit__input {
-  appearance: none;
-  width: 38px;
-  height: 22px;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--muted-soft);
-  border: 1px solid var(--surface-border);
-  position: relative;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.inherit__input::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
-  transition: transform 0.15s ease;
-}
-
-.inherit__input:checked {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-}
-
-.inherit__input:checked::after {
-  transform: translateX(16px);
-}
-
-.inherit__label {
-  font-weight: 600;
-  font-size: var(--fs-md);
-  cursor: pointer;
-}
-
-.inherit__summary {
-  grid-column: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.inherit__summary svg {
-  width: 13px;
-  height: 13px;
-  flex: none;
 }
 
 .inherit-target {
@@ -10562,10 +9989,6 @@ html.js .reveal:not(.is-shown) {
 }
 
 /* Secret fields: write-only. */
-.secret-field__state {
-  display: flex;
-  gap: 8px;
-}
 
 /* Empty state. */
 .empty-state {
@@ -10650,42 +10073,6 @@ html.js .reveal:not(.is-shown) {
 }
 
 /* Copy field. */
-.copy-field {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 3px 3px 3px 10px;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius);
-  background: var(--input-bg);
-}
-
-.copy-field__value {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: ui-monospace, monospace;
-  font-size: 12.5px;
-  color: var(--text);
-}
-
-.copy-field__btn {
-  width: 32px;
-  height: 32px;
-}
-
-.copy-field__btn svg {
-  width: 15px;
-  height: 15px;
-}
-
-.copy-field__btn.is-copied {
-  color: var(--ok-text);
-}
 
 /* Breadcrumbs. */
 .crumbs {
@@ -10817,10 +10204,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   font-family: ui-monospace, monospace;
   font-size: var(--fs-xs);
   color: var(--muted);
-}
-
-.save-bar__spacer {
-  flex: 1;
 }
 
 .diff-preview__list,
@@ -11087,18 +10470,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 }
 
 /* A thin brand gradient band: decorative only, never behind text. */
-.brand-band {
-  height: 4px;
-  margin: -24px -32px 24px;
-  background: var(--brand-gradient);
-}
-
-.brand-band--card {
-  margin: 0;
-  position: absolute;
-  inset: 0 0 auto 0;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
 
 .page-head__actions:empty {
   display: none;
@@ -11156,139 +10527,10 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   .endpoint-grid { grid-template-columns: 1fr; }
 }
 
-.endpoint-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-}
-
-.endpoint-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--brand-gradient);
-}
-
-.endpoint-card--disabled::before,
-.endpoint-card--provisioning::before {
-  background: var(--muted-soft);
-}
-
-.endpoint-card:hover,
-.endpoint-card:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--surface-border));
-  box-shadow: 0 8px 24px rgb(14 23 38 / 10%);
-}
-
-.endpoint-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.endpoint-card__titles {
-  min-width: 0;
-}
-
-.endpoint-card__title {
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.endpoint-card__link {
-  color: var(--text-strong);
-  text-decoration: none;
-}
-
-.endpoint-card__link:hover {
-  color: var(--accent-text);
-  text-decoration: underline;
-}
-
-.endpoint-card__link:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--r-sm);
-}
-
-.endpoint-card__name {
-  font-family: ui-monospace, monospace;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
-.endpoint-card__desc {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.endpoint-card__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.endpoint-card__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 10px 0 0;
-  border-top: 1px solid var(--divider);
-}
-
-.endpoint-card__stats div {
-  min-width: 0;
-}
-
-.endpoint-card__stats dt {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
-.endpoint-card__stats dd {
-  margin: 2px 0 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--text-strong);
-  font-variant-numeric: tabular-nums;
-}
-
 .sparkline {
   width: 100%;
   height: 28px;
   color: var(--brand-mid);
-}
-
-.endpoint-card__labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.endpoint-card__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-}
-
-.endpoint-card__more {
-  margin-left: auto;
 }
 
 .menu--end .menu__panel {
@@ -11297,52 +10539,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 }
 
 /* ---------- Endpoint pages ---------- */
-.ep-head {
-  margin-bottom: 20px;
-}
-
-.ep-head__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.ep-head__main {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1 1 420px;
-  min-width: 0;
-}
-
-.ep-head__main .copy-field {
-  max-width: 560px;
-}
-
-.ep-head__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ep-head__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-@media (max-width: 1100px) {
-  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 .kpi {
   display: flex;
@@ -11377,35 +10573,11 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   font-variant-numeric: tabular-nums;
 }
 
-.kpi__value--icon {
-  color: var(--accent-text);
-}
-
-.kpi__value--icon svg {
-  width: 30px;
-  height: 30px;
-}
-
 .kpi__sub {
   font-size: 12.5px;
   color: var(--muted);
 }
 
-.ep-home-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-@media (max-width: 1100px) {
-  .ep-home-grid { grid-template-columns: 1fr; }
-}
-
-.ep-home-grid__wide {
-  grid-column: 1 / -1;
-}
-
-.ep-home-grid .card-head h2,
 .table-card .card-head h2 {
   margin: 0;
   font-size: var(--fs-md);
@@ -11460,108 +10632,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   color: var(--muted);
 }
 
-.bar-list {
-  margin: 0;
-  padding: 6px 18px 16px;
-  list-style: none;
-}
-
-.bar-list__row {
-  display: grid;
-  grid-template-columns: minmax(110px, 34%) 1fr auto;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 0;
-  font-size: var(--fs-sm);
-}
-
-.bar-list__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--accent-text);
-  text-decoration: none;
-}
-
-.bar-list__track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--muted-soft);
-  overflow: hidden;
-}
-
-.bar-list__bar {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--brand-gradient);
-}
-
-.bar-list__value {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.activity-list {
-  margin: 0;
-  padding: 4px 18px 14px;
-  list-style: none;
-}
-
-.activity-list__row {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 10px;
-  row-gap: 2px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--divider);
-  font-size: var(--fs-sm);
-}
-
-.activity-list__row:last-child {
-  border-bottom: 0;
-}
-
-.activity-list__dot {
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: 50%;
-  grid-row: span 2;
-}
-
-.activity-list__dot--ok { background: var(--ok); }
-.activity-list__dot--danger { background: var(--danger); }
-.activity-list__dot--info { background: var(--brand-mid); }
-
-.activity-list__main {
-  overflow-wrap: anywhere;
-}
-
-.activity-list__meta {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
-.sync-dir {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: ui-monospace, monospace;
-  font-size: var(--fs-xs);
-}
-
-.sync-dir svg {
-  width: 13px;
-  height: 13px;
-}
-
-.config-form__fields {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
 .disclosure > summary {
   cursor: pointer;
   font-weight: 600;
@@ -11593,70 +10663,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   border-color: color-mix(in srgb, var(--danger) 45%, var(--surface-border));
 }
 
-.danger-zone .form-section__title {
-  color: var(--danger-text);
-}
-
-.danger-zone__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  border-top: 1px solid var(--divider);
-}
-
-.danger-zone__row:first-of-type {
-  margin-top: 12px;
-}
-
-.danger-zone__heading {
-  margin: 0 0 4px;
-  font-size: var(--fs-md);
-}
-
-.danger-zone__row .muted {
-  margin: 0;
-  max-width: 60ch;
-  font-size: var(--fs-sm);
-}
-
-.danger-zone__confirm {
-  display: grid;
-  gap: 6px;
-  min-width: min(100%, 280px);
-}
-
-.timeline {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 14px;
-}
-
-.timeline__item {
-  padding: 14px 16px;
-}
-
-.timeline__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-  font-size: var(--fs-sm);
-}
-
-.diff-table__before {
-  color: var(--danger-text);
-}
-
-.diff-table__after {
-  color: var(--ok-text);
-}
-
 /* ---------- New endpoint wizard ---------- */
 .stepper {
   display: flex;
@@ -11665,64 +10671,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   padding: 0;
   list-style: none;
   overflow-x: auto;
-}
-
-.stepper__step {
-  flex: 1 1 0;
-  min-width: 120px;
-}
-
-.stepper__btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 12px;
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--muted-text);
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.stepper__btn:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.stepper__num,
-.wizard__num {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: 50%;
-  font-size: var(--fs-xs);
-  background: var(--muted-soft);
-  color: var(--muted-text);
-}
-
-.stepper__btn[aria-current="step"] {
-  color: var(--text-strong);
-  border-color: var(--accent-strong);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.stepper__btn[aria-current="step"] .stepper__num,
-.stepper__btn.is-done .stepper__num,
-.wizard__num {
-  background: var(--accent-strong);
-  color: var(--on-accent-strong);
-}
-
-@media (max-width: 767px) {
-  .stepper__label { display: none; }
-  .stepper__step { min-width: 0; }
-  .stepper__btn { justify-content: center; }
 }
 
 .availability {
@@ -11783,72 +10731,20 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   color: var(--muted);
 }
 
-.error-page__detail {
-  white-space: pre-wrap;
-  font-size: var(--fs-xs);
-}
-
 .error-page__actions {
   display: flex;
   gap: 10px;
   margin-top: 8px;
 }
 
-.about-hero {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 20px;
-  padding: 28px 24px 24px;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-}
-
-.about-hero__logo {
-  width: 234px;
-  max-width: 100%;
-  height: auto;
-}
-
-.about-hero__text {
-  flex: 1 1 320px;
-}
-
-.about-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  margin: 16px 0 0;
-}
-
-.about-facts dt {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.about-facts dd {
-  margin: 4px 0 0;
-  font-weight: 600;
-}
-
 @media (max-width: 767px) {
-  .brand-band {
-    margin: -20px -16px 20px;
-  }
-
-  .endpoint-card__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
+  
+  
   .summary-list__row {
     grid-template-columns: 1fr;
     gap: 4px;
   }
 
-  .ep-head__actions .btn,
   .page-head__actions .btn {
     flex: 1 1 auto;
     justify-content: center;
@@ -11871,28 +10767,10 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
     opacity: 0.5;
   }
 
-  .endpoint-card,
-  .inherit__input,
-  .inherit__input::after,
   .radio-card,
   .mfield__input {
     transition: none;
   }
-}
-}
-
-@layer pages {
-.ep-head__desc {
-  margin: 0;
-  max-width: 72ch;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.ep-head__updated {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--muted);
 }
 }
 
@@ -12000,13 +10878,6 @@ body.auth-page {
 
 .auth-lang {
   background: color-mix(in srgb, var(--muted-soft) 80%, transparent);
-  border: 1px solid var(--surface-border);
-}
-
-.auth-lang .segmented__item {
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: var(--fs-sm);
 }
 
 .auth-lang .segmented__item:hover:not([aria-current="true"]) {
@@ -12172,12 +11043,13 @@ body.auth-page {
 /* Show password: hidden until auth.js runs (it does nothing without it). */
 .auth-reveal {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 50%;
+  right: var(--s1);
+  transform: translateY(-50%);
   display: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: calc(var(--s6) - var(--s1));
+  height: calc(var(--s6) - var(--s1));
   padding: 0;
   color: var(--muted);
   background: transparent;
@@ -12259,12 +11131,6 @@ body.auth-page {
 
 .btn.auth-btn.btn--primary:hover {
   filter: brightness(1.07);
-}
-
-.btn.auth-btn--secondary {
-  background: var(--surface);
-  color: var(--text-strong);
-  box-shadow: none;
 }
 
 .auth-form .auth-btn {
@@ -12504,12 +11370,6 @@ body.auth-page {
     gap: 8px;
   }
 
-  .auth-lang .segmented__item {
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 12.5px;
-  }
-
   .auth-toolbar .theme-toggle {
     width: 40px;
     height: 40px;
@@ -12556,36 +11416,6 @@ body.auth-page {
 }
 
 /* Account page (in the shell): identity and password side by side. */
-@layer pages {
-.account-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 16px;
-  align-items: start;
-}
-
-.account-card {
-  margin: 0;
-}
-
-.account-card .auth-input-wrap .mfield__input {
-  padding-right: 48px;
-}
-
-.account-card .auth-reveal {
-  top: 1px;
-  right: 1px;
-}
-
-.account-card .auth-msg {
-  min-height: 0;
-  margin: 0;
-}
-
-.account-card .mfield {
-  margin-bottom: 12px;
-}
-}
 
 /* ==========================================================================
    UI polish QA fixes (visual sweep of every console page at 1440 / 834 /
@@ -12594,20 +11424,13 @@ body.auth-page {
 @layer pages {
 /* Overview brand band: follow the content padding of the drawer layout
    (it overflowed the page by 16px at tablet widths). */
-@media (max-width: 1024px) {
-  .brand-band:not(.brand-band--card) {
-    margin: -20px -16px 20px;
-  }
-}
 
 /* Descriptions and ledes: no one-character orphan on the last line (zh-Hant
    wrapped "…FHIR 版 / 本。"). */
 .page-head__lede,
-.form-section__desc,
 .mfield__hint,
 .notice,
-.empty-state p,
-.ep-head__desc {
+.empty-state p {
   text-wrap: pretty;
 }
 
@@ -12629,23 +11452,11 @@ body.auth-page {
 
 /* Headings: no single character left on the last line (zh-Hant "…管理平 / 台"). */
 .page-head__title,
-.form-section__title,
 .card-head h2 {
   text-wrap: balance;
 }
 
 /* A link with a leading icon: icon inline, not on a line of its own. */
-.link-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.link-icon svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
 
 /* Stacked (phone) tables: the actions and number cells kept their desktop
    right alignment and 64px width, so their label floated mid-row. */
@@ -12671,10 +11482,7 @@ body.auth-page {
     padding-top: 8px;
   }
 
-  .data-table--stack .row-actions {
-    justify-content: flex-start;
   }
-}
 
 /* A tag never breaks inside (zh-Hant "預 / 設" stacked vertically). */
 .tag,
@@ -12745,30 +11553,6 @@ body.auth-page {
 }
 
 /* Two-column form layout for long settings forms (wide screens only). */
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  column-gap: 24px;
-  align-items: start;
-}
-
-.form-grid > .form-grid__full,
-.form-grid > input[type="hidden"] {
-  grid-column: 1 / -1;
-}
-
-.form-subhead {
-  margin: 12px 0 14px;
-  padding-top: 18px;
-  border-top: 1px solid var(--divider);
-}
-
-.form-lede {
-  margin: 0 0 14px;
-  max-width: 80ch;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
 
 /* Grouped radio list (fieldset) without the UA frame. */
 fieldset.mfield--group {
@@ -12811,85 +11595,14 @@ fieldset.mfield--group > legend {
 }
 
 /* "Set by ENV_VAR": an inline chip next to the label, not a stray line. */
-.pinned-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--muted-soft);
-  color: var(--muted-text);
-  font-family: ui-monospace, monospace;
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  vertical-align: 1px;
-  white-space: nowrap;
-}
-
-.pinned-chip svg {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-}
 
 /* Compact controls inside tables and inline rows. */
-.ctl {
-  height: 32px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--text);
-  background: var(--input-bg);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
-  min-width: 0;
-}
 
-select.ctl {
-  padding-right: 6px;
-}
-
-.ctl:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.ctl::placeholder {
-  color: var(--muted);
-  opacity: 0.8;
-}
-
-.ctl-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.ctl-check input,
 .data-table input[type="checkbox"] {
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: var(--accent-strong);
-}
-
-.row-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
 }
 
 #users-table td,
@@ -12901,14 +11614,6 @@ select.ctl {
 .data-table__actions {
   text-align: right;
   white-space: nowrap;
-}
-
-.binding-add {
-  margin-top: 12px;
-}
-
-.binding-add .ctl[type="text"] {
-  flex: 1 1 180px;
 }
 
 @media (max-width: 599px) {
@@ -12952,51 +11657,18 @@ select.ctl {
 
 /* ---------- UIF functional fixes (HTS browsers + terminology inventory) ---------- */
 @layer pages {
-  /* A long canonical URL on one line, clipped, full value in the tooltip
-     (defect 3: it wrapped mid-word across three lines). Stacked phone rows
-     keep wrapping — there is room for it there. */
-  .data-table .url--clip {
-    display: inline-block;
-    max-width: 34ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: bottom;
-  }
   @media (max-width: 640px) {
     /* Long values (audit request URLs, canonicals) wrap inside stacked
        phone rows instead of running past the card edge. */
     .data-table--stack td {
       overflow-wrap: anywhere;
     }
-    .data-table--stack .url--clip {
-      max-width: none;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-  }
 
-  .table-meta {
-    padding: 10px 14px 0;
   }
 
   /* Row action buttons on one baseline: the pin form used to be a
      .form-actions block (12px top margin, even when empty) above Delete. */
-  .data-table .row-actions {
-    align-items: center;
-  }
-  /* The inventory is wide (eight columns): keep the source file short so
-     the actions column stays on screen at 1440 px. */
-  #hts-term-table .url--clip {
-    max-width: 20ch;
-  }
-  .data-table .row-actions form {
-    display: contents;
-  }
-  .data-table .row-actions .btn {
-    white-space: nowrap;
-  }
-  .data-table td.col-actions {
+        .data-table td.col-actions {
     width: 1%;
   }
 }
@@ -13117,29 +11789,7 @@ html.theme-vt .content {
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--surface) 70%, transparent);
   }
-  .verify__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 14px;
-  }
-  .verify__intro {
-    flex: 1 1 260px;
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--muted);
-  }
-  .verify__token {
-    margin-top: 10px;
-    font-size: var(--fs-sm);
-  }
-  .verify__token textarea {
-    width: 100%;
-    min-height: 64px;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: var(--fs-xs);
-  }
-  .verify__result:empty {
+          .verify__result:empty {
     display: none;
   }
   .verify__result {
@@ -13297,10 +11947,7 @@ html.theme-vt .content {
 }
 @layer components {
   .error-summary p { margin: 0 0 4px; font-weight: 600; }
-  .error-summary__list { margin: 0; padding-left: 18px; }
-  .error-summary__list li { margin: 2px 0; }
-  .error-summary__list a { color: inherit; text-decoration: underline; }
-}
+      }
 @layer components {
   .verify-block { align-items: flex-start; }
   .verify-block__body { flex: 1; display: grid; gap: 6px; }
@@ -13318,16 +11965,6 @@ html.theme-vt .content {
     font-size: var(--fs-sm);
     color: var(--muted);
   }
-}
-@layer components {
-  .register-uris { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 6px 0 0; align-items: center; }
-  .register-uris dt { color: var(--muted); font-size: 13px; }
-  .register-uris dd { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
-}
-@layer components {
-  .review-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; font-size: 14px; }
-  .review-list dt { color: var(--muted); }
-  .review-list dd { margin: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
 }
 
 /* ==========================================================================
@@ -13515,22 +12152,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   transform: rotate(180deg);
 }
 
-/* ---------- Name cells with a canonical URL and tags ----------
-   `.data-table .col-name` is a one-line ellipsis cell (max 240px). A
-   `.url` inside it used to be an inline-block capped at 40ch that cannot
-   wrap there (the cell is nowrap), so its text ran past its own box and the
-   status/supplement tag laid out after the box was painted over it (the
-   "supplement" tag on the ICD-10-CM zh-Hant row). Now the title and the URL
-   are block lines that truncate with an ellipsis (the full value is in their
-   title attribute) and the tags sit beside the URL in a flex row whose URL
-   can shrink — the tags always keep their own space. */
-.data-table .col-name__title {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .data-table .col-name .url {
   display: block;
   min-width: 0;
@@ -13540,33 +12161,14 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   white-space: nowrap;
 }
 
-.data-table .col-name__line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin-top: 2px;
-}
-
-.data-table .col-name__line > .url {
-  flex: 0 1 auto;
-}
-
-.data-table .col-name__line > .tag {
-  flex: none;
-}
-
 @media (max-width: 640px) {
   /* Stacked phone rows have the room: wrap instead of truncating. */
-  .data-table--stack td.col-name .col-name__title,
   .data-table--stack td.col-name .url {
     white-space: normal;
     overflow: visible;
     overflow-wrap: anywhere;
   }
-  .data-table--stack td.col-name .col-name__line {
-    flex-wrap: wrap;
-  }
+
 }
 
 /* ---------- Vertical rhythm between cards ----------
@@ -13581,23 +12183,9 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   margin-top: 20px;
 }
 
-/* ---------- Padding and spacing gaps found by the layout audit ---------- */
-
-/* The Validate page's input form sat directly in its card with no padding:
-   the toolbar buttons, the editor and "Profile (optional)" touched the
-   card's border. Same inset as the result card below it. */
-.card > .validate-form {
-  padding: 12px 14px 14px;
-}
-
 /* The IdP pages put the danger-zone title straight into the card
    (`<section class="card danger-zone"><h2 class="danger-zone__heading">`),
    so it sat on the card's top-left border. Align it with the rows below. */
-.card.danger-zone > .danger-zone__heading {
-  margin: 0;
-  padding: 16px 20px 0;
-  color: var(--danger-text);
-}
 
 /* Configuration history: a changed list value (SMART capabilities…) is one
    long JSON token; it pushed the page 150px wider than the window. */
@@ -13619,9 +12207,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
 /* Package detail: the Dependencies / Required-by columns touched the
    Package card above them. */
-.card + .pkg-columns {
-  margin-top: 16px;
-}
 
 /* ---------- Long values on narrow screens ---------- */
 
@@ -13662,9 +12247,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 /* Configuration history: let timeline items shrink to the column so a
    wide diff table scrolls inside its .table-wrap instead of widening the
    page. */
-.timeline {
-  grid-template-columns: minmax(0, 1fr);
-}
 
 /* ---------- Fieldsets ----------
    A <fieldset> is only a grouping for assistive technology here, never a
@@ -14188,11 +12770,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   /* Buttons: 32px, one radius; secondary = surface + strong border; the
      primary is the one solid accent on a view. */
   .btn {
-    height: 32px;
-    font-size: var(--fs-sm);
-    font-weight: 500;
     border-color: var(--border-strong);
-    border-radius: var(--r-sm);
     box-shadow: none;
     transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std),
       color var(--dur-1) var(--ease-std), transform 80ms var(--ease-std);
@@ -14206,10 +12784,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
   .btn:active:not(:disabled) {
     transform: scale(0.98);
-  }
-
-  .btn--icon {
-    width: 32px;
   }
 
   .btn--primary,
@@ -14265,12 +12839,16 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     border-color: var(--border-strong);
   }
 
-  /* Tables: sentence-case 12px headers in the caption colour, one rule. */
+  /* Tables: sentence-case 12px headers in the caption colour, one rule.
+     A header never wraps — not mid-word, not per CJK character ("資/源/數"):
+     its column is at least as wide as its label, in every locale. */
   .data-table th {
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--text-3);
     border-bottom-color: var(--border);
+    white-space: nowrap;
+    word-break: keep-all;
   }
 
   .data-table td {
@@ -14323,11 +12901,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
    navigation progress bar and the current-entry marker (REDESIGN.md §3.2):
    no gradient bands on pages and cards, no gradient tiles. */
 @layer pages {
-  .brand-band,
-  .endpoint-card::before {
-    display: none;
-  }
-
+  
   .empty-state__icon {
     width: auto;
     height: auto;
@@ -14340,17 +12914,8 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     height: 22px;
   }
 
-  .endpoint-card {
-    border-radius: var(--r-md);
-  }
-
-  .endpoint-card:hover,
-  .endpoint-card:focus-within {
-    border-color: var(--border-strong);
-    box-shadow: none;
-    transform: none;
-  }
-
+  
+  
   .kpi,
   .stat {
     box-shadow: none;
@@ -14549,7 +13114,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .user-menu__link {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--s2);
     min-height: 34px;
     padding: 0 8px;
     border-radius: 5px;
@@ -14698,30 +13263,12 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     font-weight: 400;
   }
 
-  .crumbs__sep {
-    display: inline-flex;
-    color: var(--text-3);
-  }
-
-  .crumbs__sep svg {
-    width: 12px;
-    height: 12px;
-    transform: rotate(-90deg);
-  }
-
+  
+  
   /* Endpoint header: title, then ONE meta line. */
-  .ep-head {
-    margin-bottom: var(--s5);
-  }
-
-  .ep-head__row {
-    gap: var(--s4);
-  }
-
-  .ep-head__main {
-    gap: 6px;
-  }
-
+  
+  
+  
   /* Items separated by "·" that wrap without ever starting a line with the
      separator (nor ending one: it belongs to the item after it). Every item
      carries its separator in a fixed-width gutter on its start side; the
@@ -14764,10 +13311,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     color: var(--text-3);
   }
 
-  .ep-head__updated {
-    color: var(--text-3);
-  }
-
+  
   .status {
     display: inline-flex;
     align-items: center;
@@ -14889,32 +13433,12 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   }
 
   /* Form sections: one card, the inherit switch in its head. */
-  .form-section {
-    position: relative;
-    margin-bottom: var(--s4);
-  }
-
-  .form-section__head {
-    padding: var(--s4) var(--s5) 0;
-  }
-
-  .form-section__title {
-    font-size: 15px;
-  }
-
-  .form-section__desc {
-    margin-top: 2px;
-    color: var(--text-2);
-  }
-
-  .form-section__body {
-    padding: var(--s4) var(--s5) var(--s5);
-  }
-
-  .form-section:has(> .form-section__body > .inherit) > .form-section__head {
-    padding-right: 220px;
-  }
-
+  
+  
+  
+  
+  
+  
   .inherit {
     display: block;
     margin: 0 0 var(--s4);
@@ -14923,78 +13447,18 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     background: none;
   }
 
-  .inherit__switch {
-    position: absolute;
-    top: var(--s4);
-    right: var(--s5);
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-  }
-
-  .inherit__label {
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    color: var(--text-2);
-  }
-
-  .inherit__input {
-    width: 32px;
-    height: 18px;
-    border: 0;
-    background: var(--border-strong);
-    transition: background-color var(--dur-2) var(--ease-std);
-  }
-
-  .inherit__input::after {
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
-    transition: transform var(--dur-2) var(--ease-out);
-  }
-
-  .inherit__input:checked {
-    background: var(--accent);
-  }
-
-  .inherit__input:checked::after {
-    transform: translateX(14px);
-  }
-
+  
+  
+  
+  
+  
+  
   /* The read-only summary while inheriting: a quiet inset, no border. */
-  .inherit__summary {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    color: var(--text-2);
-  }
-
-  .inherit__summary svg {
-    width: 14px;
-    height: 14px;
-    color: var(--text-3);
-  }
-
-  .inherit:has(.inherit__input:not(:checked)) .inherit__summary {
-    padding: 0;
-    background: none;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
+  
+  
+  
   /* Security shows the full inherited values instead (verify-effective). */
-  .inherit:has(~ .verify-effective:not([hidden])) .inherit__summary {
-    display: none;
-  }
-
+  
   .verify-effective {
     margin: 0;
     padding: 0;
@@ -15058,176 +13522,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     display: none;
   }
 
-  /* Modes: a segmented control over the real radios; the chosen option's
-     description on one line below. */
-  .config-form .radio-cards__grid {
-    display: grid;
-    grid-template-columns: repeat(var(--seg-n, 3), max-content) 1fr;
-    align-items: center;
-    gap: 0;
-    margin: 6px 0 var(--s4);
-  }
-
-  .config-form .radio-cards__grid:has(> .radio-card:nth-child(2):last-child) { --seg-n: 2; }
-  .config-form .radio-cards__grid:has(> .radio-card:nth-child(4)) { --seg-n: 4; }
-
-  .config-form .radio-card {
-    display: contents;
-  }
-
-  /* The real radio lies over its segment (transparent, clickable), so
-     pointer, keyboard and automation all act on the input itself. */
-  .config-form .radio-card input {
-    position: relative;
-    z-index: 2;
-    grid-row: 1;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .config-form .radio-card:nth-child(1) > input,
-  .config-form .radio-card:nth-child(1) > .radio-card__title { grid-column: 1; }
-  .config-form .radio-card:nth-child(2) > input,
-  .config-form .radio-card:nth-child(2) > .radio-card__title { grid-column: 2; }
-  .config-form .radio-card:nth-child(3) > input,
-  .config-form .radio-card:nth-child(3) > .radio-card__title { grid-column: 3; }
-  .config-form .radio-card:nth-child(4) > input,
-  .config-form .radio-card:nth-child(4) > .radio-card__title { grid-column: 4; }
-
-  .config-form .radio-card__title {
-    grid-row: 1;
-    display: inline-flex;
-    align-items: center;
-    height: 34px;
-    padding: 3px;
-    background: var(--surface-2);
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    color: var(--text-2);
-    cursor: pointer;
-  }
-
-  .config-form .radio-card:first-child .radio-card__title {
-    border-radius: 6px 0 0 6px;
-  }
-
-  .config-form .radio-card:last-child .radio-card__title {
-    border-radius: 0 6px 6px 0;
-  }
-
-  .config-form .radio-card__title {
-    position: relative;
-    padding: 0 14px;
-    border: 3px solid var(--surface-2);
-    border-width: 3px 1px;
-    transition: color var(--dur-1) var(--ease-std), background-color var(--dur-2) var(--ease-out),
-      box-shadow var(--dur-2) var(--ease-out);
-  }
-
-  .config-form .radio-card:first-child .radio-card__title {
-    border-left-width: 3px;
-  }
-
-  .config-form .radio-card:last-child .radio-card__title {
-    border-right-width: 3px;
-  }
-
-  .config-form .radio-card:hover .radio-card__title {
-    color: var(--text);
-  }
-
-  .config-form .radio-card:has(input:checked) .radio-card__title {
-    border-radius: 6px;
-    background: var(--surface);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 0 0 1px var(--border);
-    color: var(--text);
-  }
-
-  .config-form .radio-card:has(input:focus-visible) .radio-card__title {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 1px;
-  }
-
-  .config-form .radio-card__desc {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    margin-top: 8px;
-    font-size: var(--fs-sm);
-    color: var(--text-2);
-  }
-
-  .config-form .radio-card:not(:has(input:checked)) .radio-card__desc {
-    display: none;
-  }
-
-  /* Verify beside the form (sticky) on wide screens, above it on narrow. */
-  .config-layout--aside {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: var(--s5);
-    align-items: start;
-  }
-
-  /* Never taller than the room above the floating save bar: a long Verify
-     report scrolls inside the card, so its first failing step can always be
-     brought into view. */
-  .config-aside {
-    position: sticky;
-    top: calc(var(--topbar-h) + var(--s5));
-    min-width: 0;
-    max-height: calc(100dvh - var(--topbar-h) - 120px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  .config-aside__fields {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-  }
-
-  .config-aside .verify {
-    margin: 0;
-    padding: var(--s4) var(--s5) var(--s5);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    background: var(--surface);
-  }
-
-  .config-aside .verify__head {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: var(--s3);
-  }
-
-  .config-aside .verify__run {
-    justify-content: center;
-    width: 100%;
-  }
-
-  .config-aside .verify__intro {
-    flex: none;
-    font-size: var(--fs-sm);
-    color: var(--text-2);
-  }
-
-  @media (max-width: 1100px) {
-    .config-layout--aside {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .config-aside {
-      position: static;
-      order: -1;
-      max-height: none;
-      overflow: visible;
-    }
-  }
-
   /* The save bar of an endpoint's settings: a floating pill, out of sight
      until something changed (or a stale revision offers Overwrite). */
   .config-form > .save-bar {
@@ -15257,28 +13551,11 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     display: none;
   }
 
-  .config-form {
-    padding-bottom: var(--s7);
-  }
-
   @media (max-width: 1024px) {
-    .form-section:has(> .form-section__body > .inherit) > .form-section__head {
-      padding-right: var(--s4);
-    }
-
-    .form-section__head {
-      padding: var(--s4) var(--s4) 0;
-    }
-
-    .form-section__body {
-      padding: var(--s3) var(--s4) var(--s4);
-    }
-
-    .inherit__switch {
-      position: static;
-      margin-bottom: var(--s3);
-    }
-
+    
+    
+    
+    
     .config-form > .save-bar {
       left: 50%;
       width: calc(100vw - 24px);
@@ -15312,104 +13589,26 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     color: var(--text-2);
   }
 
-  .health__item {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .health__value {
-    font-weight: 500;
-    color: var(--text);
-  }
-
-  .health__figure {
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
-  .endpoint-card {
-    gap: var(--s4);
-    padding: var(--s5);
-  }
-
-  .endpoint-card__title {
-    font-size: var(--fs-lg);
-  }
-
-  .endpoint-card__title a {
-    color: var(--text);
-  }
-
-  .endpoint-card__name {
-    font-family: inherit;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
-  .endpoint-card__desc {
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--text-2);
-  }
-
-  .endpoint-card__where {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
+  
+  
+  
+  
+  
+  
+  
+  
+  
   /* Block margins only: the inline start belongs to `.meta-line`, whose
      separator gutter it pulls back. */
-  .endpoint-card__badges {
-    margin-block: 0;
-  }
-
-  .endpoint-card__stats {
-    padding-top: var(--s4);
-    border-top: 1px solid var(--border);
-  }
-
-  .endpoint-card__stats dt {
-    font-size: var(--fs-xs);
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--text-3);
-  }
-
-  .endpoint-card__stats dd {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .endpoint-card__actions {
-    align-items: center;
-    gap: var(--s2);
-  }
-
-  .endpoint-card__more {
-    margin-left: auto;
-  }
-
-  .endpoint-card__more > summary {
-    list-style: none;
-  }
-
-  .endpoint-card__more > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .endpoint-card__more > .menu__panel {
-    width: 220px;
-    padding: var(--s1);
-    animation: hm-pop var(--dur-2) var(--ease-out) both;
-    transform-origin: top right;
-  }
-
+  
+  
+  
+  
+  
+  
+  
+  
+  
   @media (max-width: 1024px) {
     .health-strip.health {
       flex-direction: column;
@@ -15417,10 +13616,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
       padding: var(--s3) var(--s4);
     }
 
-    .endpoint-card {
-      padding: var(--s4);
-    }
-  }
+      }
 }
 
 /* ==========================================================================
@@ -15504,10 +13700,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     display: none;
   }
 
-  .page-tabpanel.page-enter {
-    animation: hm-page-in var(--dur-3) var(--ease-out) backwards;
-  }
-
   /* Grouped versions under their code system. */
   html.js tr[data-older]:not(.is-open) {
     display: none;
@@ -15534,24 +13726,12 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     text-decoration: underline;
   }
 
-  .col-name__older {
-    padding-left: var(--s4);
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
   tr[data-older] > td {
     background: color-mix(in srgb, var(--surface-2) 55%, transparent);
   }
 
   /* Row actions: a ⋯ menu, visible on row hover or focus. */
-  .data-table .row-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 2px;
-  }
-
+  
   @media (hover: hover) {
     .data-table tbody tr:not(:hover):not(:focus-within) .row-actions > .btn--ghost:not(:focus-visible),
     .data-table tbody tr:not(:hover):not(:focus-within) .row-menu:not([open]) > summary {
@@ -15576,16 +13756,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     z-index: 5;
   }
 
-  .menu__note {
-    display: block;
-    overflow: hidden;
-    padding: 6px 8px;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* Rows rise in (stagger set by shell.js); `backwards` so a finished row
      keeps no transform (a transform would trap its row menu). */
   @keyframes hm-row-in {
@@ -15595,103 +13765,24 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
   }
 
-  tr.row-in {
-    animation: hm-row-in var(--dur-3) var(--ease-out) backwards;
+  
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    tr.row-in,
-    .page-tabpanel.page-enter {
-      animation: none;
-    }
-  }
-}
 
 /* IdP realm pages: the realm tabs look like every other tab strip; the
    counts are one stat strip. */
 @layer pages {
-  .idp-tabs.tabs {
-    flex-wrap: nowrap;
-    gap: var(--s1);
-    margin: 0 0 var(--s5);
-    padding: 0;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--border);
-    scrollbar-width: none;
-  }
-
-  .idp-tabs .tab {
-    position: relative;
-    flex: none;
-    height: 38px;
-    display: inline-flex;
-    align-items: center;
-    margin: 0;
-    padding: 0 var(--s3);
-    border: 0;
-    border-radius: var(--r-sm) var(--r-sm) 0 0;
-    background: none;
-    color: var(--text-2);
-    font-size: var(--fs-md);
-    font-weight: 500;
-    box-shadow: none;
-  }
-
-  .idp-tabs .tab:hover {
-    background: var(--surface-2);
-    color: var(--text);
-    text-decoration: none;
-  }
-
-  .idp-tabs .tab--on,
-  .idp-tabs .tab[aria-current="page"] {
-    background: none;
-    color: var(--text);
-  }
-
-  .idp-tabs .tab[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    left: var(--s2);
-    right: var(--s2);
-    bottom: 0;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--accent);
-    /* no first-paint animation (motion audit): the ink is drawn */
-  }
-
-  .stat--link {
-    color: inherit;
-    text-decoration: none;
-    transition: background-color var(--dur-1) var(--ease-std);
-  }
-
-  .stats > .stat--link:hover {
-    background: var(--surface-2);
-    text-decoration: none;
-  }
-
-  .stats > .stat--link:first-child {
-    border-radius: var(--r-md) 0 0 var(--r-md);
-  }
-
-  .stats > .stat--link:last-child {
-    border-radius: 0 var(--r-md) var(--r-md) 0;
-  }
-
-  .stat__value--danger {
-    color: var(--danger);
-  }
-
-  .idp-head__issuer {
-    margin-top: 6px;
-  }
-
-  .idp-head__label {
-    color: var(--text-3);
-  }
-
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   .idp-head .page-head__title {
     display: flex;
     flex-wrap: wrap;
@@ -15754,15 +13845,13 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
   /* Opacity only (motion audit: transform / opacity, never layout). */
   details.disclosure::details-content,
-  details.card::details-content,
-  .verify__token::details-content {
+  details.card::details-content {
     opacity: 0;
     transition: opacity var(--dur-1) var(--ease-std), content-visibility var(--dur-1) allow-discrete;
   }
 
   details.disclosure[open]::details-content,
-  details.card[open]::details-content,
-  .verify__token[open]::details-content {
+  details.card[open]::details-content {
     opacity: 1;
     transition-duration: var(--dur-2);
     transition-timing-function: var(--ease-out);
@@ -15770,8 +13859,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
   @media (prefers-reduced-motion: reduce) {
     details.disclosure::details-content,
-    details.card::details-content,
-    .verify__token::details-content {
+    details.card::details-content {
       transition: none;
     }
   }
@@ -15791,60 +13879,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     padding-right: var(--s2);
   }
 
-  .phase__track {
-    display: flex;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-
-  .phase__node {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--border-strong);
-    border-radius: 50%;
-    background: var(--surface);
-  }
-
-  .phase--done .phase__node {
-    border-color: var(--ok);
-    background: var(--ok);
-  }
-
-  .phase--current .phase__node {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-
-  .phase__line {
-    flex: 1;
-    height: 2px;
-    margin: 0 6px;
-    border-radius: 2px;
-    background: var(--border);
-    transform-origin: left;
-  }
-
-  .phase--done .phase__line {
-    background: color-mix(in srgb, var(--ok) 45%, transparent);
-  }
-
-  .phase:last-child .phase__line {
-    display: none;
-  }
-
-  .phase__name {
-    display: block;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
-  .phase--done .phase__name,
-  .phase--current .phase__name {
-    color: var(--text);
-    font-weight: 500;
-  }
-
   @keyframes hm-node-pop {
     from {
       transform: scale(0.4);
@@ -15860,11 +13894,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     from {
       transform: scaleX(0);
     }
-  }
-
-  /* Log viewer. */
-  .log-panel {
-    padding: 0;
   }
 
   pre.log {
@@ -15886,16 +13915,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   pre.log.log--nowrap {
     white-space: pre;
     overflow-wrap: normal;
-  }
-
-  .log-tools {
-    display: flex;
-    gap: 2px;
-  }
-
-  .log-tools [aria-pressed="true"] {
-    color: var(--text);
-    background: var(--surface-2);
   }
 
   /* Toast. */
@@ -15946,10 +13965,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     animation: hm-pulse 1.6s ease-out infinite;
   }
 
-  .phase--current .phase__node {
-    position: relative;
-  }
-
   @keyframes hm-pulse {
     from {
       transform: scale(1);
@@ -15981,14 +13996,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
       gap: 10px;
     }
 
-    .phase__track {
-      margin: 0;
-    }
-
-    .phase__line {
-      display: none;
-    }
-
     .toast {
       left: var(--s3);
       right: var(--s3);
@@ -15997,8 +14004,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .phase__node,
-    .phase__line,
     .toast,
     .toast.is-leaving,
     .dot--live::after {
@@ -16006,8 +14011,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     }
 
     details.disclosure::details-content,
-    details.card::details-content,
-    .verify__token::details-content {
+    details.card::details-content {
       transition: none;
     }
   }
@@ -16075,18 +14079,8 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 /* The endpoint path prefix truncates inside its own box (a flex box cannot
    ellipsize its text); a sync job's definition sits inside its card. */
 @layer pages {
-  .input-prefix__text {
-    display: block;
-    flex: 0 1 auto;
-    min-width: 0;
-    line-height: 38px;
-  }
-
-  .input-prefix .mfield__input {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
+  
+  
   .card > .code-block,
   .code-block {
     margin: 0;
@@ -16101,23 +14095,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
 /* Loaded terminologies: row actions stay on one line (Explore + ⋯), so a
    row is one line of text tall; numbers right-aligned. */
-@layer pages {
-  #hts-term-table td.col-actions,
-  #hts-term-table th.col-actions {
-    width: 1%;
-    white-space: nowrap;
-  }
-
-  #hts-term-table .row-actions {
-    flex-wrap: nowrap;
-  }
-
-  @media (min-width: 768px) {
-    #hts-term-table .col-num {
-      text-align: right;
-    }
-  }
-}
 
 /* ==========================================================================
    Console redesign — ONE segmented control (REDESIGN.md §6 Forms) for every
@@ -16132,7 +14109,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .seg,
   .segmented,
   .batch-tabs,
-  .modal__tabs,
   .user-menu__seg,
   .seg-radios {
     display: inline-flex;
@@ -16158,7 +14134,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .seg__btn,
   .segmented__item,
   .batch-tab,
-  .modal__tab,
   .user-menu__seg a,
   .seg-radios > label {
     position: relative;
@@ -16191,7 +14166,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .seg__btn:hover,
   .segmented__item:hover,
   .batch-tab:hover,
-  .modal__tab:hover,
   .user-menu__seg a:hover,
   .seg-radios > label:hover {
     color: var(--text);
@@ -16307,10 +14281,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .choice-grid:has(> .choice-card:nth-child(4)),
   .radio-cards__grid:not(:has(> .radio-card > :not(input):not(.radio-card__title))):not(:has(> .radio-card:nth-child(5))):has(> .radio-card:nth-child(4)) { --seg-n: 4; }
 
-  .choice-grid > .choice-card {
-    display: contents;
-  }
-
+  
   .choice-grid > .choice-card > .choice-card__title,
   .radio-cards__grid:not(:has(> .radio-card > :not(input):not(.radio-card__title))):not(:has(> .radio-card:nth-child(5))) > .radio-card > .radio-card__title {
     position: relative;
@@ -16332,46 +14303,12 @@ details.card[open] > summary.card-head > .disclosure__chevron {
       box-shadow var(--dur-2) var(--ease-out);
   }
 
-  .choice-grid > .choice-card:nth-child(1) > .choice-card__title { grid-column: 1; border-left-width: 2px; border-radius: 6px 0 0 6px; }
-  .choice-grid > .choice-card:nth-child(2) > .choice-card__title { grid-column: 2; }
-  .choice-grid > .choice-card:nth-child(3) > .choice-card__title { grid-column: 3; }
-  .choice-grid > .choice-card:nth-child(4) > .choice-card__title { grid-column: 4; }
-  .choice-grid > .choice-card:last-child > .choice-card__title { border-right-width: 2px; border-radius: 0 6px 6px 0; }
-
-  .choice-grid > .choice-card > .choice-card__title > input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .choice-grid > .choice-card:has(input:checked) > .choice-card__title {
-    border-radius: 6px;
-    background: var(--surface);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 12%), 0 0 0 1px var(--border);
-    color: var(--text);
-  }
-
-  .choice-grid > .choice-card:has(input:focus-visible) > .choice-card__title {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 1px;
-  }
-
-  .choice-grid > .choice-card > .choice-card__hint {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    margin-top: 8px;
-    font-size: var(--fs-sm);
-    color: var(--text-2);
-  }
-
-  .choice-grid > .choice-card:not(:has(input:checked)) > .choice-card__hint {
-    display: none;
-  }
-
+          
+  
+  
+  
+  
+  
   /* The simple radio-card grids outside the endpoint settings form (the
      new-endpoint wizard) take the settings form's segmented look. */
   .radio-cards__grid:not(:has(> .radio-card > :not(input):not(.radio-card__title))):not(:has(> .radio-card:nth-child(5))) > .radio-card {
@@ -16467,11 +14404,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   }
 
   .versions-toggle[aria-expanded="true"] {
-    color: var(--text-2);
-  }
-
-  a.col-name__older {
-    display: inline-block;
     color: var(--text-2);
   }
 
@@ -16668,10 +14600,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     white-space: nowrap;
   }
 
-  .input-prefix > .input-prefix__text {
-    margin-inline-end: 2px;
   }
-}
 
 /* Batch upload card: the mode switch and the drop zone sit inside the card's
    padding instead of on its border. */
@@ -16695,31 +14624,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
       margin-left: 0;
     }
 
-    :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .url--clip {
-      max-width: 22ch;
-    }
   }
-}
-
-/* (Unlayered, like the base `.url` rule it overrides.) A concept map's
-   scope URIs stay on one line, clipped with the full value in the title —
-   the same truncation as the URL column beside them. Between the stacked
-   phone layout (≤ 640px) and 1280px the name and title columns are capped
-   so the six columns fit; stacked cards keep full-width values. */
-#hts-cm-rows .cm-mapping__line .url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#hts-cm-rows .cm-mapping {
-  max-width: 34ch;
 }
 
 @media (min-width: 641px) and (max-width: 1280px) {
-  #hts-cm-rows .cm-mapping {
-    max-width: 26ch;
-  }
 
   :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .data-table .col-name {
     max-width: 160px;
@@ -17781,13 +15689,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    card / card-head / card__body / kpi / segmented / data-table pieces; only
    what is unique to this page lives here. */
 @layer pages {
-.vscan-head__meta {
-  margin-top: var(--space-2);
-}
-
-.vscan-head__meta-label {
-  color: var(--text-3);
-}
 
 /* The scan options dialog: wider than the default addbox so the type grid
    fits three columns. */
@@ -17891,21 +15792,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
 /* Key/value lists inside a padded body or dialog: the shared summary list
    without its own inset, optionally in two columns at desktop width. */
-.summary-list--flush {
-  padding: 0;
-}
-
-@media (min-width: 1100px) {
-  .summary-list--cols {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-6);
-  }
-
-  .summary-list--cols > .summary-list__row:nth-last-child(2):nth-child(odd) {
-    border-bottom: 0;
-  }
-}
 
 .vscan-pre {
   white-space: pre-line;
@@ -17917,42 +15803,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   flex-direction: column;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
-}
-
-.vscan-run__head {
-  flex-wrap: wrap;
-}
-
-.vscan-run__head > h2 {
-  flex-wrap: wrap;
-}
-
-.vscan-run__when {
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.vscan-run__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.vscan-run__actions > form {
-  margin: 0;
-}
-
-.vscan-summary__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.vscan-summary__body > .notice {
-  margin: 0;
 }
 
 .vscan-verdict {
@@ -17978,29 +15828,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 .vscan-kpis .kpi__value {
   font-size: 24px;
   line-height: 1.2;
-}
-
-.vscan-failures__head .card-head__meta {
-  font-size: var(--fs-sm);
-  font-weight: 400;
-}
-
-@media (min-width: 900px) {
-  .vscan-issues .vscan-path {
-    white-space: nowrap;
-  }
-}
-
-.kpi--danger > .kpi__value {
-  color: var(--danger-text);
-}
-
-.kpi--warn > .kpi__value {
-  color: var(--warn-text);
-}
-
-.kpi--ok > .kpi__value {
-  color: var(--ok-text);
 }
 
 .vscan-skipped {
@@ -18043,118 +15870,19 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   margin: 0;
 }
 
-.vscan-group + .vscan-group {
-  border-top: 1px solid var(--border);
-}
-
-.vscan-group__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-1);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.vscan-code {
-  white-space: nowrap;
-  font-weight: 500;
-}
-
 .vscan-path {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 
-.vscan-sample {
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-  min-width: 16em;
-}
-
-/* A long message: two lines, the rest one click away (native disclosure). */
-.vscan-clamp > summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.vscan-clamp > summary::-webkit-details-marker {
-  display: none;
-}
-
-.vscan-clamp:not([open]) .vscan-clamp__text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
-
-.vscan-clamp__more {
-  display: inline-block;
-  margin-top: 2px;
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  color: var(--accent-text);
-}
-
-.vscan-clamp[open] .vscan-clamp__more {
-  display: none;
-}
-
-.vscan-panel td > .tag:first-child,
-.vscan-group__title > .tag {
+.vscan-panel td > .tag:first-child {
   margin-left: 0;
-}
-
-.vscan-row--clean > td {
-  color: var(--text-3);
-}
-
-.vscan-empty {
-  margin: 0;
-  text-align: center;
 }
 
 .vscan-note {
   margin: 0;
   border-top: 1px solid var(--border);
-}
-
-.vscan-history__current > td {
-  background: var(--accent-soft);
-}
-
-.vscan-failures__head > h2 {
-  flex-wrap: wrap;
-}
-
-.vscan-failures__downloads {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.vscan-filter {
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.vscan-filter__field {
-  flex: 0 1 240px;
-  margin: 0;
-}
-
-.vscan-filter__actions {
-  display: flex;
-  gap: var(--space-2);
 }
 
 .vscan-list {
@@ -18247,10 +15975,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   text-align: center;
 }
 
-.vscan-pager {
-  border-top: 1px solid var(--border);
-}
-
 /* Endpoint validation settings: the last scan, shown while Enforce is
    the selected mode (no script: `:has()` on the mode grid). */
 .vscan-enforce-hint {
@@ -18263,10 +15987,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 }
 
 @media (max-width: 640px) {
-  .vscan-summary__body {
-    padding: var(--space-3);
-  }
-
+  
   .vscan-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -18278,10 +15999,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     height: auto;
   }
 
-  .vscan-filter__field {
-    flex: 1 1 100%;
-  }
-
+  
   .vscan-item__tags {
     margin-left: 0;
   }
@@ -19017,35 +16735,14 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     color: var(--text-2);
   }
 
-  .provision__track {
-    height: 8px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--muted-soft);
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-
-  .provision__bar {
-    height: 100%;
-    min-width: 4px;
-    border-radius: inherit;
-    background: var(--brand-gradient);
-    transition: width var(--dur-4) var(--ease-out);
-  }
-
+  
+  
   .provision__bar--waiting {
     opacity: 0.5;
   }
 
-  .provision[data-provision="failed"] .provision__bar,
-  .provision[data-provision="cancelled"] .provision__bar {
-    background: var(--danger);
-  }
-
-  .provision[data-provision="complete"] .provision__bar {
-    background: var(--ok);
-  }
-
+  
+  
   .provision__meta {
     display: flex;
     flex-wrap: wrap;
@@ -19136,10 +16833,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     color: var(--text-2);
   }
 
-  .provision__types .bar-list {
-    margin-top: 6px;
-  }
-
+  
   @media (max-width: 480px) {
     .provision__phase-row {
       grid-template-columns: auto minmax(0, 1fr) auto;
@@ -19152,12 +16846,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .provision__bar {
-      transition: none;
-    }
   }
-}
 
 @layer pages {
   /* The endpoint delete dialog (lifecycle.rs): what the tenant holds, purge or
@@ -19179,11 +16868,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     background: var(--scrim);
   }
 
-  .ep-delete-card {
-    max-width: 640px;
-    padding: 20px 22px;
-  }
-
+  
   .ep-delete {
     display: grid;
     gap: 14px;
@@ -19284,69 +16969,17 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     border-color: color-mix(in srgb, var(--warn) 45%, var(--surface-border));
   }
 
-  .leftover-note__title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: var(--fs-md);
-    color: var(--warn-text);
-  }
-
-  .leftover-note__lede {
-    margin: 4px 0 8px;
-    font-size: var(--fs-sm);
-  }
-
-  .leftover-note__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .leftover-note__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    padding: 8px 0;
-    border-top: 1px solid var(--divider);
-  }
-
-  .leftover-note__text {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .leftover-note__types {
-    font-size: var(--fs-xs);
-  }
-
-  .leftover-note__form {
-    margin: 0;
-  }
-
+  
+  
+  
+  
+  
+  
+  
   /* The duplicate dialog's "target tenant holds data" notice. */
-  .dup-leftover__body {
-    display: grid;
-    gap: 8px;
-    min-width: 0;
+  
+  
   }
-
-  .dup-leftover__text,
-  .dup-leftover__hint {
-    margin: 0;
-  }
-
-  .dup-leftover__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-}
 
 /* CQL logic console (/ui/cql…, cql-viz.js). Node kinds reuse the chart
    series and status tokens, so both themes follow without new tokens. */
@@ -19358,15 +16991,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     align-items: end;
   }
 
-  .cql-filter__actions {
-    display: flex;
-    gap: 8px;
-  }
-
-  .cql-filter__q {
-    min-width: 0;
-  }
-
+  
+  
   .cql-lib {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -19533,11 +17159,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     margin-bottom: 12px;
   }
 
-  .cql-graph-tools__pick {
-    flex: 0 1 360px;
-    min-width: 0;
-  }
-
+  
   .cql-graph-tools .cql-legend {
     margin: 0;
   }
@@ -19554,30 +17176,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     font-size: var(--fs-xs);
   }
 
-  .cql-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-  }
-
-  @media (max-width: 1100px) {
-    .cql-split {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .cql-split__logic,
-  .cql-split__source {
-    min-width: 0;
-  }
-
-  .cql-logic-actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
+  
+  
+  
+  
   .cql-source {
     max-height: 640px;
     margin: 0;
@@ -19831,16 +17433,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     cursor: pointer;
   }
 
-  .cql-decl-head {
-    margin: 16px 0 6px;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-  }
-
-  .cql-decl-head:first-of-type {
-    margin-top: 0;
-  }
-
+  
+  
   .cql-decl {
     display: grid;
     gap: 6px;
@@ -19858,10 +17452,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     font-weight: 600;
   }
 
-  .cql-decl__action {
-    margin-left: 6px;
-  }
-
+  
   .cql-inline-list {
     display: grid;
     gap: 4px;
@@ -20004,30 +17595,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     margin-top: 16px;
   }
 
-  /* A control that keeps its natural width (a status segmented control);
-     it wraps to the next line as a whole when the row is full. */
-  .filter-form > .filter-form__fixed {
-    flex: none;
-    max-width: 100%;
-  }
-
-  /* Terminology browsers: the scrolling column's 10px scrollbar gutter
-     sits in the content padding, so the cards end on the same right edge
-     as every other console page. */
-  .content--app > .filter-center:has(.table-card__rows) {
-    margin-right: -10px;
-  }
-
-  /* In-page tab panels stack their cards on the page's card rhythm. */
-  .page-tabpanel > .card + .card {
-    margin-top: 24px;
-  }
-
-  /* A browser's result block under its filters, in the same card. */
-  .table-card__rows {
-    margin-top: 16px;
-  }
-
   /* Facts written as <dl>: `dt` reads as the field label, `dd` is flush. */
   .detail__field > dt {
     font-size: var(--fs-xs);
@@ -20046,52 +17613,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     padding-bottom: 4px;
   }
 
-  /* Detail page body: the work area beside a narrow facts column on wide
-     screens; one column (facts first) below 1200px. */
-  .detail-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-  }
-
-  .detail-split > * {
-    min-width: 0;
-    margin: 0;
-  }
-
-  @media (min-width: 1200px) {
-    .detail-split {
-      grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-    }
-
-    .detail-split > .detail-split__aside {
-      grid-column: 2;
-      grid-row: 1;
-    }
-
-    .detail-split__aside > .kv-grid--facts {
-      column-gap: 24px;
-    }
-  }
-
-  /* A version and its date travel as one value (one grid item when a
-     stacked phone row lays the cell out as label | value). */
-  .cell-version {
-    min-width: 0;
-  }
-
   @media (max-width: 640px) {
     .data-table--stack td > .tag {
       justify-self: start;
       margin-left: 0;
-    }
-
-    /* Out-ranks the ≤ 1280px browser rule that drops the date under the
-       version (an id selector), so the stacked value stays one line. */
-    :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .data-table--stack .cell-version .cell-sub {
-      display: inline;
-      margin-left: 6px;
     }
   }
 
@@ -20127,23 +17652,9 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    lines (code + canonical URL, each on one line, full text in the title).
    ========================================================================== */
 @layer pages {
-  .sp-toolbar {
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .sp-toolbar__group {
-    padding: 0;
-  }
-
-  .sp-toolbar > .toolbar__count {
-    margin-left: auto;
-    white-space: nowrap;
-  }
-
+  
+  
+  
   .sp-table {
     table-layout: fixed;
   }
@@ -20157,20 +17668,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     text-overflow: ellipsis;
   }
 
-  .sp-table__url,
-  .sp-table__expr {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow-wrap: normal;
-  }
-
-  .sp-table__expr {
-    background: none;
-    padding: 0;
-  }
-
+  
+  
   .sp-table th:first-child {
     width: 28%;
   }
@@ -20203,23 +17702,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    actions stay beside it on desktop and drop under it on a phone.
    ========================================================================== */
 @layer pages {
-  .page-head__text {
-    flex: 1 1 32rem;
-    min-width: 0;
-  }
-
-  .cmp-tabs {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
+  
+  
   /* Without JavaScript the rail is always shown, so its sheet button is moot. */
-  html:not(.js) .cmp-tabs > .ws-title__rail {
-    display: none;
-  }
-
+  
   /* History: Instance / Type feed / System feed, the same segmented strip
      (role=tab buttons, history.js) as IG Packages. */
   .history-tabs {
@@ -20302,24 +17788,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    [hm/ui-consistency] Two related form cards side by side at desktop width
    (Sync → New job: source and target), one column below 1200px.
    ========================================================================== */
-@layer pages {
-  .form-pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-    align-items: start;
-  }
-
-  .form-pair > .card {
-    margin: 0;
-  }
-
-  @media (min-width: 1200px) {
-    .form-pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-}
 
 /* ==========================================================================
    [hm/ui-consistency] Route tabs on a phone: the strip wraps instead of
@@ -20360,17 +17828,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    centred grid stepped the divider by 7px), and the list keeps a 16px gap
    before the next field.
    ========================================================================== */
-@layer pages {
-  .verify-effective .register-uris {
-    align-items: stretch;
-    margin-bottom: var(--space-4);
-  }
-
-  .verify-effective .register-uris > dt {
-    display: flex;
-    align-items: center;
-  }
-}
 
 /* ==========================================================================
    [hm/ui-consistency] Sync run (/ui/sync/runs/{id}): the summary sits in a
@@ -20379,57 +17836,14 @@ html[data-nav-dir]::view-transition-old(hm-main) {
    message instead of a label/value grid that broke words mid-token.
    ========================================================================== */
 @layer pages {
-  .sync-run__body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
-  }
-
-  .sync-run__body > .notice,
-  .sync-run__phase {
-    margin: 0;
-  }
-
-  .sync-counters {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-    gap: var(--space-3);
-    margin: 0;
-  }
-
-  .sync-counters > div {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: var(--space-3);
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-  }
-
-  .sync-counters dt {
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--muted);
-  }
-
-  .sync-counters dd {
-    margin: 0;
-    font-size: var(--fs-lg, 16px);
-    font-weight: 600;
-    color: var(--text-strong);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .sync-log__at {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .sync-log__level {
-    white-space: nowrap;
-  }
-
+  
+  
+  
+  
+  
+  
+  
+  
   @media (max-width: 640px) {
     .sync-log tbody tr:not(.data-table__empty) {
       display: grid;
@@ -20442,18 +17856,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
       padding: 0;
     }
 
-    .sync-log td.sync-log__at,
-    .sync-log td.sync-log__level {
-      font-size: var(--fs-xs);
-      color: var(--muted);
-    }
-
-    .sync-log td.sync-log__msg {
-      grid-column: 1 / -1;
-      overflow-wrap: break-word;
-      word-break: normal;
-    }
-  }
+    
+      }
 }
 
 /* ==========================================================================

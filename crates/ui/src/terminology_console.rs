@@ -266,13 +266,16 @@ async fn legacy_redirect(request: Request) -> Response {
 }
 
 /// The host shell around a terminology page: this crate's layout rendered
-/// with the four slot markers.
+/// with the five slot markers.
 #[derive(Template)]
 #[template(path = "pages/shell-frame.html")]
 pub(crate) struct ShellFrame {
     pub(crate) status: Status,
     pub(crate) i18n: I18n,
     pub(crate) active_page: &'static str,
+    /// Whether the section's route tabs show: on its top-level pages only,
+    /// not on a detail page (a code system, a job), which has a back link.
+    pub(crate) show_tabs: bool,
 }
 
 impl ShellFrame {
@@ -287,6 +290,9 @@ impl ShellFrame {
     }
     fn slot_content(&self) -> &'static str {
         helios_ui_chrome::shell::SLOT_CONTENT
+    }
+    fn slot_page_head(&self) -> &'static str {
+        helios_ui_chrome::shell::SLOT_PAGE_HEAD
     }
 }
 
@@ -318,6 +324,16 @@ pub(crate) fn active_page(path: &str) -> &'static str {
         "capability-statement" => "tx-capability",
         _ => "",
     }
+}
+
+/// A terminology section's top-level page (`/ui/terminology/code-systems`),
+/// as opposed to a detail page under it (`…/code-systems/{id}`, `explore`).
+pub(crate) fn is_section_page(path: &str) -> bool {
+    let rest = path
+        .strip_prefix(TerminologyPaths::EMBEDDED.ui)
+        .unwrap_or("")
+        .trim_matches('/');
+    !rest.contains('/') && !matches!(rest, "explore" | "concepts")
 }
 
 fn role_str(role: helios_endpoints::ConsoleRole) -> &'static str {
@@ -375,6 +391,7 @@ async fn section(
         status: current_status(&state, rv.0, &rt),
         i18n,
         active_page: active,
+        show_tabs: is_section_page(&path),
     };
     let frame = match frame.render() {
         Ok(html) => helios_ui_chrome::shell::HostFrame::from_rendered(&html),
@@ -560,6 +577,10 @@ mod tests {
         assert_eq!(active_page("/ui/terminology"), "tx-home");
         assert_eq!(active_page("/ui/terminology/value-sets/x"), "tx-value-sets");
         assert_eq!(active_page("/ui/terminology/concepts"), "tx-code-systems");
+        assert!(is_section_page("/ui/terminology/code-systems"));
+        assert!(is_section_page("/ui/terminology"));
+        assert!(!is_section_page("/ui/terminology/code-systems/cvx/lookup"));
+        assert!(!is_section_page("/ui/terminology/explore"));
         assert_eq!(active_page("/ui/terminology/explore"), "tx-code-systems");
         assert_eq!(active_page("/ui/terminology/manage/delete"), "tx-manage");
     }

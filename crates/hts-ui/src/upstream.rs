@@ -888,6 +888,15 @@ pub struct VersionChoice {
 }
 
 impl VersionChoice {
+    /// The version, or an em-dash when the resource carries none.
+    pub fn version_or_dash(&self) -> &str {
+        if self.version.is_empty() {
+            "—"
+        } else {
+            &self.version
+        }
+    }
+
     fn from_resource(resource: &Value, current: bool) -> Self {
         let s = |k: &str| {
             resource
@@ -1248,6 +1257,44 @@ pub struct ValidateCodeResult {
     pub raw_body: String,
     pub request_body: String,
     pub request_url: String,
+}
+
+impl LookupResult {
+    /// The result card's title: display, else name, else `fallback`.
+    pub fn heading_or(&self, fallback: String) -> String {
+        if !self.display.is_empty() {
+            self.display.clone()
+        } else if !self.name.is_empty() {
+            self.name.clone()
+        } else {
+            fallback
+        }
+    }
+
+    /// "language · use" for one designation row's term.
+    pub fn designation_term(&self, d: &LookupDesignation) -> String {
+        let lang = if d.language.is_empty() {
+            "—"
+        } else {
+            d.language.as_str()
+        };
+        if d.use_code.is_empty() {
+            lang.to_owned()
+        } else {
+            format!("{lang} · {}", d.use_code)
+        }
+    }
+}
+
+impl ValidateCodeResult {
+    /// The result card's title: the display, else `fallback`.
+    pub fn heading_or(&self, fallback: String) -> String {
+        if self.display.is_empty() {
+            fallback
+        } else {
+            self.display.clone()
+        }
+    }
 }
 
 /// Input to `POST /CodeSystem/$subsumes` (design doc §7.3 Subsumes tab).

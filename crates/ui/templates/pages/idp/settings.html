@@ -1,63 +1,79 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
+{#- Realm settings: settings sections (label left, fields right, G5-13),
+    each form's Save closes its last section (G5-10). -#}
 {% block title %}{{ i18n.t("idpc-tab-settings") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
-<form method="post" action="/ui/idp/{{ head.name }}/settings" novalidate data-idp-track>
+<form method="post" action="{{ head.href("/settings") }}" novalidate data-idp-track class="ds-sections">
   <input type="hidden" name="revision" value="{{ revision }}">
-  {% call ui::form_section("general", i18n.t("idpc-step-basics"), i18n.t("idpc-settings-general-desc")) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-field-display-name"), "display_name", display_name, self.err("display_name"), "", "text", true) %}{% endcall %}
-      <div class="mfield"><span class="mfield__label">{{ i18n.t("idpc-field-name") }}</span><code>{{ head.name }}</code><p class="mfield__hint">{{ i18n.t("idpc-name-immutable") }}</p></div>
-    </div>
+  {% call ds::settings_section("general", i18n.t("idpc-step-basics"), i18n.t("idpc-settings-general-desc")) %}
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("idpc-field-display-name"), "display_name", display_name, error=self.err("display_name"), required=true) %}{% endcall %}
+      <div class="mfield ds-field"><span class="mfield__label ds-field__label">{{ i18n.t("idpc-field-name") }}</span><code class="ds-mono">{{ head.name }}</code><p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-name-immutable") }}</p></div>
+    {% endcall %}
   {% endcall %}
-  {% call ui::form_section("capabilities", i18n.t("idpc-step-capabilities"), i18n.t("idpc-settings-capabilities-desc")) %}
+  {% call ds::settings_section("capabilities", i18n.t("idpc-step-capabilities"), i18n.t("idpc-settings-capabilities-desc")) %}
     {% include "partials/idp/capabilities.html" %}
   {% endcall %}
-  {% call ui::form_section("security", i18n.t("idpc-settings-security"), "") %}
-    <div class="form-grid form-grid--3">
-      {% call ui::field_text(i18n.t("idpc-password-min"), "security.passwordMinLength", password_min, self.err("security.passwordMinLength"), i18n.t("idpc-password-min-hint"), "number") %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-lockout"), "security.lockoutThreshold", lockout, self.err("security.lockoutThreshold"), i18n.t("idpc-lockout-hint"), "number") %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-rotate-days"), "rotation.rotateAfterDays", rotate_days, self.err("rotation.rotateAfterDays"), i18n.t("idpc-rotate-days-hint"), "number") %}{% endcall %}
-    </div>
+  {% call ds::settings_section("security", i18n.t("idpc-settings-security")) %}
+    {% call ds::grid(3) %}
+      {% call ds::field_input(i18n.t("idpc-password-min"), "security.passwordMinLength", password_min, kind="number", hint=i18n.t("idpc-password-min-hint"), error=self.err("security.passwordMinLength"), short=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-lockout"), "security.lockoutThreshold", lockout, kind="number", hint=i18n.t("idpc-lockout-hint"), error=self.err("security.lockoutThreshold"), short=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-rotate-days"), "rotation.rotateAfterDays", rotate_days, kind="number", hint=i18n.t("idpc-rotate-days-hint"), error=self.err("rotation.rotateAfterDays"), short=true) %}{% endcall %}
+    {% endcall %}
+    {% call ds::cluster("sm", "end") %}{% call ds::button(i18n.t("idpc-save"), "primary", "submit") %}{% endcall %}{% endcall %}
   {% endcall %}
-  <div class="form-actions"><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
 </form>
 {% include "partials/idp/settings-p1.html" %}
-<section class="card table-card" id="endpoints">
-  <header class="card-head"><h2>{{ i18n.t("idpc-step-endpoints") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-settings-endpoints-desc") }}</p></header>
-  {% if endpoints.is_empty() %}<div class="card__body"><p>{{ i18n.t("idpc-no-endpoints") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-col-endpoint") }}</th><th scope="col">{{ i18n.t("idpc-ep-today") }}</th><th scope="col"><span class="visually-hidden">{{ i18n.t("idpc-col-actions") }}</span></th></tr></thead>
-    <tbody>{% for e in endpoints %}<tr id="ep-{{ e.name }}">
-      <td data-label="{{ i18n.t("idpc-col-endpoint") }}"><a href="/ui/e/{{ e.name }}/security">{{ e.name }}</a><div class="idp-sub"><code class="idp-wrap">{{ e.base_url }}</code></div></td>
-      <td data-label="{{ i18n.t("idpc-ep-today") }}">{{ i18n.t(e.state_key) }}{% if !e.state_detail.is_empty() %} <code class="idp-wrap">{{ e.state_detail }}</code>{% endif %}{% if e.listed && !e.bound_here %} <span class="tag tag--warn">{{ i18n.t("idpc-ep-listed-not-bound") }}</span>{% endif %}</td>
-      <td class="data-table__actions">
-        {% if e.bound_here %}
-        <form method="post" action="/ui/idp/{{ head.name }}/settings/unbind"><input type="hidden" name="endpoint" value="{{ e.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-unbind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-unbind") }}</button></form>
-        {% else %}
-        <form method="post" action="/ui/idp/{{ head.name }}/settings/bind" class="idp-inline"><input type="hidden" name="endpoint" value="{{ e.name }}">
-          <select class="mfield__input mfield__input--small" name="bind_mode" aria-label="{{ i18n.t("idpc-bind-mode") }}"><option value="keep">{{ i18n.t("idpc-bind-mode-keep") }}</option><option value="write-protect">{{ i18n.t("idpc-bind-mode-write-protect") }}</option><option value="full">{{ i18n.t("idpc-bind-mode-full") }}</option></select>
-          <button type="submit" class="btn btn--small" data-confirm="{{ i18n.t_arg("idpc-bind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-bind") }}</button></form>
-        {% endif %}
-      </td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+{% call ds::card(id="endpoints", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-step-endpoints"), i18n.t("idpc-settings-endpoints-desc")) %}{% endcall %}
+  {% if endpoints.is_empty() %}
+  {% call ds::empty_state(i18n.t("idpc-no-endpoints"), "", "info", true) %}{% endcall %}
+  {% else %}
+  {% call ds::table(crate::idp::cols(i18n, "idpc-col-endpoint idpc-ep-current !idpc-col-actions"), i18n.t("idpc-step-endpoints"), stack=true) %}
+  {% for e in endpoints %}<tr id="ep-{{ e.name }}">
+    {% call ds::td_link(self.endpoint_href(e), e.name.clone(), e.base_url.clone(), i18n.t("idpc-col-endpoint")) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-ep-current") }}"><span class="ds-cluster ds-gap-xs">{{ i18n.t(e.state_key) }}{% if !e.state_detail.is_empty() %} <code class="ds-mono">{{ e.state_detail }}</code>{% endif %}{% if e.listed && !e.bound_here %}{% call ds::badge("warn", i18n.t("idpc-ep-listed-not-bound")) %}{% endcall %}{% endif %}</span></td>
+    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}
+      {% if e.bound_here %}
+      <form method="post" action="{{ head.href("/settings/unbind") }}"><input type="hidden" name="endpoint" value="{{ e.name }}"><button type="submit" class="btn btn--ghost ds-btn" data-confirm="{{ i18n.t_arg("idpc-unbind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-unbind") }}</button></form>
+      {% else %}
+      <details class="menu menu--end idp-bind">
+        <summary class="btn btn--ghost ds-btn" aria-haspopup="dialog">{{ i18n.t("idpc-bind") }}…</summary>
+        <form method="post" action="{{ head.href("/settings/bind") }}" class="menu__panel menu__panel--right ds-stack ds-gap-sm">
+          <input type="hidden" name="endpoint" value="{{ e.name }}">
+          <fieldset class="checks">
+            <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-bind-mode") }}</legend>
+            {% for (val, key) in [("keep", "idpc-bind-mode-keep"), ("write-protect", "idpc-bind-mode-write-protect"), ("full", "idpc-bind-mode-full")] %}
+            <div class="mcheck ds-check"><input type="radio" class="mcheck__input ds-check__input" id="bind-{{ e.name }}-{{ val }}" name="bind_mode" value="{{ val }}"{% if loop.first %} checked{% endif %}><label class="mcheck__label ds-check__label" for="bind-{{ e.name }}-{{ val }}">{{ i18n.t(key) }}</label></div>
+            {% endfor %}
+            <p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-bind-mode-hint") }}</p>
+          </fieldset>
+          <button type="submit" class="btn btn--primary ds-btn" data-confirm="{{ i18n.t_arg("idpc-bind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-bind") }}</button>
+        </form>
+      </details>
+      {% endif %}
+    {% endcall %}
+  </tr>{% endfor %}
+  {% endcall %}
   {% endif %}
-</section>
-<section class="card danger-zone">
-  <h2 class="danger-zone__heading">{{ i18n.t("idpc-danger") }}</h2>
-  <div class="danger-zone__row" id="f-enabled">
-    <div><strong>{% if head.enabled %}{{ i18n.t("idpc-disable") }}{% else %}{{ i18n.t("idpc-enable") }}{% endif %}</strong><p>{{ i18n.t("idpc-disable-detail") }}</p></div>
-    <form method="post" action="/ui/idp/{{ head.name }}/settings/{% if head.enabled %}disable{% else %}enable{% endif %}"><button type="submit" class="btn btn--danger-outline"{% if head.enabled %} data-confirm="{{ i18n.t("idpc-disable-confirm") }}"{% endif %}>{% call ui::icon("power") %}{% endcall %}{% if head.enabled %}{{ i18n.t("idpc-disable") }}{% else %}{{ i18n.t("idpc-enable") }}{% endif %}</button></form>
-  </div>
-  <form method="post" action="/ui/idp/{{ head.name }}/settings/delete" class="danger-zone__row" data-typed-confirm="{{ head.name }}">
-    <div><strong>{{ i18n.t("idpc-delete-realm") }}</strong><p>{{ i18n.t("idpc-delete-realm-detail") }}</p>
-      <label class="mfield__label" for="f-confirm">{{ i18n.t_arg("idpc-type-name", "name", head.name.clone()) }}</label>
-      <input class="mfield__input" id="f-confirm" name="confirm" autocomplete="off">{% if !self.err("confirm").is_empty() %}<p class="mfield__error">{{ self.err("confirm") }}</p>{% endif %}</div>
-    <button type="submit" class="btn btn--danger" data-typed-confirm-submit>{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-delete-realm") }}</button>
-  </form>
-</section>
+{% endcall %}
+{% call ds::settings_section("danger", i18n.t("idpc-danger")) %}
+  {% call ds::action_row(self.toggle_label(), i18n.t("idpc-disable-detail"), "f-enabled") %}
+    <form method="post" action="{{ head.href(self.toggle_path()) }}"><button type="submit" class="btn{% if head.enabled %} btn--danger{% endif %} ds-btn"{% if head.enabled %} data-confirm="{{ i18n.t("idpc-disable-confirm") }}"{% endif %}>{{ self.toggle_label() }}</button></form>
+  {% endcall %}
+  {% call ds::action_row(i18n.t("idpc-delete-realm"), i18n.t("idpc-delete-realm-detail")) %}
+    <form method="post" action="{{ head.href("/settings/delete") }}" data-typed-confirm="{{ head.name }}">
+      {% call ds::field_input(i18n.t_arg("idpc-type-name", "name", head.name.clone()), "confirm", error=self.err("confirm")) %}{% endcall %}
+      <button type="submit" class="btn btn--danger ds-btn" data-typed-confirm-submit>{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-delete-realm") }}</span></button>
+    </form>
+  {% endcall %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

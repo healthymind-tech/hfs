@@ -2625,10 +2625,18 @@ mod tests {
         for s in SPOTS {
             let a = s.anchor;
             let literal = html.contains(&format!("id=\"{a}\""))
-                || html.contains(&format!("form_section(\"{a}\""));
+                || html.contains(&format!("form_section(\"{a}\""))
+                || html.contains(&format!("settings_section(\"{a}\""))
+                || html.contains(&format!("(id=\"{a}\""))
+                // A ds card head whose id is a macro argument.
+                || html.lines().any(|l| {
+                    l.contains("ds::card_head") && l.contains(&format!("\"{a}\""))
+                });
             let macro_field = a.strip_prefix("f-").is_some_and(|name| {
-                html.lines()
-                    .any(|l| l.contains("ui::") && l.contains(&format!(", \"{name}\"")))
+                html.lines().any(|l| {
+                    (l.contains("ui::") || l.contains("ds::"))
+                        && l.contains(&format!(", \"{name}\""))
+                })
             });
             let console_field = a.strip_prefix("cs-").is_some_and(|name| {
                 html.contains("id=\"cs-{{ name }}\"") && settings.contains(&format!("\"{name}\""))

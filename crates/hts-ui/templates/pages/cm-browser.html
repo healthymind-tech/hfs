@@ -1,96 +1,43 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-cm-browser-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
 {#-
-  Browser layout — see `pages/cs-browser.html` for the full
-  rationale.
+  ConceptMap browser on the console's list pattern (DESIGN.md § 6): page
+  head, then one card — toolbar (name search, "Filters" for title / URL /
+  version, sort, the status as ds::segmented, Reset) → table → card_foot
+  pagination.
 
-  CM diverges from CS / VS in the field list: `version` is absent (design
-  doc §7.5 — HTS ignores CM version on `$translate`), and the former
-  Source system / Target system inputs are gone. `GET /ConceptMap` on HTS
-  accepts only `url`, `version`, `name`, `title` and `status`
-  (`crates/hts/src/operations/search.rs`), so `source-uri` / `target-uri`
-  were sent and silently dropped — a filter that looked like it worked and
-  did not. The Mapping column shows each map's scope instead.
+  Behaviour contracts:
+    • the toolbar is a live filter: every input / change (debounced) GETs
+      `…/concept-maps/rows` and swaps `#hts-cm-rows`; its `action` is this
+      page, so Enter without JavaScript reloads it with the same filters;
+    • status is a segmented row of plain links (full-page nav, no JS
+      needed); the selected status rides along with the text filters as a
+      hidden input so a debounced swap does not drop it;
+    • paging is Previous / Next page links in the card foot.
 -#}
-{% block body_class %}app-shell{% endblock %}
-{% block content_class %} content--app{% endblock %}
+
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-browse", "hts-cm-browser-title"), lede=chrome.i18n.t("hts-cm-browser-subtitle"), title_id="hts-cm-browser-heading") %}{% endcall %}
+{% endblock %}
 
 {% block content %}
-<section class="page-head">
-  <h1 id="hts-cm-browser-heading" class="page-head__title">{{ chrome.i18n.t("hts-cm-browser-title") }}</h1>
-  <p class="page-head__lede">{{ chrome.i18n.t("hts-cm-browser-subtitle") }}</p>
-</section>
-
-<div class="filter-center">
-<section class="card table-card">
-  <form id="hts-cm-filters"
-        method="get"
-        action="{{ crate::paths::ui() }}/concept-maps/rows"
-        hx-get="{{ crate::paths::ui() }}/concept-maps/rows"
-        hx-target="#hts-cm-rows"
-        hx-swap="outerHTML"
-        hx-trigger="input changed delay:300ms, change, submit"
-        hx-sync="this:replace"
-        aria-label="{{ chrome.i18n.t("hts-cm-browser-filter-legend") }}">
-      {#- Labelled fields on the console's filter grid (the CQL logic and
-          package marketplace filters): `.filter-form` + `.field`. -#}
-      <div class="filter-form">
-        <label class="field">
-          <span class="field__label">{{ chrome.i18n.t("hts-cm-browser-filter-name") }}</span>
-          <input class="field__input" id="filter-name" type="search" name="name"
-                 value="{% if let Some(n) = view.filters.name %}{{ n }}{% endif %}"
-                 autocomplete="off" spellcheck="false">
-        </label>
-        <label class="field">
-          <span class="field__label">{{ chrome.i18n.t("hts-cm-browser-filter-title") }}</span>
-          <input class="field__input" id="filter-title" type="search" name="title"
-                 value="{% if let Some(t) = view.filters.title %}{{ t }}{% endif %}"
-                 autocomplete="off" spellcheck="false">
-        </label>
-        <label class="field">
-          <span class="field__label">{{ chrome.i18n.t("hts-cm-browser-filter-url") }}</span>
-          <input class="field__input" id="filter-url" type="search" name="url"
-                 value="{% if let Some(u) = view.filters.url %}{{ u }}{% endif %}"
-                 autocomplete="off" spellcheck="false">
-        </label>
-        {#- Sort (UIF defect 3): rows used to come back in import order. A change
-            re-runs the debounced htmx filter like any other field. -#}
-        <div class="field">
-          <label class="field__label" for="hts-cm-sort">{{ chrome.i18n.t("hts-browser-sort") }}</label>
-          <select class="field__input" id="hts-cm-sort" name="sort" data-browser-sort>
-            {% for (value, key, selected) in view.sort_options() %}
-            <option value="{{ value }}"{% if selected %} selected{% endif %}>{{ chrome.i18n.t(key) }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        {#- Status: the console's one segmented control (as on the Overview's
-            status filter). Plain links (full-page nav, no JS needed); counts
-            omitted because each would cost an extra upstream search. -#}
-        <div class="field filter-form__fixed" role="group" aria-labelledby="hts-cm-status-label">
-          <span class="field__label" id="hts-cm-status-label">{{ chrome.i18n.t("hts-cm-browser-filter-status") }}</span>
-          <div class="segmented">
-            <a class="segmented__item" href="{{ view.status_url("") }}"{% if view.status_is("") %} aria-current="true"{% endif %}>{{ chrome.i18n.t("hts-facet-status-any") }}</a>
-            <a class="segmented__item" href="{{ view.status_url("active") }}"{% if view.status_is("active") %} aria-current="true"{% endif %}>{{ chrome.i18n.t("hts-cm-status-active") }}</a>
-            <a class="segmented__item" href="{{ view.status_url("draft") }}"{% if view.status_is("draft") %} aria-current="true"{% endif %}>{{ chrome.i18n.t("hts-cm-status-draft") }}</a>
-            <a class="segmented__item" href="{{ view.status_url("retired") }}"{% if view.status_is("retired") %} aria-current="true"{% endif %}>{{ chrome.i18n.t("hts-cm-status-retired") }}</a>
-            <a class="segmented__item" href="{{ view.status_url("unknown") }}"{% if view.status_is("unknown") %} aria-current="true"{% endif %}>{{ chrome.i18n.t("hts-cm-status-unknown") }}</a>
-          </div>
-        </div>
-        <div class="filter-form__actions">
-          <a class="btn" href="{{ crate::paths::ui() }}/concept-maps">{{ chrome.i18n.t("hts-cm-browser-filter-reset") }}</a>
-        </div>
-      </div>
-
-
-      {#- The status links navigate; these carry the current selection into
-          every subsequent debounced text-filter swap. -#}
-      <input type="hidden" name="status" value="{% if let Some(s) = view.filters.status %}{{ s }}{% endif %}">
-      <input type="hidden" name="_count" value="{{ view.filters.effective_count() }}">
-  </form>
-
+{% call ds::card() %}
+  {% call ds::toolbar(chrome.i18n.t("hts-cm-browser-filter-legend"), crate::paths::fixed("/ui/hts/concept-maps"), "get", "hts-cm-filters", crate::paths::fixed("/ui/hts/concept-maps/rows"), "#hts-cm-rows") %}
+    {% call ds::search("name", chrome.i18n.t("hts-cm-browser-filter-name"), view.filter_value("name"), chrome.i18n.t("hts-browser-search-name"), "filter-name") %}{% endcall %}
+    {% call ds::filter_select("sort", chrome.i18n.t("hts-browser-sort"), view.sort_items(chrome.i18n), "hts-cm-sort") %}{% endcall %}
+    {% call ds::more_filters(chrome.i18n.t("hts-browser-more-filters"), view.more_count()) %}
+      {% call ds::search("title", chrome.i18n.t("hts-cm-browser-filter-title"), view.filter_value("title"), chrome.i18n.t("hts-cm-browser-filter-title"), "filter-title") %}{% endcall %}
+      {% call ds::search("url", chrome.i18n.t("hts-cm-browser-filter-url"), view.filter_value("url"), chrome.i18n.t("hts-cm-browser-filter-url"), "filter-url") %}{% endcall %}
+    {% endcall %}
+    {% call ds::segmented(view.status_items(chrome.i18n), chrome.i18n.t("hts-cm-browser-filter-status")) %}{% endcall %}
+    {% call ds::toolbar_spacer() %}{% endcall %}
+    {% call ds::link_button(chrome.i18n.t("hts-cm-browser-filter-reset"), crate::paths::fixed("/ui/hts/concept-maps"), "ghost") %}{% endcall %}
+    <input type="hidden" name="status" value="{{ view.filter_value("status") }}">
+    <input type="hidden" name="_count" value="{{ view.filters.effective_count() }}">
+  {% endcall %}
   {% include "partials/hts-cm-rows.html" %}
-</section>
-</div>
+{% endcall %}
 {% endblock %}

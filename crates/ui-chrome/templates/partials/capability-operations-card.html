@@ -13,15 +13,15 @@
   renders no empty row, HTS names a Fluent key for the case where a
   terminology server declares none.
 #}
-<section class="card table-card cap-operations-card">
-  <div class="card-head">
-    <h2>{{ i18n.t("cap-operations-heading") }}</h2>
-  </div>
+{% import "ds/macros.html" as ds %}
+<div class="cap-operations-card">
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("cap-operations-heading")) %}{% endcall %}
   {%- if let Some(notice) = notice %}
-  <p class="notice notice--warn">{{ notice }}</p>
+  {% call ds::card_body() %}<p class="notice notice--warn">{{ notice }}</p>{% endcall %}
   {%- else %}
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table">
+  <div class="table-wrap ds-table-wrap" tabindex="0" role="region" aria-label="{{ i18n.t("cap-operations-heading") }}">
+    <table class="data-table ds-table ds-table--dense data-table--stack">
       <thead>
         <tr>
           <th scope="col">{{ i18n.t("cap-col-operation") }}</th>
@@ -31,12 +31,12 @@
       <tbody>
         {% for op in operations %}
         <tr>
-          <td>${{ op.name }}</td>
-          <td>
+          <td class="ds-nowrap ds-mono" data-label="{{ i18n.t("cap-col-operation") }}">${{ op.name }}</td>
+          <td class="ds-trunc-cell" data-label="{{ i18n.t("cap-col-definition") }}">
             {% if !op.definition_href.is_empty() %}
-            <a class="url" href="{{ op.definition_href }}" target="_blank" rel="noopener">{{ op.definition }}</a>
+            <a class="url ds-trunc ds-mono" href="{{ op.definition_href }}" target="_blank" rel="noopener" title="{{ op.definition }}">{{ op.definition }}</a>
             {% else %}
-            <span class="url">{{ op.definition }}</span>
+            <span class="url ds-trunc ds-mono" title="{{ op.definition }}">{{ op.definition }}</span>
             {% endif %}
           </td>
         </tr>
@@ -48,4 +48,5 @@
     </table>
   </div>
   {%- endif %}
-</section>
+{% endcall %}
+</div>

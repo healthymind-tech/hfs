@@ -250,7 +250,7 @@ async fn page_renders_and_lists_registered_and_discovered_tenants() {
     assert!(html.contains("northwind"));
     assert!(html.contains("unregistered"));
     // Stat cards.
-    assert!(html.contains("Tenant Maintenance"));
+    assert!(html.contains("Tenants"));
 }
 
 #[tokio::test]
@@ -1100,7 +1100,7 @@ async fn registry_responses_return_while_the_count_is_held() {
     assert_eq!(poller.attr("hx-trigger"), Some("every 2s"));
     assert_eq!(poller.attr("hx-include"), Some("#main [name='q']"));
     // No figure is claimed for the resources card.
-    assert_eq!(dom.count("#tenant-stats .stat__value--unavailable"), 1);
+    assert_eq!(dom.count("#tenant-stats .ds-kpi__value--unknown"), 1);
     gated.wait_until_waiting(1).await;
 
     let (_, search) = within("the search", get(&router, "/ui/tenants/rows?q=ac")).await;
@@ -1229,8 +1229,8 @@ async fn a_count_only_failure_keeps_the_roster() {
     );
     assert_eq!(dom.count(".counts-status__refresh"), 0);
     // The cards say what is known: one registered tenant, no total.
-    assert_eq!(dom.all("#tenant-stats .stat__value")[0].text(), "1");
-    assert_eq!(dom.count("#tenant-stats .stat__value--unavailable"), 1);
+    assert_eq!(dom.all("#tenant-stats .ds-kpi__value")[0].text(), "1");
+    assert_eq!(dom.count("#tenant-stats .ds-kpi__value--unknown"), 1);
     assert!(
         dom.one("#tenant-stats")
             .text()
@@ -1299,7 +1299,11 @@ async fn discovered_tenants_follow_the_search_and_the_cards_stay_global() {
     let dom = Dom::page(&filtered);
     let stats = dom.one("#tenant-stats");
     assert_eq!(stats.attr("hx-swap-oob"), Some("outerHTML"));
-    let values: Vec<String> = stats.all(".stat__value").iter().map(|v| v.text()).collect();
+    let values: Vec<String> = stats
+        .all(".ds-kpi__value")
+        .iter()
+        .map(|v| v.text())
+        .collect();
     assert_eq!(values, ["2", "2"], "global figures, not the filtered ones");
     assert!(stats.text().contains("1 registered"));
     assert_eq!(
@@ -1332,7 +1336,7 @@ async fn a_tenant_registered_after_the_snapshot_reads_unknown_not_zero() {
     assert_eq!(cell_state(&html, "t2").as_deref(), Some("unknown"));
     let dom = Dom::page(&html);
     let values: Vec<String> = dom
-        .all("#tenant-stats .stat__value")
+        .all("#tenant-stats .ds-kpi__value")
         .iter()
         .map(|v| v.text())
         .collect();
@@ -1437,10 +1441,10 @@ async fn mutation_responses_keep_the_search_term() {
     let dom = Dom::page(&page);
     let form = dom.one("form[hx-post='/ui/tenants']");
     assert_eq!(form.attr("hx-include"), Some("#main [name='q']"));
-    assert_eq!(form.attr("hx-sync"), Some("closest .table-card:queue all"));
+    assert_eq!(form.attr("hx-sync"), Some("#tenants-card:queue all"));
     assert_eq!(
         dom.one("input[name=q]").attr("hx-sync"),
-        Some("closest .table-card:queue all")
+        Some("#tenants-card:queue all")
     );
     // A row's trash button is not an htmx element: it sits inside
     // #tenant-rows, which every response replaces, and htmx skips a queued
@@ -1451,14 +1455,11 @@ async fn mutation_responses_keep_the_search_term() {
     let delete = dom.one("form[data-tenant-delete='/ui/tenants/acme-health']");
     assert_eq!(delete.attr("hx-delete"), None);
     assert_eq!(delete.attr("hx-sync"), None);
-    let issuer = dom.one(".table-card [data-tenant-mutations]");
+    let issuer = dom.one("#tenants-card [data-tenant-mutations]");
     assert_eq!(issuer.attr("hx-include"), Some("#main [name='q']"));
     assert_eq!(issuer.attr("hx-target"), Some("#tenant-rows"));
     assert_eq!(issuer.attr("hx-swap"), Some("innerHTML"));
-    assert_eq!(
-        issuer.attr("hx-sync"),
-        Some("closest .table-card:queue all")
-    );
+    assert_eq!(issuer.attr("hx-sync"), Some("#tenants-card:queue all"));
     assert!(
         dom.all("#tenant-rows [data-tenant-mutations]").is_empty(),
         "the issuer must outlive the rows it refreshes"

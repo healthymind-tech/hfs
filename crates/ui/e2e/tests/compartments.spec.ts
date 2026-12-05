@@ -69,20 +69,20 @@ test("picking a definition and returning through the nav (no ?def=) restores it"
 test("tester: a linked type is a member", async ({ compartments }) => {
   await compartments.gotoTester();
   await compartments.runTester("p1", "Observation");
-  await expect(compartments.resultTitle).toHaveClass(/tester-result__title--ok/);
+  await expect(compartments.resultTitle).toHaveClass(/ds-alert--ok/);
 });
 
 test("tester: the compartment's own type is a member", async ({ compartments }) => {
   await compartments.gotoTester();
   await compartments.runTester("p1", "Patient");
-  await expect(compartments.resultTitle).toHaveClass(/tester-result__title--ok/);
+  await expect(compartments.resultTitle).toHaveClass(/ds-alert--ok/);
   await expect(compartments.resultTitle).toContainText(/member/i);
 });
 
 test("tester: an unlinked type is not a member", async ({ compartments }) => {
   await compartments.gotoTester();
   await compartments.runTester("p1", "Medication");
-  await expect(compartments.resultTitle).toHaveClass(/tester-result__title--danger/);
+  await expect(compartments.resultTitle).toHaveClass(/ds-alert--danger/);
 });
 
 test("tester: the wildcard target fans out across member types", async ({ compartments }) => {

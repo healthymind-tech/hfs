@@ -51,7 +51,7 @@
       </details>
       {% if access.can_edit %}
       <button type="button" class="btn" data-access-open="paste">{% call ui::icon("import") %}{% endcall %}<span>{{ i18n.t("idpa-paste") }}</span></button>
-      <button type="button" class="btn btn--primary" data-access-open="add">{% call ui::icon("plus") %}{% endcall %}<span>{{ i18n.t("idpa-add") }}</span></button>
+      <button type="button" class="btn" data-access-open="add">{% call ui::icon("plus") %}{% endcall %}<span>{{ i18n.t("idpa-add") }}</span></button>
       {% endif %}
     </div>
   </header>
@@ -85,10 +85,10 @@
   {% if access.can_edit %}
   <div class="access__bulk" data-access-bulk hidden role="region" aria-label="{{ i18n.t("idpa-bulk-label") }}">
     <span class="access__bulk-count" data-access-selected-text></span>
-    <button type="button" class="btn btn--ghost btn--small" data-access-select-matching hidden></button>
+    <button type="button" class="btn btn--ghost" data-access-select-matching hidden></button>
     <span class="access__bulk-spacer"></span>
-    <button type="button" class="btn btn--small" data-access-clear>{{ i18n.t("idpa-clear-selection") }}</button>
-    <button type="button" class="btn btn--small btn--danger" data-access-remove-selected>{% call ui::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpa-remove") }}</span></button>
+    <button type="button" class="btn" data-access-clear>{{ i18n.t("idpa-clear-selection") }}</button>
+    <button type="button" class="btn btn--danger" data-access-remove-selected>{% call ui::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpa-remove") }}</span></button>
   </div>
   {% endif %}
 
@@ -156,7 +156,7 @@
             <div class="access-drop__over" aria-hidden="true">{% call ui::icon("import") %}{% endcall %}<span>{{ i18n.t("idpa-drop") }}</span></div>
           </div>
           <div class="access-drop__row">
-            <label class="btn btn--small access-drop__file">{% call ui::icon("export") %}{% endcall %}<span>{{ i18n.t("idpa-choose-file") }}</span><input type="file" class="visually-hidden" accept=".txt,.csv,.json,text/plain,text/csv,application/json" data-access-file></label>
+            <label class="btn access-drop__file">{% call ui::icon("export") %}{% endcall %}<span>{{ i18n.t("idpa-choose-file") }}</span><input type="file" class="visually-hidden" accept=".txt,.csv,.json,text/plain,text/csv,application/json" data-access-file></label>
             <span class="access-drop__name" data-access-file-name></span>
             <span class="access-drop__lines" data-access-line-count aria-live="polite"></span>
           </div>

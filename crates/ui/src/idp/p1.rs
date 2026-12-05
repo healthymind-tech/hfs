@@ -118,6 +118,37 @@ pub(crate) struct RolesPage {
 }
 
 impl RolesPage {
+    pub fn parent_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        use helios_ui_chrome::ds::Opt;
+        std::iter::once(Opt::new("", self.i18n.t("idpc-group-top")))
+            .chain(
+                self.group_parents
+                    .iter()
+                    .map(|p| Opt::new(p.value.clone(), p.label.clone()).selected(p.checked)),
+            )
+            .collect()
+    }
+    pub fn mapper_kind_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        super::opts(
+            &self.i18n,
+            &[
+                ("realm-roles", "idpc-mapper-kind-realm-roles"),
+                ("client-roles", "idpc-mapper-kind-client-roles"),
+                ("groups", "idpc-mapper-kind-groups"),
+                ("user-attribute", "idpc-mapper-kind-user-attribute"),
+                ("hardcoded", "idpc-mapper-kind-hardcoded"),
+                ("user-property", "idpc-mapper-kind-user-property"),
+            ],
+            self.mv("mapper_kind"),
+        )
+    }
+    pub fn mapper_property_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        use helios_ui_chrome::ds::Opt;
+        ["username", "email", "kind", "id"]
+            .iter()
+            .map(|p| Opt::new(*p, *p).selected(self.mis("mapper_property", p)))
+            .collect()
+    }
     pub fn rv(&self, k: &str) -> &str {
         self.role_form.get(k).map(String::as_str).unwrap_or("")
     }
@@ -1056,6 +1087,48 @@ pub(crate) struct RealmExtras {
 
 impl RealmExtras {
     /// Whether select `field` currently has `v` (template options).
+    /// `ds::field_select` options of a P1 select (`field` as in [`Self::sel`]).
+    pub fn opts(&self, i18n: &I18n, field: &str) -> Vec<helios_ui_chrome::ds::Opt> {
+        use helios_ui_chrome::ds::Opt;
+        let keyed: &[(&str, &str)] = match field {
+            "kind" => &[
+                ("patient", "idpc-user-kind-patient"),
+                ("practitioner", "idpc-user-kind-practitioner"),
+                ("related-person", "idpc-user-kind-related-person"),
+                ("staff", "idpc-user-kind-staff"),
+            ],
+            "encryption" => &[
+                ("starttls", "idpc-smtp-starttls"),
+                ("tls", "idpc-smtp-tls"),
+                ("none", "idpc-smtp-none"),
+            ],
+            _ => &[],
+        };
+        if !keyed.is_empty() {
+            return keyed
+                .iter()
+                .map(|(v, k)| Opt::new(*v, i18n.t(k)).selected(self.sel(field, v)))
+                .collect();
+        }
+        let plain: &[&str] = match field {
+            "digits" => &["6", "8"],
+            "period" => &["30", "60"],
+            "algorithm" => &["SHA1", "SHA256", "SHA512"],
+            _ => &[],
+        };
+        plain
+            .iter()
+            .map(|v| {
+                let label = if field == "period" {
+                    format!("{v} s")
+                } else {
+                    (*v).to_string()
+                };
+                Opt::new(*v, label).selected(self.sel(field, v))
+            })
+            .collect()
+    }
+
     pub fn sel(&self, field: &str, v: &str) -> bool {
         match field {
             "mfa" => self.mfa == v,

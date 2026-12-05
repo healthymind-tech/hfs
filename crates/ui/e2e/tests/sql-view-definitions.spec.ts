@@ -151,7 +151,7 @@ test("a stored ViewDefinition lists, edits, and previews rows", async ({ page, r
   await expect(createNew).toHaveAttribute("href", `/ui/sql/view-definitions?vd=new&return_to=${encodeURIComponent(`/ui/sql/view-definitions?vd=${vdId}`)}`);
   await expect(createNew).toHaveClass(/\bbtn--primary\b/);
   await expect(createNew).not.toHaveClass(/\bbtn--accent\b/);
-  await expect(createNew).toHaveCSS("height", "30px");
+  await expect(createNew).toHaveCSS("height", "32px");
   await expect(createNew).toHaveCSS("padding-left", "12px");
 
   // #752: the preview loads itself — no click, no Run link at all — and

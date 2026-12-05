@@ -1,14 +1,11 @@
-{#- The General page's danger zone: disable, and delete — which opens the
-    delete dialog (purge or keep the data, type the name; lifecycle.rs). -#}
-<section class="card danger-zone" aria-labelledby="danger-title">
-  <header class="form-section__head">
-    <h2 class="form-section__title" id="danger-title">{{ i18n.t("mgr-danger-title") }}</h2>
-    <p class="form-section__desc">{{ i18n.t("mgr-danger-desc") }}</p>
-  </header>
-  <div class="danger-zone__row">
-    <div>
-      <h3 class="danger-zone__heading">{% if head.enabled %}{{ i18n.t("mgr-action-disable") }}{% else %}{{ i18n.t("mgr-action-enable") }}{% endif %}</h3>
-      <p class="muted">{% if head.enabled %}{{ i18n.t("mgr-danger-disable-desc") }}{% else %}{{ i18n.t("mgr-danger-enable-desc") }}{% endif %}</p>
+{#- The General page's danger zone, last on the page: disable, and delete —
+    which opens the delete dialog (purge or keep the data, type the name;
+    lifecycle.rs). -#}
+{% call ui::form_section("danger-zone", i18n.t("mgr-danger-title"), i18n.t("mgr-danger-desc")) %}
+  <div class="ds-danger-row">
+    <div class="ds-danger-row__text">
+      <h3 class="ds-danger-row__title">{% if head.enabled %}{{ i18n.t("mgr-action-disable") }}{% else %}{{ i18n.t("mgr-action-enable") }}{% endif %}</h3>
+      <p class="ds-field__hint">{% if head.enabled %}{{ i18n.t("mgr-danger-disable-desc") }}{% else %}{{ i18n.t("mgr-danger-enable-desc") }}{% endif %}</p>
     </div>
     <form method="post" action="/ui/e/{{ head.name }}/status">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
@@ -16,18 +13,18 @@
       <input type="hidden" name="back" value="/ui/e/{{ head.name }}/config">
       {% if head.enabled %}
       <input type="hidden" name="action" value="disable">
-      <button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t_arg("mgr-confirm-disable", "endpoint", head.name.clone()) }}">{{ i18n.t("mgr-action-disable") }}</button>
+      <button type="submit" class="btn ds-btn" data-confirm="{{ i18n.t_arg("mgr-confirm-disable", "endpoint", head.name.clone()) }}">{% call ui::icon("power") %}{% endcall %}<span>{{ i18n.t("mgr-action-disable") }}</span></button>
       {% else %}
       <input type="hidden" name="action" value="enable">
-      <button type="submit" class="btn">{{ i18n.t("mgr-action-enable") }}</button>
+      <button type="submit" class="btn ds-btn">{% call ui::icon("power") %}{% endcall %}<span>{{ i18n.t("mgr-action-enable") }}</span></button>
       {% endif %}
     </form>
   </div>
-  <div class="danger-zone__row">
-    <div>
-      <h3 class="danger-zone__heading">{{ i18n.t("mgr-action-delete") }}</h3>
-      <p class="muted">{{ i18n.t("mgr-danger-delete-desc") }}</p>
+  <div class="ds-danger-row">
+    <div class="ds-danger-row__text">
+      <h3 class="ds-danger-row__title">{{ i18n.t("mgr-action-delete") }}</h3>
+      <p class="ds-field__hint">{{ i18n.t("mgr-danger-delete-desc") }}</p>
     </div>
-    <a class="btn btn--danger" href="/ui/e/{{ head.name }}/delete" hx-boost="false" data-dialog-href aria-haspopup="dialog">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("mgr-action-delete") }}…</a>
+    <a class="btn btn--danger ds-btn" href="/ui/e/{{ head.name }}/delete" hx-boost="false" data-dialog-href aria-haspopup="dialog">{% call ui::icon("trash") %}{% endcall %}<span>{{ i18n.t("mgr-action-delete") }}…</span></a>
   </div>
-</section>
+{% endcall %}

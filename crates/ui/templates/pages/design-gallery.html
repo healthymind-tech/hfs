@@ -20,6 +20,7 @@
   {% call ds::link_button("DESIGN.md", "https://github.com/healthymind-tech/medweave/blob/main/DESIGN.md", "secondary", "", false, true) %}{% endcall %}
   {% call ds::button("Primary action", "primary", "button", "plus") %}{% endcall %}
 {% endcall %}
+{% call ds::page_meta() %}{% call ds::badge("ok", "Published") %}{% endcall %}<code class="ds-mono">/ui/_design</code><span>ds::page_meta — one line of facts under the head</span>{% endcall %}
 {% call ds::route_tabs(section_tabs, "Design system sections") %}{% endcall %}
 
 {% call ds::sections() %}
@@ -59,7 +60,7 @@
 
 {# ---------------------------------------------------------------- Buttons #}
 <div class="ds-gallery__section" id="buttons" data-ds-section="buttons">
-{% call ds::card("Buttons", "One size (30px). Variants by emphasis: at most one primary per view; danger only for destructive actions; ghost for row and toolbar actions.", "buttons-card") %}
+{% call ds::card("Buttons", "One size (32px, 13px text, 6px radius). Variants by emphasis: at most one primary per view; danger only for destructive actions; ghost for row and toolbar actions.", "buttons-card") %}
   {% call ds::card_body() %}
     <p class="ds-gallery__label">ds::button — primary / secondary / ghost / danger</p>
     {% call ds::cluster() %}
@@ -288,10 +289,18 @@
     {% call ds::field_checkbox("Require two-factor sign-in", "g_2fa", false, "Applies to administrators.") %}{% endcall %}
     {% call ds::cluster() %}{% call ds::button("Save", "primary", "submit") %}{% endcall %}{% endcall %}
   {% endcall %}
+  {% call ds::settings_section("action-rows-demo", "Danger zone", "ds::action_row: what the action does on the left, the control on the right, centred against both lines.") %}
+    {% call ds::action_row("Disable", "Apps can no longer sign in; nothing is deleted.") %}{% call ds::button("Disable", "danger") %}{% endcall %}{% endcall %}
+    {% call ds::action_row("Delete authorization server", "Removes its apps, users and keys. Type the name to confirm.") %}
+      {% call ds::field_input("Type main to confirm", "g_confirm") %}{% endcall %}
+      {% call ds::button("Delete", "danger", "button", "trash") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
   {% call ds::card() %}
     {% call ds::card_head("Wizard", "ds::steps on top, one card per step, Back / Continue in the footer.", "wizard-title") %}{% endcall %}
     {% call ds::card_body() %}
       {% call ds::steps(steps, "Install progress") %}{% endcall %}
+      {% call ds::steps_links(step_links, "Wizard steps", "Step 3 of 4 · Users") %}{% endcall %}
       {% call ds::radio_cards("g_wizard", "Install dependencies", radio_opts) %}{% endcall %}
     {% endcall %}
     {% call ds::card_foot() %}
@@ -309,6 +318,138 @@
       {% call ds::empty_state("Nothing selected", "Pick a row to see its details.", "search", true) %}{% endcall %}
     {% endcall %}
   {% endcall %}
+{% endcall %}
+</div>
+
+{# ------------------------------------------------- Data-area additions #}
+{#- Phase B step 3 (endpoint data pages): the macros and helpers those pages
+    added. Not yet in design-gallery.spec.ts's SECTIONS list (no visual
+    baseline); add it there when the baselines are regenerated. -#}
+<div class="ds-gallery__section" id="data-kit" data-ds-section="data-kit">
+{% call ds::grid(2) %}
+  {% call ds::card() %}
+    {% call ds::card_head("Script-driven tabs and progress", "ds::segmented_tabs / segmented_tab: the segmented look on an ARIA tablist whose panes live client-side. ds::progress: a determinate bar.") %}{% endcall %}
+    {% call ds::card_body() %}
+      <p class="ds-gallery__label">ds::segmented_tabs</p>
+      {% call ds::segmented_tabs("Upload mode") %}
+        {% call ds::segmented_tab("Upload file", "gallery-tab-file", "", true) %}{% endcall %}
+        {% call ds::segmented_tab("Paste JSON", "gallery-tab-paste") %}{% endcall %}
+      {% endcall %}
+      <p class="ds-gallery__label">ds::progress — accent / ok / danger</p>
+      {% call ds::progress(42, "Export progress") %}{% endcall %}
+      {% call ds::progress(100, "Complete", "ok") %}{% endcall %}
+      {% call ds::progress(100, "Failed", "danger") %}{% endcall %}
+      <p class="ds-gallery__label">ds::tabs_segmented — view links swapped in place by htmx</p>
+      {% call ds::tabs_segmented(view_tabs, "Code system views", "#data-kit") %}{% endcall %}
+      <p class="ds-gallery__label">ds::toolbar + ds::more_filters — less-used filters behind one button</p>
+      {% call ds::toolbar("Filter code systems") %}
+        {% call ds::search("q", "Search code systems", "", "Search by name") %}{% endcall %}
+        {% call ds::more_filters("Filters", "1") %}
+          {% call ds::field_input("Version", "version", "4.0.1", short=true) %}{% endcall %}
+        {% endcall %}
+      {% endcall %}
+      <p class="ds-gallery__label">ds-facts — key facts in a 4 / 2 / 1 column grid</p>
+      <dl class="ds-facts">
+        <div class="detail__field detail__field--wide"><dt>Canonical</dt><dd class="ds-mono">http://hl7.org/fhir/uv/bulkdata</dd></div>
+        <div class="detail__field"><dt>Status</dt><dd>{% call ds::badge("ok", "active") %}{% endcall %}</dd></div>
+        <div class="detail__field"><dt>FHIR</dt><dd>4.0.1</dd></div>
+      </dl>
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card(flush=true) %}
+    {% call ds::card_head_link("Nightly patients", "#data-kit", "Since 2026-08-01") %}
+      {% call ds::badge("info", "In progress") %}{% endcall %}
+      {% call ds::button("Cancel") %}{% endcall %}
+    {% endcall %}
+    {% call ds::table(dense_cols, "Issues by severity", true) %}
+      <tr class="ds-group-row"><th scope="rowgroup" colspan="4">{% call ds::badge("danger", "error") %}{% endcall %}<span class="ds-group-row__title">Errors · 2 kinds</span></th></tr>
+      <tr><td class="ds-nowrap">code-invalid</td>{% call ds::td_trunc("Observation.code.coding[0]", "", true) %}{% endcall %}{% call ds::td_num("12") %}{% endcall %}<td>{% call ds::badge("muted", "stored") %}{% endcall %}</td></tr>
+      <tr><td class="ds-nowrap">version</td>{% call ds::td_meta("4.0.1", "2019-11-01") %}{% endcall %}{% call ds::td_num("1") %}{% endcall %}<td>{% call ds::badge("muted", "td_meta") %}{% endcall %}</td></tr>
+      <tr><td class="ds-nowrap">not-found</td>{% call ds::td_trunc("Encounter.subject", "", true) %}{% endcall %}{% call ds::td_num("3") %}{% endcall %}<td>{% call ds::badge("muted", "stored") %}{% endcall %}</td></tr>
+    {% endcall %}
+    {% call ds::card_foot() %}
+      <span class="ds-cluster ds-gap-xs"><abbr class="tag tag--member ds-badge ds-glyph" title="read">R</abbr><abbr class="tag tag--member ds-badge ds-glyph" title="search-type">S</abbr></span>
+      <span class="ds-field__hint">ds-glyph · ds-group-row · ds-nowrap · card_head_link</span>
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ----------------------------------------------------- Admin additions #}
+<div class="ds-gallery__section" id="admin" data-ds-section="admin">
+{% call ds::stack("lg") %}
+{% call ds::card("Admin additions", "Appended for the console admin pages: card_head_link, kpi_unknown, metrics / metric, status_item, progress, bar_list / bar_row, wizard_steps, save_bar, copy_value.", "admin-card") %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">ds::kpi_row with kpi + kpi_unknown (a figure not known yet is an em dash, never a zero)</p>
+    {% call ds::kpi_row() %}
+      {% call ds::kpi("Resources", "99,501", "66 resource types", "#admin") %}{% endcall %}
+      {% call ds::kpi_unknown("Stored resources", "Counting…", "Not known yet") %}{% endcall %}
+      {% call ds::kpi("Export jobs", "0", "queued or running") %}{% endcall %}
+      {% call ds::kpi("Sync", "2", "jobs touching this endpoint") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::status_item in a ds::cluster — a health strip that wraps</p>
+    {% call ds::cluster("lg") %}
+      {% call ds::status_item("ok", "Database", "Healthy 3 ms") %}{% endcall %}
+      {% call ds::status_item("warn", "Secret key ring", "Not set") %}{% endcall %}
+      {% call ds::status_item("danger", "Terminology", "Down") %}{% endcall %}
+      {% call ds::status_item("muted", "Instances", "Not reported") %}{% endcall %}
+      {% call ds::status_item("info", "Console sign-in", "Built-in accounts") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::progress — known / busy</p>
+    {% call ds::grid(2) %}
+      {% call ds::meter("Copying resources", 42, true, "42%") %}{% endcall %}
+      {% call ds::meter("Queued", 0, false) %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::wizard_steps (shown here without the script that unhides it: see the New endpoint wizard)</p>
+    {% call ds::steps(steps, "Wizard progress") %}{% endcall %}
+    <p class="ds-gallery__label">ds::save_bar — a form's save bar (the endpoint settings float it until something changed)</p>
+    {% call ds::save_bar("Save changes") %}
+      <span class="ds-mono">r12</span>
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::button("Review changes") %}{% endcall %}
+      {% call ds::button("Save", "primary", "button", "check") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+<p class="ds-gallery__label">cards in a ds::grid: card_head_link, copy_value, metrics at the bottom so a row lines up</p>
+    {% call ds::grid(3) %}
+      {% call ds::card() %}
+        {% call ds::card_head_link("Default", "#admin", "Default endpoint (root path)") %}{% call ds::badge("ok", "Enabled") %}{% endcall %}{% endcall %}
+        {% call ds::card_body() %}
+          {% call ds::copy_value("https://fhir.example.org/fhir", "Copy base URL") %}{% endcall %}
+          {% call ds::metrics() %}
+            {% call ds::metric("Resources", "99,501") %}{% endcall %}
+            {% call ds::metric("Types", "66") %}{% endcall %}
+            {% call ds::metric("Req/min", "31.4") %}{% endcall %}
+            {% call ds::metric("Last write", "28 s") %}{% endcall %}
+          {% endcall %}
+        {% endcall %}
+        {% call ds::card_foot() %}{% call ds::link_button("Open", "#admin") %}{% endcall %}{% endcall %}
+      {% endcall %}
+      {% call ds::card() %}
+        {% call ds::card_head_link("TW Core sandbox", "#admin", "/twcore") %}{% call ds::badge("muted", "Disabled") %}{% endcall %}{% endcall %}
+        {% call ds::card_body() %}
+          <p class="ds-card__sub">A longer description pushes nothing: the figures below stay on the same line as their neighbours.</p>
+          {% call ds::copy_value("https://fhir.example.org/fhir/twcore", "Copy base URL") %}{% endcall %}
+          {% call ds::metrics() %}
+            {% call ds::metric("Resources", "—") %}{% endcall %}
+            {% call ds::metric("Types", "—") %}{% endcall %}
+            {% call ds::metric("Req/min", "—") %}{% endcall %}
+            {% call ds::metric("Last write", "—") %}{% endcall %}
+          {% endcall %}
+        {% endcall %}
+        {% call ds::card_foot() %}{% call ds::link_button("Open", "#admin") %}{% endcall %}{% endcall %}
+      {% endcall %}
+      {% call ds::card("Top resource types", "ds::bar_list / bar_row") %}
+        {% call ds::card_body() %}
+          {% call ds::bar_list("Top resource types") %}
+            {% call ds::bar_row("AuditEvent", "#admin", "91,578", 100) %}{% endcall %}
+            {% call ds::bar_row("Patient", "#admin", "4,210", 5) %}{% endcall %}
+            {% call ds::bar_row("Observation", "#admin", "2,904", 3) %}{% endcall %}
+          {% endcall %}
+        {% endcall %}
+      {% endcall %}
+    {% endcall %}
 {% endcall %}
 </div>
 

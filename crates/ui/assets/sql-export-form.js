@@ -154,7 +154,7 @@
     });
   }
 
-  var table = form.querySelector(".table-card");
+  var table = form.querySelector("[data-subjects-card]");
   var tools = table && table.querySelector(".card-head__tools--subjects");
   var typeButtons = tools
     ? Array.prototype.slice.call(tools.querySelectorAll("[data-subject-filter]"))

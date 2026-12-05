@@ -1,13 +1,13 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("batch-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title" id="batch-title">{{ i18n.t("batch-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("batch-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("batch-lede"), title_id="batch-title") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 <!--
   One page, three client-driven stages (Brett's Batch/Transaction frames):
   upload → preflight → response. The server renders the shell; batch.js parses
@@ -43,14 +43,14 @@
        text goes through exactly the same checks (bundle-check.js) as text
        pasted into the editor. Errors block the way to the plan; warnings
        only inform. -->
-  <section class="card" id="batch-upload">
-    <div class="card-head">
-      <h2><span class="icon">{% include "icons/export.svg" %}</span> {{ i18n.t("batch-upload") }}</h2>
-    </div>
-    <div class="batch-tabs batch-modes" role="tablist" aria-label="{{ i18n.t("batch-mode-label") }}">
-      <button type="button" class="batch-tab" id="batch-mode-file" role="tab" aria-selected="true" aria-controls="batch-pane-file"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("batch-mode-file") }}</button>
-      <button type="button" class="batch-tab" id="batch-mode-paste" role="tab" aria-selected="false" aria-controls="batch-pane-paste" tabindex="-1"><span class="icon">{% include "icons/code.svg" %}</span> {{ i18n.t("batch-mode-paste") }}</button>
-    </div>
+  {% call ds::sections() %}
+  {% call ds::card(id="batch-upload") %}
+    {% call ds::card_head(i18n.t("batch-upload")) %}{% endcall %}
+    {% call ds::card_body() %}
+    {% call ds::segmented_tabs(i18n.t("batch-mode-label")) %}
+      {% call ds::segmented_tab(i18n.t("batch-mode-file"), "batch-mode-file", "batch-pane-file", true) %}{% endcall %}
+      {% call ds::segmented_tab(i18n.t("batch-mode-paste"), "batch-mode-paste", "batch-pane-paste") %}{% endcall %}
+    {% endcall %}
     <div class="batch-pane" id="batch-pane-file" role="tabpanel" aria-labelledby="batch-mode-file">
       <button type="button" class="batch-drop" id="batch-drop">
         <strong>{{ i18n.t("batch-drop-hint") }}</strong>
@@ -58,9 +58,9 @@
       </button>
       <input type="file" id="batch-file" accept=".json,application/json,application/fhir+json" hidden>
     </div>
-    <div class="batch-pane" id="batch-pane-paste" role="tabpanel" aria-labelledby="batch-mode-paste" hidden>
-      <div class="batch-paste__toolbar">
-        <button type="button" class="btn" id="batch-format"><span class="icon">{% include "icons/sliders.svg" %}</span> {{ i18n.t("batch-format") }}</button>
+    <div class="batch-pane ds-stack ds-gap-sm" id="batch-pane-paste" role="tabpanel" aria-labelledby="batch-mode-paste" hidden>
+      <div class="ds-cluster ds-gap-sm">
+        <button type="button" class="btn ds-btn" id="batch-format"><span class="icon">{% include "icons/code.svg" %}</span> {{ i18n.t("batch-format") }}</button>
         <span class="muted batch-paste__hint">{{ i18n.t("batch-paste-hint") }}</span>
       </div>
       <div class="editor__doc batch-paste__doc">
@@ -87,34 +87,38 @@
       </div>
     </div>
 
-    <p class="alert" id="batch-upload-error" role="alert" hidden></p>
+    <p class="notice notice--danger ds-alert ds-alert--danger" id="batch-upload-error" role="alert" hidden></p>
 
-    <div class="batch-footer batch-footer--end" id="batch-paste-actions" hidden>
+    <div class="ds-cluster ds-gap-sm ds-justify-end" id="batch-paste-actions" hidden>
       <span class="muted batch-check__blocked" id="batch-continue-blocked" hidden>{{ i18n.t("batch-check-blocked") }}</span>
-      <button type="button" class="btn btn--primary" id="batch-continue" disabled>{{ i18n.t("batch-continue") }}</button>
+      <button type="button" class="btn btn--primary ds-btn" id="batch-continue" disabled>{{ i18n.t("batch-continue") }}</button>
     </div>
-  </section>
+    {% endcall %}
+  {% endcall %}
 
   <!-- ============ Stage 2: preflight ============ -->
   <!-- tabindex=-1: the stage receives focus when it appears — the picked
        file's drop zone is hidden with its stage, which would strand focus
        on <body> (#679). Not the Execute button: focusing the destructive
        primary would arm it for a stray Enter. -->
-  <section id="batch-preflight" tabindex="-1" hidden>
+  <section class="ds-stack ds-gap-md" id="batch-preflight" tabindex="-1" hidden>
     <!-- Cancel/Execute sit once, above the plan (#675): a large bundle
          must not push the only actions below the fold. -->
-    <div class="batch-footer batch-footer--top">
-      <button type="button" class="btn" id="batch-cancel-top">{{ i18n.t("batch-cancel") }}</button>
-      <button type="button" class="btn btn--primary btn--busy-slot" id="batch-execute-top">{{ i18n.t("batch-execute") }}</button>
+    <div class="batch-footer batch-footer--top ds-cluster ds-gap-sm ds-justify-end">
+      <button type="button" class="btn ds-btn" id="batch-cancel-top">{{ i18n.t("batch-cancel") }}</button>
+      <button type="button" class="btn btn--primary btn--busy-slot ds-btn" id="batch-execute-top">{{ i18n.t("batch-execute") }}</button>
     </div>
 
     <!-- Server-side validation without importing (#p1): $validate on the
          whole Bundle, optionally on every entry against its own
          meta.profile. Nothing is stored. -->
-    <div class="batch-validate">
-      <button type="button" class="btn btn--busy-slot" id="batch-validate"><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-run") }}</button>
-      <label class="batch-validate__option"><input type="checkbox" id="batch-validate-per-entry"> {{ i18n.t("validate-per-entry") }}</label>
-      <span class="muted batch-validate__hint">{{ i18n.t("validate-run-hint") }}</span>
+    <div class="ds-cluster ds-gap-md">
+      <button type="button" class="btn btn--busy-slot ds-btn" id="batch-validate"><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-run") }}</button>
+      <div class="mcheck ds-check">
+        <input type="checkbox" class="mcheck__input ds-check__input" id="batch-validate-per-entry" aria-describedby="batch-validate-hint">
+        <label class="mcheck__label ds-check__label" for="batch-validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
+      </div>
+      <span class="muted ds-field__hint" id="batch-validate-hint">{{ i18n.t("validate-run-hint") }}</span>
     </div>
 
     <div class="request-strip">
@@ -124,11 +128,11 @@
 
     <!-- The point of the preflight: say what is about to run, and how the
          server will treat failures — all-or-nothing vs. entry-by-entry. -->
-    <p class="notice" id="batch-semantics"></p>
+    <p class="notice notice--info ds-alert ds-alert--info" id="batch-semantics"></p>
 
     <!-- A failed execute reports here, above the plan (#730) — on a long
          plan the page may be scrolled anywhere when the attempt fails. -->
-    <p class="alert" id="batch-execute-error" role="alert" hidden></p>
+    <p class="notice notice--danger ds-alert ds-alert--danger" id="batch-execute-error" role="alert" hidden></p>
 
     <!-- Warnings from the client-side check stay visible next to the plan;
          they do not block Execute. -->
@@ -137,49 +141,52 @@
       <ul></ul>
     </div>
 
-    <section class="card validate-card" id="batch-validation" tabindex="-1" hidden>
-      <div class="card-head">
-        <h2><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-result-heading") }}</h2>
-      </div>
+    <div id="batch-validation" tabindex="-1" hidden>
+    {% call ds::card() %}
+      {% call ds::card_head(i18n.t("validate-result-heading")) %}{% endcall %}
+      {% call ds::card_body() %}
       <p class="busy-status" id="batch-validation-progress" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
       <div class="validate-results" id="batch-validation-results"></div>
-    </section>
+      {% endcall %}
+    {% endcall %}
+    </div>
 
-    <div class="card">
-      <div class="card-head">
-        <h2><span class="icon">{% include "icons/layers.svg" %}</span> {{ i18n.t("batch-plan-heading") }}</h2>
-      </div>
-      <div class="batch-tabs" role="tablist">
-        <button type="button" class="batch-tab" id="batch-tab-actions" role="tab" aria-selected="true"><span class="icon">{% include "icons/sliders.svg" %}</span> {{ i18n.t("batch-tab-actions") }}</button>
-        <button type="button" class="batch-tab" id="batch-tab-json" role="tab" aria-selected="false"><span class="icon">{% include "icons/code.svg" %}</span> {{ i18n.t("batch-tab-json") }}</button>
-      </div>
+    {% call ds::card() %}
+      {% call ds::card_head(i18n.t("batch-plan-heading")) %}
+        {% call ds::segmented_tabs(i18n.t("batch-plan-heading")) %}
+          {% call ds::segmented_tab(i18n.t("batch-tab-actions"), "batch-tab-actions", "batch-rows", true) %}{% endcall %}
+          {% call ds::segmented_tab(i18n.t("batch-tab-json"), "batch-tab-json", "batch-json") %}{% endcall %}
+        {% endcall %}
+      {% endcall %}
+      {% call ds::card_body() %}
       <ol class="batch-rows" id="batch-rows"></ol>
       <div class="batch-json" id="batch-json" hidden></div>
-    </div>
+      {% endcall %}
+    {% endcall %}
 
   </section>
 
   <!-- ============ Stage 3: response ============ -->
-  <section id="batch-response" hidden>
-    <div class="card">
-      <div class="card-head">
-        <h2><span class="icon">{% include "icons/check.svg" %}</span> {{ i18n.t("batch-response-heading") }}</h2>
+  <section class="ds-stack ds-gap-md" id="batch-response" hidden>
+    {% call ds::card() %}
+      {% call ds::card_head(i18n.t("batch-response-heading")) %}
         <!-- The created count reads at a glance next to the status (#729);
              the rest of the tally stays in the summary line below. -->
-        <div class="card-head__meta">
-          <span class="batch-created" id="batch-created"></span>
-          <span class="batch-badge" id="batch-overall"></span>
-        </div>
-      </div>
+        <span class="batch-created" id="batch-created"></span>
+        <span class="batch-badge" id="batch-overall"></span>
+      {% endcall %}
+      {% call ds::card_body() %}
       <p class="batch-summary" id="batch-summary"></p>
       <ol class="batch-rows" id="batch-outcomes"></ol>
-    </div>
+      {% endcall %}
+    {% endcall %}
     <!-- One way out (#675): the run already happened, so the only offer is
          Done — no re-running a mutation that succeeded. -->
-    <div class="batch-footer batch-footer--end">
-      <button type="button" class="btn btn--primary" id="batch-done">{{ i18n.t("batch-done") }}</button>
+    <div class="ds-cluster ds-gap-sm ds-justify-end">
+      <button type="button" class="btn btn--primary ds-btn" id="batch-done">{{ i18n.t("batch-done") }}</button>
     </div>
   </section>
+  {% endcall %}
 
   <!-- #679: the shared busy region, shipped in the shell so the live region
        exists before it is ever labelled. One instance serves the parse and

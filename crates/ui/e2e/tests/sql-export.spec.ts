@@ -615,8 +615,8 @@ test.describe.serial("SQL Export job detail (#835)", () => {
 
     const field = (label: string) =>
       page
-        .locator(".kv-grid--facts > .detail__field")
-        .filter({ has: page.locator(`span:text-is(${JSON.stringify(label)})`) });
+        .locator(".ds-dl__row")
+        .filter({ has: page.locator(`dt:text-is(${JSON.stringify(label)})`) });
     const jobId = field("Job id");
     const format = field("Format");
     const subjects = field("Subjects");
@@ -1553,7 +1553,7 @@ test.describe("SQL Export copy after polling (#1645)", () => {
 
   async function copied(root: Locator): Promise<string> {
     await expect(root.locator("details.menu")).toBeVisible();
-    const actions = root.locator(".job-card__actions");
+    const actions = root.locator(".ds-card__actions");
     if (await actions.count()) {
       const page = runtime.sqlExport.page;
       const originalViewport = page.viewportSize()!;
@@ -1640,7 +1640,7 @@ test.describe("SQL Export copy after polling (#1645)", () => {
     const page = runtime.sqlExport.page;
     const card = await start();
     const backendId = await copied(card);
-    await card.locator(".job-card__name a").click();
+    await card.locator(".ds-card__title a").click();
     const detail = page.locator("#job-detail");
     await expect(detail.locator(".page-head__action > .tag")).toHaveText("In progress");
     await pollReplacement(detail);
@@ -1664,7 +1664,7 @@ test.describe("SQL Export copy after polling (#1645)", () => {
     await pollReplacement(card);
     await expect(button).toHaveAttribute("hidden", "");
     await expect(card.locator("details.menu")).toBeHidden();
-    await card.locator(".job-card__name a").click();
+    await card.locator(".ds-card__title a").click();
     const detail = page.locator("#job-detail");
     await expect(detail.locator("[data-copy-job-id]")).toHaveAttribute("hidden", "");
     await pollReplacement(detail);

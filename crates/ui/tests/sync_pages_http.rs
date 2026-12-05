@@ -166,7 +166,7 @@ async fn sync_pages_end_to_end() {
     while svc.runtime().work_next(&WorkerId::new("w")).await.unwrap() {}
     let (s, _, html) = send(&app, get(&run_url)).await;
     assert_eq!(s, StatusCode::OK);
-    assert!(html.contains("succeeded"));
+    assert!(html.contains("Succeeded"));
     let (_, _, done) = send(&app, get(&format!("{run_url}/status"))).await;
     assert!(!done.contains("hx-trigger"), "terminal run stops polling");
     assert!(done.contains(r#"data-counter="created">1<"#), "{done}");

@@ -1,22 +1,17 @@
-{#- Realm header + tabs of every /ui/idp/{realm} page. Needs `head: RealmHead`. -#}
+{#- Realm head of every /ui/idp/{realm} page (DESIGN.md § 6): back link,
+    h1 = realm name, facts row (status badge · issuer), actions on the title
+    row. Goes in `{% block page_head %}`; the realm's tab strip follows in
+    `{% block route_tabs %}` (partials/idp/tabs.html). Needs `head: RealmHead`. -#}
+{%- import "ds/macros.html" as ds -%}
+{%- import "partials/components.html" as ui -%}
 <link rel="stylesheet" href="/ui/assets/idp.css">
 <script src="/ui/assets/idp.js" defer></script>
-<header class="page-head page-head--row idp-head">
-  <div class="page-head__text">
-    <p class="page-head__back"><a href="/ui/idp">← {{ i18n.t("idpc-title") }}</a></p>
-    <h1 class="page-head__title">{{ head.display_name }}
-      {% if head.draft_step.is_some() %}<span class="status status--info"><span class="dot dot--info" aria-hidden="true"></span>{{ i18n.t("idpc-status-draft-short") }}</span>
-      {% else if head.enabled %}<span class="status status--ok"><span class="dot dot--ok" aria-hidden="true"></span>{{ i18n.t("idpc-status-enabled") }}</span>
-      {% else %}<span class="status status--muted"><span class="dot dot--muted" aria-hidden="true"></span>{{ i18n.t("idpc-status-disabled") }}</span>{% endif %}
-    </h1>
-    <p class="meta-line idp-head__issuer"><span class="idp-head__label">{{ i18n.t("idpc-issuer") }}</span><span class="copy" title="{{ head.issuer }}"><code class="copy__value">{{ head.issuer }}</code><button type="button" class="copy__btn" data-copy="{{ head.issuer }}" aria-label="{{ i18n.t("idpc-copy-issuer") }}" title="{{ i18n.t("idpc-copy-issuer") }}">{% call ui::icon("copy") %}{% endcall %}</button></span></p>
-  </div>
-  <div class="page-head__actions">
-    <a class="btn btn--primary" href="/ui/idp/{{ head.name }}/test">{% call ui::icon("activity") %}{% endcall %}{{ i18n.t("idpc-test-run") }}</a>
-  </div>
-</header>
-<nav class="tabs idp-tabs" aria-label="{{ i18n.t("idpc-tabs-label") }}">
-  {% for (id, key, suffix) in crate::idp::manage::TABS %}
-  <a class="tab{% if head.tab == id %} tab--on{% endif %}" href="/ui/idp/{{ head.name }}{{ suffix }}"{% if head.tab == id %} aria-current="page"{% endif %}>{{ i18n.t(key) }}</a>
-  {% endfor %}
-</nav>
+{% call ds::page_head(head.display_name.clone(), back_href="/ui/idp", back_label=i18n.t("idpc-title"), id="idp-head") %}
+  {%- if head.tab != "test" %}{% call ds::link_button(i18n.t("idpc-test-run"), head.href("/test")) %}{% endcall %}{% endif %}
+{% endcall %}
+{% call ds::page_meta() %}
+  {%- if head.draft_step.is_some() %}{% call ds::badge("accent", i18n.t("idpc-status-draft-short")) %}{% endcall %}
+  {%- else if head.enabled %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}
+  {%- else %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% endif %}
+  <span class="copy" title="{{ head.issuer }}"><span class="ds-page-meta__muted">{{ i18n.t("idpc-issuer") }}&nbsp;</span><code class="copy__value">{{ head.issuer }}</code><button type="button" class="copy__btn" data-copy="{{ head.issuer }}" aria-label="{{ i18n.t("idpc-copy-issuer") }}" title="{{ i18n.t("idpc-copy-issuer") }}">{% call ui::icon("copy") %}{% endcall %}</button></span>
+{% endcall %}

@@ -1,6 +1,17 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ self.heading() }} — {{ i18n.t("editor-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
+
+{% block page_head %}
+{#- One navigation row (G6-28): the back link and the breadcrumb share it. -#}
+<div class="ds-cluster ds-gap-md">
+  <a class="back-link ds-back" href="{{ return_to }}" hx-boost="false" id="editor-back">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("action-back") }}</span></a>
+  {{ self.breadcrumb()?|safe }}
+</div>
+{% call ds::page_head(self.heading(), i18n.t("editor-lede")) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 
 {% block content %}
 <!--
@@ -13,16 +24,6 @@
   The resource is fetched by the browser from the ordinary FHIR API and posted
   to /ui/editor/render — the UI crate never touches storage.
 -->
-<header class="page-head page-head--back-link">
-  <a class="back-link" href="{{ return_to }}" hx-boost="false" id="editor-back">
-    <span class="icon" aria-hidden="true">{% include "icons/chevron-left.svg" %}</span> {{ i18n.t("action-back") }}
-  </a>
-  <div class="page-head__copy">
-    {{ self.breadcrumb()?|safe }}
-    <h1 class="page-head__title">{{ self.heading() }}</h1>
-    <p class="page-head__lede">{{ i18n.t("editor-lede") }}</p>
-  </div>
-</header>
 
 <div id="editor"
      data-type="{{ resource_type }}"
@@ -38,16 +39,14 @@
      data-msg-save-blocked="{{ i18n.t("resources-save-blocked") }}"
      data-msg-save-invalid="{{ i18n.t("resources-save-invalid") }}">
 
-  <div class="editor__bar">
-    <div class="editor__title">
-      <h2>{{ i18n.t("editor-title") }}</h2>
-      <span class="editor__subject" id="editor-subject"></span>
-    </div>
-
-    <div class="editor__actions">
-      <button type="button" class="btn btn--busy-slot" id="editor-delete" hidden>{{ i18n.t("editor-delete") }}</button>
-      <a class="btn" id="editor-cancel" href="{{ return_to }}" hx-boost="false">{{ i18n.t("action-cancel") }}</a>
-      <button type="button" class="btn btn--primary btn--busy-slot" id="editor-save">{{ i18n.t("editor-save") }}</button>
+  {#- The page head already names the resource (G6-28): this bar holds
+      only the subject line and the actions. -#}
+  <div class="editor__bar ds-cluster ds-gap-sm ds-justify-between">
+    <span class="editor__subject ds-mono" id="editor-subject"></span>
+    <div class="editor__actions ds-cluster ds-gap-sm">
+      <button type="button" class="btn btn--danger btn--busy-slot ds-btn" id="editor-delete" hidden>{{ i18n.t("editor-delete") }}</button>
+      <a class="btn ds-btn" id="editor-cancel" href="{{ return_to }}" hx-boost="false">{{ i18n.t("action-cancel") }}</a>
+      <button type="button" class="btn btn--primary btn--busy-slot ds-btn" id="editor-save">{{ i18n.t("editor-save") }}</button>
     </div>
   </div>
 
@@ -66,8 +65,8 @@
   <div class="editor__layout">
     <div id="editor-body"></div>
 
-    <aside class="card editor-versions" id="editor-versions" aria-label="{{ i18n.t("editor-versions") }}">
-      <div class="card-head"><h3><span class="icon">{% include "icons/history.svg" %}</span> {{ i18n.t("editor-versions") }}</h3></div>
+    <aside class="card ds-card editor-versions" id="editor-versions" aria-label="{{ i18n.t("editor-versions") }}">
+      <div class="card-head ds-card__head"><h3 class="ds-card__title">{{ i18n.t("editor-versions") }}</h3></div>
       <div class="editor-versions__list" id="editor-versions-list"
            data-msg-current="{{ i18n.t("history-current") }}"
            data-msg-none="{{ i18n.t("editor-versions-none") }}"></div>

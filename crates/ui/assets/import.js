@@ -24,8 +24,8 @@
   var radios = document.querySelectorAll('input[name="source"]');
   if (!textarea || !fileInput || radios.length === 0) return;
 
-  var textareaField = textarea.closest(".field");
-  var fileField = document.getElementById("hts-import-file-field") || fileInput.closest(".field");
+  var textareaField = textarea.closest(".ds-field, .field");
+  var fileField = document.getElementById("hts-import-file-field") || fileInput.closest(".ds-field, .field");
   var drop = document.getElementById("hts-import-drop");
   var fileError = document.getElementById("hts-import-file-error");
   var fileSuccess = document.getElementById("hts-import-file-success");

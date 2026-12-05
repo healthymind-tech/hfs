@@ -233,6 +233,22 @@
     });
   }
 
+  // The new-endpoint URL preview (G1-32): the base URL the endpoint will
+  // get, from Path (or Name while Path is empty).
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.matches || !t.matches("[data-url-part]") || !t.form) return;
+    var out = t.form.querySelector("[data-url-preview]");
+    if (!out) return;
+    var path = t.form.elements.path && t.form.elements.path.value.trim();
+    var name = t.form.elements.name && t.form.elements.name.value.trim();
+    out.textContent = out.getAttribute("data-url-preview") + (path || name || "");
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t && t.matches && t.matches("[data-url-part]")) t.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
   // The new-endpoint stepper.
   function wireWizard(form) {
     var steps = form.querySelectorAll("[data-wizard-step]");
@@ -250,7 +266,6 @@
       }
     }
     nav.hidden = false;
-    back.hidden = false;
     next.hidden = false;
     function show(n, focus) {
       current = Math.max(0, Math.min(steps.length - 1, n));
@@ -260,8 +275,16 @@
         if (j === current) buttons[j].setAttribute("aria-current", "step");
         else buttons[j].removeAttribute("aria-current");
         buttons[j].classList.toggle("is-done", j < current);
+        // ds steps: the step's state class (done / current / todo).
+        var li = buttons[j].closest(".ds-steps__step");
+        if (li) {
+          li.classList.toggle("ds-steps__step--done", j < current);
+          li.classList.toggle("ds-steps__step--current", j === current);
+          li.classList.toggle("ds-steps__step--todo", j > current);
+        }
       }
-      back.disabled = current === 0;
+      // No Back on the first step (G1-31).
+      back.hidden = current === 0;
       var last = current === steps.length - 1;
       next.hidden = last;
       submit.hidden = !last;

@@ -168,3 +168,7 @@ console-settings-register-title = Registre estas direcciones en el cliente del p
 console-settings-redirect-uri = URI de redirección
 console-settings-post-logout-uri = URI de redirección tras cerrar sesión
 console-settings-pinned-explain = Definido por la variable de entorno { $var }. Cámbiela en el despliegue (docker-compose / .env) y reinicie el servidor.
+
+# Phase B step 5 (IdP admin + auth pages)
+auth-continue-to = Inicie sesión para continuar a { $page }.
+console-forbidden-direct = No tiene acceso a esa página.

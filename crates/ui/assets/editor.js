@@ -171,7 +171,9 @@
 
   function say(text, kind) {
     status.textContent = text || "";
-    status.className = "editor__status" + (kind ? " editor__status--" + kind : "");
+    // An error is a design-system danger alert (G6-29), not plain text.
+    status.className = "editor__status" + (kind ? " editor__status--" + kind : "") +
+      (kind === "error" && text ? " notice notice--danger ds-alert ds-alert--danger" : "");
   }
 
   /* A successful save is confirmed by the "Unsaved changes" pill going away,
@@ -274,6 +276,8 @@
          is down" call for different next steps (fork hm/p25-backlog). */
       var versionsCard = document.getElementById("editor-versions");
       if (versionsCard) versionsCard.hidden = true;
+      // Nothing to save either: Save leaves the bar (G6-29).
+      if (saveButton) saveButton.hidden = true;
       var code = error && /^\d{3}$/.test(error.message) ? error.message : "";
       say(
         code === "404" && messages.msgLoadNotFound

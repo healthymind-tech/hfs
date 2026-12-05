@@ -192,6 +192,19 @@ fn select(html: &str, css: &str) -> Vec<String> {
         .collect()
 }
 
+/// The `tab=` value of each result-tab link (the segmented strip is links).
+fn tab_keys(html: &str, css: &str) -> Vec<String> {
+    attr(html, css, "href")
+        .iter()
+        .map(|h| {
+            h.split(['?', '&'])
+                .find_map(|p| p.strip_prefix("tab="))
+                .unwrap_or_default()
+                .to_string()
+        })
+        .collect()
+}
+
 fn attr(html: &str, css: &str, name: &str) -> Vec<String> {
     let doc = scraper::Html::parse_document(html);
     let sel = scraper::Selector::parse(css).unwrap();
@@ -288,14 +301,14 @@ async fn validation_scan_page_end_to_end() {
     // The result tabs: by issue (the default), by type, failing
     // resources, history — each a plain link that keeps the scan.
     assert_eq!(
-        attr(&html, "#vscan-tabs a", "data-tab"),
+        tab_keys(&html, "#vscan-tabs a"),
         vec!["issues", "types", "failures", "history"]
     );
     assert_eq!(
-        attr(&html, "#vscan-tabs a[aria-current]", "data-tab"),
+        tab_keys(&html, "#vscan-tabs a[aria-current]"),
         vec!["issues"]
     );
-    assert_eq!(select(&html, "[data-kpi=invalid] .kpi__value"), vec!["10"]);
+    assert_eq!(select(&html, "#vscan-kpis .kpi__value")[1], "10");
     let issues = attr(&html, "#vscan-by-issue tbody tr", "data-severity");
     assert_eq!(issues.len(), 3, "{issues:?}");
     assert_eq!(issues[0], "error", "errors first: {issues:?}");
@@ -330,7 +343,7 @@ async fn validation_scan_page_end_to_end() {
     )
     .await;
     assert_eq!(
-        attr(&deep, "#vscan-tabs a[aria-current]", "data-tab"),
+        tab_keys(&deep, "#vscan-tabs a[aria-current]"),
         vec!["failures"],
         "a ?type= deep link lands on the failing resources"
     );
@@ -428,10 +441,7 @@ async fn validation_scan_page_end_to_end() {
     )
     .await;
     let (_, _, html) = send(&app, get(&loc2)).await;
-    assert_eq!(
-        select(&html, "#vscan-run-title .status-pill"),
-        vec!["Paused"]
-    );
+    assert_eq!(select(&html, "#vscan-run-state .ds-badge"), vec!["Paused"]);
     assert_eq!(attr(&html, "#vscan-resume", "type").len(), 1);
     send(
         &app,

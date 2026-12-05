@@ -1,9 +1,25 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
+
+{#- The resources dashboard (endpoint Data › dashboard, /ui/status): titled
+    for what it shows — resources over time — so it no longer reads as a
+    second endpoint Home (M-03); one stat component, ds::kpi, with full
+    grouped figures (G2-25); four tiles and the uptime as a fact under the
+    title, so no tile is orphaned on a phone (G1-45). -#}
+{% block title %}{% if status.manager_on() %}{{ i18n.t("chart-title") }}{% else %}{{ i18n.t("nav-home") }}{% endif %} — {{ i18n.t("app-title") }}{% endblock %}
+
+{% block page_head %}
+{% if status.manager_on() %}
+{% call ds::page_head(i18n.t("chart-title")) %}{% endcall %}
+{% else %}
+{% call ds::page_head(i18n.t("nav-home")) %}{% endcall %}
+{% endif %}
+{% call ds::page_meta() %}
+  <span>{{ i18n.t("card-uptime") }}: {% if let Some(uptime) = metrics.uptime %}<b>{{ uptime }}</b> · {{ i18n.t("card-uptime-sub") }}{% else %}{{ i18n.t("card-jobs-unavailable") }}{% endif %}</span>
+{% endcall %}
+{% endblock %}
 
 {% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{% if status.manager_on() %}{{ i18n.t("nav-dashboard") }}{% else %}{{ i18n.t("nav-home") }}{% endif %}</h1>
-</section>
 
 {#
   Everything derived from the dashboard snapshot lives in one swappable
@@ -39,12 +55,12 @@
   mismatch with HX-Refresh so contexts never mix on one page.
 #}
 {% block dash_live -%}
-<div id="dash-live" data-dash-ctx="{{ dash_ctx }}"
+<div id="dash-live" class="ds-stack ds-gap-lg" data-dash-ctx="{{ dash_ctx }}"
   {% if let Some(href) = auto_retry_href %}
      hx-get="{{ href }}" hx-trigger="load delay:1200ms"
      hx-target="this" hx-select="#dash-live" hx-swap="outerHTML" hx-sync="this:drop"
   {% else if let Some(href) = refresh_href %}
-     hx-get="{{ href }}" hx-trigger="every {{ refresh_secs }}s [hfsDashCanRefresh()]"
+     hx-get="{{ href }}" hx-trigger="every {{ refresh_secs }}s"
      hx-target="this" hx-select="#dash-live" hx-swap="outerHTML" hx-sync="this:drop"
      data-dash-refresh="{{ refresh_secs }}" data-dash-state="{{ refresh_state }}"
      {% if refresh_moving %}data-dash-moving="1"{% endif %}
@@ -52,58 +68,28 @@
   {% endif %}
 >
 
-<section class="stat-grid stat-grid--5">
-  <article class="card stat">
-    <span class="stat__label">{{ i18n.t("card-resource-types") }}</span>
-    {% if let Some(value) = metrics.resource_types %}
-    <span class="stat__value">{{ value }}</span>
-    {% else %}
-    <span class="stat__value stat__value--unavailable" aria-label="{{ i18n.t(figures_unknown_key) }}">&mdash;</span>
-    {% endif %}
-    {# The effective request version, same source as the sidebar selector —
-       never the snapshot's boot-time default (#553). #}
-    <span class="stat__sub">{{ i18n.t_arg("card-resource-types-sub", "version", status.fhir_version_label().to_string()) }}</span>
-  </article>
-  <article class="card stat">
-    <span class="stat__label">{{ i18n.t("card-stored-resources") }}</span>
-    {% if let Some(value) = metrics.stored_resources %}
-    <span class="stat__value">{{ value }}</span>
-    {% else %}
-    <span class="stat__value stat__value--unavailable" aria-label="{{ i18n.t(figures_unknown_key) }}">&mdash;</span>
-    {% endif %}
-    <span class="stat__sub">{{ i18n.t("card-stored-resources-sub") }}</span>
-  </article>
-  <a class="card stat stat--link" href="/ui/bulk-export">
-    <span class="stat__label">{{ i18n.t("card-export-jobs") }}</span>
-    {% if let Some(jobs) = metrics.export_jobs %}
-    <span class="stat__value">{{ i18n.num(jobs.running) }}</span>
-    <span class="stat__sub">{{ i18n.t_arg("card-export-jobs-sub", "queued", jobs.queued) }}</span>
-    {% else %}
-    <span class="stat__value stat__value--unavailable" aria-label="{{ i18n.t("card-jobs-unavailable") }}">&mdash;</span>
-    <span class="stat__sub">{{ i18n.t("card-jobs-unavailable") }}</span>
-    {% endif %}
-  </a>
-  <a class="card stat stat--link" href="/ui/bulk-import">
-    <span class="stat__label">{{ i18n.t("card-import-jobs") }}</span>
-    {% if let Some(active) = metrics.import_jobs %}
-    <span class="stat__value">{{ i18n.num(active) }}</span>
-    <span class="stat__sub">{{ i18n.t("card-import-jobs-sub") }}</span>
-    {% else %}
-    <span class="stat__value stat__value--unavailable" aria-label="{{ i18n.t("card-jobs-unavailable") }}">&mdash;</span>
-    <span class="stat__sub">{{ i18n.t("card-jobs-unavailable") }}</span>
-    {% endif %}
-  </a>
-  <article class="card stat">
-    <span class="stat__label">{{ i18n.t("card-uptime") }}</span>
-    {% if let Some(uptime) = metrics.uptime %}
-    <span class="stat__value">{{ uptime }}</span>
-    <span class="stat__sub">{{ i18n.t("card-uptime-sub") }}</span>
-    {% else %}
-    <span class="stat__value stat__value--unavailable" aria-label="{{ i18n.t("card-jobs-unavailable") }}">&mdash;</span>
-    <span class="stat__sub">{{ i18n.t("card-jobs-unavailable") }}</span>
-    {% endif %}
-  </article>
-</section>
+{% call ds::kpi_row() %}
+  {% if let Some(value) = metrics.stored_resources %}
+  {% call ds::kpi(i18n.t("card-stored-resources"), value.clone(), self.stored_sub()) %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("card-stored-resources"), self.stored_sub(), i18n.t(figures_unknown_key)) %}{% endcall %}
+  {% endif %}
+  {% if let Some(value) = metrics.resource_types %}
+  {% call ds::kpi(i18n.t("card-resource-types"), value.clone(), i18n.t_arg("card-resource-types-sub", "version", status.fhir_version_label().to_string())) %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("card-resource-types"), i18n.t_arg("card-resource-types-sub", "version", status.fhir_version_label().to_string()), i18n.t(figures_unknown_key)) %}{% endcall %}
+  {% endif %}
+  {% if let Some(jobs) = metrics.export_jobs %}
+  {% call ds::kpi(i18n.t("card-export-jobs"), i18n.num(jobs.running), i18n.t_arg("card-export-jobs-sub", "queued", jobs.queued), "/ui/bulk-export") %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("card-export-jobs"), i18n.t("card-jobs-unavailable"), i18n.t("card-jobs-unavailable"), "/ui/bulk-export") %}{% endcall %}
+  {% endif %}
+  {% if let Some(active) = metrics.import_jobs %}
+  {% call ds::kpi(i18n.t("card-import-jobs"), i18n.num(active), i18n.t("card-import-jobs-sub"), "/ui/bulk-import") %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("card-import-jobs"), i18n.t("card-jobs-unavailable"), i18n.t("card-jobs-unavailable"), "/ui/bulk-import") %}{% endcall %}
+  {% endif %}
+{% endcall %}
 
 {% block chart_card -%}
 <section class="card chart-card" id="dash-chart">

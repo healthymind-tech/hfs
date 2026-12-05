@@ -1045,7 +1045,7 @@ async fn the_root_is_the_management_page_and_new_is_the_builder() {
     assert!(html.contains("Narrow it down"));
     assert!(html.contains("Start Export"));
     assert!(html.contains(
-        r#"<h1 class="page-head__title" data-bulk-export-name-heading>Bulk Export</h1>"#
+        r#"<h1 class="page-head__title ds-page-head__title" data-bulk-export-name-heading>Bulk Export</h1>"#
     ));
     assert!(html.contains(r#"<script src="/ui/assets/resource-filter.js" defer></script>"#));
     assert!(html.contains(r#"<script src="/ui/assets/bulk-export.js" defer></script>"#));
@@ -1065,7 +1065,10 @@ async fn the_export_page_uses_form_panels_with_name_and_all_resources_up_top() {
 
     // The scope choices are the designed radio-card row (#735), and nothing
     // borrows the sticky .detail sidebar layout (#608).
-    assert_eq!(html.matches(r#"class="choice-card""#).count(), 3);
+    assert_eq!(
+        html.matches(r#"class="radio-card ds-radio-card"#).count(),
+        3
+    );
     assert!(!html.contains("card detail"));
 
     // The Name field comes before the scope radios in the first panel.
@@ -1077,13 +1080,13 @@ async fn the_export_page_uses_form_panels_with_name_and_all_resources_up_top() {
         "Name stays semantically required"
     );
     assert!(
-        html.contains(r#"class="bulk-export-form" novalidate"#),
+        html.contains(r#"class="bulk-export-form ds-sections ds-form" novalidate"#),
         "the app and server own validation feedback instead of the browser"
     );
     assert!(!html.contains("data-validation-started"));
     assert!(
         html.contains(
-            r#"<button type="button" data-clear-types hidden class="btn">Clear</button>"#
+            r#"<button type="button" data-clear-types hidden class="btn btn--ghost ds-btn">Clear</button>"#
         )
     );
     assert!(!html.contains(r#"type="reset""#));
@@ -1095,7 +1098,7 @@ async fn the_export_page_uses_form_panels_with_name_and_all_resources_up_top() {
     // All Resources is the explicit default above the checkbox grid. The old
     // implicit "leave everything unchecked" hint is retired.
     let all_types_pos = html
-        .find(r#"<input type="checkbox" name="all_types" checked>"#)
+        .find(r#"id="bulk-export-all-types" name="all_types" checked"#)
         .expect("checked All Resources input present");
     let grid_pos = html
         .find(r#"class="typegrid""#)
@@ -1198,7 +1201,7 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
     assert_eq!(status, 200);
 
     let assert_back_link = |localized_html: &str, label: &str| {
-        let marker = r#"<a class="back-link" href="/ui/bulk-export">"#;
+        let marker = r#"<a class="back-link ds-back" href="/ui/bulk-export">"#;
         let start = localized_html.find(marker).expect("shared back link");
         let end = start
             + localized_html[start..]
@@ -1207,11 +1210,10 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
             + "</a>".len();
         let back_link = &localized_html[start..end];
 
-        assert!(back_link.contains(
-            r#"<span aria-hidden="true"><svg class="i" width="16" height="16" viewBox="0 0 24 24""#
-        ));
+        assert!(back_link.contains(r#"<svg class="i" width="16" height="16" viewBox="0 0 24 24""#));
+        assert!(back_link.contains(r#"aria-hidden="true""#));
         assert!(back_link.contains(&format!("<span>{label}</span>")));
-        assert_eq!(back_link.matches("<span").count(), 2);
+        assert_eq!(back_link.matches("<span").count(), 1);
         assert!(
             !back_link.contains('‹'),
             "spacing must come from CSS, not the former literal chevron and space"
@@ -1219,16 +1221,16 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
     };
     assert_back_link(&html, "Exports");
     let header_start = html
-        .find(r#"<header class="page-head page-head--back-link">"#)
+        .find(r#"<header class="page-head ds-page-head">"#)
         .expect("shared back-link header");
     let header_end = header_start
         + html[header_start..]
             .find("</header>")
             .expect("page header closing tag");
     let header = &html[header_start..header_end];
-    let back_link_position = header.find(r#"class="back-link""#).unwrap();
-    let copy_position = header.find(r#"class="page-head__copy""#).unwrap();
-    assert!(back_link_position < copy_position);
+    let back_link_position = header.find(r#"class="back-link ds-back""#).unwrap();
+    let title_position = header.find(r#"data-bulk-export-name-heading"#).unwrap();
+    assert!(back_link_position < title_position);
     assert!(!header.contains(r#"class="page-head__action""#));
     for (lang, label, name_error, since_error) in [
         (
@@ -1764,7 +1766,7 @@ async fn an_invalid_active_custom_instant_repopulates_the_representable_form() {
     );
     assert!(
         html.contains(
-            r#"<button type="button" data-clear-types hidden class="btn">Clear</button>"#
+            r#"<button type="button" data-clear-types hidden class="btn btn--ghost ds-btn">Clear</button>"#
         ),
         "{html}"
     );
@@ -3214,7 +3216,7 @@ async fn zero_output_hides_download_and_rejects_a_forged_direct_request() {
     // detail page has no download link.
     let detail_path = card_path.trim_end_matches("/card").to_string();
     assert!(html.contains(&format!(
-        r#"<a class="btn btn--primary" href="{detail_path}">View files</a>"#
+        r#"href="{detail_path}" class="btn ds-btn"><span>View files</span></a>"#
     )));
     let (_, detail_html) = get_text(&base, &detail_path).await;
     assert!(!detail_html.contains("/download"));
@@ -4506,7 +4508,14 @@ async fn terminal_card_responses_refresh_the_summary_without_polling_siblings() 
         assert!(
             html::Dom::fragment(&html)
                 .one(".job-card .tag")
-                .has_class(&format!("tag--{terminal}"))
+                .has_class(&format!(
+                    "tag--{}",
+                    match terminal {
+                        "complete" => "ok",
+                        "failed" => "danger",
+                        _ => "muted",
+                    }
+                ))
         );
         assert!(
             !html::Dom::fragment(&html)
@@ -4579,7 +4588,7 @@ async fn a_poll_that_loses_its_cas_renders_the_persisted_terminal_card_and_summa
     assert!(
         html::Dom::fragment(&html)
             .one(".job-card .tag")
-            .has_class("tag--cancelled")
+            .has_class("tag--muted")
     );
     assert_eq!(html::Dom::fragment(&html).count(".tag--complete"), 0);
     assert_bulk_summary(&html, 1, 0);
@@ -4798,10 +4807,10 @@ async fn detail_page_lists_output_files_grouped_by_type_under_zip_names() {
     assert!(html.contains("<html"), "inside the shell: {html}");
     assert!(html.contains(r#"href="/ui/bulk-export""#), "{html}");
     assert!(
-        html.contains(r#"<h1 class="page-head__title">Nightly dump</h1>"#),
+        html.contains(r#"<h1 class="page-head__title ds-page-head__title">Nightly dump</h1>"#),
         "{html}"
     );
-    assert!(html.contains("tag tag--complete"), "{html}");
+    assert!(html.contains("tag tag--ok"), "{html}");
     assert!(html.contains("Complete"), "{html}");
     assert!(
         html.contains("/ui/bulk-export/active/c1/download"),
@@ -4821,10 +4830,10 @@ async fn detail_page_lists_output_files_grouped_by_type_under_zip_names() {
         assert!(html.contains(&format!(r#"download="{name}""#)), "{name}");
     }
     let table = &html[html
-        .find(r#"<span class="toolbar__count">3</span>"#)
-        .expect("outputs toolbar")..];
-    let patient_tag = r#"<span class="tag tag--type">Patient</span>"#;
-    let org_tag = r#"<span class="tag tag--type">Organization</span>"#;
+        .find(r#"<p class="ds-card__sub">3 files</p>"#)
+        .expect("outputs card head")..];
+    let patient_tag = r#"<span class="ds-badge__text">Patient</span>"#;
+    let org_tag = r#"<span class="ds-badge__text">Organization</span>"#;
     assert_eq!(table.matches(patient_tag).count(), 1, "one row per type");
     assert_eq!(table.matches(org_tag).count(), 1, "one row per type");
     let patient = table.find(patient_tag).expect("Patient row");
@@ -4837,7 +4846,7 @@ async fn detail_page_lists_output_files_grouped_by_type_under_zip_names() {
         assert!(patient < at && at < org, "{name} sits in the Patient row");
     }
     assert!(
-        html.contains(r#"<span class="toolbar__count">3</span>"#),
+        html.contains(r#"<p class="ds-card__sub">3 files</p>"#),
         "{html}"
     );
     assert!(!html.contains("hx-trigger"), "terminal state does not poll");
@@ -4895,7 +4904,7 @@ async fn detail_job_card_shows_request_fields_only_when_present() {
     )
     .await;
     let (_, full) = get_text(&base, "/ui/bulk-export/active/g1").await;
-    assert!(full.contains("kv-grid--facts"), "{full}");
+    assert!(full.contains("ds-dl"), "{full}");
     for needle in [
         "Group ID",
         "grp-77",
@@ -4926,7 +4935,7 @@ async fn detail_failed_job_shows_the_error_and_retry_but_no_outputs() {
     seed_request_job(&backend, "f1", "failed").await;
     let (_, html) = get_text(&base, "/ui/bulk-export/active/f1").await;
     assert!(
-        html.contains(r#"<p class="notice notice--warn">seeded failure</p>"#),
+        html.contains(r#"<p class="ds-alert__text">seeded failure</p>"#),
         "{html}"
     );
     assert!(
@@ -4974,7 +4983,7 @@ async fn detail_in_progress_polls_then_the_completed_state_stops_polling() {
             && html.contains(r#"hx-trigger="every 5s""#),
         "{html}"
     );
-    assert!(html.contains(r#"role="progressbar""#), "{html}");
+    assert!(html.contains(r#"class="ds-progress"#), "{html}");
     assert!(html.contains(&format!("{page}/cancel")), "{html}");
 
     // Second poll: the mock completes the job.
@@ -5090,7 +5099,7 @@ async fn a_complete_card_offers_view_files_and_keeps_the_files_on_the_detail_pag
     let (_, list) = get_text(&base, "/ui/bulk-export").await;
     assert!(
         list.contains(
-            r#"<a class="btn btn--primary" href="/ui/bulk-export/active/c1">View files</a>"#
+            r#"href="/ui/bulk-export/active/c1" class="btn ds-btn"><span>View files</span></a>"#
         ),
         "{list}"
     );
@@ -5125,8 +5134,9 @@ async fn every_card_title_links_to_the_detail_page_in_all_states() {
     }
     let (_, list) = get_text(&base, "/ui/bulk-export").await;
     for id in ["t1", "t2", "t3", "t4"] {
-        let needle =
-            format!(r#"<h2 class="job-card__name"><a href="/ui/bulk-export/active/{id}">"#);
+        let needle = format!(
+            r#"<h2 class="ds-card__title"><a class="ds-card__title-link" href="/ui/bulk-export/active/{id}">"#
+        );
         assert!(list.contains(&needle), "missing {needle}: {list}");
     }
 }
@@ -5138,7 +5148,7 @@ async fn a_complete_card_without_files_still_offers_view_files() {
     let (_, list) = get_text(&base, "/ui/bulk-export").await;
     assert!(
         list.contains(
-            r#"<a class="btn btn--primary" href="/ui/bulk-export/active/z1">View files</a>"#
+            r#"href="/ui/bulk-export/active/z1" class="btn ds-btn"><span>View files</span></a>"#
         ),
         "{list}"
     );

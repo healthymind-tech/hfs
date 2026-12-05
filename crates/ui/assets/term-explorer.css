@@ -51,10 +51,6 @@
 
 .tx-ex [hidden] { display: none !important; }
 
-.tx-ex-kind[data-kind] {
-  vertical-align: middle;
-}
-
 /* ---------- boot skeleton ---------- */
 
 .tx-ex__boot {
@@ -75,6 +71,11 @@
   animation: tx-shimmer 1.3s linear infinite;
 }
 
+/* Boot skeleton line widths (were inline styles on the server markup). */
+.tx-ex-skel--62 { width: 62%; }
+.tx-ex-skel--48 { width: 48%; }
+.tx-ex-skel--36 { width: 36%; }
+
 @keyframes tx-shimmer {
   to { background-position: -200% 0; }
 }
@@ -94,20 +95,20 @@
 .tx-search {
   position: relative;
   flex: 1 1 320px;
-  max-width: 560px;
   min-width: 0;
 }
 
+/* The house outlined 36 px input (DESIGN.md § 3, audit X5). */
 .tx-search__input {
   width: 100%;
-  height: 38px;
-  padding: 0 36px 0 36px;
-  border: 1px solid var(--outline);
-  border-radius: 10px;
-  background: var(--input-bg);
+  height: var(--ds-control-h);
+  padding: 0 var(--s7) 0 var(--s7);
+  border: var(--ds-border) solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-sm);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -407,8 +408,7 @@
   font-size: 13px;
 }
 
-.tx-err button,
-.tx-more {
+.tx-err button {
   padding: 4px 12px;
   border: 1px dashed var(--accent);
   border-radius: 999px;
@@ -420,10 +420,11 @@
   transition: background-color 120ms ease;
 }
 
-.tx-err button:hover,
-.tx-more:hover { background: var(--accent-soft); }
+.tx-err button:hover { background: var(--accent-soft); }
 
-.tx-more { margin: 6px 0 6px 30px; }
+/* "Load more" is the house secondary button (`.btn`, set by
+   term-explorer.js); this only places it (audit G4-30). */
+.tx-more { margin: var(--s2) 0 var(--s2) var(--s6); }
 
 /* ---------- tree ---------- */
 
@@ -1582,8 +1583,6 @@
 .tx-map__sys { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .tx-map__code { font: 650 12.5px var(--tx-mono); }
 .tx-map__rel { font-size: 11px; color: var(--muted); }
-
-.tx-panel__hint { color: var(--muted); font-size: 13px; padding: 30px 16px; text-align: center; }
 
 .tx-toast {
   position: fixed;

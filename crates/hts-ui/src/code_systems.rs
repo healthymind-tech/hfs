@@ -300,28 +300,105 @@ impl BrowserRowsView {
         }
     }
 
-    /// The sort control's options: `(value, label key, selected)`.
-    fn sort_options(&self) -> Vec<(&'static str, &'static str, bool)> {
-        let current = self.filters.effective_sort();
-        crate::upstream::BROWSER_SORTS
-            .iter()
-            .map(|s| {
-                (
-                    *s,
-                    crate::upstream::browser_sort_label_key(s),
-                    *s == current,
-                )
-            })
-            .collect()
+    // ── design-system view models (templates/ds/macros.html) ──────────
+
+    /// The current value of one filter field, for echoing into the toolbar.
+    fn filter_value(&self, field: &str) -> &str {
+        let v = match field {
+            "url" => &self.filters.url,
+            "version" => &self.filters.version,
+            "name" => &self.filters.name,
+            "title" => &self.filters.title,
+            "status" => &self.filters.status,
+            _ => &None,
+        };
+        v.as_deref().unwrap_or_default()
     }
 
-    /// Whether `status` is the chip currently selected — drives
-    /// `aria-current="true"`. The empty string matches "no status filter".
-    fn status_is(&self, status: &str) -> bool {
-        match &self.filters.status {
-            Some(active) => active == status,
-            None => status.is_empty(),
+    fn cols(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Col> {
+        crate::ds_view::browser_cols(i18n, "hts-cs-browser")
+    }
+
+    fn status_items(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        crate::ds_view::status_tabs(i18n, "hts-cs-status", self.filters.status.as_deref(), |s| {
+            self.status_url(s)
+        })
+    }
+
+    fn sort_items(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Opt> {
+        crate::ds_view::sort_opts(i18n, self.filters.effective_sort())
+    }
+
+    /// How many of the "Filters" disclosure's fields are set.
+    fn more_count(&self) -> String {
+        crate::ds_view::set_count(&[
+            &self.filters.title,
+            &self.filters.url,
+            &self.filters.version,
+        ])
+    }
+
+    fn empty_text(&self, i18n: &I18n) -> String {
+        if self.count_over_max {
+            String::new()
+        } else {
+            i18n.t("hts-cs-browser-empty")
         }
+    }
+
+    /// The row link: the bare detail path (the id percent-encoded — CodeSystem
+    /// ids carry a version pipe, `icd9cm|2015`).
+    fn row_href(&self, id: &str) -> String {
+        format!(
+            "{}/code-systems/{}",
+            crate::paths::ui(),
+            crate::ds_view::enc_path(id)
+        )
+    }
+
+    /// The row link's second line: the title, unless it only repeats the
+    /// name (audit G4-11 merged the mostly empty Title column into it).
+    fn row_sub<'a>(&self, name: &str, title: &'a str) -> &'a str {
+        if title.eq_ignore_ascii_case(name) {
+            ""
+        } else {
+            title
+        }
+    }
+
+    fn row_name<'a>(&self, name: &'a str, id: &'a str) -> &'a str {
+        if name.is_empty() { id } else { name }
+    }
+
+    fn dash<'a>(&self, v: &'a str) -> &'a str {
+        if v.is_empty() { "—" } else { v }
+    }
+
+    fn summary(&self, i18n: &I18n) -> String {
+        match self.page() {
+            Some(p) => crate::ds_view::range_summary(
+                i18n,
+                self.filters.offset,
+                p.rows.len(),
+                p.total,
+                p.versions_total,
+            ),
+            None => String::new(),
+        }
+    }
+
+    fn prev_href(&self) -> String {
+        self.page()
+            .and_then(|p| p.prev_offset())
+            .map(|o| self.filters.page_url_at(&o))
+            .unwrap_or_default()
+    }
+
+    fn next_href(&self) -> String {
+        self.page()
+            .and_then(|p| p.next_offset())
+            .map(|o| self.filters.page_url_at(&o))
+            .unwrap_or_default()
     }
 }
 
@@ -448,6 +525,83 @@ impl<'a> DetailPageTemplate<'a> {
 
     fn summary(&self) -> Option<&CodeSystemSummary> {
         self.detail.as_ref().ok()
+    }
+
+    /// The operation switch (Lookup / Validate / Subsumes) as
+    /// `ds::segmented` items (audit G4-22).
+    fn op_tabs(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        [
+            (CsTab::Lookup, "lookup", "hts-cs-detail-tab-lookup"),
+            (CsTab::Validate, "validate", "hts-cs-detail-tab-validate"),
+            (CsTab::Subsumes, "subsumes", "hts-cs-detail-tab-subsumes"),
+        ]
+        .into_iter()
+        .map(|(tab, slug, key)| {
+            helios_ui_chrome::ds::Tab::new(
+                format!("{}/code-systems/{}/{slug}", crate::paths::ui(), self.id),
+                i18n.t(key),
+            )
+            .current(tab == self.tab)
+        })
+        .collect()
+    }
+
+    fn cs_version(&self) -> &str {
+        self.summary()
+            .map(|s| s.version.as_str())
+            .unwrap_or_default()
+    }
+
+    fn cs_url(&self) -> &str {
+        self.summary().map(|s| s.url.as_str()).unwrap_or_default()
+    }
+
+    /// The `$validate-code` mode pair as `ds::radio_cards` options.
+    fn validate_mode_opts(
+        &self,
+        i18n: &I18n,
+        mode: &ValidateInputMode,
+    ) -> Vec<helios_ui_chrome::ds::Opt> {
+        vec![
+            helios_ui_chrome::ds::Opt::new("code", i18n.t("hts-cs-validate-mode-code"))
+                .selected(*mode == ValidateInputMode::Code),
+            helios_ui_chrome::ds::Opt::new("coding", i18n.t("hts-cs-validate-mode-coding"))
+                .selected(*mode == ValidateInputMode::Coding),
+        ]
+    }
+
+    /// The workbench card's title: the current operation.
+    fn op_heading(&self, i18n: &I18n) -> String {
+        i18n.t(match self.tab {
+            CsTab::Lookup => "hts-cs-lookup-heading",
+            CsTab::Validate => "hts-cs-validate-heading",
+            CsTab::Subsumes => "hts-cs-subsumes-heading",
+        })
+    }
+
+    /// `&version=…` for the explorer link, when the page shows a version.
+    fn version_query(&self) -> String {
+        match self.summary() {
+            Some(s) if !s.version.is_empty() => {
+                format!("&version={}", crate::ds_view::enc_path(&s.version))
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// The lede: the description, unless it only repeats the title.
+    fn lede(&self) -> String {
+        match self.summary() {
+            Some(s) => {
+                let d = s.description.trim_end_matches(" .").trim();
+                if d.is_empty() || d.eq_ignore_ascii_case(s.heading()) {
+                    String::new()
+                } else {
+                    d.to_owned()
+                }
+            }
+            None => String::new(),
+        }
     }
 
     /// Validate input-mode echo for the Validate-input partial (#804).

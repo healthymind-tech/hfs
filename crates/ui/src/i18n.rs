@@ -113,6 +113,20 @@ impl<S: Send + Sync> FromRequestParts<S> for RequestLocale {
     }
 }
 
+tokio::task_local! {
+    /// The request's locale for code that has no extractor at hand (shared
+    /// guards such as `idp::console()` that return an error response).
+    static CURRENT_LOCALE: RequestLocale;
+}
+
+impl RequestLocale {
+    /// The locale of the request being handled ([`negotiate_locale`] sets
+    /// it); `en` outside a request.
+    pub fn current() -> Self {
+        CURRENT_LOCALE.try_with(|l| *l).unwrap_or_default()
+    }
+}
+
 /// Middleware: negotiate the request locale once and expose it in request
 /// extensions. When the choice came from an explicit `?lang=` (the language
 /// switcher), persist it in the `hfs_lang` cookie so it survives navigation.
@@ -120,7 +134,9 @@ pub async fn negotiate_locale(mut request: Request, next: Next) -> Response {
     let (locale, explicit) = negotiate(request.uri(), request.headers());
     request.extensions_mut().insert(RequestLocale(locale));
 
-    let mut response = next.run(request).await;
+    let mut response = CURRENT_LOCALE
+        .scope(RequestLocale(locale), next.run(request))
+        .await;
     // The body varies with the negotiated inputs; without this a shared cache
     // could hand one user's language to another.
     response.headers_mut().append(

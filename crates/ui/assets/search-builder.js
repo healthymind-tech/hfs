@@ -2025,6 +2025,9 @@
       }
 
       createBtn.disabled = !!reason;
+      // An action that cannot run leaves the primary slot (G6-31); the
+      // reason below says why.
+      createBtn.hidden = !!reason;
       panel.dataset.createEligible = reason ? "false" : "true";
       panel.dataset.createTarget = reason ? "" : type;
       var reasonEl = document.getElementById("resource-create-reason");

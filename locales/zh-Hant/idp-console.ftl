@@ -868,3 +868,26 @@ idpc-logouts-error = 最後錯誤
 idpc-logouts-status-pending = 等待中
 idpc-logouts-status-delivered = 已送達
 idpc-logouts-status-failed = 失敗
+
+idpc-not-enabled = 此伺服器未啟用內建授權伺服器（請設定 HFS_IDP=on）。
+
+# Phase B step 5 (IdP admin + auth pages)
+idpc-verify-steps-ok = { $total } 個步驟中 { $ok } 個通過
+idpc-verify-pass-notes = 通過（附註記）
+idpc-list-range = 第 { $from }–{ $to } 筆，共 { $total } 筆
+idpc-grants-active = 有效
+idpc-grants-all = 全部
+idpc-client-general = 一般
+idpc-client-general-desc = 名稱、重新導向 URI，以及 App 如何啟動與登入。
+idpc-user-profile = 個人資料
+idpc-user-profile-desc = 姓名、電子郵件與使用者類型，以及帳號是否可登入。
+idpc-ep-current = 目前的授權方式
+idpc-step-of = 第 { $step } 步，共 { $total } 步
+
+# Phase B step 5 (IdP admin + auth pages)
+idpc-otp-options = 驗證器 App 設定
+idpc-lockout-options = 遞增鎖定設定
+idpc-smtp-fields = SMTP 伺服器設定
+
+# Phase B step 5 (IdP admin + auth pages)
+idpc-client-scopes-edit = 編輯允許的範圍

@@ -375,7 +375,6 @@ pub struct LegendItem {
     pub label_key: &'static str,
     pub href: String,
     pub active: bool,
-    pub color: usize,
     /// Requests of this status class observed inside the window, compact.
     pub total: String,
 }
@@ -420,6 +419,10 @@ pub struct HomeCards {
     /// `TerminologyCapabilities.codeSystem[]`.
     pub cs_canonicals: Option<u64>,
     pub cs_versions: Option<u64>,
+    /// ValueSets and ConceptMaps by canonical URL (G4-16: the Home KPIs show
+    /// the whole catalog, not only code systems).
+    pub vs_canonicals: Option<u64>,
+    pub cm_canonicals: Option<u64>,
     /// Process-wide count of HTTP requests, from `http_requests_total` on
     /// `/metrics`. `None` when the fetch or parse fails — fail-open per
     /// design §7 degraded contract.
@@ -450,12 +453,22 @@ impl HomeCards {
         series: SeriesFilter,
         i18n: &I18n,
     ) -> Self {
-        let (health, capabilities, metrics_result, cs_canonicals, cs_versions) = tokio::join!(
+        let (
+            health,
+            capabilities,
+            metrics_result,
+            cs_canonicals,
+            cs_versions,
+            vs_canonicals,
+            cm_canonicals,
+        ) = tokio::join!(
             state.upstream.health(),
             state.upstream.terminology_capabilities(),
             state.upstream.metrics_text(),
             state.upstream.count_of("CodeSystem", true),
             state.upstream.count_of("CodeSystem", false),
+            state.upstream.count_of("ValueSet", true),
+            state.upstream.count_of("ConceptMap", true),
         );
 
         // Fail-open: any failure in the metrics leg leaves both tiles as
@@ -490,6 +503,8 @@ impl HomeCards {
             bundled_data_bytes: state.bundled_data_bytes,
             cs_canonicals,
             cs_versions,
+            vs_canonicals,
+            cm_canonicals,
             requests_total,
             avg_latency_ms,
             window,
@@ -532,6 +547,138 @@ impl HomeCards {
     /// so the Fluent placeable can localise the unit.
     pub fn bundled_data_mib(&self) -> Option<u64> {
         self.bundled_data_bytes.map(|b| b / (1024 * 1024))
+    }
+
+    /// The Status KPI's sub-line: uptime, backend and FHIR version.
+    pub fn status_sub(&self, i18n: &I18n, fhir_fallback: &str) -> String {
+        match &self.health {
+            Ok(h) => format!(
+                "{} · {}",
+                i18n.t_arg("hts-home-kpi-up", "uptime", h.uptime_pretty()),
+                i18n.t_arg2(
+                    "hts-home-tile-status-sub",
+                    "backend",
+                    h.backend.to_string(),
+                    "version",
+                    self.fhir_version_label(fhir_fallback),
+                )
+            ),
+            Err(_) => String::new(),
+        }
+    }
+
+    /// The Status KPI's value and tone (`ok` when HTS answered healthy).
+    pub fn status_value(&self, i18n: &I18n) -> String {
+        match &self.health {
+            Ok(h) => i18n.t(&format!("hts-home-status-{}", h.status)),
+            Err(_) => "—".to_owned(),
+        }
+    }
+
+    pub fn status_tone(&self) -> &'static str {
+        match &self.health {
+            Ok(h) if h.status == "ok" => "ok",
+            Ok(_) => "warn",
+            Err(_) => "danger",
+        }
+    }
+
+    fn count_or_dash(i18n: &I18n, n: Option<u64>) -> String {
+        n.map(|n| i18n.num(n)).unwrap_or_else(|| "—".to_owned())
+    }
+
+    pub fn cs_value(&self, i18n: &I18n) -> String {
+        Self::count_or_dash(i18n, self.loaded_system_count().map(|n| n as u64))
+    }
+
+    pub fn cs_sub(&self, i18n: &I18n) -> String {
+        let mut parts = Vec::new();
+        if let Some(v) = self.cs_versions {
+            parts.push(i18n.t_arg("hts-term-stat-versions", "versions", i18n.num(v)));
+        }
+        if let Some(mib) = self.bundled_data_mib() {
+            parts.push(i18n.t_arg("hts-home-tile-loaded-systems-sub", "mib", mib));
+        }
+        parts.join(" · ")
+    }
+
+    pub fn vs_value(&self, i18n: &I18n) -> String {
+        Self::count_or_dash(i18n, self.vs_canonicals)
+    }
+
+    pub fn cm_value(&self, i18n: &I18n) -> String {
+        Self::count_or_dash(i18n, self.cm_canonicals)
+    }
+
+    /// The chart card's sub-line: the request total and average latency
+    /// (they used to be a KPI tile of their own).
+    pub fn requests_sub(&self, i18n: &I18n) -> String {
+        match (self.requests_total, self.avg_latency_ms) {
+            (Some(n), Some(ms)) => format!(
+                "{} · {}",
+                i18n.t_arg("hts-home-requests-total", "n", i18n.num(n)),
+                i18n.t_arg("hts-home-tile-requests-sub", "ms", i18n.dec(ms, 1))
+            ),
+            (Some(n), None) => i18n.t_arg("hts-home-requests-total", "n", i18n.num(n)),
+            _ => i18n.t("hts-home-tile-metrics-hint"),
+        }
+    }
+
+    /// The chart card's sub-line: the average rate, then the request total.
+    pub fn head_sub(&self, i18n: &I18n) -> String {
+        match &self.chart.headline {
+            Some(h) => format!(
+                "{} · {}",
+                i18n.t_arg("hts-home-chart-average-value", "rate", h.clone()),
+                self.requests_sub(i18n)
+            ),
+            None => self.requests_sub(i18n),
+        }
+    }
+
+    /// The chart window picker as `ds::segmented` items.
+    pub fn window_tabs(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        self.chart
+            .windows
+            .iter()
+            .map(|w| {
+                helios_ui_chrome::ds::Tab::new(w.href.clone(), i18n.t(w.label_key))
+                    .current(w.active)
+            })
+            .collect()
+    }
+
+    /// The status-class series as `ds::segmented` items with their totals.
+    pub fn series_tabs(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        self.chart
+            .legend
+            .iter()
+            .map(|l| {
+                helios_ui_chrome::ds::Tab::new(l.href.clone(), i18n.t(l.label_key))
+                    .current(l.active)
+                    .count(l.total.clone())
+            })
+            .collect()
+    }
+
+    /// The chart caption: why there is no line, or what the numbers cover.
+    pub fn chart_caption(&self, i18n: &I18n) -> String {
+        match &self.chart.empty {
+            Some(reason) => i18n.t(reason.key()),
+            None => {
+                let hint = i18n.t_arg2_msg(
+                    "hts-home-chart-caption",
+                    "window",
+                    self.window.hint_key(),
+                    "classes",
+                    self.series.hint_key(),
+                );
+                match &self.chart.stats_line {
+                    Some(line) => format!("{hint} · {line}"),
+                    None => hint,
+                }
+            }
+        }
     }
 
     /// FHIR version for the Status tile's sub-line.
@@ -615,7 +762,6 @@ fn build_home_chart(
             label_key: s.label_key(),
             href: page_href(window, *s),
             active: *s == series,
-            color: s.color(),
             // Observed requests of this class inside the window — summed
             // from the per-interval deltas, so an unobserved stretch adds
             // nothing rather than dumping its whole backlog on the window.

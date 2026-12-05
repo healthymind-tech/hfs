@@ -1362,7 +1362,7 @@ async fn view_definitions_filter_overrides_a_stored_last_it_excludes() {
     .await;
     assert_eq!(vd_title_name(&html), None);
     assert!(html.contains(r#"<p class="filter-rail__empty" id="sql-rail-empty">"#));
-    assert!(html.contains(r#"<a href="/ui/sql/view-definitions">Clear the filter</a>"#));
+    assert!(html.contains(r#"href="/ui/sql/view-definitions">Clear the filter</a>"#));
     let doc = store.peek("l2:").expect("settings stored");
     assert_eq!(stored_rail(&doc, "viewDefinitions")["last"], "vd1");
 
@@ -1419,7 +1419,7 @@ async fn sql_queries_filter_overrides_a_stored_last_it_excludes() {
     .await;
     assert!(title_row(&html).is_none());
     assert!(html.contains(r#"<p class="filter-rail__empty" id="sql-rail-empty">"#));
-    assert!(html.contains(r#"<a href="/ui/sql/queries">Clear the filter</a>"#));
+    assert!(html.contains(r#"href="/ui/sql/queries">Clear the filter</a>"#));
     let doc = store.peek("l2:").expect("settings stored");
     assert_eq!(stored_rail(&doc, "sqlQueries")["last"], "q1");
 

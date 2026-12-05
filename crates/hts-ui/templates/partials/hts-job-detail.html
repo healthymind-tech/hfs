@@ -1,66 +1,53 @@
-{#- Job detail fragment; polls itself every 2 s while the job is active. -#}
-<div id="hts-job-detail"
+{#-
+  Job detail fragment; polls itself every 2 s while the job is active. One
+  progress card — status badge and Cancel in the head, the phase steps
+  (ds::steps), the bar only while the job runs (G4-38: stepper or bar,
+  not both, once finished), then the facts with one duration — the log
+  card and the raw result fold.
+-#}
+{%- import "ds/macros.html" as ds -%}
+<div id="hts-job-detail" class="ds-stack ds-gap-lg"
      {% if job.active %}hx-get="{{ crate::paths::ui() }}/jobs/{{ job.id|urlencode_strict }}?fragment=1" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}
      data-status="{{ job.status }}" data-phase="{{ job.phase }}" data-percent="{{ job.percent }}">
-  <section class="card">
-    <div class="card-head">
-      <h3>{{ chrome.i18n.t("hts-job-progress") }}</h3>
-      <div class="card-head__tools">
-        <span class="tag {{ job.tag_class }}" data-job-status>{{ chrome.i18n.t(job.status_key.as_str()) }}</span>
-        {% if job.cancellable %}
-        <form method="post" action="{{ crate::paths::ui() }}/jobs/{{ job.id|urlencode_strict }}/cancel">
-          <button class="btn btn--danger" type="submit" id="hts-job-cancel">{{ chrome.i18n.t("hts-job-cancel") }}</button>
-        </form>
-        {% endif %}
-      </div>
-    </div>
-    <div class="panel">
-      <div class="progress {{ job.progress_class }}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ job.percent }}" aria-labelledby="hts-job-heading">
-        <div class="progress__bar" style="width: {{ job.percent }}%"></div>
-      </div>
-      <p class="job-card__meta" data-progress-text>
-        {% if job.status == "queued" %}{% if let Some(p) = job.queue_position %}{{ chrome.i18n.t_arg("hts-job-queued-position", "n", *p) }}{% endif %}
-        {% else if job.active %}{{ chrome.i18n.t(job.phase_key.as_str()) }}{% if let Some(c) = job.counter %} · {{ c }}{% endif %}{% if let Some(c) = job.concepts %} · {{ chrome.i18n.t_arg("hts-job-concepts", "n", c.to_string()) }}{% endif %} · {{ job.percent }}%
-        {% endif %}
-      </p>
-      {#- Phase stepper (console redesign §7): nodes pop in one after the
-          other and their connectors grow; the current phase pulses. -#}
-      <ol class="phases" aria-label="{{ chrome.i18n.t("hts-job-phases") }}">
-        {% for ph in job.phases %}
-        <li class="phase phase--{{ ph.state }}" data-phase-state="{{ ph.state }}" style="--i: {{ loop.index0 }}"{% if ph.state == "current" %} aria-current="step"{% endif %}>
-          <span class="phase__track" aria-hidden="true"><span class="phase__node"></span><span class="phase__line"></span></span>
-          <span class="phase__name">{{ chrome.i18n.t(ph.key.as_str()) }}</span>
-        </li>
-        {% endfor %}
-      </ol>
-      {% if let Some(e) = job.error %}<p class="notice notice--danger" role="alert">{{ e }}</p>{% endif %}
-      <div class="kv-grid">
-        <div class="detail__field"><span>{{ chrome.i18n.t("hts-job-requested-by") }}</span><div>{{ job.who }}</div></div>
-        <div class="detail__field"><span>{{ chrome.i18n.t("hts-job-created") }}</span><div>{{ job.created }}</div></div>
-        <div class="detail__field"><span>{{ chrome.i18n.t("hts-job-started") }}</span><div>{% if let Some(s) = job.started %}{{ s }}{% else %}&mdash;{% endif %}</div></div>
-        <div class="detail__field"><span>{{ chrome.i18n.t("hts-job-finished") }}</span><div>{% if let Some(s) = job.finished %}{{ s }}{% else %}&mdash;{% endif %}{% if let Some(d) = job.duration %} ({{ d }}){% endif %}</div></div>
-        {% for (k, v) in job.result_summary %}
-        <div class="detail__field"><span>{{ chrome.i18n.t(k) }}</span><div>{{ v }}</div></div>
-        {% endfor %}
-      </div>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="card-head"><h3>{{ chrome.i18n.t("hts-job-log") }}</h3>
-      {% if !log.is_empty() %}
-      <div class="card-head__tools log-tools">
-        <button type="button" class="btn btn--ghost btn--small" data-log-wrap aria-pressed="true" aria-controls="hts-job-log">{{ chrome.i18n.t("hts-job-log-wrap") }}</button>
-        <button type="button" class="btn btn--ghost btn--small" data-log-copy="hts-job-log">{{ chrome.i18n.t("hts-job-log-copy") }}</button>
-      </div>
+  {% call ds::card() %}
+    {% call ds::card_head(chrome.i18n.t("hts-job-progress"), job.progress_text(chrome.i18n), "hts-job-progress-heading") %}
+      <span data-job-status>{% call ds::badge(job.tone(), chrome.i18n.t(job.status_key.as_str())) %}{% endcall %}</span>
+      {% if job.cancellable %}
+      <form method="post" action="{{ crate::paths::ui() }}/jobs/{{ job.id|urlencode_strict }}/cancel">
+        {% call ds::button(chrome.i18n.t("hts-job-cancel"), "danger", "submit", "x", false, false, "", "", "hts-job-cancel") %}{% endcall %}
+      </form>
       {% endif %}
-    </div>
-    <div class="panel log-panel">
-      {% if log.is_empty() %}<p class="query-empty">{{ chrome.i18n.t("hts-job-log-empty") }}</p>
+    {% endcall %}
+    {% call ds::card_body() %}
+      {% if job.active %}<div data-progress-text>{% call ds::progress(job.percent, chrome.i18n.t("hts-job-progress"), job.progress_tone()) %}{% endcall %}</div>{% endif %}
+      {% call ds::steps(job.steps(chrome.i18n), chrome.i18n.t("hts-job-phases")) %}{% endcall %}
+      {% if let Some(e) = job.error %}{% call ds::alert("danger", "", e) %}{% endcall %}{% endif %}
+      {% call ds::dl(true) %}
+        {% call ds::dl_row(chrome.i18n.t("hts-job-requested-by")) %}{{ job.who }}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-job-created")) %}{{ job.created }}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-job-started")) %}{% if let Some(s) = job.started %}{{ s }}{% else %}&mdash;{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-job-finished")) %}{% if let Some(s) = job.finished %}{{ s }}{% else %}&mdash;{% endif %}{% endcall %}
+        {% if let Some(d) = job.duration %}{% call ds::dl_row(chrome.i18n.t("hts-jobs-col-duration")) %}{{ d }}{% endcall %}{% endif %}
+        {% for (k, v) in job.result_summary %}
+        {% call ds::dl_row(chrome.i18n.t(k)) %}{{ v }}{% endcall %}
+        {% endfor %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
+
+  {% call ds::card() %}
+    {% call ds::card_head(chrome.i18n.t("hts-job-log"), "", "hts-job-log-heading") %}
+      {% if !log.is_empty() %}
+      <button type="button" class="btn btn--ghost ds-btn" data-log-wrap aria-pressed="true" aria-controls="hts-job-log"><span>{{ chrome.i18n.t("hts-job-log-wrap") }}</span></button>
+      <button type="button" class="btn btn--ghost ds-btn" data-log-copy="hts-job-log"><span>{{ chrome.i18n.t("hts-job-log-copy") }}</span></button>
+      {% endif %}
+    {% endcall %}
+    {% call ds::card_body() %}
+      {% if log.is_empty() %}<p class="ds-field__hint">{{ chrome.i18n.t("hts-job-log-empty") }}</p>
       {% else %}<pre class="detail__code log" id="hts-job-log">{% for l in log %}{{ l }}
 {% endfor %}</pre>{% endif %}
-    </div>
-  </section>
+    {% endcall %}
+  {% endcall %}
 
   {% if let Some(r) = job.result_json %}
   <details class="card disclosure">

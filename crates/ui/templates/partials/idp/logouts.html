@@ -1,16 +1,19 @@
 {#- Back-channel logout outbox. Needs `logouts: Vec<LogoutRow>`. -#}
-<section class="card table-card" id="logouts">
-  <header class="card-head"><h2>{{ i18n.t("idpc-logouts-title") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-logouts-desc") }}</p></header>
-  {% if logouts.is_empty() %}<div class="card__body"><p class="idp-sub" id="idp-logouts-none">{{ i18n.t("idpc-logouts-none") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack" id="idp-logouts-table">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-col-app") }}</th><th scope="col">{{ i18n.t("idpc-logouts-status") }}</th><th scope="col">{{ i18n.t("idpc-logouts-attempts") }}</th><th scope="col">{{ i18n.t("idpc-logouts-queued") }}</th><th scope="col">{{ i18n.t("idpc-logouts-error") }}</th></tr></thead>
-    <tbody>{% for d in logouts %}<tr>
-      <td data-label="{{ i18n.t("idpc-col-app") }}"><code>{{ d.client }}</code><div class="idp-sub"><code class="idp-wrap">{{ d.uri }}</code></div></td>
-      <td data-label="{{ i18n.t("idpc-logouts-status") }}"><span class="tag tag--{{ d.tone }}">{{ i18n.t(d.status_key) }}</span></td>
-      <td data-label="{{ i18n.t("idpc-logouts-attempts") }}">{{ d.attempts }}</td>
-      <td data-label="{{ i18n.t("idpc-logouts-queued") }}">{{ d.created }}</td>
-      <td data-label="{{ i18n.t("idpc-logouts-error") }}">{% if d.error.is_empty() %}—{% else %}<code class="idp-wrap">{{ d.error }}</code>{% endif %}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+{% call ds::card(id="logouts", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-logouts-title"), i18n.t("idpc-logouts-desc")) %}{% endcall %}
+  {% if logouts.is_empty() %}
+  <div id="idp-logouts-none">{% call ds::empty_state(i18n.t("idpc-logouts-none"), "", "info", true) %}{% endcall %}</div>
+  {% else %}
+  <div id="idp-logouts-table">
+  {% call ds::table(crate::idp::cols(i18n, "idpc-col-app idpc-logouts-status #idpc-logouts-attempts idpc-logouts-queued idpc-logouts-error"), i18n.t("idpc-logouts-title"), stack=true) %}
+  {% for d in logouts %}<tr>
+    <td class="ds-primary-cell" data-label="{{ i18n.t("idpc-col-app") }}"><span class="ds-trunc ds-mono" title="{{ d.client }}">{{ d.client }}</span><span class="ds-cell-sub ds-trunc ds-mono" title="{{ d.uri }}">{{ d.uri }}</span></td>
+    <td data-label="{{ i18n.t("idpc-logouts-status") }}">{% call ds::badge(d.tone, i18n.t(d.status_key)) %}{% endcall %}</td>
+    {% call ds::td_num(d.attempts, i18n.t("idpc-logouts-attempts")) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-logouts-queued") }}">{{ d.created }}</td>
+    {% if d.error.is_empty() %}<td data-label="{{ i18n.t("idpc-logouts-error") }}">—</td>{% else %}{% call ds::td_clamp(d.error.clone(), i18n.t("idpc-logouts-error")) %}{% endcall %}{% endif %}
+  </tr>{% endfor %}
+  {% endcall %}
+  </div>
   {% endif %}
-</section>
+{% endcall %}

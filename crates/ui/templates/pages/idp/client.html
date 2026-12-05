@@ -1,18 +1,31 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
+{#- One app (client) of a realm: a detail page — breadcrumb to the Apps list,
+    the app as the h1, its status and client id in the facts row; sections
+    as settings sections (label left, fields right, G5-12). -#}
 {% block title %}{{ client_id }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="/ui/assets/idp.css">
+<script src="/ui/assets/idp.js" defer></script>
+{% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-clients", "/clients"), i18n.t("breadcrumb-label")) %}{% endcall %}
+{% call ds::page_head(self.title(), eyebrow=i18n.t(kind_key)) %}{% endcall %}
+{% call ds::page_meta() %}
+  {%- if self.v("disabled") == "on" %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}
+  <span class="copy" title="{{ client_id }}"><span class="ds-page-meta__muted">{{ i18n.t("idpc-client-id") }}&nbsp;</span><code class="copy__value">{{ client_id }}</code><button type="button" class="copy__btn" data-copy="{{ client_id }}" aria-label="{{ i18n.t("idpc-copy") }}" title="{{ i18n.t("idpc-copy") }}">{% call ui::icon("copy") %}{% endcall %}</button></span>
+{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% if let Some(secret) = new_secret %}{% let cid = client_id.clone() %}{% include "partials/idp/secret-once.html" %}{% endif %}
 {% include "partials/idp/errors.html" %}
-<section class="card scope-chips" aria-labelledby="scope-chips-title">
-  <header class="scope-chips__head">
-    <h2 class="scope-chips__title" id="scope-chips-title">{{ i18n.t("idps-effective") }}</h2>
-    <p class="scope-chips__desc">{{ i18n.t("idps-effective-desc") }} <a href="#smart-how" data-smart-how>{{ i18n.t("idps-how-link") }}</a></p>
-  </header>
+{% call ds::card(id="scope-chips") %}
+  {% call ds::card_head(i18n.t("idps-effective"), i18n.t("idps-effective-desc"), "scope-chips-title") %}<a class="btn btn--ghost ds-btn" href="#smart-how" data-smart-how>{{ i18n.t("idps-how-link") }}</a>{% endcall %}
+  {% call ds::card_body(dense=true) %}
   {% if chips.is_empty() %}
-  <p class="scope-chips__empty">{{ i18n.t("idps-effective-none") }}</p>
+  <p class="ds-page-meta__muted">{{ i18n.t("idps-effective-none") }}</p>
   {% else %}
   <div class="scope-chips__groups">
     {% for g in chips %}
@@ -26,43 +39,55 @@
     {% endfor %}
   </div>
   {% endif %}
-</section>
-<form method="post" action="/ui/idp/{{ head.name }}/clients/{{ client_id }}" novalidate data-idp-track>
+  {% endcall %}
+{% endcall %}
+<form method="post" action="{{ head.href(self.client_path()) }}" novalidate data-idp-track class="ds-sections">
   <input type="hidden" name="revision" value="{{ revision }}">
-  {% call ui::form_section("client", client_id.clone(), i18n.t(kind_key)) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-client-name"), "name", self.v("name"), self.err("name"), "", "text", true) %}{% endcall %}
-      <div class="mfield"><span class="mfield__label">{{ i18n.t("idpc-client-id") }}</span>{% call ui::copy_field(client_id, i18n.t("idpc-copy")) %}{% endcall %}</div>
-    </div>
-    {% call ui::field_area(i18n.t("idpc-client-redirects"), "redirectUris", self.v("redirectUris"), self.err("redirectUris"), i18n.t("idpc-client-redirects-hint"), 3, "https://app.example.org/callback") %}{% endcall %}
-    <fieldset class="checks" id="f-launchTypes">
-      <legend class="mfield__label">{{ i18n.t("idpc-client-launch") }}</legend>
-      <div class="mcheck"><input type="checkbox" class="mcheck__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="mcheck__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
-      <div class="mcheck"><input type="checkbox" class="mcheck__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="mcheck__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
+  {% call ds::settings_section("client", i18n.t("idpc-client-general"), i18n.t("idpc-client-general-desc")) %}
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("idpc-client-name"), "name", self.v("name"), error=self.err("name"), required=true) %}{% endcall %}
+      {% call ds::field_textarea(i18n.t("idpc-client-redirects"), "redirectUris", self.v("redirectUris"), rows=2, hint=i18n.t("idpc-client-redirects-hint"), error=self.err("redirectUris"), placeholder="https://app.example.org/callback", mono=true) %}{% endcall %}
+    {% endcall %}
+    <fieldset id="f-launchTypes">
+      <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
+      {% call ds::cluster("lg") %}
+      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="mcheck__label ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
+      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="mcheck__label ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
+      {% endcall %}
     </fieldset>
     {% if uses_key %}
-      {% call ui::field_text(i18n.t("idpc-client-jwks-uri"), "jwks_uri", self.v("jwks_uri"), self.err("jwks_uri"), i18n.t("idpc-client-jwks-uri-hint"), "url", false, "", false, true) %}{% endcall %}
-      {% call ui::field_area(i18n.t("idpc-client-jwks"), "jwks", self.v("jwks"), self.err("jwks"), i18n.t("idpc-client-jwks-hint"), 4) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-client-jwks-uri"), "jwks_uri", self.v("jwks_uri"), kind="url", hint=i18n.t("idpc-client-jwks-uri-hint"), error=self.err("jwks_uri"), mono=true) %}{% endcall %}
+      {% call ds::field_textarea(i18n.t("idpc-client-jwks"), "jwks", self.v("jwks"), hint=i18n.t("idpc-client-jwks-hint"), error=self.err("jwks"), mono=true) %}{% endcall %}
     {% endif %}
-    {% include "partials/idp/scope-builder.html" %}
-    {% call ui::checkbox(i18n.t("idpc-client-trusted"), "trusted", self.v("trusted") == "on", i18n.t("idpc-client-trusted-hint")) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("idpc-client-disabled"), "disabled", self.v("disabled") == "on", i18n.t("idpc-client-disabled-hint")) %}{% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-client-trusted"), "trusted", self.v("trusted") == "on", i18n.t("idpc-client-trusted-hint")) %}{% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-client-disabled"), "disabled", self.v("disabled") == "on", i18n.t("idpc-client-disabled-hint")) %}{% endcall %}
   {% endcall %}
-  {% include "partials/idp/client-generic.html" %}
-  <div class="form-actions"><a class="btn" href="/ui/idp/{{ head.name }}/clients">{{ i18n.t("idpc-cancel") }}</a><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
+  {#- The scope builder folds away: the summary card above lists what the
+      app can get (G5-12); it opens on a scope error or a #smart-how link. -#}
+  {% call ds::card() %}
+    <details class="disclosure idp-add" id="client-scopes"{% if !sb.error.is_empty() %} open{% endif %}>
+      <summary class="disclosure__summary">{% call ds::icon("sliders") %}{% endcall %}<span>{{ i18n.t("idpc-client-scopes-edit") }}</span></summary>
+      <div class="disclosure__body">{% include "partials/idp/scope-builder.html" %}</div>
+    </details>
+  {% endcall %}
+  {% call ds::settings_section("client-generic", i18n.t("idpc-generic-title"), i18n.t("idpc-generic-desc")) %}
+    {% include "partials/idp/client-generic.html" %}
+    {% call ds::cluster("sm", "end") %}
+      {% call ds::link_button(i18n.t("idpc-cancel"), head.href("/clients")) %}{% endcall %}
+      {% call ds::button(i18n.t("idpc-save"), "primary", "submit") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
 </form>
 {% include "partials/idp/client-p1.html" %}
-<section class="card danger-zone">
-  <h2 class="danger-zone__heading">{{ i18n.t("idpc-danger") }}</h2>
+{% call ds::settings_section("danger", i18n.t("idpc-danger")) %}
   {% if confidential_secret %}
-  <div class="danger-zone__row">
-    <div><strong>{{ i18n.t("idpc-client-reset-secret") }}</strong><p>{{ i18n.t("idpc-client-reset-secret-detail") }}</p></div>
-    <form method="post" action="/ui/idp/{{ head.name }}/clients/{{ client_id }}/reset-secret"><button type="submit" class="btn btn--danger-outline" data-confirm="{{ i18n.t("idpc-client-reset-secret-confirm") }}">{% call ui::icon("key") %}{% endcall %}{{ i18n.t("idpc-client-reset-secret") }}</button></form>
-  </div>
+  {% call ds::action_row(i18n.t("idpc-client-reset-secret"), i18n.t("idpc-client-reset-secret-detail")) %}
+    <form method="post" action="{{ head.href(self.client_path()) }}/reset-secret"><button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t("idpc-client-reset-secret-confirm") }}">{{ i18n.t("idpc-client-reset-secret") }}</button></form>
+  {% endcall %}
   {% endif %}
-  <div class="danger-zone__row">
-    <div><strong>{{ i18n.t("idpc-client-delete") }}</strong><p>{{ i18n.t("idpc-client-delete-detail") }}</p></div>
-    <form method="post" action="/ui/idp/{{ head.name }}/clients/{{ client_id }}/delete"><button type="submit" class="btn btn--danger" data-confirm="{{ i18n.t_arg("idpc-client-delete-confirm", "client", client_id.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-client-delete") }}</button></form>
-  </div>
-</section>
+  {% call ds::action_row(i18n.t("idpc-client-delete"), i18n.t("idpc-client-delete-detail")) %}
+    <form method="post" action="{{ head.href(self.client_path()) }}/delete"><button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t_arg("idpc-client-delete-confirm", "client", client_id.clone()) }}">{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-client-delete") }}</span></button></form>
+  {% endcall %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

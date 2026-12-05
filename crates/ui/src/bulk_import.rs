@@ -350,9 +350,31 @@ fn push_log(submission: &mut Submission, message: String) {
 struct SubmissionRow {
     id: String,
     name: String,
+    status: String,
     status_label: String,
     created_date: String,
     destination: String,
+}
+
+impl SubmissionRow {
+    fn href(&self) -> String {
+        format!("/ui/bulk-import/{}", self.id)
+    }
+
+    fn tone(&self) -> &'static str {
+        status_tone(&self.status)
+    }
+}
+
+/// The design-system badge tone of a submission status.
+fn status_tone(status: &str) -> &'static str {
+    match status {
+        "in-progress" => "info",
+        "completed" => "ok",
+        "failed" => "danger",
+        "stopped" => "warn",
+        _ => "muted",
+    }
 }
 
 struct LogLine {
@@ -511,6 +533,17 @@ struct BulkImportPage {
     error: Option<String>,
 }
 
+impl BulkImportPage {
+    /// The submissions card's sub line: "3 records".
+    fn records_label(&self) -> String {
+        format!(
+            "{} {}",
+            self.i18n.num(self.rows.len()),
+            self.i18n.t("bulk-import-records")
+        )
+    }
+}
+
 #[derive(Template)]
 #[template(path = "pages/bulk-import-detail.html")]
 struct BulkImportDetailPage {
@@ -573,6 +606,7 @@ pub async fn page(
             rows.push(SubmissionRow {
                 id,
                 status_label: status_label(&i18n, &s.status),
+                status: s.status.clone(),
                 created_date: s.created_at.clone(),
                 destination: s.recipient_base_url,
                 name: s.name,

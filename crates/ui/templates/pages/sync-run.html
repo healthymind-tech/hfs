@@ -1,11 +1,16 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
+{#- A sync run: breadcrumb Sync jobs / job (G5-26), then the live status. -#}
 {% block title %}{{ i18n.t("sync-run") }} — {{ job_name }} — {{ i18n.t("app-title") }}{% endblock %}
 
+{% block page_head %}
+{% call ds::breadcrumbs(self.crumbs(), i18n.t("mgr-breadcrumb")) %}{% endcall %}
+{% call ds::page_head(i18n.t("sync-run"), job_name.clone()) %}{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
+
 {% block content %}
-{% call ui::page_header(i18n.t("sync-run"), job_name) %}
-  <a class="btn" href="/ui/sync/{{ job_id }}">{{ job_name }}</a>
-{% endcall %}
 {# Server-rendered by the same template the htmx poll answers with. #}
 {{ fragment_html|safe }}
 {% endblock %}

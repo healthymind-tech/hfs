@@ -370,6 +370,74 @@ struct OverviewPage {
     leftovers: Vec<super::lifecycle::LeftoverRow>,
 }
 
+impl OverviewPage {
+    /// A health fact's value: its word and/or figure ("OK 3 ms").
+    fn tile_value(&self, tile: &HealthTile) -> String {
+        let word = if tile.value_key.is_empty() {
+            String::new()
+        } else {
+            self.i18n.t(tile.value_key)
+        };
+        match (word.is_empty(), tile.value.is_empty()) {
+            (false, false) => format!("{word} {}", tile.value),
+            (true, _) => tile.value.clone(),
+            (false, true) => word,
+        }
+    }
+
+    /// All / Enabled / Disabled, keeping the search term.
+    fn status_tabs(&self) -> Vec<helios_ui_chrome::ds::Tab> {
+        let q: String = form_urlencoded::byte_serialize(self.q.as_bytes()).collect();
+        let f = self.status_filter.as_str();
+        vec![
+            helios_ui_chrome::ds::Tab::new(format!("/ui?q={q}"), self.i18n.t("mgr-filter-all"))
+                .current(f.is_empty() || f == "all")
+                .count(self.total.to_string()),
+            helios_ui_chrome::ds::Tab::new(
+                format!("/ui?status=enabled&q={q}"),
+                self.i18n.t("mgr-status-enabled"),
+            )
+            .current(f == "enabled")
+            .count(self.enabled.to_string()),
+            helios_ui_chrome::ds::Tab::new(
+                format!("/ui?status=disabled&q={q}"),
+                self.i18n.t("mgr-status-disabled"),
+            )
+            .current(f == "disabled")
+            .count(self.disabled.to_string()),
+        ]
+    }
+
+    /// The card's second line: the path, or "Default endpoint".
+    fn card_sub(&self, card: &EndpointCard) -> String {
+        if card.is_default {
+            self.i18n.t("mgr-default-endpoint")
+        } else {
+            format!("/{}", card.name)
+        }
+    }
+
+    fn opt_num(&self, n: &Option<u64>) -> String {
+        n.map(|n| self.i18n.num(n)).unwrap_or_else(|| "—".into())
+    }
+
+    fn card_types(&self, card: &EndpointCard) -> String {
+        self.opt_num(&card.types.map(|t| t as u64))
+    }
+
+    fn rpm(&self, card: &EndpointCard) -> String {
+        card.stats
+            .as_ref()
+            .and_then(|s| s.requests_per_minute)
+            .map(|r| self.i18n.dec(r, 1))
+            .unwrap_or_else(|| "—".into())
+    }
+
+    fn card_last_write(&self, card: &EndpointCard) -> String {
+        card.last_write.clone().unwrap_or_else(|| "—".into())
+    }
+}
+
 /// Resource totals of a tenant from the dashboard provider, when known.
 async fn counts(tenant: String) -> Option<(u64, usize)> {
     let snap = helios_observability::dashboard::snapshot(
@@ -510,6 +578,12 @@ pub(crate) struct TypeRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AuditRow {
     pub at: String,
+    /// Fluent key of the action code as a word (`E` → "Execute"), or "".
+    pub action_key: &'static str,
+    /// Fluent key of the event type/subtype code, or "" (then `kind`).
+    pub kind_key: &'static str,
+    /// The console's own background traffic (settings polling, metadata).
+    pub console: bool,
     pub action: String,
     pub outcome_ok: bool,
     pub outcome: String,
@@ -546,9 +620,42 @@ struct HomePage {
     audit_error: bool,
     sync_rows: Vec<SyncRow>,
     sync_available: bool,
-    warnings: Vec<&'static str>,
+    notices: Vec<forms::Notice>,
     data_href: String,
     provisioning: Option<super::provisioning::ProvView>,
+}
+
+impl HomePage {
+    /// "66 resource types" under the resource count.
+    fn types_sub(&self) -> String {
+        match self.types {
+            Some(t) => self.i18n.t_arg("mgr-kpi-types", "count", t),
+            None => self.i18n.t("mgr-kpi-pending"),
+        }
+    }
+
+    /// The event's localized label (G2-34).
+    fn kind_label(&self, a: &AuditRow) -> String {
+        audit_label(&self.i18n, a)
+    }
+
+    fn sync_empty(&self) -> String {
+        self.i18n.t(if self.sync_available {
+            "mgr-sync-none"
+        } else {
+            "mgr-sync-unavailable"
+        })
+    }
+}
+
+/// An audit row's event as words: the localized type, and the action when
+/// it adds something ("Search · Execute").
+pub(crate) fn audit_label(i18n: &I18n, a: &AuditRow) -> String {
+    if a.kind_key.is_empty() {
+        a.kind.clone()
+    } else {
+        i18n.t(a.kind_key)
+    }
 }
 
 fn summary(e: &Endpoint, env: &EnvDefaults) -> Vec<SummaryRow> {
@@ -699,6 +806,14 @@ pub(crate) fn audit_rows(bundle: &serde_json::Value) -> Vec<AuditRow> {
                             }
                         })
                         .unwrap_or_default();
+                    let code = r["subtype"]
+                        .as_array()
+                        .and_then(|a| a.first())
+                        .map(|c| s(c.get("code")))
+                        .filter(|c| !c.is_empty())
+                        .unwrap_or_else(|| s(r["type"].get("code")));
+                    let what = relative_path(&what);
+                    let action = s(r.get("action"));
                     let kind = {
                         let sub = r["subtype"]
                             .as_array()
@@ -717,8 +832,11 @@ pub(crate) fn audit_rows(bundle: &serde_json::Value) -> Vec<AuditRow> {
                         }
                     };
                     AuditRow {
-                        at: s(r.get("recorded")).replace('T', " "),
-                        action: s(r.get("action")),
+                        at: audit_time(&s(r.get("recorded"))),
+                        action_key: audit_action_key(&action),
+                        kind_key: audit_kind_key(&code),
+                        console: is_console_traffic(&what),
+                        action,
                         outcome_ok: outcome.is_empty() || outcome == "0",
                         outcome,
                         agent,
@@ -729,6 +847,73 @@ pub(crate) fn audit_rows(bundle: &serde_json::Value) -> Vec<AuditRow> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// A request URL of an audit entity as its path and query, so every
+/// endpoint's trail reads the same way (audit G2-10).
+fn relative_path(what: &str) -> String {
+    match reqwest::Url::parse(what) {
+        Ok(u) if u.scheme().starts_with("http") => match u.query() {
+            Some(q) => format!("{}?{q}", u.path()),
+            None => u.path().to_string(),
+        },
+        _ => what.to_string(),
+    }
+}
+
+/// The console's own polling (per-user settings, capability and
+/// compartment reads, its own audit reads) — hidden by default (G2-10).
+pub(crate) fn is_console_traffic(path: &str) -> bool {
+    path.contains("/_user/")
+        || path.ends_with("/metadata")
+        || path.contains("CompartmentDefinition?_count=")
+        || path.contains("AuditEvent?_sort=-date")
+}
+
+/// `2026-12-05T01:06:35.856Z` → `2026-12-05 01:06:35 UTC` (the shared
+/// timestamp format of config history, audit G2-11).
+fn audit_time(recorded: &str) -> String {
+    match chrono::DateTime::parse_from_rfc3339(recorded) {
+        Ok(t) => t
+            .with_timezone(&Utc)
+            .format("%Y-%m-%d %H:%M:%S UTC")
+            .to_string(),
+        Err(_) => recorded.replace('T', " "),
+    }
+}
+
+/// The AuditEvent action code as a word.
+fn audit_action_key(code: &str) -> &'static str {
+    match code {
+        "C" => "mgr-audit-action-c",
+        "R" => "mgr-audit-action-r",
+        "U" => "mgr-audit-action-u",
+        "D" => "mgr-audit-action-d",
+        "E" => "mgr-audit-action-e",
+        _ => "",
+    }
+}
+
+/// Localized label of an AuditEvent type/subtype code (audit G2-34).
+fn audit_kind_key(code: &str) -> &'static str {
+    match code {
+        "rest" => "mgr-audit-kind-rest",
+        "read" => "mgr-audit-kind-read",
+        "vread" => "mgr-audit-kind-vread",
+        "update" => "mgr-audit-kind-update",
+        "patch" => "mgr-audit-kind-patch",
+        "delete" => "mgr-audit-kind-delete",
+        "create" => "mgr-audit-kind-create",
+        "search" | "search-type" | "search-system" => "mgr-audit-kind-search",
+        "history" | "history-instance" | "history-type" | "history-system" => {
+            "mgr-audit-kind-history"
+        }
+        "capabilities" => "mgr-audit-kind-capabilities",
+        "transaction" => "mgr-audit-kind-transaction",
+        "batch" => "mgr-audit-kind-batch",
+        "operation" => "mgr-audit-kind-operation",
+        _ => "",
+    }
 }
 
 /// One FHIR read through the UI's loopback self-call, as the requesting
@@ -837,7 +1022,7 @@ pub(crate) async fn home(
                 fhir_get(
                     &state,
                     &scope,
-                    "/AuditEvent?_sort=-date&_count=6&_total=accurate",
+                    "/AuditEvent?_sort=-date&_count=30&_total=accurate",
                 ),
                 sync_jobs_of(&backend),
             ),
@@ -874,7 +1059,8 @@ pub(crate) async fn home(
         }
         available.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     }
-    let total = total_resources.unwrap_or(0).max(1);
+    // Bars relative to the largest type, so the ranking reads at a glance.
+    let total = available.iter().map(|(_, n)| *n).max().unwrap_or(0).max(1);
     let top_types = known
         .map(|_| {
             available
@@ -895,7 +1081,15 @@ pub(crate) async fn home(
     let mut revisions = revision_rows(revs.unwrap_or_default());
     revisions.truncate(5);
     let (audit, audit_error) = match audit {
-        Ok(b) => (audit_rows(&b), false),
+        // Real client calls, not the console's own polling (G2-10).
+        Ok(b) => (
+            audit_rows(&b)
+                .into_iter()
+                .filter(|r| !r.console)
+                .take(6)
+                .collect(),
+            false,
+        ),
         Err(_) => (Vec::new(), true),
     };
     let can_admin = c.can_admin();
@@ -907,7 +1101,8 @@ pub(crate) async fn home(
         provisioning,
         head: EpHeader::new(&e, &c.server_base, &c.env),
         resources: total_resources,
-        types: known.map(|s| s.distinct_types),
+        // The same set as the total and the top types (G2-27).
+        types: known.map(|_| available.len()),
         export_jobs: known.and_then(|s| s.export_jobs.map(|j| j.running + j.queued)),
         import_jobs: known.and_then(|s| s.import_jobs_active),
         top_types,
@@ -917,7 +1112,7 @@ pub(crate) async fn home(
         audit_error,
         sync_rows: view::sync_rows(&ep, &jobs),
         sync_available: sync_on(backend.as_ref()),
-        warnings: forms::warnings(&e.spec, &other_specs),
+        notices: forms::notices(&e.spec, &other_specs, c.env.auth_mode),
         data_href: format!("/ui/e/{ep}/data"),
         can_admin,
         status: c.status,
@@ -1142,7 +1337,7 @@ struct SectionPage {
     saved: bool,
     conflict: Option<u64>,
     revision: u64,
-    warnings: Vec<&'static str>,
+    notices: Vec<forms::Notice>,
     versions: Vec<&'static str>,
     data_href: String,
     /// The failed verification that stopped a Save (UX-06).
@@ -1167,6 +1362,45 @@ impl SectionPage {
     /// Whether the field has an error (for `aria-invalid`).
     fn bad(&self, path: &str) -> bool {
         self.errors.contains_key(path)
+    }
+
+    fn version_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::version_options(&self.versions, self.v.fhir_version)
+    }
+
+    /// "Tenant · Fixed after creation." under the read-only storage field.
+    fn storage_hint(&self) -> String {
+        format!(
+            "{} · {}",
+            self.i18n.t("mgr-field-storage-tenant"),
+            self.i18n.t("mgr-field-storage-hint")
+        )
+    }
+
+    fn console_access_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::CONSOLE_ACCESS, self.v.console_access)
+    }
+
+    fn auth_mode_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::AUTH_MODES, self.v.auth_mode)
+    }
+
+    fn validation_mode_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::VALIDATION_MODES, self.v.val_mode)
+    }
+
+    fn term_check_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::TERM_CHECKS, self.v.val_terminology)
+    }
+
+    fn non_compartment_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        let deny = self.v.scopes_non_compartment_deny;
+        vec![
+            helios_ui_chrome::ds::Opt::new("allow", self.i18n.t("mgr-non-compartment-allow"))
+                .selected(!deny),
+            helios_ui_chrome::ds::Opt::new("deny", self.i18n.t("mgr-non-compartment-deny"))
+                .selected(deny),
+        ]
     }
 }
 
@@ -1276,9 +1510,9 @@ fn section_response_full(
         conflict,
         revision: e.revision,
         // Each warning on the section it is about (UX-15), not on all four.
-        warnings: forms::warnings(spec, &other_specs)
+        notices: forms::notices(spec, &other_specs, c.env.auth_mode)
             .into_iter()
-            .filter(|w| forms::warning_section(w) == section)
+            .filter(|n| forms::warning_section(n.key) == section)
             .collect(),
         versions: enabled_versions(),
         data_href: format!("/ui/e/{}/data", e.name()),
@@ -1632,12 +1866,43 @@ struct AuditPage {
     count: u32,
     has_more: bool,
     more_href: String,
+    /// Console traffic shown (`?console=show`).
+    show_console: bool,
+    /// Failed events only (`?outcome=failed`).
+    failed_only: bool,
+    /// Filter links.
+    all_href: String,
+    failed_href: String,
+    console_href: String,
+}
+
+impl AuditPage {
+    /// All / Failed only.
+    fn filters(&self) -> Vec<helios_ui_chrome::ds::Tab> {
+        vec![
+            helios_ui_chrome::ds::Tab::new(self.all_href.clone(), self.i18n.t("mgr-audit-all"))
+                .current(!self.failed_only),
+            helios_ui_chrome::ds::Tab::new(
+                self.failed_href.clone(),
+                self.i18n.t("mgr-audit-failed-only"),
+            )
+            .current(self.failed_only),
+        ]
+    }
+
+    fn kind_label(&self, a: &AuditRow) -> String {
+        audit_label(&self.i18n, a)
+    }
 }
 
 #[derive(Debug, Deserialize, Default)]
 pub(crate) struct AuditQuery {
     #[serde(default)]
     count: Option<u32>,
+    #[serde(default)]
+    console: Option<String>,
+    #[serde(default)]
+    outcome: Option<String>,
 }
 
 pub(crate) async fn audit_page(
@@ -1653,25 +1918,59 @@ pub(crate) async fn audit_page(
         Ok(x) => x,
         Err(r) => return r,
     };
-    let count = q.count.unwrap_or(50).clamp(10, 500);
+    // 25 rows a page (G2-11); the console's own polling is hidden unless
+    // asked for (G2-10), so the read takes a margin for what it drops.
+    let count = q.count.unwrap_or(25).clamp(10, 500);
+    let show_console = q.console.as_deref() == Some("show");
+    let failed_only = q.outcome.as_deref() == Some("failed");
+    let fetch = if show_console && !failed_only {
+        count
+    } else {
+        (count * 4).min(1000)
+    };
     let scope = scope_for(&rt, &c.runtime, &e);
-    let (rows, error) = match fhir_get(
+    let (rows, fetched, error) = match fhir_get(
         &state,
         &scope,
-        &format!("/AuditEvent?_sort=-date&_count={count}"),
+        &format!("/AuditEvent?_sort=-date&_count={fetch}"),
     )
     .await
     {
-        Ok(b) => (audit_rows(&b), String::new()),
-        Err(err) => (Vec::new(), err),
+        Ok(b) => {
+            let all = audit_rows(&b);
+            let fetched = all.len() as u32;
+            let rows: Vec<AuditRow> = all
+                .into_iter()
+                .filter(|r| show_console || !r.console)
+                .filter(|r| !failed_only || !r.outcome_ok)
+                .take(count as usize)
+                .collect();
+            (rows, fetched, String::new())
+        }
+        Err(err) => (Vec::new(), 0, err),
+    };
+    let link = |count: u32, console: bool, failed: bool| {
+        let mut href = format!("/ui/e/{ep}/audit?count={count}");
+        if console {
+            href.push_str("&console=show");
+        }
+        if failed {
+            href.push_str("&outcome=failed");
+        }
+        href
     };
     render(AuditPage {
         head: EpHeader::new(&e, &c.server_base, &c.env),
-        more_href: format!("/ui/e/{ep}/audit?count={}", (count * 2).min(500)),
-        has_more: rows.len() as u32 >= count && count < 500,
+        more_href: link((count * 2).min(500), show_console, failed_only),
+        has_more: fetched >= fetch && count < 500,
+        all_href: link(count, show_console, false),
+        failed_href: link(count, show_console, true),
+        console_href: link(count, !show_console, failed_only),
+        show_console,
+        failed_only,
+        count: rows.len() as u32,
         rows,
         error,
-        count,
         status: c.status,
         i18n: c.i18n,
         active_page: "ep-audit",
@@ -1687,6 +1986,24 @@ struct HistoryPage {
     head: EpHeader,
     rows: Vec<RevisionRow>,
     error: String,
+}
+
+impl HistoryPage {
+    /// "admin · 2026-12-04 16:35:01 UTC".
+    fn byline(&self, r: &RevisionRow) -> String {
+        if r.by.is_empty() {
+            r.at.clone()
+        } else {
+            format!("{} · {}", r.by, r.at)
+        }
+    }
+
+    /// A diff value in the settings' own words (`full` → "SMART required").
+    fn show(&self, path: &str, value: &str) -> String {
+        view::diff_value_key(path, value)
+            .map(|k| self.i18n.t(k))
+            .unwrap_or_else(|| value.to_string())
+    }
 }
 
 pub(crate) async fn history_page(
@@ -1858,6 +2175,124 @@ impl NewPage {
 
     fn bad(&self, path: &str) -> bool {
         self.errors.contains_key(path)
+    }
+
+    /// The wizard's steps (manager.js moves the current one).
+    fn step_items(&self) -> Vec<helios_ui_chrome::ds::Step> {
+        [
+            "mgr-new-step-basics",
+            "mgr-new-step-data",
+            "mgr-new-step-security",
+            "mgr-new-step-validation",
+            "mgr-new-step-review",
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            helios_ui_chrome::ds::Step::new(self.i18n.t(k), if i == 0 { "current" } else { "todo" })
+        })
+        .collect()
+    }
+
+    fn version_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::version_options(&self.versions, &self.nv.fhir_version)
+    }
+
+    fn data_source_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(
+            &self.i18n,
+            &[
+                ("empty", "mgr-data-empty", "mgr-data-empty-desc"),
+                ("adopt", "mgr-data-adopt", "mgr-data-adopt-desc"),
+                ("duplicate", "mgr-data-duplicate", "mgr-data-duplicate-desc"),
+            ],
+            &self.nv.data_source,
+        )
+    }
+
+    fn duplicate_data_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::DUPLICATE_DATA, &self.nv.duplicate_data)
+    }
+
+    /// Inherit / Own settings of the auth, validation or terminology step.
+    fn choice_options(&self, kind: &str) -> Vec<helios_ui_chrome::ds::Opt> {
+        let (inherit_desc, own_key, selected) = match kind {
+            "auth" => (
+                self.i18n.t_arg(
+                    "mgr-inherit-auth",
+                    "mode",
+                    self.i18n.t(self.env.auth_mode_key),
+                ),
+                "mgr-own-auth-desc",
+                &self.nv.auth_choice,
+            ),
+            "val" => (
+                self.i18n.t_arg(
+                    "mgr-inherit-validation",
+                    "mode",
+                    self.i18n.t(self.env.validation_key),
+                ),
+                "mgr-own-validation-desc",
+                &self.nv.val_choice,
+            ),
+            _ => (
+                self.i18n.t_arg(
+                    "mgr-inherit-terminology",
+                    "url",
+                    self.env.terminology_server.clone(),
+                ),
+                "mgr-own-terminology-desc",
+                &self.nv.term_choice,
+            ),
+        };
+        vec![
+            helios_ui_chrome::ds::Opt::new("inherit", self.i18n.t("mgr-inherit-label"))
+                .desc(inherit_desc)
+                .selected(selected == "inherit"),
+            helios_ui_chrome::ds::Opt::new("custom", self.i18n.t("mgr-own-settings"))
+                .desc(self.i18n.t(own_key))
+                .selected(selected == "custom"),
+        ]
+    }
+
+    fn auth_mode_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::AUTH_MODES, self.nv.v.auth_mode)
+    }
+
+    fn validation_mode_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::VALIDATION_MODES, self.nv.v.val_mode)
+    }
+
+    fn term_check_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::TERM_CHECKS, self.nv.v.val_terminology)
+    }
+
+    fn tenant_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        std::iter::once(helios_ui_chrome::ds::Opt::new("", "—"))
+            .chain(self.tenants.iter().map(|t| {
+                helios_ui_chrome::ds::Opt::new(t.clone(), t.clone())
+                    .selected(*t == self.nv.adopt_tenant)
+            }))
+            .collect()
+    }
+
+    fn endpoint_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        std::iter::once(helios_ui_chrome::ds::Opt::new("", "—"))
+            .chain(self.endpoints.iter().map(|e| {
+                helios_ui_chrome::ds::Opt::new(e.value.clone(), e.label.clone())
+                    .selected(e.value == self.nv.duplicate_from)
+            }))
+            .collect()
+    }
+
+    /// The URL the endpoint will get, as the live hint under Path (G1-32).
+    fn url_preview(&self) -> String {
+        let seg = if self.nv.path.is_empty() {
+            &self.nv.name
+        } else {
+            &self.nv.path
+        };
+        format!("{}/{}", self.server_base, seg)
     }
 }
 
@@ -2265,6 +2700,32 @@ impl DuplicatePage {
             .map(|m| forms::error_message(&self.i18n, m))
             .unwrap_or_default()
     }
+
+    fn data_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        view::options(&self.i18n, &view::DUPLICATE_DATA, &self.data_choice)
+    }
+
+    fn leftover_text(&self, l: &LeftoverNotice) -> String {
+        if l.purgeable {
+            self.i18n.t_arg3(
+                "mgr-dup-leftover",
+                "tenant",
+                l.tenant.clone(),
+                "count",
+                l.resources.clone(),
+                "endpoint",
+                l.endpoint.clone(),
+            )
+        } else {
+            self.i18n.t_arg2(
+                "mgr-dup-unbound-data",
+                "tenant",
+                l.tenant.clone(),
+                "count",
+                l.resources.clone(),
+            )
+        }
+    }
 }
 
 pub(crate) async fn duplicate_page(
@@ -2292,7 +2753,7 @@ pub(crate) async fn duplicate_page(
     render(DuplicatePage {
         data_choice: "none".into(),
         packages: true,
-        auth: true,
+        auth: false, // unchecked: a copied audience makes tokens interchangeable (G2-21)
         keep_in_sync: false,
         leftover: None,
         head: EpHeader::new(&e, &c.server_base, &c.env),
@@ -2304,7 +2765,7 @@ pub(crate) async fn duplicate_page(
         can_admin,
         status: c.status,
         i18n: c.i18n,
-        active_page: "ep-home",
+        active_page: "ep-config",
     })
 }
 
@@ -2425,7 +2886,7 @@ pub(crate) async fn duplicate(
         can_admin,
         status: c.status,
         i18n: c.i18n,
-        active_page: "ep-home",
+        active_page: "ep-config",
     });
     *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     response
@@ -2555,7 +3016,7 @@ mod tests {
         let rows = audit_rows(&bundle);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].kind, "create");
-        assert_eq!(rows[0].at, "2026-11-20 01:02:03Z");
+        assert_eq!(rows[0].at, "2026-11-20 01:02:03 UTC");
         assert!(rows[0].outcome_ok);
         assert_eq!(rows[0].what, "Patient/1");
         assert_eq!(rows[1].kind, "rest");

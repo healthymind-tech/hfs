@@ -1,5 +1,6 @@
+{% import "ds/macros.html" as ds %}
 {% if let Some(msg) = error %}
-<div class="alert" role="alert">{{ msg }}</div>
+{% call ds::alert("danger", "", msg.clone()) %}{% endcall %}
 {% endif %}
 
 {% if polling %}
@@ -9,7 +10,7 @@
   hx-target="#tenant-rows"
   hx-swap="innerHTML"
   hx-trigger="every 3s"
-  hx-sync="closest .table-card:abort"
+  hx-sync="#tenants-card:abort"
 ></div>
 {% else if let Some(poll) = counts_poll %}
 {#
@@ -27,39 +28,27 @@
   hx-target="#tenant-rows"
   hx-swap="innerHTML"
   hx-trigger="every {{ poll.delay_secs }}s"
-  hx-sync="closest .table-card:abort"
+  hx-sync="#tenants-card:abort"
 ></div>
 {% endif %}
 
-<table class="data-table data-table--stack">
-  <thead>
-    <tr>
-      <th class="col-tenant">{{ i18n.t("tenants-col-tenant") }}</th>
-      <th class="col-num">{{ i18n.t("tenants-col-resources") }}</th>
-      <th>{{ i18n.t("tenants-col-created") }}</th>
-      <th class="col-actions">{{ i18n.t("tenants-col-actions") }}</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% if rows.is_empty() %}
-    <tr class="data-table__empty">
-      <td colspan="4">{{ i18n.t("tenants-empty") }}</td>
-    </tr>
-    {% else %}
+{% let tenant_cols = [helios_ui_chrome::ds::Col::new(i18n.t("tenants-col-tenant")), helios_ui_chrome::ds::Col::num(i18n.t("tenants-col-resources")), helios_ui_chrome::ds::Col::new(i18n.t("tenants-col-created")), helios_ui_chrome::ds::Col::actions(i18n.t("tenants-col-actions"))] %}
+{% call ds::table(tenant_cols, i18n.t("tenants-title"), false, true, rows.is_empty(), i18n.t("tenants-empty")) %}
+
     {% for row in rows %}
     <tr>
-      <td class="col-tenant">
-        <span class="avatar">{{ row.initials() }}</span>
+      <td class="col-tenant" data-label="{{ i18n.t("tenants-col-tenant") }}">
+        <span class="avatar" aria-hidden="true">{{ row.initials() }}</span>
         <span class="tenant-id">
           <span class="tenant-id__name">
             {% match row.display_name %}{% when Some(name) %}{{ name }}{% when None %}{{ row.id }}{% endmatch %}
-            {% if !row.registered && !row.provisioning && row.failed.is_none() %}<span class="tag tag--muted">{{ i18n.t("tenants-unregistered") }}</span>{% endif %}
+            {% if !row.registered && !row.provisioning && row.failed.is_none() %}{% call ds::badge("muted", i18n.t("tenants-unregistered")) %}{% endcall %}{% endif %}
           </span>
           <span class="tenant-id__slug">{{ row.id }}</span>
         </span>
       </td>
       {% if row.provisioning %}
-      <td class="col-num" data-label="{{ i18n.t("tenants-col-resources") }}">
+      <td class="col-num num ds-num" data-label="{{ i18n.t("tenants-col-resources") }}">
         <span class="busy-status" role="status">
           <span class="spinner" aria-hidden="true"></span>
           {{ i18n.t("tenants-row-provisioning") }}
@@ -68,8 +57,8 @@
       <td data-label="{{ i18n.t("tenants-col-created") }}">—</td>
       <td class="col-actions" data-label="{{ i18n.t("tenants-col-actions") }}"></td>
       {% else if let Some(msg) = row.failed %}
-      <td class="col-num" data-label="{{ i18n.t("tenants-col-resources") }}">
-        <span class="tag tag--danger" title="{{ msg }}">{{ i18n.t("tenants-row-failed") }}</span>
+      <td class="col-num num ds-num" data-label="{{ i18n.t("tenants-col-resources") }}">
+        <span title="{{ msg }}">{% call ds::badge("danger", i18n.t("tenants-row-failed")) %}{% endcall %}</span>
       </td>
       <td data-label="{{ i18n.t("tenants-col-created") }}">—</td>
       <td class="col-actions" data-label="{{ i18n.t("tenants-col-actions") }}">
@@ -84,7 +73,7 @@
       </td>
       {% else %}
       {% let count = row.count_view(i18n) %}
-      <td class="col-num" data-label="{{ i18n.t("tenants-col-resources") }}" data-count-state="{{ count.state }}"{% if count.stale %} data-count-stale="true"{% endif %}>
+      <td class="col-num num ds-num" data-label="{{ i18n.t("tenants-col-resources") }}" data-count-state="{{ count.state }}"{% if count.stale %} data-count-stale="true"{% endif %}>
         {%- if let Some(note) = count.note -%}
         <span class="{{ count.class }}" title="{{ note }}"><span aria-hidden="true">{{ count.text }}</span><span class="visually-hidden">{{ count.spoken }}</span></span>
         {%- else -%}
@@ -120,14 +109,14 @@
                 rows, which carries the search term, the target and the sync. -#}
             <form data-tenant-delete="/ui/tenants/{{ row.id }}">
               <p class="tenant-delete__impact">{{ i18n.t_arg2("tenants-delete-impact", "id", row.id.clone(), "count", row.impact_count(i18n)) }}</p>
-              <label class="field">
-                <span class="field__label">{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}</span>
-                <input class="field__input" name="confirm" type="text" required autocomplete="off" spellcheck="false"
+              <label class="mfield ds-field">
+                <span class="mfield__label ds-field__label">{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}</span>
+                <input class="mfield__input ds-field__control ds-mono" name="confirm" type="text" required autocomplete="off" spellcheck="false"
                        pattern="{{ row.id }}" title="{{ i18n.t_arg("tenants-delete-type-id", "id", row.id.clone()) }}" data-addbox-initial-focus>
               </label>
               <div class="addbox__actions">
-                <button type="button" class="btn" data-addbox-close>{{ i18n.t("batch-cancel") }}</button>
-                <button type="submit" class="btn btn--danger">{{ i18n.t("tenants-delete-submit") }}</button>
+                <button type="button" class="btn btn--ghost ds-btn" data-addbox-close>{{ i18n.t("batch-cancel") }}</button>
+                <button type="submit" class="btn btn--danger ds-btn">{{ i18n.t("tenants-delete-submit") }}</button>
               </div>
             </form>
           </div>
@@ -137,9 +126,7 @@
       {% endif %}
     </tr>
     {% endfor %}
-    {% endif %}
-  </tbody>
-</table>
+{% endcall %}
 {% if oob %}
 {#- The cards and the count status line, swapped out of band with every
     rows fragment so all three always describe the same snapshot (#1851). -#}

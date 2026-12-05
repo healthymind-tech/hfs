@@ -1,12 +1,12 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#-
-  ConceptMap detail page, on the same console detail pattern as cs-detail:
-  back link + title (version, status) + actions, one facts card (source and
-  target URIs included), the operation tab (`.batch-tabs`) and the
-  Translate workbench.
-
-  Every class has a rule in app.css — see the guard test in tests/concept_maps.rs.
+  ConceptMap detail page on the console's detail pattern (DESIGN.md § 6):
+  page_head (back link, eyebrow, title, version switcher in the
+  action slot) → page_meta (status, version, canonical URL — once each,
+  audit G4-19) → ds::split: the Translate workbench (one operation: the card title,
+  no switch — G4-22) beside the facts card (source, target, groups).
 -#}
 
 {% block title %}
@@ -17,19 +17,27 @@
 {%- endif %} · {{ chrome.i18n.t("hts-app-title") }}
 {% endblock %}
 
+{% block page_head %}
+{% if let Some(summary) = self.summary() %}
+{% call ds::page_head(summary.heading(), self.lede(), crate::paths::fixed("/ui/hts/concept-maps"), chrome.i18n.t("hts-cm-browser-title"), "ConceptMap", "", "hts-cm-detail-heading") %}
+  {%- let kind = crate::versions::Kind::ConceptMap %}
+  {% include "partials/hts-version-switch.html" %}
+{% endcall %}
+{% call ds::page_meta() %}
+  {% if !summary.status.is_empty() %}<span>{% call ds::badge(crate::ds_view::status_tone(summary.status.as_str()), chrome.i18n.t(format!("hts-cm-status-{}", summary.status).as_str())) %}{% endcall %}</span>{% endif %}
+  {% if !summary.version.is_empty() %}<span>{{ chrome.i18n.t("hts-detail-version-label") }} <code>{{ summary.version }}</code></span>{% endif %}
+  {% if !summary.url.is_empty() %}<span class="ds-mono" title="{{ chrome.i18n.t("hts-detail-canonical-url") }}">{{ summary.url }}</span>{% endif %}
+{% endcall %}
+{% else %}
+{% call ds::page_head(chrome.i18n.t("hts-cm-detail-title-fallback"), "", crate::paths::fixed("/ui/hts/concept-maps"), chrome.i18n.t("hts-cm-browser-title"), "", "", "hts-cm-detail-heading") %}{% endcall %}
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <section id="hts-cm-detail" aria-labelledby="hts-cm-detail-heading">
-  {#-
-    Inline degraded banner (mirrors cs-detail.html / vs-detail.html for
-    the same reasons: shell stays visible so operators can retry, and
-    the banner renders identically across Slices B / C / D).
-  -#}
+{% call ds::sections() %}
   {% if let Some(reason) = self.degraded_reason() %}
-  <aside class="notice notice--warn" role="alert" aria-live="assertive">
-    <strong>{{ chrome.i18n.t("hts-degraded-title") }}</strong>
-    {{ chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str()) }}
-    {{ chrome.i18n.t("hts-degraded-body") }}
-  </aside>
+  {% call ds::alert("warn", chrome.i18n.t("hts-degraded-title"), chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}<p class="ds-alert__text">{{ chrome.i18n.t("hts-degraded-body") }}</p>{% endcall %}
   {% endif %}
 
   {% if let Some(outcome) = self.outcome() %}
@@ -37,139 +45,43 @@
   {% endif %}
 
   {% if let Some(summary) = self.summary() %}
-    {#-
-      Console detail head (as on the CQL library and package pages): back
-      link, title with version and status, lede, and the page's actions on
-      the right. The facts sit in one summary card below.
-    -#}
-    <header class="page-head page-head--row">
-      <div>
-        <p class="page-head__back"><a href="{{ crate::paths::ui() }}/concept-maps">← {{ chrome.i18n.t("hts-cm-browser-title") }}</a></p>
-        <h1 id="hts-cm-detail-heading" class="page-head__title">
-          {{ summary.heading() }}
-          {%- if !summary.version.is_empty() %} <span class="muted">{{ summary.version }}</span>{% endif %}
-          {%- if !summary.status.is_empty() %}
-          <span class="tag tag--{{ summary.status }}">{{ chrome.i18n.t(format!("hts-cm-status-{}", summary.status).as_str()) }}</span>
-          {%- endif %}
-        </h1>
-        {% if !summary.description.is_empty() %}
-        <p class="page-head__lede">{{ summary.description.trim_end_matches(" .") }}</p>
-        {% endif %}
-      </div>
-      <div class="page-head__actions">
-      {%- let kind = crate::versions::Kind::ConceptMap %}
-      {% include "partials/hts-version-switch.html" %}
-      </div>
-    </header>
-
-    {#- Workbench and facts side by side on wide screens (`.detail-split`):
-        the facts card is the narrow right column, first in source order so
-        it leads on phones. -#}
-    <div class="detail-split">
-    {#- Full fact set: one summary card, every field visible. -#}
-    <section class="card panel detail-split__aside" aria-label="{{ chrome.i18n.t("hts-cm-detail-facts-summary") }}">
-        <div class="kv-grid kv-grid--facts kv-grid--flush">
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-detail-canonical-url") }}</span>
-            {% if summary.url.is_empty() %}<div>&mdash;</div>{% else %}<code>{{ summary.url }}</code>{% endif %}
-          </div>
-
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-cm-detail-source-uri") }}</span>
-            {%- if !summary.source_uri.is_empty() %}<code>{{ summary.source_uri }}</code>
-            {%- else if !summary.source_canonical.is_empty() %}<code>{{ summary.source_canonical }}</code>
-            {%- else %}<div>&mdash;</div>
-            {%- endif %}
-          </div>
-
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-cm-detail-target-uri") }}</span>
-            {%- if !summary.target_uri.is_empty() %}<code>{{ summary.target_uri }}</code>
-            {%- else if !summary.target_canonical.is_empty() %}<code>{{ summary.target_canonical }}</code>
-            {%- else %}<div>&mdash;</div>
-            {%- endif %}
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cm-browser-column-name") }}</span>
-            {% if summary.name.is_empty() %}<div>&mdash;</div>{% else %}<code>{{ summary.name }}</code>{% endif %}
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cm-detail-publisher") }}</span>
-            <div>{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}</div>
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cm-detail-group-count") }}</span>
-            <div>
-              {%- match summary.group_count -%}
-                {%- when Some(n) -%}{{ chrome.i18n.num(n) }}
-                {%- when None -%}&mdash;
-              {%- endmatch -%}
-            </div>
-          </div>
-
-          <div class="detail__field">
-            <span>{{ chrome.i18n.t("hts-cm-detail-jurisdiction") }}</span>
-            <div>
-              {%- if summary.jurisdiction.is_empty() -%}
-                &mdash;
-              {%- else -%}
-                {%- for j in summary.jurisdiction %}{% if !loop.first %} · {% endif %}{{ j }}{% endfor -%}
-              {%- endif -%}
-            </div>
-          </div>
-
-          <div class="detail__field detail__field--wide">
-            <span>{{ chrome.i18n.t("hts-cm-detail-purpose") }}</span>
-            <div>{% if summary.purpose.is_empty() %}&mdash;{% else %}{{ summary.purpose }}{% endif %}</div>
-          </div>
-        </div>
-    </section>
-
-    {#-
-      Region wrapper (design doc §8.1 + §8.3). Same contract as
-      cs-detail: tabs + workbench live inside #hts-cm-detail-region.
-      The header and facts card stay outside the region — they do
-      not change with the operation tab. §8.3 removes the former
-      "Metadata" tab; the strip lists operations only (Translate today).
-    -#}
-    <div id="hts-cm-detail-region">
-    <nav class="batch-tabs" role="tablist" aria-label="{{ chrome.i18n.t("hts-cm-detail-tabs-label") }}">
-      <a role="tab"
-         class="batch-tab"
-         aria-selected="{% if tab == CmTab::Translate %}true{% else %}false{% endif %}"
-         {% if tab == CmTab::Translate %}aria-current="true"{% endif %}
-         aria-controls="hts-cm-workbench"
-         href="{{ crate::paths::ui() }}/concept-maps/{{ id }}/translate"
-         hx-get="{{ crate::paths::ui() }}/concept-maps/{{ id }}/translate"
-         hx-target="#hts-cm-detail-region"
-         hx-select="#hts-cm-detail-region"
-         hx-swap="outerHTML"
-         hx-push-url="true">
-        {{ chrome.i18n.t("hts-cm-detail-tab-translate") }}
-      </a>
-    </nav>
-
-    <div id="hts-cm-workbench" role="tabpanel" aria-labelledby="hts-cm-detail-heading">
-      {% match tab %}
-        {% when CmTab::Translate %}
-          {% let summary = Some(summary.clone()) %}
-          {% let direction = self.effective_direction() %}
-          {% include "partials/hts-cm-translate-input.html" %}
-      {% endmatch %}
+  {% call ds::split() %}
+    <div id="hts-cm-detail-region" class="ds-stack ds-gap-md">
+      {% call ds::card() %}
+        {% call ds::card_head(chrome.i18n.t("hts-cm-translate-heading"), "", "hts-workbench-input-heading") %}{% endcall %}
+        {% call ds::card_body() %}
+          {% match tab %}
+            {% when CmTab::Translate %}
+              {% let summary = Some(summary.clone()) %}
+              {% let direction = self.effective_direction() %}
+              {% include "partials/hts-cm-translate-input.html" %}
+          {% endmatch %}
+        {% endcall %}
+      {% endcall %}
 
       {% if let Some(view) = workbench %}
         {% include "partials/hts-cm-translate-result.html" %}
       {% else %}
-        <div id="hts-workbench-result" class="card" aria-live="polite">
-          <p class="empty-state">{{ chrome.i18n.t("hts-cm-detail-result-empty") }}</p>
+        <div id="hts-workbench-result" aria-live="polite">
+          {% call ds::card() %}{% call ds::empty_state(chrome.i18n.t("hts-cm-detail-result-empty"), "", "arrow-right", true) %}{% endcall %}{% endcall %}
         </div>
       {% endif %}
     </div>
-    </div>{# /#hts-cm-detail-region #}
-    </div>{# /.detail-split #}
+
+    {% call ds::card(chrome.i18n.t("hts-cm-detail-facts-summary"), "", "hts-cm-facts", true) %}
+      {% call ds::card_body(true) %}
+      {% call ds::dl(true) %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-name"), true) %}{% if summary.name.is_empty() %}&mdash;{% else %}{{ summary.name }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-source"), true) %}{% if summary.source_uri.is_empty() %}{% if summary.source_canonical.is_empty() %}&mdash;{% else %}{{ summary.source_canonical }}{% endif %}{% else %}{{ summary.source_uri }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-target"), true) %}{% if summary.target_uri.is_empty() %}{% if summary.target_canonical.is_empty() %}&mdash;{% else %}{{ summary.target_canonical }}{% endif %}{% else %}{{ summary.target_uri }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-detail-publisher")) %}{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}{% endcall %}
+        {% if let Some(n) = summary.group_count %}{% call ds::dl_row(chrome.i18n.t("hts-cm-detail-group-count")) %}{{ chrome.i18n.num(*n) }}{% endcall %}{% endif %}
+        {% if !summary.purpose.is_empty() %}{% call ds::dl_row(chrome.i18n.t("hts-cm-detail-purpose")) %}{{ summary.purpose }}{% endcall %}{% endif %}
+      {% endcall %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
   {% endif %}
+{% endcall %}
 </section>
 {% endblock %}

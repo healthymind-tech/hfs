@@ -33,21 +33,19 @@
   is the one exception — a failed fetch has no document to fold, so
   `view.raw_card` is `None` and the section is absent rather than degraded.
 
-  Every class used here has a rule in `crates/ui/assets/app.css` (shared
-  verbatim with HFS): page-head, page-head__title, page-head__lede, card,
-  card-head, detail__field, detail__code, tag, field__hint, notice,
-  notice--warn.
+  The terminology card is composed from the ds macros (a dense definition
+  list in one card).
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("cap-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ chrome.i18n.t("cap-title") }}</h1>
-  <p class="page-head__lede">{{ chrome.i18n.t("hts-capability-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-browse", "cap-title"), lede=chrome.i18n.t("hts-capability-lede"), title_id="hts-cap-heading") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 {{ view.summary_card|safe }}
 
 {% if let Some(card) = view.interactions_card %}
@@ -69,32 +67,26 @@
   Flags are tri-state: a server that omits a block renders `—` rather than
   a `false` it never claimed.
 -#}
-<section class="card">
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-capability-terminology-heading") }}</h3>
-  </div>
+{% call ds::card(chrome.i18n.t("hts-capability-terminology-title"), "", "hts-cap-terminology", true) %}
   {% if let Some(reason) = view.terminology_reason %}
-  <p class="notice notice--warn">{{ chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str()) }}</p>
+  {% call ds::card_body() %}{% call ds::alert("warn", "", chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}{% endcall %}{% endcall %}
   {% else if let Some(tc) = view.terminology %}
-  <div class="card__body">
-    <div class="kv-grid kv-grid--flush">
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-expansion-hierarchical") }}</span><div>{%- match tc.expansion_hierarchical -%}{%- when Some(b) -%}{% if b %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}{%- when None -%}&mdash;{%- endmatch -%}</div></div>
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-expansion-paging") }}</span><div>{%- match tc.expansion_paging -%}{%- when Some(b) -%}{% if b %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}{%- when None -%}&mdash;{%- endmatch -%}</div></div>
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-expansion-incomplete") }}</span><div>{%- match tc.expansion_incomplete -%}{%- when Some(b) -%}{% if b %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}{%- when None -%}&mdash;{%- endmatch -%}</div></div>
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-validate-code-translations") }}</span><div>{%- match tc.validate_code_translations -%}{%- when Some(b) -%}{% if b %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}{%- when None -%}&mdash;{%- endmatch -%}</div></div>
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-translation-needs-map") }}</span><div>{%- match tc.translation_needs_map -%}{%- when Some(b) -%}{% if b %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}{%- when None -%}&mdash;{%- endmatch -%}</div></div>
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-closure") }}</span><div>{% if tc.supports_closure %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}</div></div>
-      <div class="detail__field"><span>{{ chrome.i18n.t("hts-capability-code-systems-declared") }}</span><div><a href="{{ crate::paths::ui() }}/code-systems">{{ chrome.i18n.num(tc.code_systems_declared) }}</a></div></div>
-      {% if !tc.expansion_parameters.is_empty() %}
-      <div class="detail__field detail__field--wide">
-        <span>{{ chrome.i18n.t("hts-capability-expansion-parameters") }}</span>
-        <div>{% for p in tc.expansion_parameters %}<span class="tag">{{ p }}</span> {% endfor %}</div>
-      </div>
-      {% endif %}
-    </div>
-  </div>
+  {% call ds::card_body() %}
+  {% call ds::dl(true) %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-expansion-hierarchical")) %}{{ self.flag(tc.expansion_hierarchical) }}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-expansion-paging")) %}{{ self.flag(tc.expansion_paging) }}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-expansion-incomplete")) %}{{ self.flag(tc.expansion_incomplete) }}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-validate-code-translations")) %}{{ self.flag(tc.validate_code_translations) }}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-translation-needs-map")) %}{{ self.flag(tc.translation_needs_map) }}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-closure")) %}{% if tc.supports_closure %}{{ chrome.i18n.t("hts-capability-flag-true") }}{% else %}{{ chrome.i18n.t("hts-capability-flag-false") }}{% endif %}{% endcall %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-code-systems-declared")) %}<a class="ds-row-link" href="{{ crate::paths::ui() }}/code-systems">{{ chrome.i18n.num(tc.code_systems_declared) }}</a>{% endcall %}
+    {% if !tc.expansion_parameters.is_empty() %}
+    {% call ds::dl_row(chrome.i18n.t("hts-capability-expansion-parameters")) %}{% call ds::cluster("xs") %}{% for p in tc.expansion_parameters %}{% call ds::badge("info", p) %}{% endcall %}{% endfor %}{% endcall %}{% endcall %}
+    {% endif %}
+  {% endcall %}
+  {% endcall %}
   {% endif %}
-</section>
+{% endcall %}
 
 {#-
   6. Raw CapabilityStatement — the same bounded, paginated tree HFS renders

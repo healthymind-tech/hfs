@@ -240,9 +240,11 @@ fn notices(dom: &Dom) -> Vec<El<'_>> {
 /// Whether a headline figure reads exactly `value` (a known figure, not the
 /// unavailable mark).
 fn shows_figure(dom: &Dom, value: &str) -> bool {
-    dom.all(".stat__value:not(.stat__value--unavailable)")
-        .iter()
-        .any(|figure| figure.text() == value)
+    dom.all(
+        ".ds-kpi__value:not(.ds-kpi__value--unknown), .stat__value:not(.stat__value--unavailable)",
+    )
+    .iter()
+    .any(|figure| figure.text() == value)
 }
 
 /// Whether a notice line offers the plain "Retry now" link.
@@ -295,7 +297,7 @@ fn assert_refreshes_every(dom: &Dom, window: &str, seconds: u32) {
     );
     assert_eq!(
         live.attr("hx-trigger"),
-        Some(format!("every {seconds}s [hfsDashCanRefresh()]").as_str()),
+        Some(format!("every {seconds}s").as_str()),
         "{live:?}"
     );
     assert_eq!(live.attr("hx-select"), Some("#dash-live"), "{live:?}");
@@ -343,11 +345,7 @@ fn assert_watches_while_waiting(dom: &Dom, window: &str) {
     assert_eq!(live.attr("data-dash-refresh"), Some("10"), "{live:?}");
     assert_eq!(live.attr("data-dash-waiting"), Some("1"), "{live:?}");
     assert!(!live.has_attr("data-dash-moving"), "{live:?}");
-    assert_eq!(
-        live.attr("hx-trigger"),
-        Some("every 10s [hfsDashCanRefresh()]"),
-        "{live:?}"
-    );
+    assert_eq!(live.attr("hx-trigger"), Some("every 10s"), "{live:?}");
     assert_eq!(live.attr("hx-select"), Some("#dash-live"), "{live:?}");
     let href = live.attr("hx-get").expect("the watch re-requests the page");
     assert!(href.starts_with("/ui?"), "{href}");
@@ -376,10 +374,10 @@ fn assert_no_periodic_refresh(dom: &Dom) {
 /// nothing charted and nothing dated.
 fn assert_figures_unknown(dom: &Dom) {
     assert!(
-        dom.count(".stat__value--unavailable") >= 3,
+        dom.count(".stat__value--unavailable, .ds-kpi__value--unknown") >= 3,
         "resource types, stored resources and the chart total all read as \
          unknown while waiting, got: {}",
-        dom.count(".stat__value--unavailable")
+        dom.count(".stat__value--unavailable, .ds-kpi__value--unknown")
     );
     assert!(!shows_figure(dom, "0"), "no figure renders as zero");
     assert_eq!(
@@ -618,9 +616,9 @@ async fn a_ready_first_render_shows_its_figures_in_every_window() {
             !dom.all("svg.chart polyline.series").is_empty(),
             "{window}: a chart"
         );
-        assert!(dom.count(".stat-grid .stat__value") >= 5, "{window}");
+        assert!(dom.count(".ds-kpi-row .ds-kpi__value") >= 4, "{window}");
         assert_eq!(
-            dom.count(".stat__value--unavailable"),
+            dom.count(".stat__value--unavailable, .ds-kpi__value--unknown"),
             0,
             "{window}: headline cards show figures"
         );

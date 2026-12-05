@@ -17,17 +17,16 @@
   templates and the JSON-rendering engine behind both are the same code.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("cap-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head page-head--row">
-  <div class="page-head__text">
-    <h1 class="page-head__title">{{ i18n.t("cap-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("cap-lede") }}</p>
-  </div>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("cap-lede")) %}{% endcall %}
+{% endblock %}
 
+{% block content %}
+{% call ds::sections() %}
 {% if let Some(cards) = cards %}
 {{ cards.summary|safe }}
 
@@ -39,7 +38,8 @@
 
 {{ cards.raw|safe }}
 {% else %}
-<p class="notice notice--warn">{{ i18n.t("cap-unavailable") }}</p>
+{% call ds::alert("warn", "", i18n.t("cap-unavailable")) %}{% endcall %}
 {% endif %}
+{% endcall %}
 <script src="/ui/assets/capability-json.js" defer></script>
 {% endblock %}

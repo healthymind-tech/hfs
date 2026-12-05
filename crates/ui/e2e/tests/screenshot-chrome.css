@@ -1,0 +1,9 @@
+/* Applied only while Playwright takes a visual baseline (toHaveScreenshot
+   `stylePath`): the sticky topbar and the fixed nav progress bar would
+   otherwise paint over whatever section is being captured at 390 px,
+   making baselines depend on scroll position. */
+.topbar,
+.nav-progress,
+.skip-link {
+  visibility: hidden;
+}

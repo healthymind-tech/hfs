@@ -1,3 +1,4 @@
+import path from "node:path";
 import { test, expect } from "../pages/fixtures";
 
 // Visual regression of the design-system gallery (/ui/_design, DESIGN.md).
@@ -23,10 +24,13 @@ const SECTIONS = [
   "summary",
   "forms",
   "page-templates",
+  "data-kit",
+  "admin",
   "locales",
 ] as const;
 
 const THEMES = ["light", "dark"] as const;
+const CHROME_CSS = path.join(__dirname, "screenshot-chrome.css");
 const WIDTHS = [1440, 390] as const;
 
 test.describe("design gallery", () => {
@@ -60,7 +64,18 @@ test.describe("design gallery", () => {
           if (!el || el.closest(".ds-visually-hidden") || el.offsetParent === null) continue;
           const range = document.createRange();
           range.selectNodeContents(n);
-          for (const r of Array.from(range.getClientRects())) {
+          // Text scrolled out of view inside a clipping box (a segmented
+          // track that scrolls sideways in German) is not on screen: measure
+          // only the part the nearest clipping ancestor shows.
+          let clip: DOMRect | null = null;
+          for (let p = el; p && p !== card; p = p.parentElement) {
+            const ox = getComputedStyle(p).overflowX;
+            if (ox === "auto" || ox === "scroll" || ox === "hidden") { clip = p.getBoundingClientRect(); break; }
+          }
+          for (const raw of Array.from(range.getClientRects())) {
+            const r = clip
+              ? new DOMRect(Math.max(raw.left, clip.left), raw.top, Math.max(0, Math.min(raw.right, clip.right) - Math.max(raw.left, clip.left)), raw.height)
+              : raw;
             if (r.width === 0 || r.right <= c.left || r.left >= c.right) continue;
             const gaps = [r.left - c.left, c.right - r.right, r.top - c.top, c.bottom - r.bottom];
             if (Math.min(...gaps) < 12) {
@@ -98,6 +113,8 @@ test.describe("design gallery", () => {
             animations: "disabled",
             caret: "hide",
             scale: "css",
+            // Fixed chrome (sticky topbar) never paints over a section.
+            stylePath: CHROME_CSS,
             // Sub-pixel anti-aliasing noise only; a real change moves far more.
             maxDiffPixelRatio: 0.001,
           });

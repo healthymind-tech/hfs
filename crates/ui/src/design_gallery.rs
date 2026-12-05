@@ -60,8 +60,17 @@ pub(crate) struct DesignGalleryPage {
     pub(crate) radio_opts: Vec<Opt>,
     pub(crate) summary: Vec<Row>,
     pub(crate) steps: Vec<Step>,
+    /// `ds::steps_links` sample (done steps link back).
+    pub(crate) step_links: Vec<GalleryStepLink>,
     pub(crate) locales: Vec<LocaleSample>,
     pub(crate) colour_roles: Vec<&'static str>,
+}
+
+/// A sample step of `ds::steps_links`.
+pub(crate) struct GalleryStepLink {
+    pub(crate) label: &'static str,
+    pub(crate) state: &'static str,
+    pub(crate) href: &'static str,
 }
 
 /// A sample table row.
@@ -199,6 +208,7 @@ pub(crate) async fn page(
         section_tabs: vec![
             Tab::new("/ui/_design", "Components").current(true),
             Tab::new("/ui/_design#page-templates", "Page templates"),
+            Tab::new("/ui/_design#admin", "Admin"),
             Tab::new("/ui/_design#locales", "Locales"),
         ],
         view_tabs: vec![
@@ -267,6 +277,28 @@ pub(crate) async fn page(
             Step::new("Options", "current"),
             Step::new("Install", "todo"),
             Step::new("Result", "todo"),
+        ],
+        step_links: vec![
+            GalleryStepLink {
+                label: "Basics",
+                state: "done",
+                href: "#page-templates",
+            },
+            GalleryStepLink {
+                label: "Keys",
+                state: "done",
+                href: "#page-templates",
+            },
+            GalleryStepLink {
+                label: "Users",
+                state: "current",
+                href: "",
+            },
+            GalleryStepLink {
+                label: "Apps",
+                state: "todo",
+                href: "",
+            },
         ],
         locales: LOCALES
             .iter()

@@ -86,8 +86,8 @@ impl DeleteView {
         let shown: Vec<(String, u64)> = usage.by_type.iter().take(TYPES_SHOWN).cloned().collect();
         let rest = &usage.by_type[shown.len()..];
         let purge_ok = supported && usage.purge_allowed();
-        // Purge is the default only when nothing else uses the tenant.
-        let default = if purge_ok { "purge" } else { "keep" };
+        // Keep is the default: the irreversible choice is always explicit (G2-19).
+        let default = "keep";
         let choice = match choice {
             Some("purge") if purge_ok => "purge",
             Some("keep") => "keep",

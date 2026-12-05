@@ -1,41 +1,67 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
-<div class="stats idp-stats">
-  <a class="stat stat--link" href="/ui/idp/{{ head.name }}/clients"><span class="stat__label">{{ i18n.t("idpc-tab-clients") }}</span><span class="stat__value">{{ clients }}</span></a>
-  <a class="stat stat--link" href="/ui/idp/{{ head.name }}/users"><span class="stat__label">{{ i18n.t("idpc-tab-users") }}</span><span class="stat__value">{{ users }}</span></a>
-  <a class="stat stat--link" href="/ui/idp/{{ head.name }}/keys"><span class="stat__label">{{ i18n.t("idpc-active-keys") }}</span><span class="stat__value{% if active_keys == 0 %} stat__value--danger{% endif %}">{{ active_keys }}</span></a>
-  <a class="stat stat--link" href="/ui/idp/{{ head.name }}/sessions"><span class="stat__label">{{ i18n.t("idpc-active-sessions") }}</span><span class="stat__value">{{ sessions }}</span></a>
-</div>
-<div class="idp-cols">
-  <section class="card">
-    <header class="card-head"><h2>{{ i18n.t("idpc-endpoints-bound") }}</h2></header>
-    <div class="card__body">
+{% call ds::kpi_row() %}
+  {% call ds::kpi(i18n.t("idpc-tab-clients"), clients, href=head.href("/clients")) %}{% endcall %}
+  {% call ds::kpi(i18n.t("idpc-tab-users"), users, href=head.href("/users")) %}{% endcall %}
+  {% if active_keys == 0 %}{% call ds::kpi(i18n.t("idpc-active-keys"), active_keys, href=head.href("/keys"), tone="danger") %}{% endcall %}
+  {% else %}{% call ds::kpi(i18n.t("idpc-active-keys"), active_keys, href=head.href("/keys")) %}{% endcall %}{% endif %}
+  {% call ds::kpi(i18n.t("idpc-active-sessions"), sessions, href=head.href("/sessions")) %}{% endcall %}
+{% endcall %}
+{% call ds::card(dense=true) %}
+  {% call ds::card_head(i18n.t("idpc-last-test")) %}{% call ds::link_button(i18n.t("idpc-tab-test"), head.href("/test"), variant="ghost", icon_name="arrow-right") %}{% endcall %}{% endcall %}
+  {% call ds::card_body(dense=true) %}
+  {% if let Some(v) = verify %}
+    <div class="ds-cluster ds-gap-sm" id="idp-last-test">
+      {% call ds::badge(v.status, i18n.t_arg2("idpc-verify-steps-ok", "ok", v.steps_ok.to_string(), "total", v.steps_total.to_string())) %}{% endcall %}
+      <span>{{ v.headline }}</span>
+      <span class="ds-page-meta__muted">{{ i18n.t("idpc-verify-when") }} {{ v.when }}</span>
+    </div>
+  {% else %}
+    <p class="ds-page-meta__muted" id="idp-last-test">{{ i18n.t("idpc-never-tested") }}</p>
+  {% endif %}
+  {% endcall %}
+{% endcall %}
+{% call ds::grid(2) %}
+  {% call ds::card() %}
+    {% call ds::card_head(i18n.t("idpc-endpoints-bound")) %}{% endcall %}
     {% if endpoints.is_empty() %}
-      <p>{{ i18n.t("idpc-endpoints-none") }}</p>
-      <a class="btn btn--small" href="/ui/idp/{{ head.name }}/settings#endpoints">{{ i18n.t("idpc-bind-endpoint") }}</a>
+    {% call ds::empty_state(i18n.t("idpc-endpoints-none"), "", "info", true) %}
+      {% call ds::link_button(i18n.t("idpc-bind-endpoint"), head.href("/settings#endpoints")) %}{% endcall %}
+    {% endcall %}
     {% else %}
-      <ul class="idp-list">{% for (name, base) in endpoints %}<li><a href="/ui/e/{{ name }}/security">{{ name }}</a> {% call ui::copy_field(base, i18n.t("idpc-copy")) %}{% endcall %}</li>{% endfor %}</ul>
+    {% call ds::card_body(dense=true) %}
+      {% call ds::dl(true) %}
+      {% for (name, base) in endpoints %}
+        {% call ds::dl_row(name.clone()) %}{% call ui::copy_field(base, i18n.t("idpc-copy")) %}{% endcall %}{% endcall %}
+      {% endfor %}
+      {% endcall %}
+    {% endcall %}
     {% endif %}
-    </div>
-  </section>
-  <section class="card">
-    <header class="card-head"><h2>{{ i18n.t("idpc-discovery") }}</h2></header>
-    <div class="card__body">
-      <dl class="idp-links">
-      {% for l in links %}<dt>{{ i18n.t(l.label_key) }}</dt><dd>{% call ui::copy_field(l.url, i18n.t("idpc-copy")) %}{% endcall %}</dd>{% endfor %}
-      </dl>
-      <p class="idp-sub">{{ i18n.t("idpc-capabilities") }}: {% for c in capabilities %}<span class="tag">{{ c }}</span> {% endfor %}</p>
-    </div>
-  </section>
-</div>
-<section class="card">
-  <header class="card-head"><h2>{{ i18n.t("idpc-last-test") }}</h2></header>
-  <div class="card__body">
-  {% if verify.is_some() %}{% include "partials/idp/verify.html" %}{% else %}<p>{{ i18n.t("idpc-never-tested") }}</p>{% endif %}
-  </div>
-</section>
+  {% endcall %}
+  {% call ds::card() %}
+    {% call ds::card_head(i18n.t("idpc-discovery")) %}{% endcall %}
+    {% call ds::card_body(dense=true) %}
+      {% call ds::dl(true) %}
+      {% for l in links %}
+        {% call ds::dl_row(i18n.t(l.label_key)) %}{% call ui::copy_field(l.url, i18n.t("idpc-copy")) %}{% endcall %}{% endcall %}
+      {% endfor %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+{% if !capabilities.is_empty() %}
+{% call ds::card(i18n.t("idpc-capabilities"), dense=true) %}
+  {% call ds::card_body(dense=true) %}
+    <div class="ds-cluster ds-gap-xs">{% for c in capabilities %}{% call ds::badge("muted", c.clone()) %}{% endcall %}{% endfor %}</div>
+  {% endcall %}
+{% endcall %}
+{% endif %}
+{% endcall %}
 {% endblock %}

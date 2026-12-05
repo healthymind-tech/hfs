@@ -60,25 +60,25 @@ export class BulkImportPage {
   // --- Submission detail (/ui/bulk-import/{id}) ------------------------------
 
   get summary(): Locator {
-    return this.page.locator("section.card.panel.bulk-import-section");
+    return this.page.locator("section.ds-card").filter({ has: this.page.locator(".ds-dl") }).first();
   }
 
   /** The summary card specifically — the status card shares the other classes. */
   get summaryCard(): Locator {
-    return this.page.locator("section.bulk-import-summary-card");
+    return this.page.locator("section.ds-card").filter({ has: this.page.locator(".ds-dl") }).first();
   }
 
   /** The value of one summary field, addressed by its visible label. */
   summaryField(label: string): Locator {
     return this.summaryCard
-      .locator(".detail__field")
-      .filter({ has: this.page.locator(`span:text-is(${JSON.stringify(label)})`) })
-      .locator("code, div")
+      .locator(".ds-dl__row")
+      .filter({ has: this.page.locator(`dt:text-is(${JSON.stringify(label)})`) })
+      .locator("dd")
       .first();
   }
 
   get summaryGrid(): Locator {
-    return this.summary.locator(":scope > .kv-grid");
+    return this.summary.locator(".ds-dl");
   }
 
   get backLink(): Locator {
@@ -86,7 +86,7 @@ export class BulkImportPage {
   }
 
   get deleteButton(): Locator {
-    return this.summary.locator("form[action$='/delete'] > button");
+    return this.page.locator(".ds-page-head__actions form[action$='/delete'] > button");
   }
 
   get logCard(): Locator {
@@ -96,7 +96,7 @@ export class BulkImportPage {
   }
 
   get logEmptyState(): Locator {
-    return this.logCard.locator(".empty-state");
+    return this.logCard.locator(".ds-empty");
   }
 
   get statusCard(): Locator {

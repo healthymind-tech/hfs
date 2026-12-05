@@ -291,6 +291,62 @@
     margin: 0 0 var(--ds-section-gap);
   }
 
+  /* One fact row under the title (endpoint status, base URL, FHIR version,
+     revision): it belongs to the head, so the head's bottom margin moves
+     below it. */
+  /* Items are separated by "·" that never starts or ends a line: every item
+     carries its separator in a gutter on its start side; the row is pulled
+     out by one gutter and clipped back to its own edge, so the gutter of
+     whichever item starts a line is never painted. */
+  .ds-page-meta {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) 0;
+    margin: calc(var(--s2) - var(--s4)) 0 var(--s4) calc(-1 * var(--s4));
+    clip-path: inset(calc(-1 * var(--s2)) calc(-1 * var(--s2)) calc(-1 * var(--s2)) var(--s4));
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-page-meta > * {
+    position: relative;
+    margin-inline-start: var(--s4);
+  }
+
+  .ds-page-meta > *::before {
+    content: "·";
+    position: absolute;
+    top: 50%;
+    right: 100%;
+    width: var(--s4);
+    transform: translateY(-50%);
+    text-align: center;
+    color: var(--text-3);
+    pointer-events: none;
+  }
+
+  .ds-page-meta__muted {
+    color: var(--text-3);
+  }
+
+  .ds-page-meta:empty {
+    display: none;
+  }
+
+  /* A head followed by its facts row needs no minimum height of its own. */
+  .ds-page-head:has(+ .ds-page-meta) {
+    min-height: 0;
+  }
+
+  /* In the fixed-chrome app layout (content--app is a clipped flex column)
+     the head and the tab strip keep their height. */
+  .ds-page-head,
+  .ds-route-tabs {
+    flex: none;
+  }
+
   /* Phone: the strip scrolls; a fade says there is more (audit X6). */
   @media (max-width: 640px) {
     .ds-route-tabs {
@@ -300,21 +356,34 @@
 
   /* ------------------------------------------------- in-page switch (X6) */
 
+  /* Segments size to their label (never break inside a word: "Overvie/w"
+     at 390 px was the bug) with a shared minimum so short labels still read
+     as equal buttons; counts stay on the label's line. When the labels do not
+     fit, the track scrolls sideways inside its own box, never
+     the page. */
   .ds-segmented {
     align-self: flex-start;
     max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .ds-segmented .segmented__item {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     justify-content: center;
-    min-width: 0;
+    min-width: calc(var(--s7) + var(--s5));
     min-height: var(--ds-control-h-compact);
     padding-top: var(--s1);
     padding-bottom: var(--s1);
     text-align: center;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+
+  .ds-segmented .segmented__count {
+    flex: none;
   }
 
   /* ---------------------------------------------------------------- cards */
@@ -542,6 +611,7 @@
     text-align: left;
     vertical-align: middle;
     white-space: nowrap;
+    word-break: keep-all;
   }
 
   .ds-table td {
@@ -648,7 +718,8 @@
     }
 
     .ds-table.data-table--stack .ds-trunc-cell,
-    .ds-table.data-table--stack .ds-primary-cell {
+    .ds-table.data-table--stack .ds-primary-cell,
+    .ds-table.data-table--stack .ds-actions-cell {
       max-width: none;
       width: auto;
     }
@@ -674,8 +745,14 @@
 
     .ds-table.data-table--stack td > .ds-badge,
     .ds-table.data-table--stack td > .ds-row-actions {
+      grid-column: 2;
       justify-self: start;
       width: fit-content;
+    }
+
+    /* The row actions' label sits on the buttons' centre line. */
+    .ds-table.data-table--stack .ds-actions-cell[data-label] {
+      align-items: center;
     }
 
     .ds-table.data-table--stack .ds-row-actions {
@@ -843,6 +920,14 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* A qualifier after the value ("Auth off · server"): an inherited setting. */
+  .ds-badge__note {
+    padding-left: var(--s1);
+    border-left: var(--ds-border) solid currentColor;
+    font-weight: 500;
+    opacity: 0.85;
   }
 
   .ds-badge--ok { background: var(--ok-soft); color: var(--ok-text); }
@@ -1253,4 +1338,1087 @@
   .ds-gallery__space--s5 { width: var(--s5); }
   .ds-gallery__space--s6 { width: var(--s6); }
   .ds-gallery__space--s7 { width: var(--s7); }
+
+  /* ------------------------------------------- Phase B additions (step 8a) */
+  /* td_meta: a value and its quiet sub on one line that never wraps
+     (version + date in the terminology browsers, every locale). */
+  .ds-meta-cell {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .ds-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--s2);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* more_filters: the less-used filters of a toolbar behind one button;
+     open, they join the toolbar on a row of their own. */
+  .ds-more {
+    display: contents;
+  }
+
+  .ds-more::details-content {
+    display: contents;
+  }
+
+  .ds-more__toggle {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .ds-more__toggle::-webkit-details-marker {
+    display: none;
+  }
+
+  .ds-more[open] > .ds-more__toggle {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .ds-more__body {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    order: 10;
+  }
+
+  .ds-more:not([open]) > .ds-more__body {
+    display: none;
+  }
+
+  /* kpi: DESIGN.md § 3 caps a KPI tile at 96 px; with a sub line the
+     16 px padding and 1.45 line boxes made it 108 px. */
+  .ds-kpi {
+    gap: var(--ds-gap-2xs);
+    padding: var(--s3) var(--ds-card-pad);
+  }
+
+  .ds-kpi__label,
+  .ds-kpi__sub {
+    line-height: 1.3;
+  }
+
+  /* A bare list (no markers, no indent) — e.g. a list of radio choices
+     a script appends to. */
+  .ds-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A hint stays readable under a wide field or a field grid (G4-34). */
+  .ds-field__hint {
+    max-width: var(--ds-measure);
+  }
+
+  /* tabs_segmented: the wrapper adds nothing visible. */
+  .ds-segmented-wrap {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  @media (max-width: 640px) {
+    /* Stacked rows: the meta cell is a label / value row like the rest. */
+    .ds-table.data-table--stack .ds-meta-cell {
+      width: auto;
+    }
+
+    .ds-toolbar > .ds-search,
+    .ds-more__body > .ds-search {
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
+}
+
+/* ===================================================== segmented tablist
+   ds::segmented_tabs / segmented_tab (DESIGN.md § 5): the segmented track on
+   a script-driven ARIA tablist. The selected tab is aria-selected instead of
+   aria-current; everything else is the segmented look above. */
+@layer ds {
+  .ds-segmented--tabs .segmented__item {
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .ds-segmented--tabs .segmented__item[aria-selected="true"] {
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: var(--surface-shadow), 0 0 0 var(--ds-border) var(--border);
+  }
+}
+
+/* ======================================================== data area kit
+   Small layout helpers the endpoint data pages (Phase B step 3) compose
+   with the macros above; documented in DESIGN.md § 5 ("Layout helpers"). */
+@layer ds {
+  /* A cluster whose items line up on their bottom edge: a row of labelled
+     fields followed by its button (History locate, filter rows). */
+  .ds-align-end {
+    align-items: flex-end;
+  }
+
+  /* The one item in a cluster that takes the free width (an id field). */
+  .ds-grow {
+    flex: 1 1 calc(var(--s7) * 4);
+    min-width: 0;
+  }
+}
+
+@layer ds {
+  /* A cell or label that must stay on one line (issue codes like
+     "code-invalid" broke at the hyphen). */
+  .ds-nowrap {
+    white-space: nowrap;
+  }
+}
+
+/* ============================================= card title link, progress
+   ds::card_head_link and ds::progress (DESIGN.md § 5). */
+@layer ds {
+  .ds-card__title-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ds-card__title-link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-progress {
+    display: block;
+    width: 100%;
+    height: var(--s2);
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--accent);
+    overflow: hidden;
+    appearance: none;
+  }
+
+  .ds-progress::-webkit-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+  }
+
+  .ds-progress::-webkit-progress-value {
+    border-radius: var(--r-full);
+    background: currentcolor;
+    transition: width var(--dur-3) var(--ease-out);
+  }
+
+  .ds-progress::-moz-progress-bar {
+    border-radius: var(--r-full);
+    background: currentcolor;
+  }
+
+  /* One bar for job, scan and upload progress; the tone colours the fill. */
+
+  .ds-progress--ok { color: var(--ok); }
+  .ds-progress--warn { color: var(--warn); }
+  .ds-progress--danger { color: var(--danger); }
+  .ds-progress--muted { color: var(--text-3); }
+}
+
+@layer ds {
+  /* A group header inside a ds::table (issues grouped by severity): one
+     full-width row on --surface-2 with the group's badge and title. */
+  .ds-table .ds-group-row th {
+    height: var(--ds-row-h-dense);
+    padding: var(--s1) var(--ds-card-pad);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  .ds-group-row__title {
+    margin-inline-start: var(--s2);
+  }
+
+  .ds-table tbody .ds-group-row:hover th {
+    background: var(--surface-2);
+  }
+
+  @media (max-width: 640px) {
+    .ds-table.data-table--stack .ds-group-row th {
+      display: block;
+      padding: var(--s2) 0;
+    }
+  }
+}
+
+@layer ds {
+  .ds-progress--info,
+  .ds-progress--accent { color: var(--accent); }
+}
+
+@layer ds {
+  /* ds-form: a form composed from ds fields that still embeds one of the
+     shared comboboxes (partials/combobox.html, .field__input). Inside it the
+     combobox controls take the one outlined 36 px input look (audit X5 /
+     G3-26), so a form never mixes the filled and the outlined style. */
+  .ds-form .field__input {
+    min-height: var(--ds-control-h);
+    height: auto;
+    border-color: var(--border-strong);
+    border-radius: var(--r-sm);
+    background-color: var(--surface);
+    font-size: var(--fs-md);
+  }
+
+  .ds-form .field__label {
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .ds-form .field__hint {
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+  }
+}
+
+@layer ds {
+  /* ds-facts: a key → value fact grid (CapabilityStatement summary, package
+     facts) — 4 columns at 1440, 2 on tablet, 1 on phone; a --wide fact
+     spans two. Labels 12 px / 600 muted above flush-left values. */
+  .ds-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s4) var(--s5);
+    margin: 0;
+  }
+
+  .ds-facts > * {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+    margin: 0;
+  }
+
+  .ds-facts > * > :first-child {
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  .ds-facts > * > :last-child {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-facts .detail__field--wide {
+    grid-column: span 2;
+  }
+
+  @media (max-width: 1100px) {
+    .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 640px) {
+    .ds-facts { grid-template-columns: minmax(0, 1fr); }
+    .ds-facts .detail__field--wide { grid-column: auto; }
+  }
+
+  /* A badge that is a link (a spec section): no underline, accent on hover. */
+  .ds-badge--link {
+    text-decoration: none;
+  }
+
+  .ds-badge--link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  /* A one- or two-letter glyph badge (interaction codes R V U …) with the
+     full code in its title; fixed width so the glyph columns line up. */
+  .ds-glyph {
+    justify-content: center;
+    min-width: calc(var(--s5) + var(--s1));
+    padding-inline: var(--s1);
+    text-decoration: none;
+    cursor: help;
+  }
+}
+
+@layer ds {
+  /* ds-rail: the resource-type rail of Resources, Search and Search
+     Parameters as a card (audit G3-08, G1-44). Below 1250 px, where the
+     rail stacks above the content, it is capped to a short scrolling box
+     and drops the "Recently used" group (it repeats the list's top), so
+     the query and results start on the first screen (G3-12, G2-38, G6-33). */
+  .ds-rail {
+    border: var(--ds-border) solid var(--surface-border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+
+  @media (max-width: 1250px) {
+    .ds-rail {
+      max-height: calc(var(--s7) * 6);
+      overflow-y: auto;
+    }
+
+    .ds-rail .filter-rail__group,
+    .ds-rail .filter-rail__divider {
+      display: none;
+    }
+  }
+}
+
+@layer ds {
+  /* A small heading inside a card body (declaration groups). */
+  .ds-subhead {
+    margin: 0;
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  /* A wide drawing (dependency graphs) scrolls sideways inside its card. */
+  .ds-scroll-x {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* A table whose columns keep fixed widths across several groups. */
+  .ds-table--fixed {
+    table-layout: fixed;
+  }
+}
+
+@layer ds {
+  /* A one-line collapsed hint inside a card (operator notes such as the
+     natural-language search setup): no box of its own, so it never reads
+     as a card inside the card; opened, its body sits on --surface-2. */
+  .ds-hint-disclosure {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .ds-hint-disclosure[open] {
+    padding: var(--s3);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+}
+
+@layer ds {
+  /* Job lists (Bulk / SQL export): the polled .job-card wrapper only
+     carries the htmx hooks; the ds card inside is the surface, so the
+     wrapper keeps no padding of its own. */
+  .ds-stack > .job-card {
+    padding: 0;
+  }
+}
+
+/* ------------------------------------------------ action rows (step 5) */
+@layer ds {
+  .ds-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3) var(--s4);
+  }
+
+  .ds-action-row + .ds-action-row {
+    padding-top: var(--ds-section-gap-dense);
+    border-top: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-action-row__text {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+
+  .ds-action-row__title {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+
+  .ds-action-row__desc {
+    margin: var(--ds-gap-2xs) 0 0;
+    max-width: var(--ds-measure);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    line-height: 1.45;
+  }
+
+  .ds-action-row__control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s2);
+  }
+
+  .ds-action-row__control > form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s2);
+    margin: 0;
+  }
+
+  /* A type-to-confirm input next to the button keeps one fixed width. */
+  .ds-action-row__control .ds-field {
+    width: calc(var(--s7) * 6);
+    max-width: 100%;
+  }
+
+  @media (max-width: 640px) {
+    .ds-action-row__control { flex: 1 1 100%; }
+  }
+}
+
+/* ------------------------------------------ linked wizard steps (step 5) */
+@layer ds {
+  .ds-steps-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .ds-steps__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--r-sm);
+  }
+
+  .ds-steps__link:hover .ds-steps__label {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-steps__link:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ds-steps-nav__summary {
+    display: none;
+    margin: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  @media (max-width: 640px) {
+    .ds-steps-nav .ds-steps { gap: var(--s2); }
+    .ds-steps-nav .ds-steps__label { display: none; }
+    .ds-steps-nav__summary { display: block; }
+  }
+}
+
+/* -------------------------------------- full-width button (step 5) */
+@layer ds {
+  /* The one submit of a standalone sign-in card (console and IdP sign-in,
+     password change): the canonical 32 px button, stretched to the card
+     width with its label centred. Same scale, no other geometry. */
+  .ds-btn--block {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ===================================================== admin area additions
+ * Phase B (admin pages): card_head_link, kpi_unknown, metrics, status_item,
+ * progress, bar_list, search_live, wizard_steps, save_bar, copy_value, and
+ * cards in a grid that line their figures and actions up (audit G1-09).
+ * DESIGN.md § 5, gallery /ui/_design#admin.
+ */
+@layer ds {
+  /* Cards in a grid: the body grows, so metrics and the foot sit on one line
+     across a row whatever the description length. */
+  .ds-grid > .ds-card > .ds-card__body {
+    flex: 1 1 auto;
+  }
+
+  .ds-card__body > .ds-metrics:last-child {
+    margin-top: auto;
+  }
+
+  .ds-kpi__value--unknown {
+    color: var(--text-3);
+  }
+
+  /* ------------------------------------------------------------- metrics */
+  .ds-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s3);
+    margin: 0;
+    padding-top: var(--s3);
+    border-top: var(--ds-border) solid var(--divider);
+  }
+
+  @media (max-width: 480px) {
+    .ds-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .ds-metric {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-gap-2xs);
+    min-width: 0;
+  }
+
+  .ds-metric__label {
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .ds-metric__value {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* --------------------------------------------------------- status item */
+  .ds-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+
+  .ds-status svg {
+    flex: none;
+    width: var(--ds-icon);
+    height: var(--ds-icon);
+  }
+
+  .ds-status__dot {
+    flex: none;
+    width: var(--s2);
+    height: var(--s2);
+    border-radius: var(--r-full);
+    background: var(--text-3);
+  }
+
+  .ds-status--info .ds-status__dot,
+  .ds-status--accent .ds-status__dot { background: var(--accent); }
+  .ds-status--ok svg { color: var(--ok-text); }
+  .ds-status--warn svg { color: var(--warn-text); }
+  .ds-status--danger svg { color: var(--danger-text); }
+
+  .ds-status__value {
+    color: var(--text-strong);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------ meter (labelled progress) */
+  .ds-meter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .ds-meter__line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s1) var(--s3);
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+  }
+
+  .ds-meter__value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-meter__bar,
+  .ds-bars__bar {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: var(--s2);
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--accent-strong);
+    overflow: hidden;
+  }
+
+  .ds-meter__bar::-webkit-progress-bar,
+  .ds-bars__bar::-webkit-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+  }
+
+  .ds-meter__bar::-webkit-progress-value,
+  .ds-bars__bar::-webkit-progress-value {
+    border-radius: var(--r-full);
+    background: var(--accent-strong);
+  }
+
+  .ds-meter__bar::-moz-progress-bar,
+  .ds-bars__bar::-moz-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--accent-strong);
+  }
+
+  .ds-meter__bar--busy:indeterminate {
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--accent-soft) 50%, var(--surface-2) 100%);
+    background-size: 200% 100%;
+    animation: ds-meter-busy 1.4s linear infinite;
+  }
+
+  .ds-meter__bar--busy:indeterminate::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  @keyframes ds-meter-busy {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ds-meter__bar--busy:indeterminate { animation: none; }
+  }
+
+  /* ------------------------------------------------------------ bar list */
+  .ds-bars {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ds-bars__row {
+    display: grid;
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) minmax(5rem, auto);
+    align-items: center;
+    gap: var(--s3);
+    min-height: var(--s6);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-bars__name {
+    overflow: hidden;
+    color: var(--text);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ds-bars__name:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-bars__value {
+    color: var(--text-strong);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  /* ------------------------------------------------------- wizard steps */
+  .ds-steps--nav {
+    gap: var(--s2);
+  }
+
+  .ds-steps--nav[hidden] {
+    display: none;
+  }
+
+  .ds-steps__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--ds-control-h);
+    padding: 0 var(--s3) 0 var(--s1);
+    border: var(--ds-border) solid transparent;
+    border-radius: var(--r-full);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ds-steps__btn:hover {
+    background: var(--surface-2);
+  }
+
+  .ds-steps__btn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ds-steps__btn .ds-steps__marker svg,
+  .ds-steps__step--done .ds-steps__num {
+    display: none;
+  }
+
+  .ds-steps__step--done .ds-steps__btn .ds-steps__marker svg {
+    display: block;
+  }
+
+  /* Phone: numbers only, but the current step keeps its name. */
+  @media (max-width: 640px) {
+    .ds-steps--nav .ds-steps__step:not(.ds-steps__step--current) .ds-steps__label {
+      position: absolute;
+      width: var(--ds-border);
+      height: var(--ds-border);
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+
+  /* ------------------------------------------------------------ save bar */
+  .ds-save-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+  }
+
+  /* The floating bar's room is reserved only while it shows (audit G2-17). */
+  .ds-save-form:has(.tag--unsaved:not([hidden])),
+  .ds-save-form:has(.save-bar__preview:not(:empty)) {
+    padding-bottom: var(--s7);
+  }
+
+  /* ---------------------------------------------------------- copy value */
+  .ds-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ds-copy__value {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ds-copy__btn svg {
+    width: var(--s4);
+    height: var(--s4);
+  }
+
+  /* ------------------------------------------------- inherit switch */
+  .ds-inherit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .ds-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  .ds-switch__input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: var(--s6);
+    height: calc(var(--s4) + var(--s1));
+    margin: 0;
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: background-color var(--dur-2) var(--ease-std);
+  }
+
+  .ds-switch__input::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--s1) / 2);
+    inset-inline-start: calc(var(--s1) / 2);
+    width: var(--s4);
+    height: var(--s4);
+    border-radius: var(--r-full);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+
+  .ds-switch__input:checked {
+    background: var(--accent-strong);
+  }
+
+  .ds-switch__input:checked::after {
+    transform: translateX(calc(var(--s6) - var(--s4) - var(--s1)));
+  }
+
+  .ds-switch__input:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ds-switch__input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .ds-switch__label {
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  .ds-inherit__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-inherit__summary svg {
+    flex: none;
+    width: var(--s4);
+    height: var(--s4);
+    color: var(--text-3);
+  }
+
+  /* Own settings: the server value is only a quiet caption. */
+  .ds-inherit:has(.ds-switch__input:not(:checked)) .ds-inherit__summary {
+    padding: 0;
+    background: none;
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+  }
+
+  /* Where the full inherited values are listed below, the one-line summary steps aside. */
+  .ds-inherit:has(~ [data-inherit-shows]:not([hidden])) .ds-inherit__summary {
+    display: none;
+  }
+
+  /* ------------------------------------------------------- secret field */
+  .ds-secret__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  /* ------------------------------------------------------- verify panel */
+  .ds-verify {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+  }
+
+  .ds-verify__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+  }
+
+  .ds-verify__intro {
+    flex: 1 1 240px;
+    margin: 0;
+  }
+
+  .ds-verify__token > summary {
+    width: fit-content;
+    color: var(--accent-text);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+  }
+
+  .ds-verify__token[open] > summary {
+    margin-bottom: var(--s2);
+  }
+
+  /* ------------------------------------------------ fieldsets, disclosure */
+  .ds-fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-section-gap-dense);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ds-fieldset > legend.ds-field__label {
+    margin-bottom: var(--s2);
+    padding: 0;
+  }
+
+  .ds-fieldset--sections {
+    gap: var(--ds-section-gap);
+  }
+
+  .ds-disclosure {
+    border-top: var(--ds-border) solid var(--divider);
+    padding-top: var(--s3);
+  }
+
+  .ds-disclosure > summary {
+    width: fit-content;
+    color: var(--text-strong);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ds-disclosure[open] > summary {
+    margin-bottom: var(--s3);
+  }
+
+  .ds-disclosure[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-section-gap-dense);
+  }
+
+  .ds-alert__list {
+    margin: var(--s1) 0 0;
+    padding-inline-start: var(--s4);
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+
+  /* ---------------------------------------------------------- danger rows */
+  .ds-danger-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3) var(--s5);
+  }
+
+  .ds-danger-row + .ds-danger-row {
+    padding-top: var(--ds-section-gap-dense);
+    border-top: var(--ds-border) solid var(--divider);
+  }
+
+  .ds-danger-row__text {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  .ds-danger-row__title {
+    margin: 0 0 var(--s1);
+    color: var(--text-strong);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .ds-danger-row__text .ds-field__hint {
+    margin: 0;
+  }
+
+  .ds-metrics--counters {
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* In a laid-out row the gap spaces badges, not the legacy .tag margin. */
+  .ds-cluster > .ds-badge,
+  .ds-card__actions > .ds-badge,
+  .ds-secret__head > .ds-badge {
+    margin-left: 0;
+  }
+
+  .ds-table td > .ds-cell-sub {
+    display: block;
+  }
+
+  .ds-dl .ds-badge {
+    margin-left: 0;
+  }
+
+  /* An inherited section's own fields are hidden, not greyed out. */
+  .ds-fieldset.inherit-target:disabled {
+    display: none;
+  }
+
+  /* A small form inside a row menu (edit role / status). */
+  .ds-menu-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .ds-card__foot > .ds-fieldset {
+    flex: 1 1 100%;
+  }
+
+  .ds-table td > .ds-badge:first-child {
+    margin-left: 0;
+  }
+
+  /* Timestamps in tables never wrap mid-date. */
+  .ds-table time {
+    white-space: nowrap;
+  }
+}
+
+@layer ds {
+  /* Labels inside ds::meter and ds::status_item (admin kit). */
+  .ds-meter__label,
+  .ds-status__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Muted keeps the row's ink; only its dot is neutral (see .ds-status__dot). */
+  .ds-status--muted {
+    color: inherit;
+  }
 }

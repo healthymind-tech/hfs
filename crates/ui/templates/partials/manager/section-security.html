@@ -1,34 +1,19 @@
 {% call ui::form_section("sec-auth", i18n.t("mgr-sec-auth"), i18n.t("mgr-sec-auth-desc")) %}
   {% call ui::inherit_toggle("auth_inherit", v.auth_inherit, "auth-fields auth-fields-more", i18n.t_arg("mgr-inherit-auth", "mode", i18n.t(env.auth_mode_key))) %}{% endcall %}
   {#- UX-11: what "inherit" means, read-only, with where each value comes from. #}
-  <div class="verify-effective" data-inherit-shows="auth_inherit"{% if !v.auth_inherit %} hidden{% endif %}>
-    <strong>{{ i18n.t("mgr-effective-title") }}</strong>
-    <dl>
-      <dt>{{ i18n.t("mgr-field-auth-mode") }}</dt><dd>{{ i18n.t(env.auth_mode_key) }}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_MODE</span></dd>
-      <dt>{{ i18n.t("mgr-field-issuer") }}</dt><dd>{% if env.auth_issuer.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-unset") }}</span>{% else %}<code>{{ env.auth_issuer }}</code>{% endif %}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_ISSUER</span></dd>
-      <dt>{{ i18n.t("mgr-field-audience") }}</dt><dd>{% if env.auth_audience.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-unset") }}</span>{% else %}<code>{{ env.auth_audience }}</code>{% endif %}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_AUDIENCE</span></dd>
-      <dt>{{ i18n.t("mgr-field-jwks") }}</dt><dd>{% if env.auth_jwks.is_empty() %}<span class="muted">{{ i18n.t("mgr-effective-from-discovery") }}</span>{% else %}<code>{{ env.auth_jwks }}</code>{% endif %}&nbsp;<span class="muted">·&nbsp;HFS_AUTH_JWKS_URL</span></dd>
-    </dl>
-    <p class="mfield__hint">{{ i18n.t("mgr-effective-customise") }}</p>
+  <div data-inherit-shows="auth_inherit"{% if !v.auth_inherit %} hidden{% endif %}>
+  {% call ds::dl(true) %}
+    {% call ds::dl_row(i18n.t("mgr-field-auth-mode")) %}{{ i18n.t(env.auth_mode_key) }} <code class="ds-mono">HFS_AUTH_MODE</code>{% endcall %}
+    {% call ds::dl_row(i18n.t("mgr-field-issuer")) %}{% if env.auth_issuer.is_empty() %}{{ i18n.t("mgr-effective-unset") }}{% else %}<code class="ds-mono">{{ env.auth_issuer }}</code>{% endif %} · <code class="ds-mono">HFS_AUTH_ISSUER</code>{% endcall %}
+    {% call ds::dl_row(i18n.t("mgr-field-audience")) %}{% if env.auth_audience.is_empty() %}{{ i18n.t("mgr-effective-unset") }}{% else %}<code class="ds-mono">{{ env.auth_audience }}</code>{% endif %} · <code class="ds-mono">HFS_AUTH_AUDIENCE</code>{% endcall %}
+    {% call ds::dl_row(i18n.t("mgr-field-jwks")) %}{% if env.auth_jwks.is_empty() %}{{ i18n.t("mgr-effective-from-discovery") }}{% else %}<code class="ds-mono">{{ env.auth_jwks }}</code>{% endif %} · <code class="ds-mono">HFS_AUTH_JWKS_URL</code>{% endcall %}
+  {% endcall %}
+  <p class="ds-field__hint">{{ i18n.t("mgr-effective-customise") }}</p>
   </div>
-  <fieldset class="inherit-target" id="auth-fields"{% if v.auth_inherit %} disabled{% endif %}>
-    <legend class="mfield__label">{{ i18n.t("mgr-field-auth-mode") }}</legend>
-    <div class="radio-cards__grid" id="f-auth_mode">
-      <label class="radio-card">
-        <input type="radio" name="auth_mode" value="off"{% if v.auth_mode == "off" %} checked{% endif %}>
-        <span class="radio-card__title">{{ i18n.t("mgr-auth-mode-off") }}</span>
-        <span class="radio-card__desc">{{ i18n.t("mgr-auth-mode-off-desc") }}</span>
-      </label>
-      <label class="radio-card">
-        <input type="radio" name="auth_mode" value="write-protect"{% if v.auth_mode == "write-protect" %} checked{% endif %}>
-        <span class="radio-card__title">{{ i18n.t("mgr-auth-mode-write-protect") }}</span>
-        <span class="radio-card__desc">{{ i18n.t("mgr-auth-mode-write-protect-desc") }}</span>
-      </label>
-      <label class="radio-card">
-        <input type="radio" name="auth_mode" value="full"{% if v.auth_mode == "full" %} checked{% endif %}>
-        <span class="radio-card__title">{{ i18n.t("mgr-auth-mode-full") }}</span>
-        <span class="radio-card__desc">{{ i18n.t("mgr-auth-mode-full-desc") }}</span>
-      </label>
+  <fieldset class="inherit-target ds-fieldset" id="auth-fields"{% if v.auth_inherit %} disabled{% endif %}>
+    <legend class="ds-visually-hidden">{{ i18n.t("mgr-field-auth-mode") }}</legend>
+    <div id="f-auth_mode">
+    {% call ds::radio_cards("auth_mode", i18n.t("mgr-field-auth-mode"), self.auth_mode_options()) %}{% endcall %}
     </div>
     {#- Built-in IdP (HFS_IDP=on): External / Internal provider choice. -#}
     <div data-show-when="auth_mode=write-protect|full">
@@ -36,75 +21,73 @@
     </div>
     {#- UX-23: the IdP fields only matter with a token mode; Issuer first,
         then Audience, then the JWKS URL (filled from discovery). -#}
-    <div class="form-grid" data-show-when="auth_mode=write-protect|full">
-      {% call ui::field_text(i18n.t("mgr-field-issuer"), "auth_issuer", v.auth_issuer, self.err("auth.issuer"), i18n.t("mgr-field-issuer-hint"), "url", false, "https://idp.example.org/realms/fhir", false, true) %}{% endcall %}
-      {% call ui::field_text(i18n.t("mgr-field-audience-recommended"), "auth_audience", v.auth_audience, self.err("auth.audience"), i18n.t("mgr-field-audience-hint-recommended"), "text", false, "", false, true) %}{% endcall %}
-      {% call ui::field_text(i18n.t("mgr-field-jwks"), "auth_jwks_url", v.auth_jwks_url, self.err("auth.jwksUrl"), i18n.t("mgr-field-jwks-hint-optional"), "url", false, "", false, true) %}{% endcall %}
+    <div data-show-when="auth_mode=write-protect|full">
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("mgr-field-issuer"), "auth_issuer", v.auth_issuer, kind="url", hint=i18n.t("mgr-field-issuer-hint"), error=self.err("auth.issuer"), placeholder="https://idp.example.org/realms/fhir", mono=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("mgr-field-audience-recommended"), "auth_audience", v.auth_audience, hint=i18n.t("mgr-field-audience-hint-recommended"), error=self.err("auth.audience"), mono=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("mgr-field-jwks"), "auth_jwks_url", v.auth_jwks_url, kind="url", hint=i18n.t("mgr-field-jwks-hint-optional"), error=self.err("auth.jwksUrl"), mono=true) %}{% endcall %}
+    {% endcall %}
     </div>
   </fieldset>
-  <fieldset class="inherit-target" id="auth-fields-more"{% if v.auth_inherit %} disabled{% endif %}>
-    <legend class="visually-hidden">{{ i18n.t("mgr-sec-advanced") }}</legend>
-    <div data-show-when="auth_mode=write-protect|full">
-    <fieldset class="checks{% if self.bad("auth.scopes") %} checks--error{% endif %}" id="f-scopes">
-      <legend class="mfield__label">{{ i18n.t("mgr-field-scopes") }}</legend>
-      {% call ui::checkbox(i18n.t("mgr-scope-patient"), "scopes_allow_patient", v.scopes_allow_patient) %}{% endcall %}
-      {% call ui::checkbox(i18n.t("mgr-scope-user"), "scopes_allow_user", v.scopes_allow_user) %}{% endcall %}
-      {% call ui::checkbox(i18n.t("mgr-scope-system"), "scopes_allow_system", v.scopes_allow_system) %}{% endcall %}
-      {% call ui::checkbox(i18n.t("mgr-scope-v1"), "scopes_accept_v1", v.scopes_accept_v1, i18n.t("mgr-scope-v1-hint")) %}{% endcall %}
-      {% if self.bad("auth.scopes") %}<p class="mfield__error">{{ self.err("auth.scopes") }}</p>{% endif %}
-      <div class="mfield">
-        <label class="mfield__label" for="f-scopes_non_compartment">{{ i18n.t("mgr-field-non-compartment") }}</label>
-        <select class="mfield__input" id="f-scopes_non_compartment" name="scopes_non_compartment">
-          <option value="allow"{% if !v.scopes_non_compartment_deny %} selected{% endif %}>{{ i18n.t("mgr-non-compartment-allow") }}</option>
-          <option value="deny"{% if v.scopes_non_compartment_deny %} selected{% endif %}>{{ i18n.t("mgr-non-compartment-deny") }}</option>
-        </select>
-      </div>
+  <fieldset class="inherit-target ds-fieldset" id="auth-fields-more"{% if v.auth_inherit %} disabled{% endif %}>
+    <legend class="ds-visually-hidden">{{ i18n.t("mgr-sec-advanced") }}</legend>
+    <div class="ds-stack ds-gap-md" data-show-when="auth_mode=write-protect|full">
+    <fieldset class="ds-fieldset" id="f-scopes"{% if self.bad("auth.scopes") %} aria-describedby="f-scopes-err"{% endif %}>
+      <legend class="ds-field__label">{{ i18n.t("mgr-field-scopes") }}</legend>
+      {% call ds::grid(2, "sm") %}
+      {% call ds::field_checkbox(i18n.t("mgr-scope-patient"), "scopes_allow_patient", v.scopes_allow_patient) %}{% endcall %}
+      {% call ds::field_checkbox(i18n.t("mgr-scope-user"), "scopes_allow_user", v.scopes_allow_user) %}{% endcall %}
+      {% call ds::field_checkbox(i18n.t("mgr-scope-system"), "scopes_allow_system", v.scopes_allow_system) %}{% endcall %}
+      {% call ds::field_checkbox(i18n.t("mgr-scope-v1"), "scopes_accept_v1", v.scopes_accept_v1, hint=i18n.t("mgr-scope-v1-hint")) %}{% endcall %}
+      {% endcall %}
+      {% if self.bad("auth.scopes") %}<p class="mfield__error ds-field__error" id="f-scopes-err">{{ self.err("auth.scopes") }}</p>{% endif %}
     </fieldset>
-    <details class="disclosure" id="sec-auth-advanced"{% if self.bad("auth.algorithms") || self.bad("auth.clockSkewSecs") || self.bad("auth.jwksMaxAgeSecs") %} open{% endif %}>
+    {% call ds::field_select(i18n.t("mgr-field-non-compartment"), "scopes_non_compartment", self.non_compartment_options()) %}{% endcall %}
+    <details class="ds-disclosure" id="sec-auth-advanced"{% if self.bad("auth.algorithms") || self.bad("auth.clockSkewSecs") || self.bad("auth.jwksMaxAgeSecs") %} open{% endif %}>
       <summary>{{ i18n.t("mgr-sec-advanced") }}</summary>
-      <div class="disclosure__body">
-        <div class="form-grid">
-          {% call ui::field_text(i18n.t("mgr-field-algorithms"), "auth_algorithms", v.auth_algorithms, self.err("auth.algorithms"), i18n.t("mgr-field-algorithms-hint"), "text", false, "RS256, ES256", false, true) %}{% endcall %}
-          {% call ui::field_text(i18n.t("mgr-field-clock-skew"), "auth_clock_skew", v.auth_clock_skew, self.err("auth.clockSkewSecs"), i18n.t("mgr-field-seconds-default-60"), "number", false, "60") %}{% endcall %}
-          {% call ui::field_text(i18n.t("mgr-field-jwks-max-age"), "auth_jwks_max_age", v.auth_jwks_max_age, self.err("auth.jwksMaxAgeSecs"), i18n.t("mgr-field-seconds-default-300"), "number", false, "300") %}{% endcall %}
-        </div>
-      </div>
+      {% call ds::grid(3) %}
+        {% call ds::field_input(i18n.t("mgr-field-algorithms"), "auth_algorithms", v.auth_algorithms, hint=i18n.t("mgr-field-algorithms-hint"), error=self.err("auth.algorithms"), placeholder="RS256, ES256", mono=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("mgr-field-clock-skew"), "auth_clock_skew", v.auth_clock_skew, kind="number", hint=i18n.t("mgr-field-seconds-default-60"), error=self.err("auth.clockSkewSecs"), placeholder="60", short=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("mgr-field-jwks-max-age"), "auth_jwks_max_age", v.auth_jwks_max_age, kind="number", hint=i18n.t("mgr-field-seconds-default-300"), error=self.err("auth.jwksMaxAgeSecs"), placeholder="300", short=true) %}{% endcall %}
+      {% endcall %}
     </details>
-    <details class="disclosure" id="sec-smart">
+    <details class="ds-disclosure" id="sec-smart">
       <summary>{{ i18n.t("mgr-sec-smart") }}</summary>
-      <div class="disclosure__body">
-        {% call ui::checkbox(i18n.t("mgr-smart-discover"), "smart_discover", v.smart_discover, i18n.t("mgr-smart-discover-hint")) %}{% endcall %}
-        <div class="form-grid">
-          {% call ui::field_text(i18n.t("mgr-smart-authorize"), "smart_authorization_endpoint", v.smart_authorization_endpoint, self.err("auth.smart.authorizationEndpoint"), "", "url", false, "", false, true) %}{% endcall %}
-          {% call ui::field_text(i18n.t("mgr-smart-token"), "smart_token_endpoint", v.smart_token_endpoint, self.err("auth.smart.tokenEndpoint"), "", "url", false, "", false, true) %}{% endcall %}
-          {% call ui::field_text(i18n.t("mgr-smart-jwks"), "smart_jwks_uri", v.smart_jwks_uri, self.err("auth.smart.jwksUri"), "", "url", false, "", false, true) %}{% endcall %}
-        </div>
-      </div>
+      {% call ds::field_checkbox(i18n.t("mgr-smart-discover"), "smart_discover", v.smart_discover, hint=i18n.t("mgr-smart-discover-hint")) %}{% endcall %}
+      {% call ds::grid(3) %}
+        {% call ds::field_input(i18n.t("mgr-smart-authorize"), "smart_authorization_endpoint", v.smart_authorization_endpoint, kind="url", error=self.err("auth.smart.authorizationEndpoint"), mono=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("mgr-smart-token"), "smart_token_endpoint", v.smart_token_endpoint, kind="url", error=self.err("auth.smart.tokenEndpoint"), mono=true) %}{% endcall %}
+        {% call ds::field_input(i18n.t("mgr-smart-jwks"), "smart_jwks_uri", v.smart_jwks_uri, kind="url", error=self.err("auth.smart.jwksUri"), mono=true) %}{% endcall %}
+      {% endcall %}
     </details>
-    {% call ui::checkbox(i18n.t("mgr-accept-admin"), "accept_admin", v.accept_admin, i18n.t("mgr-accept-admin-hint")) %}{% endcall %}
+    {% call ds::field_checkbox(i18n.t("mgr-accept-admin"), "accept_admin", v.accept_admin, hint=i18n.t("mgr-accept-admin-hint")) %}{% endcall %}
     </div>
   </fieldset>
 {% endcall %}
 
 {% call ui::form_section("sec-cors", i18n.t("mgr-sec-cors"), i18n.t("mgr-sec-cors-desc")) %}
   {% call ui::inherit_toggle("cors_inherit", v.cors_inherit, "cors-fields", i18n.t_arg("mgr-inherit-cors", "origins", env.cors_origins.clone())) %}{% endcall %}
-  <fieldset class="inherit-target" id="cors-fields"{% if v.cors_inherit %} disabled{% endif %}>
-    <legend class="visually-hidden">{{ i18n.t("mgr-sec-cors") }}</legend>
-    {% call ui::checkbox(i18n.t("mgr-cors-enabled"), "cors_enabled", v.cors_enabled) %}{% endcall %}
-    {% call ui::field_area(i18n.t("mgr-cors-origins"), "cors_origins", v.cors_origins, self.err("cors.allowedOrigins"), i18n.t("mgr-cors-origins-hint"), 3, "https://app.example.org") %}{% endcall %}
-    {% call ui::checkbox(i18n.t("mgr-cors-credentials"), "cors_credentials", v.cors_credentials, self.err("cors.allowCredentials")) %}{% endcall %}
-    {% call ui::field_text(i18n.t("mgr-cors-headers"), "cors_headers", v.cors_headers, "", i18n.t("mgr-cors-headers-hint"), "text", false, "", false, true) %}{% endcall %}
+  <fieldset class="inherit-target ds-fieldset" id="cors-fields"{% if v.cors_inherit %} disabled{% endif %}>
+    <legend class="ds-visually-hidden">{{ i18n.t("mgr-sec-cors") }}</legend>
+    <div class="ds-stack ds-gap-md">
+    {% call ds::field_checkbox(i18n.t("mgr-cors-enabled"), "cors_enabled", v.cors_enabled) %}{% endcall %}
+    {% call ds::grid(2) %}
+      {% call ds::field_textarea(i18n.t("mgr-cors-origins"), "cors_origins", v.cors_origins, rows=3, hint=i18n.t("mgr-cors-origins-hint"), error=self.err("cors.allowedOrigins"), placeholder="https://app.example.org", mono=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("mgr-cors-headers"), "cors_headers", v.cors_headers, hint=i18n.t("mgr-cors-headers-hint"), mono=true) %}{% endcall %}
+    {% endcall %}
+    {% call ds::field_checkbox(i18n.t("mgr-cors-credentials"), "cors_credentials", v.cors_credentials, hint=self.err("cors.allowCredentials")) %}{% endcall %}
+    </div>
   </fieldset>
 {% endcall %}
 
 {% call ui::form_section("sec-rate", i18n.t("mgr-sec-rate"), i18n.t("mgr-sec-rate-desc")) %}
   {% call ui::inherit_toggle("rl_inherit", v.rl_inherit, "rl-fields", i18n.t_arg("mgr-inherit-rate", "limits", env.rate_limit.clone())) %}{% endcall %}
-  <fieldset class="inherit-target" id="rl-fields"{% if v.rl_inherit %} disabled{% endif %}>
-    <legend class="visually-hidden">{{ i18n.t("mgr-sec-rate") }}</legend>
-    <div class="form-grid form-grid--3">
-      {% call ui::field_text(i18n.t("mgr-rate-anonymous"), "rl_anonymous", v.rl_anonymous, self.err("rateLimit.anonymousPerMinute"), i18n.t("mgr-rate-zero-unlimited"), "number") %}{% endcall %}
-      {% call ui::field_text(i18n.t("mgr-rate-authenticated"), "rl_authenticated", v.rl_authenticated, self.err("rateLimit.authenticatedPerMinute"), i18n.t("mgr-rate-zero-unlimited"), "number") %}{% endcall %}
-      {% call ui::field_text(i18n.t("mgr-rate-burst"), "rl_burst", v.rl_burst, self.err("rateLimit.burstSeconds"), i18n.t("mgr-rate-burst-hint"), "number") %}{% endcall %}
-    </div>
+  <fieldset class="inherit-target ds-fieldset" id="rl-fields"{% if v.rl_inherit %} disabled{% endif %}>
+    <legend class="ds-visually-hidden">{{ i18n.t("mgr-sec-rate") }}</legend>
+    {% call ds::grid(3) %}
+      {% call ds::field_input(i18n.t("mgr-rate-anonymous"), "rl_anonymous", v.rl_anonymous, kind="number", hint=i18n.t("mgr-rate-zero-unlimited"), error=self.err("rateLimit.anonymousPerMinute"), short=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("mgr-rate-authenticated"), "rl_authenticated", v.rl_authenticated, kind="number", hint=i18n.t("mgr-rate-zero-unlimited"), error=self.err("rateLimit.authenticatedPerMinute"), short=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("mgr-rate-burst"), "rl_burst", v.rl_burst, kind="number", hint=i18n.t("mgr-rate-burst-hint"), error=self.err("rateLimit.burstSeconds"), short=true) %}{% endcall %}
+    {% endcall %}
   </fieldset>
 {% endcall %}

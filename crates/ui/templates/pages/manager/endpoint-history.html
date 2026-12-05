@@ -1,37 +1,41 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
-{# Configuration revisions of this endpoint with field diffs. #}
+{% import "ds/macros.html" as ds %}
+{#- Configuration revisions of this endpoint, newest first: one card per
+    revision with its field diff (leaf paths, values in the settings' own
+    words — G2-08, G2-23); a revision without field changes says so. -#}
 {% block title %}{{ i18n.t("mgr-nav-history") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, false, false) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-history"), false, false, false) %}{% endcall %}
+{% call ds::sections() %}
 {% if !error.is_empty() %}
-<div class="notice notice--danger" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ error }}</span></div>
+{% call ds::alert("danger", "", error.clone()) %}{% endcall %}
 {% else if rows.is_empty() %}
-<section class="card">{% call ui::empty_state("history", i18n.t("mgr-history-empty"), i18n.t("mgr-history-empty-text")) %}{% endcall %}</section>
+{% call ds::card() %}{% call ds::empty_state(i18n.t("mgr-history-empty"), i18n.t("mgr-history-empty-text"), "info") %}{% endcall %}{% endcall %}
 {% else %}
-<ol class="timeline" role="list">
-  {% for r in rows %}
-  <li class="timeline__item card">
-    <div class="timeline__head">
-      <span class="status-pill status-pill--info">{% call ui::icon("pencil") %}{% endcall %}<span>{{ i18n.t(r.change_key) }}</span></span>
-      <strong>r{{ r.revision }}</strong>
-      <span class="muted">{{ r.by }}</span>
-      <time class="muted mono">{{ r.at }}</time>
-    </div>
-    {% if !r.diff.is_empty() %}
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table diff-table">
-        <thead><tr><th scope="col">{{ i18n.t("mgr-diff-field") }}</th><th scope="col">{{ i18n.t("mgr-diff-before") }}</th><th scope="col">{{ i18n.t("mgr-diff-after") }}</th></tr></thead>
-        <tbody>
-          {% for d in r.diff %}
-          <tr><td class="mono">{{ d.path }}</td><td class="mono diff-table__before">{{ d.before }}</td><td class="mono diff-table__after">{{ d.after }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ol>
+{% let diff_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-diff-field")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-diff-before")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-diff-after"))] %}
+{% for r in rows %}
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(format!("r{}", r.revision), self.byline(r), "", 3) %}
+    {% call ds::badge("info", i18n.t(r.change_key)) %}{% endcall %}
+  {% endcall %}
+  {% if r.diff.is_empty() %}
+  {% call ds::card_body(true) %}<p class="ds-field__hint">{{ i18n.t("mgr-history-no-fields") }}</p>{% endcall %}
+  {% else %}
+  {% call ds::table(diff_cols, i18n.t("mgr-nav-history"), true, true) %}
+    {% for d in r.diff %}
+    <tr>
+      {% call ds::td_trunc(d.path, i18n.t("mgr-diff-field"), true) %}{% endcall %}
+      {% call ds::td_clamp(self.show(d.path.as_str(), d.before.as_str()), i18n.t("mgr-diff-before")) %}{% endcall %}
+      {% call ds::td_clamp(self.show(d.path.as_str(), d.after.as_str()), i18n.t("mgr-diff-after")) %}{% endcall %}
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% endif %}
+{% endcall %}
+{% endfor %}
 {% endif %}
+{% endcall %}
 {% endblock %}

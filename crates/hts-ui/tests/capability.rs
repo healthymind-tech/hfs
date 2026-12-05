@@ -368,7 +368,7 @@ async fn capability_page_mirrors_hfs_and_declares_terminology_capabilities() {
         "resource table should list CodeSystem"
     );
     assert!(
-        html.contains(r#"<td class="col-num">5</td>"#),
+        html.contains(r#"<td class="num ds-num" data-label="Search params">5</td>"#),
         "CodeSystem advertises 5 search params and the count column should say so",
     );
 
@@ -383,12 +383,12 @@ async fn capability_page_mirrors_hfs_and_declares_terminology_capabilities() {
         "resource types should link into the release's own specification",
     );
     assert!(
-        html.contains(r#"<span class="tag tag--member">read</span>"#),
+        html.contains(r#"<abbr class="tag tag--member ds-badge ds-glyph" title="read">R</abbr>"#),
         "per-resource interaction verbs should carry HFS's semantic classes",
     );
     assert!(
         html.contains(
-            r#"<a class="url" href="http://hl7.org/fhir/OperationDefinition/CodeSystem-lookup""#
+            r#"<a class="url ds-trunc ds-mono" href="http://hl7.org/fhir/OperationDefinition/CodeSystem-lookup""#
         ),
         "operation definitions should link when the canonical is safe",
     );
@@ -403,7 +403,7 @@ async fn capability_page_mirrors_hfs_and_declares_terminology_capabilities() {
 
     // ── Terminology capabilities: real content, no duplication ──────────
     assert!(
-        html.contains("Terminology Capabilities"),
+        html.contains("Terminology capabilities"),
         "the terminology card should render",
     );
     assert!(
@@ -430,7 +430,7 @@ async fn capability_page_mirrors_hfs_and_declares_terminology_capabilities() {
         .nth(1)
         .expect("closure row renders");
     assert!(
-        closure_row.starts_with("</span><div>Yes"),
+        closure_row.starts_with("</dt><dd>Yes"),
         "a bare `closure: {{}}` means supported; got: {}",
         &closure_row[..closure_row.len().min(60)],
     );
@@ -539,13 +539,13 @@ async fn interactions_appear_when_declared_and_one_failure_degrades_only_its_car
     // `<span class="tag">`.
     assert!(
         html.contains(
-            r#"<a class="tag tag--config" href="https://hl7.org/fhir/R4/http.html#batch""#
+            r#"<a class="tag tag--config ds-badge ds-badge--link" href="https://hl7.org/fhir/R4/http.html#batch""#
         ),
         "declared interactions should be colour-coded chips linked into the spec",
     );
     assert!(
         html.contains(
-            r#"<a class="tag tag--config" href="https://hl7.org/fhir/R4/http.html#transaction""#
+            r#"<a class="tag tag--config ds-badge ds-badge--link" href="https://hl7.org/fhir/R4/http.html#transaction""#
         ),
         "every declared verb should be linked, not just the first",
     );
@@ -731,7 +731,11 @@ async fn interactions_appear_when_declared_and_one_failure_degrades_only_its_car
 /// stays outside the `#[tokio::test]` budget this file works to.
 #[test]
 fn capability_markup_only_uses_classes_that_exist_in_app_css() {
-    const APP_CSS: &str = include_str!("../../ui/assets/app.css");
+    // The shared cards compose design-system classes too (ds.css).
+    const APP_CSS: &str = concat!(
+        include_str!("../../ui/assets/app.css"),
+        include_str!("../../ui/assets/ds.css")
+    );
     const SOURCES: [(&str, &str); 5] = [
         (
             "the HTS page",

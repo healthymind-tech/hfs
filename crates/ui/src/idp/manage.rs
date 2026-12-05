@@ -61,6 +61,41 @@ pub(crate) const TABS: [(&str, &str, &str); 9] = [
     ("test", "idpc-tab-test", "/test"),
 ];
 
+impl RealmHead {
+    /// `/ui/idp/{realm}{suffix}`.
+    pub fn href(&self, suffix: impl AsRef<str>) -> String {
+        format!("/ui/idp/{}{}", self.name, suffix.as_ref())
+    }
+
+    /// Breadcrumbs of a detail page under one of the realm's lists
+    /// (Authorization servers / realm / list): the entity is the h1.
+    pub fn crumbs(
+        &self,
+        i18n: &I18n,
+        list_key: &str,
+        list_suffix: &str,
+    ) -> Vec<helios_ui_chrome::ds::Crumb> {
+        use helios_ui_chrome::ds::Crumb;
+        vec![
+            Crumb::link("/ui/idp", i18n.t("idpc-title")),
+            Crumb::link(self.href(""), self.display_name.clone()),
+            Crumb::link(self.href(list_suffix), i18n.t(list_key)),
+        ]
+    }
+
+    /// The realm's tab strip (`ds::route_tabs`).
+    pub fn tabs(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        TABS.iter()
+            .map(|(id, key, suffix)| helios_ui_chrome::ds::Tab {
+                href: self.href(*suffix),
+                label: i18n.t(key),
+                current: self.tab == *id,
+                count: None,
+            })
+            .collect()
+    }
+}
+
 pub(crate) fn head(c: &IdpConsole, rec: &RealmRecord, tab: &'static str) -> RealmHead {
     RealmHead {
         name: rec.spec.name.as_str().to_string(),
@@ -100,6 +135,18 @@ pub(crate) struct ListPage {
 }
 
 impl ListPage {
+    /// The realm's overview, or the wizard step a draft stopped at.
+    pub fn href(&self, r: &RealmSummary) -> String {
+        match &r.draft {
+            Some(d) => format!("/ui/idp/new/{}/{}", r.name, d.step),
+            None => format!("/ui/idp/{}", r.name),
+        }
+    }
+
+    pub fn settings_href(&self, r: &RealmSummary) -> String {
+        format!("/ui/idp/{}/settings", r.name)
+    }
+
     pub fn status_look(&self, r: &RealmSummary) -> (&'static str, &'static str, String) {
         if let Some(d) = &r.draft {
             return (
@@ -309,6 +356,9 @@ pub(crate) struct ClientsPage {
 }
 
 impl ClientsPage {
+    pub fn client_href(&self, c: &wizard::ClientRow) -> String {
+        self.head.href(format!("/clients/{}", c.client_id))
+    }
     pub fn v(&self, k: &str) -> &str {
         self.form.get(k).map(String::as_str).unwrap_or("")
     }
@@ -512,6 +562,25 @@ pub(crate) struct ResourceChoice {
 }
 
 impl ClientPage {
+    /// `/clients/{id}` (append to `head.href`).
+    pub fn client_path(&self) -> String {
+        format!("/clients/{}", self.client_id)
+    }
+    /// The compatibility fold opens when it holds a value or an error.
+    pub fn compat_open(&self) -> bool {
+        ["redirectUriPatterns", "postLogoutRedirectUriPatterns"]
+            .iter()
+            .any(|k| !self.v(k).trim().is_empty() || !self.err(k).is_empty())
+    }
+    /// The h1: the app's name, or its client id when it has none.
+    pub fn title(&self) -> String {
+        let n = self.v("name").trim();
+        if n.is_empty() {
+            self.client_id.clone()
+        } else {
+            n.to_string()
+        }
+    }
     pub fn v(&self, k: &str) -> &str {
         self.form.get(k).map(String::as_str).unwrap_or("")
     }
@@ -915,8 +984,21 @@ pub(crate) struct UsersPage {
 }
 
 impl UsersPage {
-    pub fn is_v(&self, k: &str, val: &str) -> bool {
-        self.v(k) == val
+    pub fn user_href(&self, u: &UserRowFull) -> String {
+        self.head.href(format!("/users/{}", u.id))
+    }
+    /// "Identity source: Local accounts" (+ the console-accounts note).
+    pub fn source_line(&self) -> String {
+        let mut s = format!(
+            "{}: {}",
+            self.i18n.t("idpc-source"),
+            self.i18n.t(self.source_key)
+        );
+        if !self.local {
+            s.push_str(" — ");
+            s.push_str(&self.i18n.t("idpc-users-console-note"));
+        }
+        s
     }
     pub fn v(&self, k: &str) -> &str {
         self.form.get(k).map(String::as_str).unwrap_or("")
@@ -1089,6 +1171,206 @@ pub(crate) struct GrantRow {
     pub active: bool,
 }
 
+/// Query of the sessions / authorizations lists (G5-03): `sp` / `gp` page
+/// numbers (1-based), `grants=all` also lists expired authorizations.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(crate) struct ListsQuery {
+    #[serde(default)]
+    pub sp: Option<usize>,
+    #[serde(default)]
+    pub gp: Option<usize>,
+    #[serde(default)]
+    pub grants: Option<String>,
+}
+
+/// Rows per page of the sessions and authorizations lists.
+pub(crate) const LIST_PAGE: usize = 25;
+
+fn page_of<T>(v: Vec<T>, page: usize) -> Vec<T> {
+    v.into_iter()
+        .skip((page - 1) * LIST_PAGE)
+        .take(LIST_PAGE)
+        .collect()
+}
+
+/// Signed-in sessions and app authorizations, paged (Sessions tab and the
+/// user page; partials/idp/session-tables.html).
+pub(crate) struct SessionLists {
+    /// Page URL the pager and filter links build on (no query).
+    pub base: String,
+    pub sessions: Vec<SessionRow>,
+    pub sessions_total: usize,
+    pub sessions_page: usize,
+    /// Authorizations of the current page (after the expired filter).
+    pub grants: Vec<GrantRow>,
+    pub grants_total: usize,
+    pub grants_page: usize,
+    pub grants_expired: usize,
+    pub grants_all: usize,
+    pub show_expired: bool,
+    /// The Sessions tab offers "Sign everyone out" in the card head.
+    pub revoke_all: bool,
+}
+
+impl SessionLists {
+    pub(crate) fn new(
+        base: String,
+        sessions: Vec<SessionRow>,
+        grants: Vec<GrantRow>,
+        q: &ListsQuery,
+        revoke_all: bool,
+    ) -> Self {
+        let show_expired = q.grants.as_deref() == Some("all");
+        let grants_all = grants.len();
+        let grants_expired = grants.iter().filter(|g| !g.active).count();
+        let grants: Vec<GrantRow> = grants
+            .into_iter()
+            .filter(|g| show_expired || g.active)
+            .collect();
+        let page = |p: Option<usize>, total: usize| {
+            let last = total.div_ceil(LIST_PAGE).max(1);
+            p.unwrap_or(1).clamp(1, last)
+        };
+        let sessions_total = sessions.len();
+        let grants_total = grants.len();
+        let sessions_page = page(q.sp, sessions_total);
+        let grants_page = page(q.gp, grants_total);
+        SessionLists {
+            base,
+            sessions: page_of(sessions, sessions_page),
+            sessions_total,
+            sessions_page,
+            grants: page_of(grants, grants_page),
+            grants_total,
+            grants_page,
+            grants_expired,
+            grants_all,
+            show_expired,
+            revoke_all,
+        }
+    }
+
+    fn href(&self, sp: usize, gp: usize, all: bool, anchor: &str) -> String {
+        let mut q = vec![];
+        if sp > 1 {
+            q.push(format!("sp={sp}"));
+        }
+        if gp > 1 {
+            q.push(format!("gp={gp}"));
+        }
+        if all {
+            q.push("grants=all".to_string());
+        }
+        let q = if q.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", q.join("&"))
+        };
+        format!("{}{q}#{anchor}", self.base)
+    }
+
+    fn range(page: usize, shown: usize, total: usize, i18n: &I18n) -> String {
+        let from = if total == 0 {
+            0
+        } else {
+            (page - 1) * LIST_PAGE + 1
+        };
+        i18n.t_arg3(
+            "idpc-list-range",
+            "from",
+            from.to_string(),
+            "to",
+            ((page - 1) * LIST_PAGE + shown).to_string(),
+            "total",
+            total.to_string(),
+        )
+    }
+
+    pub fn sessions_paged(&self) -> bool {
+        self.sessions_total > LIST_PAGE
+    }
+    pub fn sessions_range(&self, i18n: &I18n) -> String {
+        Self::range(
+            self.sessions_page,
+            self.sessions.len(),
+            self.sessions_total,
+            i18n,
+        )
+    }
+    pub fn sessions_prev(&self) -> String {
+        if self.sessions_page > 1 {
+            self.href(
+                self.sessions_page - 1,
+                self.grants_page,
+                self.show_expired,
+                "sessions",
+            )
+        } else {
+            String::new()
+        }
+    }
+    pub fn sessions_next(&self) -> String {
+        if self.sessions_page * LIST_PAGE < self.sessions_total {
+            self.href(
+                self.sessions_page + 1,
+                self.grants_page,
+                self.show_expired,
+                "sessions",
+            )
+        } else {
+            String::new()
+        }
+    }
+    pub fn grants_paged(&self) -> bool {
+        self.grants_total > LIST_PAGE
+    }
+    pub fn grants_range(&self, i18n: &I18n) -> String {
+        Self::range(self.grants_page, self.grants.len(), self.grants_total, i18n)
+    }
+    pub fn grants_prev(&self) -> String {
+        if self.grants_page > 1 {
+            self.href(
+                self.sessions_page,
+                self.grants_page - 1,
+                self.show_expired,
+                "grants",
+            )
+        } else {
+            String::new()
+        }
+    }
+    pub fn grants_next(&self) -> String {
+        if self.grants_page * LIST_PAGE < self.grants_total {
+            self.href(
+                self.sessions_page,
+                self.grants_page + 1,
+                self.show_expired,
+                "grants",
+            )
+        } else {
+            String::new()
+        }
+    }
+    /// The Active / All filter of the authorizations list.
+    pub fn grant_filter(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        use helios_ui_chrome::ds::Tab;
+        vec![
+            Tab::new(
+                self.href(self.sessions_page, 1, false, "grants"),
+                i18n.t("idpc-grants-active"),
+            )
+            .current(!self.show_expired)
+            .count((self.grants_all - self.grants_expired).to_string()),
+            Tab::new(
+                self.href(self.sessions_page, 1, true, "grants"),
+                i18n.t("idpc-grants-all"),
+            )
+            .current(self.show_expired)
+            .count(self.grants_all.to_string()),
+        ]
+    }
+}
+
 #[derive(Template)]
 #[template(path = "pages/idp/user.html")]
 pub(crate) struct UserPage {
@@ -1098,8 +1380,7 @@ pub(crate) struct UserPage {
     pub head: RealmHead,
     pub user: UserRowFull,
     pub form: HashMap<String, String>,
-    pub sessions: Vec<SessionRow>,
-    pub grants: Vec<GrantRow>,
+    pub lists: SessionLists,
     pub errors: Errors,
     pub flash: Option<String>,
     pub password_min: u32,
@@ -1109,9 +1390,6 @@ pub(crate) struct UserPage {
 }
 
 impl UserPage {
-    pub fn is_v(&self, k: &str, val: &str) -> bool {
-        self.v(k) == val
-    }
     pub fn back(&self) -> String {
         format!("/ui/idp/{}/users/{}", self.head.name, self.user.id)
     }
@@ -1225,6 +1503,17 @@ async fn render_user(
     let (sessions, grants) = sessions_of(c, rec, Some(user_id)).await;
     let p1 = super::p1::user_extras(c, rec, &u).await;
     let reader = super::access::Reader::new(st, headers, rt, principal);
+    let lists = SessionLists::new(
+        format!("/ui/idp/{}/users/{user_id}", rec.spec.name.as_str()),
+        sessions,
+        grants,
+        &ListsQuery {
+            sp: q.sp,
+            gp: q.gp,
+            grants: q.grants.clone(),
+        },
+        false,
+    );
     let access = super::access::card(&reader, locale, rt, c, rec, user_id, q).await;
     let failed = !errors.is_empty();
     let mut r = render(UserPage {
@@ -1234,8 +1523,7 @@ async fn render_user(
         head: head(c, rec, "users"),
         user: user_row(u),
         form,
-        sessions,
-        grants,
+        lists,
         errors,
         flash,
         password_min: rec.spec.security.password_min_length,
@@ -1566,8 +1854,7 @@ pub(crate) struct SessionsPage {
     pub i18n: I18n,
     pub active_page: &'static str,
     pub head: RealmHead,
-    pub sessions: Vec<SessionRow>,
-    pub grants: Vec<GrantRow>,
+    pub lists: SessionLists,
     pub flash: Option<String>,
     /// Back-channel logout outbox (P1).
     pub logouts: Vec<super::p1::LogoutRow>,
@@ -1586,9 +1873,17 @@ pub(crate) async fn sessions_page(
     rt: RequestTenant,
     Path(realm): Path<String>,
     Query(q): Query<Done>,
+    Query(lq): Query<ListsQuery>,
 ) -> Response {
     let (c, rec) = ctx!(c, realm);
     let (sessions, grants) = sessions_of(&c, &rec, None).await;
+    let lists = SessionLists::new(
+        format!("/ui/idp/{realm}/sessions"),
+        sessions,
+        grants,
+        &lq,
+        true,
+    );
     let logouts = super::p1::logout_rows(&c, &rec).await;
     render(SessionsPage {
         logouts,
@@ -1596,8 +1891,7 @@ pub(crate) async fn sessions_page(
         i18n: I18n::new(locale),
         active_page: "idp-realms",
         head: head(&c, &rec, "sessions"),
-        sessions,
-        grants,
+        lists,
         flash: flash_key(q.done.as_deref()),
     })
 }
@@ -1684,6 +1978,30 @@ pub(crate) struct SettingsPage {
 }
 
 impl SettingsPage {
+    pub fn endpoint_href(&self, e: &BoundRow) -> String {
+        format!("/ui/e/{}/security", e.name)
+    }
+    pub fn toggle_label(&self) -> String {
+        self.i18n.t(if self.head.enabled {
+            "idpc-disable"
+        } else {
+            "idpc-enable"
+        })
+    }
+    pub fn toggle_path(&self) -> &'static str {
+        if self.head.enabled {
+            "/settings/disable"
+        } else {
+            "/settings/enable"
+        }
+    }
+    /// An SMTP field has an error: its fold opens.
+    pub fn smtp_error(&self) -> bool {
+        self.errors
+            .fields
+            .keys()
+            .any(|k| k.starts_with("account.smtp."))
+    }
     pub fn err(&self, k: &str) -> String {
         self.errors.get(k)
     }
@@ -1905,7 +2223,6 @@ pub(crate) async fn settings_action(
 pub(crate) struct HistoryRow {
     pub when: String,
     pub tone: &'static str,
-    pub icon: &'static str,
     pub label: String,
     pub problems: usize,
 }
@@ -1951,11 +2268,10 @@ async fn test_render(
         .history(name)
         .iter()
         .map(|r| {
-            let (tone, icon, key) = verify::look(r.status);
+            let (tone, _, key) = verify::look(r.status);
             HistoryRow {
                 when: r.finished_at.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
                 tone,
-                icon,
                 label: i18n.t(&format!("{key}-short")),
                 problems: r.problems().len(),
             }

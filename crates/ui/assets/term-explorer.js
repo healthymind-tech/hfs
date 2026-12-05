@@ -635,7 +635,7 @@
         if (shown < total) {
           var more = el("li", { role: "none" }, el("button", {
             type: "button",
-            class: "tx-more",
+            class: "btn tx-more",
             onclick: function () { more.remove(); fill(container, parentCode, depth, shown); }
           }, t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", total - shown)));
           container.appendChild(more);
@@ -1135,7 +1135,7 @@
           var shown = start + items.length;
           if (shown < kids.total) {
             if (!moreBtn) {
-              moreBtn = el("button", { type: "button", class: "tx-more", style: { margin: "0" } });
+              moreBtn = el("button", { type: "button", class: "btn tx-more", style: { margin: "0" } });
             }
             moreBtn.textContent = t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", kids.total - shown);
             moreBtn.onclick = function () {
@@ -1798,7 +1798,7 @@
     }
     function moreButton(label, onClick) {
       clear(foot);
-      foot.appendChild(el("div", { style: { padding: "0 12px 12px" } }, el("button", { type: "button", class: "tx-more", style: { margin: "0" }, onclick: onClick }, label)));
+      foot.appendChild(el("div", { style: { padding: "0 12px 12px" } }, el("button", { type: "button", class: "btn tx-more", style: { margin: "0" }, onclick: onClick }, label)));
     }
     function show(level, back, fromEl) {
       renderCrumbs();
@@ -2204,7 +2204,7 @@
           (r.items || []).forEach(function (it, i) { container.appendChild(row(it, i)); });
           offset += (r.items || []).length;
           if (offset < (r.total || 0)) {
-            var b = el("button", { type: "button", class: "tx-more", onclick: function () { b.remove(); page(); } },
+            var b = el("button", { type: "button", class: "btn tx-more", onclick: function () { b.remove(); page(); } },
               t("tx-explore-load-more") + "\u00a0·\u00a0" + t("tx-explore-more-remaining", r.total - offset));
             container.appendChild(b);
           }

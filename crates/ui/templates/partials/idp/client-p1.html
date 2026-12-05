@@ -1,13 +1,15 @@
 {#- P1 section of the client page: logout URIs, required second factor, client roles. Needs `p1: ClientExtras`. -#}
-<form method="post" action="/ui/idp/{{ head.name }}/clients/{{ client_id }}/logout-roles" novalidate data-idp-track id="logout-roles">
+<form method="post" action="{{ head.href(self.client_path()) }}/logout-roles" novalidate data-idp-track id="logout-roles">
   <input type="hidden" name="p1_form" value="client">
   <input type="hidden" name="revision" value="{{ revision }}">
-  {% call ui::form_section("client-p1", i18n.t("idpc-client-p1-title"), i18n.t("idpc-client-p1-desc")) %}
-    {% call ui::field_text(i18n.t("idpc-client-backchannel"), "backchannelLogoutUri", p1.backchannel_uri, self.err("backchannelLogoutUri"), i18n.t("idpc-client-backchannel-hint"), "url", false, "https://app.example.org/backchannel-logout", false, true) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("idpc-client-backchannel-sid"), "backchannelLogoutSessionRequired", p1.backchannel_session, i18n.t("idpc-client-backchannel-sid-hint")) %}{% endcall %}
-    {% call ui::field_text(i18n.t("idpc-client-frontchannel"), "frontchannelLogoutUri", p1.frontchannel_uri, self.err("frontchannelLogoutUri"), i18n.t("idpc-client-frontchannel-hint"), "url", false, "https://app.example.org/frontchannel-logout", false, true) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("idpc-client-require-mfa"), "requireMfa", p1.require_mfa, i18n.t("idpc-client-require-mfa-hint")) %}{% endcall %}
-    {% call ui::field_area(i18n.t("idpc-client-roles"), "client_roles", p1.roles, self.err("client_roles"), i18n.t("idpc-client-roles-hint"), 4, "editor | Can edit | viewer") %}{% endcall %}
+  {% call ds::settings_section("client-p1", i18n.t("idpc-client-p1-title"), i18n.t("idpc-client-p1-desc")) %}
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("idpc-client-backchannel"), "backchannelLogoutUri", p1.backchannel_uri, kind="url", hint=i18n.t("idpc-client-backchannel-hint"), error=self.err("backchannelLogoutUri"), placeholder="https://app.example.org/backchannel-logout", mono=true) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-client-frontchannel"), "frontchannelLogoutUri", p1.frontchannel_uri, kind="url", hint=i18n.t("idpc-client-frontchannel-hint"), error=self.err("frontchannelLogoutUri"), placeholder="https://app.example.org/frontchannel-logout", mono=true) %}{% endcall %}
+    {% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-client-backchannel-sid"), "backchannelLogoutSessionRequired", p1.backchannel_session, i18n.t("idpc-client-backchannel-sid-hint")) %}{% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-client-require-mfa"), "requireMfa", p1.require_mfa, i18n.t("idpc-client-require-mfa-hint")) %}{% endcall %}
+    {% call ds::field_textarea(i18n.t("idpc-client-roles"), "client_roles", p1.roles, rows=3, hint=i18n.t("idpc-client-roles-hint"), error=self.err("client_roles"), placeholder="editor | Can edit | viewer", mono=true) %}{% endcall %}
+    {% call ds::cluster("sm", "end") %}{% call ds::button(i18n.t("idpc-save"), "secondary", "submit", id="idp-client-p1-save") %}{% endcall %}{% endcall %}
   {% endcall %}
-  <div class="form-actions"><button type="submit" class="btn btn--primary" id="idp-client-p1-save">{{ i18n.t("idpc-save") }}</button></div>
 </form>

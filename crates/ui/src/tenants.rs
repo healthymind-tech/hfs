@@ -1797,13 +1797,11 @@ mod table_tests {
     #[test]
     fn a_fragment_carries_the_cards_and_status_out_of_band() {
         let html = render_rows(table(&["acme"], &view_pending(), "", 0));
-        assert!(html.contains(
-            r#"id="tenant-stats" class="stat-grid stat-grid--2" hx-swap-oob="outerHTML""#
-        ));
+        assert!(html.contains(r#"id="tenant-stats" hx-swap-oob="outerHTML""#));
         assert!(html.contains(r#"id="tenant-counts-status" class="counts-status" role="status" hx-swap-oob="innerHTML""#));
         assert!(html.contains(r#"data-counts-state="pending""#));
         assert!(html.contains(r#"hx-trigger="every 2s""#));
-        assert!(html.contains(r#"hx-sync="closest .table-card:abort""#));
+        assert!(html.contains(r##"hx-sync="#tenants-card:abort""##));
     }
 }
 

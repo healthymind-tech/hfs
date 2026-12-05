@@ -294,27 +294,120 @@ impl BrowserRowsView {
         }
     }
 
-    /// The sort control's options: `(value, label key, selected)`.
-    fn sort_options(&self) -> Vec<(&'static str, &'static str, bool)> {
-        let current = self.filters.effective_sort();
-        crate::upstream::BROWSER_SORTS
-            .iter()
-            .map(|s| {
-                (
-                    *s,
-                    crate::upstream::browser_sort_label_key(s),
-                    *s == current,
-                )
-            })
-            .collect()
+    // ── design-system view models (templates/ds/macros.html) ──────────
+
+    /// The current value of one filter field, for echoing into the toolbar.
+    fn filter_value(&self, field: &str) -> &str {
+        let v = match field {
+            "url" => &self.filters.url,
+            "source" => &self.filters.source,
+            "target" => &self.filters.target,
+            "name" => &self.filters.name,
+            "title" => &self.filters.title,
+            "status" => &self.filters.status,
+            _ => &None,
+        };
+        v.as_deref().unwrap_or_default()
     }
 
-    /// Whether `status` is the chip currently selected. Empty == "any".
-    fn status_is(&self, status: &str) -> bool {
-        match &self.filters.status {
-            Some(active) => active == status,
-            None => status.is_empty(),
+    fn cols(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Col> {
+        crate::ds_view::browser_cols(i18n, "hts-cm-browser")
+    }
+
+    fn status_items(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Tab> {
+        crate::ds_view::status_tabs(i18n, "hts-cm-status", self.filters.status.as_deref(), |s| {
+            self.status_url(s)
+        })
+    }
+
+    fn sort_items(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Opt> {
+        crate::ds_view::sort_opts(i18n, self.filters.effective_sort())
+    }
+
+    /// How many of the "Filters" disclosure's fields are set.
+    fn more_count(&self) -> String {
+        crate::ds_view::set_count(&[&self.filters.title, &self.filters.url])
+    }
+
+    fn empty_text(&self, i18n: &I18n) -> String {
+        if self.count_over_max {
+            String::new()
+        } else {
+            i18n.t("hts-cm-browser-empty")
         }
+    }
+
+    /// The row link: the bare detail path (the id percent-encoded — CodeSystem
+    /// ids carry a version pipe, `icd9cm|2015`).
+    fn row_href(&self, id: &str) -> String {
+        format!(
+            "{}/concept-maps/{}",
+            crate::paths::ui(),
+            crate::ds_view::enc_path(id)
+        )
+    }
+
+    /// The row link's second line: the title, unless it only repeats the
+    /// name (audit G4-11 merged the mostly empty Title column into it).
+    fn row_sub<'a>(&self, name: &str, title: &'a str) -> &'a str {
+        if title.eq_ignore_ascii_case(name) {
+            ""
+        } else {
+            title
+        }
+    }
+
+    fn row_name<'a>(&self, name: &'a str, id: &'a str) -> &'a str {
+        if name.is_empty() { id } else { name }
+    }
+
+    /// "source → target", both shortened (the cell's title has them in full).
+    fn mapping_short(&self, source: &str, target: &str) -> String {
+        if source.is_empty() && target.is_empty() {
+            return "—".to_owned();
+        }
+        let side = |u: &str| {
+            if u.is_empty() {
+                "—".to_owned()
+            } else {
+                crate::ds_view::short_url(u)
+            }
+        };
+        format!("{} → {}", side(source), side(target))
+    }
+
+    fn mapping_full(&self, source: &str, target: &str) -> String {
+        fn side(u: &str) -> &str {
+            if u.is_empty() { "—" } else { u }
+        }
+        format!("{} → {}", side(source), side(target))
+    }
+
+    fn summary(&self, i18n: &I18n) -> String {
+        match self.page() {
+            Some(p) => crate::ds_view::range_summary(
+                i18n,
+                self.filters.offset,
+                p.rows.len(),
+                p.total,
+                p.versions_total,
+            ),
+            None => String::new(),
+        }
+    }
+
+    fn prev_href(&self) -> String {
+        self.page()
+            .and_then(|p| p.prev_offset())
+            .map(|o| self.filters.page_url_at(&o))
+            .unwrap_or_default()
+    }
+
+    fn next_href(&self) -> String {
+        self.page()
+            .and_then(|p| p.next_offset())
+            .map(|o| self.filters.page_url_at(&o))
+            .unwrap_or_default()
     }
 }
 
@@ -448,6 +541,55 @@ impl<'a> DetailPageTemplate<'a> {
     fn effective_direction(&self) -> TranslateDirection {
         self.direction.unwrap_or_default()
     }
+
+    /// Forward / reverse as `ds::segmented` items: links that re-render the
+    /// input form for that direction (the form swaps itself in place).
+    fn direction_tabs(
+        &self,
+        i18n: &I18n,
+        direction: &TranslateDirection,
+    ) -> Vec<helios_ui_chrome::ds::Tab> {
+        [
+            (
+                TranslateDirection::Forward,
+                "forward",
+                "hts-cm-translate-direction-forward",
+            ),
+            (
+                TranslateDirection::Reverse,
+                "reverse",
+                "hts-cm-translate-direction-reverse",
+            ),
+        ]
+        .into_iter()
+        .map(|(d, slug, key)| {
+            helios_ui_chrome::ds::Tab::new(
+                format!(
+                    "{}/concept-maps/{}/translate?direction={slug}",
+                    crate::paths::ui(),
+                    self.id
+                ),
+                i18n.t(key),
+            )
+            .current(d == *direction)
+        })
+        .collect()
+    }
+
+    /// The lede: the description, unless it only repeats the title.
+    fn lede(&self) -> String {
+        match self.summary() {
+            Some(s) => {
+                let d = s.description.trim_end_matches(" .").trim();
+                if d.is_empty() || d.eq_ignore_ascii_case(s.heading()) {
+                    String::new()
+                } else {
+                    d.to_owned()
+                }
+            }
+            None => String::new(),
+        }
+    }
 }
 
 /// Base detail URL — permanent-redirects to the default operation tab
@@ -560,6 +702,40 @@ pub struct TranslateResultView {
 }
 
 impl TranslateResultView {
+    /// The result card's title: "N matches" or "No matches".
+    fn heading(&self, i18n: &I18n) -> String {
+        match &self.result {
+            Some(r) if r.result => {
+                i18n.t_arg("hts-cm-translate-matches-count", "count", r.matches.len())
+            }
+            _ => i18n.t("hts-cm-translate-no-matches"),
+        }
+    }
+
+    /// The relationship column's header (equivalence in R4, relationship
+    /// in R5).
+    fn mapping_label(&self, i18n: &I18n) -> String {
+        match &self.result {
+            Some(r) => i18n.t_arg(
+                "hts-cm-translate-column-mapping",
+                "kind",
+                r.mapping_kind.as_str().to_string(),
+            ),
+            None => String::new(),
+        }
+    }
+
+    fn cols(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        vec![
+            Col::new(i18n.t("hts-cm-translate-column-code")),
+            Col::new(i18n.t("hts-cm-translate-column-system")),
+            Col::new(i18n.t("hts-cm-translate-column-display")),
+            Col::new(self.mapping_label(i18n)),
+            Col::new(i18n.t("hts-cm-translate-column-origin")),
+        ]
+    }
+
     fn empty(direction: TranslateDirection) -> Self {
         Self {
             raw: RawFold::default(),

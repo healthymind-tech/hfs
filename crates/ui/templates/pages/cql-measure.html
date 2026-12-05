@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
   One Measure: scoring, improvement notation, and each group's populations
@@ -7,95 +8,81 @@
 
 {% block title %}{{ view.header.name }} — {{ i18n.t("cql-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(self.heading(), i18n.t("cql-measure-lede"), "/ui/cql?type=Measure", i18n.t("cql-back")) %}
+  <a class="btn ds-btn" href="{{ editor_href }}"><span class="icon">{% include "icons/pencil.svg" %}</span> {{ i18n.t("cql-open-editor") }}</a>
+{% endcall %}
+{% if let Some(v) = view.header.version %}{% call ds::page_meta() %}<span class="ds-mono">{{ v }}</span>{% endcall %}{% endif %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
+
 {% block content %}
-<section class="page-head page-head--row">
-  <div>
-    <p class="page-head__back"><a href="/ui/cql?type=Measure">← {{ i18n.t("cql-back") }}</a></p>
-    <h1 class="page-head__title">{% if let Some(t) = view.header.title %}{{ t }}{% else %}{{ view.header.name }}{% endif %}{% if let Some(v) = view.header.version %} <span class="muted">{{ v }}</span>{% endif %}</h1>
-    <p class="page-head__lede">{{ i18n.t("cql-measure-lede") }}</p>
-  </div>
-  <div class="page-head__actions">
-    <a class="btn" href="{{ editor_href }}"><span class="icon">{% include "icons/pencil.svg" %}</span> {{ i18n.t("cql-open-editor") }}</a>
-  </div>
-</section>
+{% call ds::sections() %}
 
 {% if let Some(error) = degraded %}
-<div class="notice notice--warn" role="status">{{ i18n.t("cql-degraded") }} <span class="muted">{{ error }}</span></div>
+{% call ds::alert("warn", i18n.t("cql-degraded"), error) %}{% endcall %}
 {% endif %}
 
-<section class="card panel">
-  <dl class="kv-grid kv-grid--facts kv-grid--flush">
-    {% if let Some(u) = view.header.url %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-url") }}</dt><dd><code>{{ u }}</code></dd></div>{% endif %}
-    {% if !view.header.status.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-col-status") }}</dt><dd><span class="tag tag--{{ status_class }}">{{ view.header.status }}</span></dd></div>{% endif %}
+{% call ds::card() %}
+  {% call ds::card_body() %}
+  <dl class="ds-facts">
+    {% if let Some(u) = view.header.url %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-url") }}</dt><dd class="ds-mono">{{ u }}</dd></div>{% endif %}
+    {% if !view.header.status.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-col-status") }}</dt><dd>{% call ds::badge(crate::status_tone(status_class), view.header.status) %}{% endcall %}</dd></div>{% endif %}
     <div class="detail__field"><dt>{{ i18n.t("cql-measure-scoring") }}</dt><dd>{% if let Some(s) = view.scoring %}{{ s }}{% else %}<span class="muted">—</span>{% endif %}</dd></div>
     <div class="detail__field"><dt>{{ i18n.t("cql-measure-improvement") }}</dt><dd>{% if let Some(s) = view.improvement %}{{ s }}{% else %}<span class="muted">—</span>{% endif %}</dd></div>
     {% if !view.types.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-measure-type") }}</dt><dd>{{ view.types.join(", ") }}</dd></div>{% endif %}
     <div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-libraries") }}</dt><dd>
       {% if view.header.libraries.is_empty() %}<span class="muted">—</span>{% endif %}
       <ul class="cql-inline-list">
-        {% for l in view.header.libraries %}<li>{% if let Some(h) = l.href %}<a href="{{ h }}">{{ l.label }}</a>{% else %}{{ l.label }} <span class="tag tag--unknown">{{ i18n.t("cql-decl-not-found") }}</span>{% endif %} <code class="cql-canonical">{{ l.canonical }}</code></li>{% endfor %}
+        {% for l in view.header.libraries %}<li>{% if let Some(h) = l.href %}<a href="{{ h }}">{{ l.label }}</a>{% else %}{{ l.label }} {% call ds::badge("warn", i18n.t("cql-decl-not-found")) %}{% endcall %}{% endif %} <code class="cql-canonical">{{ l.canonical }}</code></li>{% endfor %}
       </ul>
     </dd></div>
     {% if let Some(d) = view.header.description %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-description") }}</dt><dd>{{ d }}</dd></div>{% endif %}
   </dl>
-</section>
+  {% endcall %}
+{% endcall %}
 
 {% for g in view.groups %}
-<section class="card table-card">
-  <div class="card-head">
-    <h2>{{ i18n.t_arg("cql-measure-group", "group", g.label.clone()) }}</h2>
-    {% if let Some(s) = g.scoring %}<span class="card-head__meta muted">{{ s }}</span>{% endif %}
-  </div>
-  {% if let Some(d) = g.description %}<p class="cql-prose">{{ d }}</p>{% endif %}
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack">
-      <thead><tr>
-        <th scope="col">{{ i18n.t("cql-measure-population") }}</th>
-        <th scope="col">{{ i18n.t("cql-measure-criteria") }}</th>
-        <th scope="col">{{ i18n.t("cql-field-description") }}</th>
-      </tr></thead>
-      <tbody>
-        {% for p in g.populations %}
-        <tr>
-          <td data-label="{{ i18n.t("cql-measure-population") }}"><strong>{{ p.display }}</strong>{% if !p.code.is_empty() %}<br><span class="muted">{{ p.code }}</span>{% endif %}</td>
-          <td data-label="{{ i18n.t("cql-measure-criteria") }}">{% if let Some(c) = p.criteria %}{% if let Some(h) = c.href %}<a class="cql-define-link" href="{{ h }}">{{ c.expression }}</a>{% else %}<code>{{ c.expression }}</code>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td data-label="{{ i18n.t("cql-field-description") }}">{% if let Some(d) = p.description %}{{ d }}{% endif %}</td>
-        </tr>
-        {% endfor %}
-        {% for p in g.stratifiers %}
-        <tr>
-          <td data-label="{{ i18n.t("cql-measure-population") }}"><span class="tag tag--param">{{ i18n.t("cql-measure-stratifier") }}</span> {{ p.display }}</td>
-          <td data-label="{{ i18n.t("cql-measure-criteria") }}">{% if let Some(c) = p.criteria %}{% if let Some(h) = c.href %}<a class="cql-define-link" href="{{ h }}">{{ c.expression }}</a>{% else %}<code>{{ c.expression }}</code>{% endif %}{% endif %}</td>
-          <td data-label="{{ i18n.t("cql-field-description") }}">{% if let Some(d) = p.description %}{{ d }}{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+{% call ds::card(flush=true) %}
+  {% if let Some(sc) = g.scoring %}
+  {% call ds::card_head(i18n.t_arg("cql-measure-group", "group", g.label.clone()), sc) %}{% endcall %}
+  {% else %}
+  {% call ds::card_head(i18n.t_arg("cql-measure-group", "group", g.label.clone())) %}{% endcall %}
+  {% endif %}
+  {% if let Some(gd) = g.description %}{% call ds::card_body(true) %}<p class="cql-prose">{{ gd }}</p>{% endcall %}{% endif %}
+  {% call ds::table(self.population_cols(), i18n.t("cql-measure-population"), false, true) %}
+    {% for p in g.populations %}
+    <tr>
+      <td class="ds-primary-cell" data-label="{{ i18n.t("cql-measure-population") }}"><strong>{{ p.display }}</strong>{% if !p.code.is_empty() %}<span class="ds-cell-sub">{{ p.code }}</span>{% endif %}</td>
+      <td data-label="{{ i18n.t("cql-measure-criteria") }}">{% if let Some(c) = p.criteria %}{% if let Some(h) = c.href %}<a class="cql-define-link" href="{{ h }}">{{ c.expression }}</a>{% else %}<code>{{ c.expression }}</code>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="ds-clamp-cell" data-label="{{ i18n.t("cql-field-description") }}">{% if let Some(pd) = p.description %}<span class="ds-clamp" title="{{ pd }}">{{ pd }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    {% for p in g.stratifiers %}
+    <tr>
+      <td class="ds-primary-cell" data-label="{{ i18n.t("cql-measure-population") }}"><span class="ds-cluster ds-gap-xs">{% call ds::badge("accent", i18n.t("cql-measure-stratifier")) %}{% endcall %}<span>{{ p.display }}</span></span></td>
+      <td data-label="{{ i18n.t("cql-measure-criteria") }}">{% if let Some(c) = p.criteria %}{% if let Some(h) = c.href %}<a class="cql-define-link" href="{{ h }}">{{ c.expression }}</a>{% else %}<code>{{ c.expression }}</code>{% endif %}{% endif %}</td>
+      <td class="ds-clamp-cell" data-label="{{ i18n.t("cql-field-description") }}">{% if let Some(pd) = p.description %}<span class="ds-clamp" title="{{ pd }}">{{ pd }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
 {% else %}
-<p class="empty-state">{{ i18n.t("cql-measure-no-groups") }}</p>
+{% call ds::card() %}{% call ds::empty_state(i18n.t("cql-measure-no-groups"), "", "info", true) %}{% endcall %}{% endcall %}
 {% endfor %}
 
 {% if !view.supplemental.is_empty() %}
-<section class="card table-card">
-  <div class="card-head"><h2>{{ i18n.t("cql-measure-supplemental") }}</h2></div>
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack">
-      <thead><tr>
-        <th scope="col">{{ i18n.t("cql-col-name") }}</th>
-        <th scope="col">{{ i18n.t("cql-measure-criteria") }}</th>
-      </tr></thead>
-      <tbody>
-        {% for p in view.supplemental %}
-        <tr>
-          <td data-label="{{ i18n.t("cql-col-name") }}">{{ p.display }}</td>
-          <td data-label="{{ i18n.t("cql-measure-criteria") }}">{% if let Some(c) = p.criteria %}{% if let Some(h) = c.href %}<a class="cql-define-link" href="{{ h }}">{{ c.expression }}</a>{% else %}<code>{{ c.expression }}</code>{% endif %}{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("cql-measure-supplemental")) %}{% endcall %}
+  {% call ds::table(self.supplemental_cols(), i18n.t("cql-measure-supplemental"), false, true) %}
+    {% for p in view.supplemental %}
+    <tr>
+      <td data-label="{{ i18n.t("cql-col-name") }}">{{ p.display }}</td>
+      <td data-label="{{ i18n.t("cql-measure-criteria") }}">{% if let Some(c) = p.criteria %}{% if let Some(h) = c.href %}<a class="cql-define-link" href="{{ h }}">{{ c.expression }}</a>{% else %}<code>{{ c.expression }}</code>{% endif %}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
 {% endif %}
+{% endcall %}
 {% endblock %}

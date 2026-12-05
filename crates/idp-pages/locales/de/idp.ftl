@@ -231,3 +231,6 @@ idp-wa-label-hint = z. B. YubiKey, Laptop
 idp-wa-register-button = Schlüssel registrieren
 idp-acc-webauthn-add = Sicherheitsschlüssel hinzufügen
 idp-acc-done-webauthn = Der Sicherheitsschlüssel wurde hinzugefügt.
+
+# Phase B step 5 (IdP admin + auth pages)
+idp-error-account = Zu Ihrem Konto

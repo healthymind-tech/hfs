@@ -1,6 +1,7 @@
+{% import "ds/macros.html" as ds %}
 {# One export job against the Exports frame (#735): name and the
    status action row up top, the full-width progress track, one meta line.
-   The action row follows one rule: status chip, then the primary action
+   The action row follows one rule: status badge, then the primary action
    (Cancel while running, Retry when failed, View files when complete),
    then an overflow menu holding the rest (Delete, confirmed in the shared
    dialog with JavaScript and inline inside the menu without it).
@@ -8,33 +9,32 @@
    downloads and Download All Resources live.
    In-progress cards poll their own fragment every 5s. #}
 {% if card.status == "in-progress" %}
-<div id="job-{{ card.id }}" class="card job-card"
+<div id="job-{{ card.id }}" class="job-card"
      hx-get="/ui/bulk-export/active/{{ card.id }}/card"
      hx-trigger="every 5s"
      hx-swap="outerHTML">
 {% else %}
-<div id="job-{{ card.id }}" class="card job-card">
+<div id="job-{{ card.id }}" class="job-card">
 {% endif %}
-  <div class="job-card__head">
-    <h2 class="job-card__name"><a href="/ui/bulk-export/active/{{ card.id }}">{{ card.name }}</a></h2>
-    <div class="job-card__actions">
-      <span class="tag tag--{{ card.status }}">{{ card.status_label }}</span>
+{% call ds::card(dense=true) %}
+  {% call ds::card_head_link(card.name, card.href(), card.window) %}
+      {% call ds::badge(card.tone(), card.status_label) %}{% endcall %}
       {% if card.status == "in-progress" %}
       <form method="post" action="/ui/bulk-export/active/{{ card.id }}/cancel">
-        <button type="submit" class="btn">{{ i18n.t("bulk-export-cancel") }}</button>
+        {% call ds::button(i18n.t("bulk-export-cancel"), "secondary", "submit") %}{% endcall %}
       </form>
       {% endif %}
       {% if card.status == "failed" %}
       <form method="post" action="/ui/bulk-export/active/{{ card.id }}/retry">
-        <button type="submit" class="btn">{{ i18n.t("bulk-export-retry") }}</button>
+        {% call ds::button(i18n.t("bulk-export-retry"), "secondary", "submit") %}{% endcall %}
       </form>
       {% endif %}
       {% if card.status == "complete" %}
-      <a class="btn btn--primary" href="/ui/bulk-export/active/{{ card.id }}">{{ i18n.t("bulk-export-view-files") }}</a>
+      {% call ds::link_button(i18n.t("bulk-export-view-files"), card.href(), "secondary") %}{% endcall %}
       {% endif %}
       {% if card.can_delete || card.status == "complete" || card.status == "cancelled" %}
       <details class="menu">
-        <summary class="btn btn--icon" aria-label="{{ i18n.t("bulk-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
+        <summary class="btn btn--icon btn--ghost" aria-label="{{ i18n.t("bulk-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
         <div class="menu__panel menu__panel--right menu__panel--compact">
           {% if card.status == "complete" || card.status == "cancelled" %}
           <form method="post" action="/ui/bulk-export/active/{{ card.id }}/rerun">
@@ -60,18 +60,9 @@
         </div>
       </details>
       {% endif %}
-    </div>
-  </div>
-
-  {% if !card.window.is_empty() %}
-  <p class="job-card__meta job-card__window">{{ card.window }}</p>
-  {% endif %}
-
-  <div class="progress progress--{{ card.status }}" role="progressbar"
-       aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.progress_pct }}"
-       aria-label="{{ card.status_label }}">
-    <div class="progress__bar" style="width: {{ card.progress_pct }}%"></div>
-  </div>
+  {% endcall %}
+  {% call ds::card_body(true) %}
+  {% call ds::progress(card.progress_pct, card.status_label, card.tone()) %}{% endcall %}
 
   {% if card.status == "in-progress" %}
   <p class="job-card__meta">{{ card.progress_label }}</p>
@@ -89,8 +80,6 @@
   {% if card.status == "failed" %}
   <p class="job-card__meta">{{ card.error }}</p>
   {% endif %}
-
-  {% if card.status == "cancelled" %}
-  <p class="job-card__meta">{{ card.status_label }}</p>
-  {% endif %}
+  {% endcall %}
+{% endcall %}
 </div>

@@ -338,6 +338,63 @@ pub(crate) struct InvRow {
     pub status: String,
 }
 
+impl InvRow {
+    /// The system's name: its title, else its canonical URL.
+    pub(crate) fn display_title(&self) -> &str {
+        if self.title.is_empty() {
+            &self.url
+        } else {
+            &self.title
+        }
+    }
+
+    pub(crate) fn has_concepts(&self) -> bool {
+        self.concepts.as_deref().is_some_and(|c| c != "0")
+    }
+
+    /// The size, "≈ " when only estimated, or an em-dash.
+    pub(crate) fn size_label(&self) -> String {
+        match &self.size {
+            Some(s) if self.size_measured => s.clone(),
+            Some(s) => format!("≈ {s}"),
+            None => "—".to_owned(),
+        }
+    }
+
+    pub(crate) fn explore_href(&self) -> String {
+        crate::paths::link(&format!(
+            "/ui/hts/explore?system={}&version={}",
+            enc(&self.url),
+            enc(&self.version_param)
+        ))
+    }
+
+    pub(crate) fn delete_href(&self) -> String {
+        format!(
+            "{}/delete?url={}&version={}",
+            crate::paths::manage(),
+            enc(&self.url),
+            enc(&self.version_param)
+        )
+    }
+
+    /// The job link's label: when, and from which file.
+    pub(crate) fn import_label(&self, i18n: &I18n) -> String {
+        let mut out = i18n.t_arg(
+            "hts-term-imported-at",
+            "when",
+            self.imported_at.clone().unwrap_or_default(),
+        );
+        if let Some(src) = &self.source {
+            out.push_str(&format!(" · {}: {src}", i18n.t("hts-term-col-source")));
+        }
+        if let Some(h) = &self.sha_short {
+            out.push_str(&format!(" · SHA-256 {h}…"));
+        }
+        out
+    }
+}
+
 #[derive(Debug, Deserialize, Default)]
 struct InvQuery {
     q: Option<String>,
@@ -346,9 +403,17 @@ struct InvQuery {
     /// `concepts` (default), `size` or `name`.
     sort: Option<String>,
     all: Option<String>,
+    /// First code system of the page (pages of [`INVENTORY_PAGE`]).
+    #[serde(rename = "_offset")]
+    offset: Option<usize>,
+    /// `maint` shows the maintenance view; anything else the inventory.
+    tab: Option<String>,
     notice: Option<String>,
     error: Option<String>,
 }
+
+/// Code systems per inventory page (audit G4-40: page like the browsers).
+const INVENTORY_PAGE: usize = 25;
 
 #[derive(Template)]
 #[template(path = "pages/terminology.html")]
@@ -382,6 +447,178 @@ struct InventoryPage<'a> {
     back: String,
     /// "Showing x of y" when the list was truncated, with the link to all.
     more: Option<(String, String)>,
+    /// `loaded` or `maint`.
+    tab: &'static str,
+    /// The storage backend HTS reports (`sqlite`, `postgres`), for the
+    /// maintenance copy.
+    backend: String,
+    offset: usize,
+    /// Code systems on this page / in total, for the pagination summary.
+    shown_systems: usize,
+    total_systems: u64,
+    has_next: bool,
+}
+
+impl InventoryPage<'_> {
+    fn tab_items(&self) -> Vec<helios_ui_chrome::ds::Tab> {
+        let i18n = &self.chrome.i18n;
+        let maint = with_param(&self.back, "tab", "maint");
+        vec![
+            helios_ui_chrome::ds::Tab::new(self.back.clone(), i18n.t("hts-term-tab-loaded"))
+                .current(self.tab != "maint"),
+            helios_ui_chrome::ds::Tab::new(maint, i18n.t("hts-term-tab-maint"))
+                .current(self.tab == "maint"),
+        ]
+    }
+
+    fn sort_items(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        let i18n = &self.chrome.i18n;
+        [
+            ("concepts", "hts-term-sort-concepts"),
+            ("size", "hts-term-sort-size"),
+            ("name", "hts-browser-sort-name"),
+        ]
+        .into_iter()
+        .map(|(v, k)| helios_ui_chrome::ds::Opt::new(v, i18n.t(k)).selected(self.sort == v))
+        .collect()
+    }
+
+    fn cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        let i18n = &self.chrome.i18n;
+        vec![
+            Col::new(i18n.t("hts-term-col-system")),
+            Col::new(i18n.t("hts-term-col-version")),
+            Col::num(i18n.t("hts-term-col-concepts")),
+            Col::num(i18n.t("hts-term-col-size")),
+            Col::actions(i18n.t("hts-term-col-actions")),
+        ]
+    }
+
+    /// The "other resources" delete form's type choices.
+    fn type_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        vec![
+            helios_ui_chrome::ds::Opt::new("ValueSet", "ValueSet"),
+            helios_ui_chrome::ds::Opt::new("ConceptMap", "ConceptMap"),
+        ]
+    }
+
+    fn summary(&self) -> String {
+        crate::ds_view::range_summary(
+            &self.chrome.i18n,
+            self.offset as u32,
+            self.shown_systems,
+            Some(self.total_systems),
+            None,
+        )
+    }
+
+    fn page_href(&self, offset: usize) -> String {
+        if offset == 0 {
+            self.back.clone()
+        } else {
+            with_param(&self.back, "_offset", &offset.to_string())
+        }
+    }
+
+    fn prev_href(&self) -> String {
+        if self.offset == 0 {
+            String::new()
+        } else {
+            self.page_href(self.offset.saturating_sub(INVENTORY_PAGE))
+        }
+    }
+
+    fn next_href(&self) -> String {
+        if self.has_next {
+            self.page_href(self.offset + INVENTORY_PAGE)
+        } else {
+            String::new()
+        }
+    }
+
+    /// The row link: the CodeSystem browser filtered to this canonical URL.
+    fn system_href(&self, url: &str) -> String {
+        crate::paths::link(&format!("/ui/hts/code-systems?url={}", enc(url)))
+    }
+
+    fn short_url(&self, url: &str) -> String {
+        crate::ds_view::short_url(url)
+    }
+
+    fn reclaimable_sub(&self) -> String {
+        self.db_reclaimable
+            .as_ref()
+            .map(|r| {
+                self.chrome
+                    .i18n
+                    .t_arg("hts-term-stat-reclaimable", "size", r.to_string())
+            })
+            .unwrap_or_default()
+    }
+
+    fn systems_sub(&self) -> String {
+        let i18n = &self.chrome.i18n;
+        let tail = if self.show_all {
+            i18n.t("hts-term-stat-systems-all")
+        } else if self.counts_pending {
+            i18n.t("hts-term-stat-systems-counting")
+        } else {
+            i18n.t("hts-term-stat-systems-populated")
+        };
+        match &self.system_versions {
+            Some(v) => format!(
+                "{} · {tail}",
+                i18n.t_arg("hts-term-stat-versions", "versions", v.clone())
+            ),
+            None => tail,
+        }
+    }
+
+    fn concepts_sub(&self) -> String {
+        let i18n = &self.chrome.i18n;
+        if let Some(at) = &self.stats_at {
+            i18n.t_arg("hts-term-stat-counted", "when", at.to_string())
+        } else if self.counts_pending {
+            i18n.t("hts-term-stat-concepts-counting")
+        } else if !self.show_all {
+            i18n.t("hts-term-stat-concepts-shown")
+        } else {
+            String::new()
+        }
+    }
+
+    fn other_value(&self) -> String {
+        match (&self.value_set_urls, &self.concept_map_urls) {
+            (Some(v), Some(c)) => format!("{v} / {c}"),
+            _ => format!("{} / {}", self.value_sets, self.concept_maps),
+        }
+    }
+
+    fn other_sub(&self) -> String {
+        let i18n = &self.chrome.i18n;
+        if self.value_set_urls.is_some() && self.concept_map_urls.is_some() {
+            i18n.t_arg2(
+                "hts-term-stat-other-versions",
+                "vs",
+                self.value_sets.clone(),
+                "cm",
+                self.concept_maps.clone(),
+            )
+        } else {
+            i18n.t("hts-term-stat-other-sub")
+        }
+    }
+
+    /// The backend-aware maintenance warning (audit G4-42).
+    fn compact_warning(&self) -> String {
+        let i18n = &self.chrome.i18n;
+        if self.backend == "postgres" {
+            i18n.t("hts-term-compact-warning-postgres")
+        } else {
+            i18n.t("hts-term-compact-warning")
+        }
+    }
 }
 
 async fn inventory_page(
@@ -398,12 +635,14 @@ async fn inventory_page(
     let query = q.q.clone().unwrap_or_default();
     let sort = inventory_sort(q.sort.as_deref());
     let show_all = q.all.is_some();
-    let limit = q.limit.unwrap_or(50).clamp(1, 5000);
+    let offset = q.offset.unwrap_or(0).min(5000);
+    let limit = q.limit.unwrap_or(offset + INVENTORY_PAGE).clamp(1, 5000);
     let (path, back) = inventory_urls(&query, sort, show_all, limit);
-    let (result, vs_urls, cm_urls) = tokio::join!(
+    let (result, vs_urls, cm_urls, health) = tokio::join!(
         admin_get(&state, &path, SLOW),
         state.upstream.canonical_count("ValueSet"),
         state.upstream.canonical_count("ConceptMap"),
+        state.upstream.health(),
     );
     let result = result.and_then(|v| {
         serde_json::from_value::<Inventory>(v).map_err(|e| Unavailable::Error(e.to_string()))
@@ -432,6 +671,16 @@ async fn inventory_page(
         refresh_url: back.clone(),
         more: None,
         back,
+        tab: if q.tab.as_deref() == Some("maint") {
+            "maint"
+        } else {
+            "loaded"
+        },
+        offset,
+        shown_systems: 0,
+        total_systems: 0,
+        has_next: false,
+        backend: health.map(|h| h.backend.to_string()).unwrap_or_default(),
     };
     match result {
         Err(u) => page.unavailable = Some(u),
@@ -461,10 +710,21 @@ async fn inventory_page(
                     format!("{}&limit=5000", page.back),
                 ));
             }
-            page.rows = flatten(&i18n, inv.systems);
+            // The admin API has no offset: ask for `offset + page` systems
+            // and show the last page of them.
+            page.has_next = inv.systems.len() >= limit && (limit as u64) < inv.code_system_count;
+            let systems: Vec<InvSystem> = inv.systems.into_iter().skip(offset).collect();
+            page.shown_systems = systems.len();
+            page.total_systems = inv.code_system_count;
+            page.rows = flatten(&i18n, systems);
         }
     }
-    render_page(page.render())
+    let push = page.page_href(page.offset);
+    let mut response = render_page(page.render());
+    if _is_htmx && let Ok(v) = axum::http::HeaderValue::from_str(&push) {
+        response.headers_mut().insert("HX-Push-Url", v);
+    }
+    response
 }
 
 /// The inventory's sort: real content first by default (UIF defect 2).
@@ -610,6 +870,39 @@ struct DeletePage<'a> {
     current_after: Option<String>,
     nothing_left: bool,
     error: Option<String>,
+}
+
+impl DeletePage<'_> {
+    fn dep_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        let i18n = &self.chrome.i18n;
+        vec![
+            Col::new(i18n.t("hts-del-dep-type")),
+            Col::new(i18n.t("hts-term-other-url")),
+            Col::new(i18n.t("hts-term-col-version")),
+            Col::new(i18n.t("hts-del-dep-binding")),
+        ]
+    }
+
+    fn after_text(&self) -> String {
+        let i18n = &self.chrome.i18n;
+        if self.nothing_left {
+            i18n.t("hts-del-after-none")
+        } else if let Some(v) = &self.current_after {
+            i18n.t_arg("hts-del-after-version", "version", v.to_string())
+        } else {
+            String::new()
+        }
+    }
+
+    fn error_text(&self) -> String {
+        let i18n = &self.chrome.i18n;
+        match self.error.as_deref() {
+            Some("confirm") => i18n.t("hts-del-confirm-mismatch"),
+            Some(e) => format!("{} {e}", i18n.t("hts-admin-request-failed")),
+            None => String::new(),
+        }
+    }
 }
 
 async fn delete_confirm_page(
@@ -1025,7 +1318,12 @@ pub(crate) struct JobJson {
 /// A job, pre-formatted for the templates.
 pub(crate) struct JobView {
     pub id: String,
-    pub label: String,
+    /// Localised title ("Import fhir-bundle", "Delete CodeSystem version",
+    /// audit G4-37) instead of the server's raw English label.
+    pub title: String,
+    /// What the job works on (file, path, package or canonical URL), shown
+    /// as mono meta under the title.
+    pub source: String,
     pub status: String,
     /// `hts-job-status-<status>` (askama does not rewrite field names
     /// inside `format!`, so keys are composed here).
@@ -1033,8 +1331,6 @@ pub(crate) struct JobView {
     pub phase_key: String,
     pub active: bool,
     pub cancellable: bool,
-    pub tag_class: &'static str,
-    pub progress_class: &'static str,
     pub percent: u64,
     pub phase: String,
     pub counter: Option<String>,
@@ -1051,20 +1347,117 @@ pub(crate) struct JobView {
     pub result_summary: Vec<(String, String)>,
 }
 
+impl JobView {
+    /// The status as a `ds::badge` tone.
+    pub(crate) fn tone(&self) -> &'static str {
+        match self.status.as_str() {
+            "succeeded" => "ok",
+            "failed" | "interrupted" => "danger",
+            "cancelled" => "muted",
+            _ => "accent",
+        }
+    }
+
+    /// The progress bar's tone (`ds::progress`).
+    pub(crate) fn progress_tone(&self) -> &'static str {
+        match self.status.as_str() {
+            "succeeded" => "ok",
+            "failed" | "interrupted" => "danger",
+            "cancelled" => "warn",
+            _ => "",
+        }
+    }
+
+    /// The phase steps as `ds::steps` items.
+    pub(crate) fn steps(&self, i18n: &I18n) -> Vec<helios_ui_chrome::ds::Step> {
+        self.phases
+            .iter()
+            .map(|p| {
+                helios_ui_chrome::ds::Step::new(
+                    i18n.t(&p.key),
+                    match p.state {
+                        "done" => "done",
+                        "current" => "current",
+                        _ => "todo",
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// The live progress line (queue position, or phase · counter · %).
+    pub(crate) fn progress_text(&self, i18n: &I18n) -> String {
+        if self.status == "queued" {
+            return self
+                .queue_position
+                .map(|p| i18n.t_arg("hts-job-queued-position", "n", p))
+                .unwrap_or_default();
+        }
+        if !self.active {
+            return String::new();
+        }
+        let mut parts = vec![i18n.t(&self.phase_key)];
+        if let Some(c) = &self.counter {
+            parts.push(c.clone());
+        }
+        if let Some(c) = &self.concepts {
+            parts.push(i18n.t_arg("hts-job-concepts", "n", c.clone()));
+        }
+        parts.push(format!("{}%", self.percent));
+        parts.join(" · ")
+    }
+}
+
 pub(crate) struct PhaseView {
     pub key: String,
     /// `done`, `current`, `pending`.
     pub state: &'static str,
 }
 
+/// The localised title and the subject of a job (audit G4-37).
+fn job_title(i18n: &I18n, j: &JobJson) -> (String, String) {
+    let kind = j.spec.get("kind").and_then(|k| k.as_str()).unwrap_or("");
+    let str_of = |k: &str| j.spec.get(k).and_then(|v| v.as_str()).map(str::to_owned);
+    match kind {
+        "import" => {
+            let source = j
+                .label
+                .split_once(" from ")
+                .map(|(_, src)| {
+                    src.strip_prefix("upload ")
+                        .or_else(|| src.strip_prefix("import dir "))
+                        .or_else(|| src.strip_prefix("registry "))
+                        .unwrap_or(src)
+                        .to_owned()
+                })
+                .unwrap_or_default();
+            let title = match str_of("format") {
+                Some(f) => i18n.t_arg("hts-job-title-import", "format", f),
+                None => i18n.t("hts-job-title-import-auto"),
+            };
+            (title, source)
+        }
+        "delete-code-system" | "delete-value-set" | "delete-concept-map" => {
+            let rtype = match kind {
+                "delete-code-system" => "CodeSystem",
+                "delete-value-set" => "ValueSet",
+                _ => "ConceptMap",
+            };
+            let mut subject = str_of("url").unwrap_or_default();
+            if let Some(v) = str_of("version") {
+                subject.push('|');
+                subject.push_str(&v);
+            }
+            (i18n.t_arg("hts-job-title-delete", "type", rtype), subject)
+        }
+        "compact" => (i18n.t("hts-job-title-compact"), String::new()),
+        _ => (j.label.clone(), String::new()),
+    }
+}
+
 fn job_view(i18n: &I18n, j: JobJson) -> JobView {
+    let (title, source) = job_title(i18n, &j);
     let active = matches!(j.status.as_str(), "queued" | "running");
-    let (tag_class, progress_class) = match j.status.as_str() {
-        "succeeded" => ("tag--complete", "progress--complete"),
-        "failed" | "interrupted" => ("tag--failed", "progress--failed"),
-        "cancelled" => ("tag--cancelled", "progress--cancelled"),
-        _ => ("tag--in-progress", "progress--in-progress"),
-    };
     let is_import = j.spec.get("kind").and_then(|k| k.as_str()) == Some("import");
     let cancellable = j.status == "queued" || (j.status == "running" && is_import);
     let p = &j.progress;
@@ -1155,8 +1548,15 @@ fn job_view(i18n: &I18n, j: JobJson) -> JobView {
                 bytes_label(i18n, g.max(0) as u64),
             ));
         }
-        if let Some(s) = r.get("elapsed_seconds").and_then(|s| s.as_f64()) {
-            result_summary.push(("hts-job-result-elapsed".into(), format!("{s:.1} s")));
+        // The duration from the timestamps is shown already (G4-38: once).
+        if duration.is_none()
+            && let Some(s) = r.get("elapsed_seconds").and_then(|s| s.as_f64())
+        {
+            let secs = s.round() as i64;
+            result_summary.push((
+                "hts-job-result-elapsed".into(),
+                format!("{}:{:02}:{:02}", secs / 3600, (secs / 60) % 60, secs % 60),
+            ));
         }
     }
     let phase = if p.phase.is_empty() {
@@ -1172,13 +1572,14 @@ fn job_view(i18n: &I18n, j: JobJson) -> JobView {
         counter,
         concepts: (p.concepts > 0).then(|| i18n.num(p.concepts)),
         queue_position: j.queue_position,
-        who: j
-            .requested_by
-            .get("user")
-            .and_then(|u| u.as_str())
-            .or_else(|| j.requested_by.get("address").and_then(|u| u.as_str()))
-            .unwrap_or("—")
-            .to_string(),
+        who: match (
+            j.requested_by.get("user").and_then(|u| u.as_str()),
+            j.requested_by.get("address").and_then(|u| u.as_str()),
+        ) {
+            (Some(user), _) => user.to_string(),
+            (None, Some(addr)) => i18n.t_arg("hts-job-requested-from", "address", addr.to_string()),
+            (None, None) => "—".to_string(),
+        },
         created: when(&j.created_at),
         started: j.started_at.as_deref().map(when),
         finished: j.finished_at.as_deref().map(when),
@@ -1191,18 +1592,20 @@ fn job_view(i18n: &I18n, j: JobJson) -> JobView {
             .and_then(|r| serde_json::to_string_pretty(r).ok()),
         result_summary,
         id: j.id,
-        label: j.label,
+        title,
+        source,
         status: j.status,
         active,
         cancellable,
-        tag_class,
-        progress_class,
     }
 }
 
 #[derive(Debug, Deserialize, Default)]
 struct FragmentQuery {
     fragment: Option<String>,
+    /// First job of the jobs list page ([`JOBS_PAGE`] a page).
+    #[serde(rename = "_offset")]
+    offset: Option<usize>,
     notice: Option<String>,
     error: Option<String>,
 }
@@ -1214,6 +1617,7 @@ struct JobsPage<'a> {
     unavailable: Option<Unavailable>,
     jobs: Vec<JobView>,
     any_active: bool,
+    paging: JobsPaging,
     flash: Flash,
 }
 
@@ -1224,6 +1628,74 @@ struct JobsList<'a> {
     unavailable: Option<Unavailable>,
     jobs: Vec<JobView>,
     any_active: bool,
+    paging: JobsPaging,
+}
+
+/// Jobs per page of the jobs list (audit X2).
+const JOBS_PAGE: usize = 25;
+
+/// The jobs list's slice of the most recent jobs.
+pub(crate) struct JobsPaging {
+    offset: usize,
+    total: usize,
+    shown: usize,
+}
+
+impl JobsPaging {
+    fn href(&self, offset: usize) -> String {
+        if offset == 0 {
+            crate::paths::link("/ui/hts/jobs")
+        } else {
+            crate::paths::link(&format!("/ui/hts/jobs?_offset={offset}"))
+        }
+    }
+
+    pub(crate) fn poll_href(&self) -> String {
+        crate::paths::link(&format!("/ui/hts/jobs?fragment=1&_offset={}", self.offset))
+    }
+
+    pub(crate) fn prev_href(&self) -> String {
+        if self.offset == 0 {
+            String::new()
+        } else {
+            self.href(self.offset.saturating_sub(JOBS_PAGE))
+        }
+    }
+
+    pub(crate) fn next_href(&self) -> String {
+        if self.offset + JOBS_PAGE < self.total {
+            self.href(self.offset + JOBS_PAGE)
+        } else {
+            String::new()
+        }
+    }
+
+    pub(crate) fn summary(&self, i18n: &I18n) -> String {
+        crate::ds_view::range_summary(
+            i18n,
+            self.offset as u32,
+            self.shown,
+            Some(self.total as u64),
+            None,
+        )
+    }
+
+    pub(crate) fn needed(&self) -> bool {
+        self.total > JOBS_PAGE
+    }
+}
+
+/// The jobs table's columns.
+pub(crate) fn jobs_cols(i18n: &I18n) -> Vec<helios_ui_chrome::ds::Col> {
+    use helios_ui_chrome::ds::Col;
+    vec![
+        Col::new(i18n.t("hts-jobs-col-job")),
+        Col::new(i18n.t("hts-jobs-col-status")),
+        Col::new(i18n.t("hts-jobs-col-progress")),
+        Col::new(i18n.t("hts-jobs-col-requested")),
+        Col::new(i18n.t("hts-jobs-col-started")),
+        Col::num(i18n.t("hts-jobs-col-duration")),
+    ]
 }
 
 async fn jobs_page(
@@ -1242,6 +1714,14 @@ async fn jobs_page(
         }
     };
     let any_active = jobs.iter().any(|j: &JobView| j.active);
+    let total = jobs.len();
+    let offset = q.offset.unwrap_or(0).min(total.saturating_sub(1));
+    let jobs: Vec<JobView> = jobs.into_iter().skip(offset).take(JOBS_PAGE).collect();
+    let paging = JobsPaging {
+        offset,
+        total,
+        shown: jobs.len(),
+    };
     if is_htmx || q.fragment.is_some() {
         return render_page(
             JobsList {
@@ -1249,6 +1729,7 @@ async fn jobs_page(
                 unavailable,
                 jobs,
                 any_active,
+                paging,
             }
             .render(),
         );
@@ -1259,6 +1740,7 @@ async fn jobs_page(
             unavailable,
             jobs,
             any_active,
+            paging,
             flash: Flash {
                 notice: q.notice,
                 error: q.error,
@@ -1407,10 +1889,7 @@ mod tests {
         }))
         .unwrap();
         let v = job_view(&i18n, j);
-        assert_eq!(
-            (v.tag_class, v.progress_class),
-            ("tag--failed", "progress--failed")
-        );
+        assert_eq!((v.tone(), v.progress_tone()), ("danger", "danger"));
     }
 
     #[test]

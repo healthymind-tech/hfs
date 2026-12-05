@@ -9,7 +9,7 @@
   Structure is load-bearing, not decorative. `crates/ui/e2e/tests/
   design-system.spec.ts` asserts, at three viewports, that this card is
   `section.card > .card__body > .kv-grid > .detail__field` with exactly seven
-  fields, the first two spanning full width. The responsive column rules in
+  fields, the first two spanning two columns of the `ds-facts` grid. The responsive column rules in
   `crates/ui/assets/app.css` key off that shape.
 
   Contract: `i18n` is a `&dyn ChromeLabels`; `summary` is a
@@ -19,23 +19,22 @@
   An absent field renders an em-dash rather than an empty cell -- "the server
   did not say" and "the server said nothing" look identical otherwise.
 #}
-<section class="card">
-  <div class="card-head">
-    <h2>{{ i18n.t("cap-summary-heading") }}</h2>
-  </div>
+{% import "ds/macros.html" as ds %}
+{% call ds::card() %}
+  {% call ds::card_head(i18n.t("cap-summary-heading")) %}{% endcall %}
   {%- if let Some(notice) = notice %}
-  <p class="notice notice--warn">{{ notice }}</p>
+  {% call ds::card_body() %}<p class="notice notice--warn">{{ notice }}</p>{% endcall %}
   {%- else %}
-  <div class="card__body">
-    <div class="kv-grid kv-grid--flush">
+  {% call ds::card_body() %}
+    <div class="kv-grid kv-grid--flush ds-facts">
       <div class="detail__field detail__field--wide"><span>{{ i18n.t("cap-summary-description") }}</span><div>{% if !summary.description.is_empty() %}{{ summary.description }}{% else %}&mdash;{% endif %}</div></div>
-      <div class="detail__field detail__field--wide"><span>{{ i18n.t("cap-summary-url") }}</span><div>{% if !summary.implementation_url.is_empty() %}{{ summary.implementation_url }}{% else %}&mdash;{% endif %}</div></div>
+      <div class="detail__field detail__field--wide"><span>{{ i18n.t("cap-summary-url") }}</span><div class="ds-mono">{% if !summary.implementation_url.is_empty() %}{{ summary.implementation_url }}{% else %}&mdash;{% endif %}</div></div>
       <div class="detail__field"><span>{{ i18n.t("cap-summary-fhir-version") }}</span><div>{% if !summary.fhir_version.is_empty() %}{{ summary.fhir_version }}{% else %}&mdash;{% endif %}</div></div>
-      <div class="detail__field"><span>{{ i18n.t("cap-summary-status") }}</span><div>{% if !summary.status.is_empty() %}{{ summary.status }}{% else %}&mdash;{% endif %}</div></div>
+      <div class="detail__field"><span>{{ i18n.t("cap-summary-status") }}</span><div>{% if summary.status == "active" %}{% call ds::badge("ok", summary.status) %}{% endcall %}{% else if !summary.status.is_empty() %}{% call ds::badge("muted", summary.status) %}{% endcall %}{% else %}&mdash;{% endif %}</div></div>
       <div class="detail__field"><span>{{ i18n.t("cap-summary-kind") }}</span><div>{% if !summary.kind.is_empty() %}{{ summary.kind }}{% else %}&mdash;{% endif %}</div></div>
       <div class="detail__field"><span>{{ i18n.t("cap-summary-date") }}</span><div>{% if !summary.date.is_empty() %}<time datetime="{{ summary.date }}">{{ summary.date_display() }}</time>{% else %}&mdash;{% endif %}</div></div>
-      <div class="detail__field"><span>{{ i18n.t("cap-summary-formats") }}</span><div>{% if !summary.formats.is_empty() %}{{ summary.formats.join(", ") }}{% else %}&mdash;{% endif %}</div></div>
+      <div class="detail__field"><span>{{ i18n.t("cap-summary-formats") }}</span><div class="ds-mono">{% if !summary.formats.is_empty() %}{{ summary.formats.join(", ") }}{% else %}&mdash;{% endif %}</div></div>
     </div>
-  </div>
+  {% endcall %}
   {%- endif %}
-</section>
+{% endcall %}

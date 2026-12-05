@@ -210,12 +210,12 @@ async fn overview_lists_endpoints_with_badges_and_filters() {
     }
     let (_, filtered) = get(&f.app, "/ui?q=tw").await;
     assert!(filtered.contains("TW Core sandbox"));
-    assert!(!filtered.contains(r#"href="/ui/e/lab" class="endpoint-card__link""#));
+    assert!(!filtered.contains(r#"class="ds-card__title-link" href="/ui/e/lab""#));
     let (_, disabled) = get(&f.app, "/ui?status=disabled").await;
-    assert!(disabled.contains(r#"href="/ui/e/lab" class="endpoint-card__link""#));
-    assert!(!disabled.contains(r#"href="/ui/e/twcore" class="endpoint-card__link""#));
+    assert!(disabled.contains(r#"class="ds-card__title-link" href="/ui/e/lab""#));
+    assert!(!disabled.contains(r#"class="ds-card__title-link" href="/ui/e/twcore""#));
     let (_, none) = get(&f.app, "/ui?q=zzz").await;
-    assert!(none.contains("empty-state"));
+    assert!(none.contains("ds-empty"));
 }
 
 #[tokio::test]
@@ -327,7 +327,7 @@ async fn preview_shows_a_field_diff() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert!(html.contains("<code>validation</code>"), "{html}");
+    assert!(html.contains("<code>validation.mode</code>"), "{html}");
     assert!(!html.contains("mgr-"));
 }
 
@@ -434,7 +434,7 @@ async fn viewers_see_no_admin_actions_and_are_refused() {
     let (_, overview) = get(&f.app, "/ui").await;
     assert!(!overview.contains(r#"href="/ui/endpoints/new""#));
     let (_, config) = get(&f.app, "/ui/e/twcore/config").await;
-    assert!(config.contains("<fieldset class=\"config-form__fields\" disabled>"));
+    assert!(config.contains("<fieldset class=\"ds-fieldset ds-fieldset--sections\" disabled>"));
     assert!(!config.contains("save-bar"));
     let (status, _) = get(&f.app, "/ui/endpoints/new").await;
     assert_eq!(status, StatusCode::FORBIDDEN);
@@ -494,7 +494,7 @@ async fn data_pages_are_scoped_to_their_endpoint() {
     // this page's own route tabs are its Data tools siblings.
     assert!(html.contains(r#"href="/ui/e/twcore/data/resources""#));
     assert!(html.contains(r#"href="/ui/e/twcore/config""#));
-    assert!(html.contains(r#"<nav class="route-tabs""#));
+    assert!(html.contains(r#"<nav class="route-tabs ds-route-tabs""#));
     assert!(html.contains(r#"href="/ui/e/twcore/data/validate""#));
     assert!(html.contains("TW Core sandbox"));
     let (status, _) = get(&f.app, "/ui/e/twcore/data").await;

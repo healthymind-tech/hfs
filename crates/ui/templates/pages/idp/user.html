@@ -1,47 +1,60 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
+{#- One user of a realm: a detail page — breadcrumb to the Users list, the
+    user as the h1, kind and status in the facts row (G5-11). -#}
 {% block title %}{{ user.username }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="/ui/assets/idp.css">
+<script src="/ui/assets/idp.js" defer></script>
+{% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-users", "/users"), i18n.t("breadcrumb-label")) %}{% endcall %}
+{% call ds::page_head(user.username.clone(), eyebrow=i18n.t(user.kind_key)) %}{% endcall %}
+{% call ds::page_meta() %}
+  {%- if user.disabled %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}
+  {%- if !user.display.is_empty() %}<span>{{ user.display }}</span>{% endif %}
+  {%- if !user.fhir_user.is_empty() %}<code class="ds-mono">{{ user.fhir_user }}</code>{% endif %}
+{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
-<form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}" novalidate data-idp-track>
+<form method="post" action="{{ self.back() }}" novalidate data-idp-track>
   <input type="hidden" name="names_form" value="1">
-  {% call ui::form_section("user", user.username.clone(), i18n.t(user.kind_key)) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-user-display"), "user_display", self.v("user_display"), self.err("user_display")) %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-user-given"), "user_given", self.v("user_given"), self.err("user_given"), "", "text", false, "", false, false, "off") %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-user-family"), "user_family", self.v("user_family"), self.err("user_family"), "", "text", false, "", false, false, "off") %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-user-email"), "user_email", self.v("user_email"), self.err("user_email"), "", "email") %}{% endcall %}
-      <div class="mfield">
-        <label class="mfield__label" for="f-user_kind">{{ i18n.t("idpc-user-kind") }}</label>
-        <select class="mfield__input" id="f-user_kind" name="user_kind">
-          {% for (val, key) in [("patient", "idpc-user-kind-patient"), ("practitioner", "idpc-user-kind-practitioner"), ("related-person", "idpc-user-kind-related-person"), ("staff", "idpc-user-kind-staff")] %}
-          <option value="{{ val }}"{% if self.is_v("user_kind", val) %} selected{% endif %}>{{ i18n.t(key) }}</option>
-          {% endfor %}
-        </select>
-      </div>
-    </div>
-    {% call ui::checkbox(i18n.t("idpc-user-email-verified"), "user_email_verified", self.v("user_email_verified") == "on", i18n.t("idpc-user-email-verified-hint")) %}{% endcall %}
-    {% call ui::checkbox(i18n.t("idpc-user-disabled"), "disabled", user.disabled, i18n.t("idpc-user-disabled-hint")) %}{% endcall %}
+  {% call ds::settings_section("user", i18n.t("idpc-user-profile"), i18n.t("idpc-user-profile-desc")) %}
+    {% call ds::grid(2) %}
+      {% call ds::field_input(i18n.t("idpc-user-display"), "user_display", self.v("user_display"), error=self.err("user_display")) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-user-email"), "user_email", self.v("user_email"), kind="email", error=self.err("user_email")) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-user-given"), "user_given", self.v("user_given"), error=self.err("user_given")) %}{% endcall %}
+      {% call ds::field_input(i18n.t("idpc-user-family"), "user_family", self.v("user_family"), error=self.err("user_family")) %}{% endcall %}
+      {% call ds::field_select(i18n.t("idpc-user-kind"), "user_kind", crate::idp::user_kind_opts(i18n, self.v("user_kind"))) %}{% endcall %}
+    {% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-user-email-verified"), "user_email_verified", self.v("user_email_verified") == "on", i18n.t("idpc-user-email-verified-hint")) %}{% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-user-disabled"), "disabled", user.disabled, i18n.t("idpc-user-disabled-hint")) %}{% endcall %}
+    {% call ds::cluster("sm", "end") %}
+      {% call ds::link_button(i18n.t("idpc-cancel"), head.href("/users")) %}{% endcall %}
+      {% call ds::button(i18n.t("idpc-save"), "primary", "submit") %}{% endcall %}
+    {% endcall %}
   {% endcall %}
-  <div class="form-actions"><a class="btn" href="/ui/idp/{{ head.name }}/users">{{ i18n.t("idpc-cancel") }}</a><button type="submit" class="btn btn--primary">{{ i18n.t("idpc-save") }}</button></div>
 </form>
 {% include "partials/idp/access-card.html" %}
 {% include "partials/idp/user-p1.html" %}
-<form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}/password" novalidate>
-  {% call ui::form_section("password", i18n.t("idpc-user-set-password"), i18n.t_arg("idpc-user-password-hint", "min", password_min.to_string())) %}
-    <div class="form-grid">{% call ui::field_text(i18n.t("idpc-user-password"), "user_password", "", self.err("user_password"), "", "password", true, "", false, false, "new-password") %}{% endcall %}</div>
-    {% call ui::checkbox(i18n.t("idpc-user-must-change"), "user_must_change", false) %}{% endcall %}
-    <button type="submit" class="btn">{% call ui::icon("key") %}{% endcall %}{{ i18n.t("idpc-user-set-password") }}</button>
+<form method="post" action="{{ self.back() }}/password" novalidate>
+  {% call ds::settings_section("password", i18n.t("idpc-user-set-password"), i18n.t_arg("idpc-user-password-hint", "min", password_min.to_string())) %}
+    {% call ds::field_input(i18n.t("idpc-user-password"), "user_password", "", kind="password", error=self.err("user_password"), required=true, autocomplete="new-password") %}{% endcall %}
+    {% call ds::field_checkbox(i18n.t("idpc-user-must-change"), "user_must_change", false) %}{% endcall %}
+    {% call ds::cluster("sm", "end") %}{% call ds::button(i18n.t("idpc-user-set-password"), "secondary", "submit") %}{% endcall %}{% endcall %}
   {% endcall %}
 </form>
 {% include "partials/idp/session-tables.html" %}
-<section class="card danger-zone">
-  <h2 class="danger-zone__heading">{{ i18n.t("idpc-danger") }}</h2>
-  <div class="danger-zone__row">
-    <div><strong>{{ i18n.t("idpc-user-delete") }}</strong><p>{{ i18n.t("idpc-user-delete-detail") }}</p></div>
-    <form method="post" action="/ui/idp/{{ head.name }}/users/{{ user.id }}/delete"><button type="submit" class="btn btn--danger" data-confirm="{{ i18n.t_arg("idpc-user-delete-confirm", "user", user.username.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("idpc-user-delete") }}</button></form>
-  </div>
-</section>
+{% call ds::settings_section("danger", i18n.t("idpc-danger")) %}
+  {% call ds::action_row(i18n.t("idpc-logout-all"), i18n.t_arg("idpc-logout-all-confirm", "user", user.username.clone())) %}
+    <form method="post" action="{{ self.back() }}/logout-all"><button type="submit" class="btn ds-btn" id="idp-user-logout-all" data-confirm="{{ i18n.t_arg("idpc-logout-all-confirm", "user", user.username.clone()) }}">{{ i18n.t("idpc-logout-all") }}</button></form>
+  {% endcall %}
+  {% call ds::action_row(i18n.t("idpc-user-delete"), i18n.t("idpc-user-delete-detail")) %}
+    <form method="post" action="{{ self.back() }}/delete"><button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t_arg("idpc-user-delete-confirm", "user", user.username.clone()) }}">{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-user-delete") }}</span></button></form>
+  {% endcall %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

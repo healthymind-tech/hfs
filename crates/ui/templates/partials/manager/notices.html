@@ -1,0 +1,12 @@
+{#- Risky states of an endpoint (forms::notices): named, each with its fix.
+    Expects `notices`. -#}
+{%- for n in notices %}
+{% call ds::alert(n.tone, "", i18n.t_arg(n.key, "endpoint", n.other.clone())) %}
+  {%- if !n.fix_href.is_empty() || !n.other.is_empty() %}
+  <p class="ds-alert__text">
+    {%- if !n.fix_href.is_empty() %}<a href="{{ n.fix_href }}">{{ i18n.t(n.fix_key) }}</a>{% endif %}
+    {%- if !n.other.is_empty() %} · <a href="/ui/e/{{ n.other }}">{{ n.other }}</a>{% endif -%}
+  </p>
+  {%- endif %}
+{% endcall %}
+{%- endfor %}

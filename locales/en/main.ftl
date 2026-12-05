@@ -125,7 +125,7 @@ nav-tenants = Tenants
 
 ## Tenant maintenance (/ui/tenants)
 
-tenants-title = Tenant Maintenance
+tenants-title = Tenants
 tenants-lede = Provision, inspect, and delete the tenants this server isolates data between.
 tenants-unavailable = The tenant registry is not available on this storage backend.
 tenants-stat-total = Total tenants
@@ -136,13 +136,13 @@ tenants-stat-total-sub = { $count ->
 tenants-stat-resources = Resources stored
 tenants-stat-resources-sub = across all tenants
 tenants-search-placeholder = Search by name or tenant id…
-tenants-add = Add Tenant
-tenants-add-title = Add a Tenant
+tenants-add = Add tenant
+tenants-add-title = Add a tenant
 tenants-field-id = Tenant id
 tenants-field-id-hint = Used in the API (X-Tenant-ID header, URL prefix, JWT claim).
 tenants-field-name = Display name (optional)
 tenants-field-name-hint = A human-friendly label; not used for routing.
-tenants-add-submit = Provision Tenant
+tenants-add-submit = Provision tenant
 tenants-col-tenant = Tenant
 tenants-col-resources = Resources
 tenants-col-created = Created
@@ -206,21 +206,21 @@ theme-toggle-dark = Theme: dark
 fhir-version = FHIR { $version }
 fhir-version-heading = FHIR Version
 
-card-resource-types = Resource Types
+card-resource-types = Resource types
 card-resource-types-sub = used for { $version }
-card-stored-resources = Stored Resources
+card-stored-resources = Stored resources
 card-stored-resources-sub = across active tenant
-card-export-jobs = Export Jobs
+card-export-jobs = Export jobs
 card-export-jobs-sub = running ({ $queued } queued)
-card-import-jobs = Import Jobs
+card-import-jobs = Import jobs
 card-import-jobs-sub = active
 card-jobs-unavailable = unavailable
 card-uptime = Uptime
 card-uptime-sub = since process start
 
-chart-title = FHIR Resources over Time
+chart-title = Resources over time
 chart-window = Chart time window
-chart-pick-heading = Charted Resource Types
+chart-pick-heading = Charted resource types
 chart-pick-all = View all resource types
 chart-pick-filter = Filter types
 chart-empty = Nothing to chart yet — stored resources appear here as they are created.
@@ -256,7 +256,7 @@ search-index-rebuild-failed = { $errors ->
   }
 # The same, when the rebuild failed as a whole before naming any resource.
 search-index-rebuild-failed-job = The last search index rebuild failed before it finished. Searches may miss stored resources until a rebuild succeeds; GET $reindex-status/{ $job } says why.
-chart-table-toggle = View as Table
+chart-table-toggle = View as table
 chart-table-when = Time
 chart-focus-series = Focus this series
 chart-unfocus-series = Show all series
@@ -394,8 +394,8 @@ cmp-field-url = Canonical URL
 cmp-field-version = Version
 cmp-field-publisher = Publisher
 cmp-field-description = Description
-cmp-field-search = search
-cmp-field-experimental = experimental
+cmp-field-search = Search
+cmp-field-experimental = Experimental
 cmp-search-why = Off would mean no compartment route resolves for this compartment.
 cmp-on = on
 cmp-off = off
@@ -528,7 +528,7 @@ queries-rail-filter = Filter types
 
 ## Search — natural language & visual builder (#255)
 
-search-heading = Search
+search-heading = Search resources
 search-lede = Describe what you're looking for, or build the query by hand. Either way you get a FHIR search query you can read, correct, and run.
 search-query-tag = QUERY
 search-copy = Copy the Query
@@ -2380,3 +2380,39 @@ cql-js-graph-count = %defines% defines · %retrieves% data requirements · %exte
 cql-js-graph-empty = This library has no definitions.
 cql-js-graph-find = Find a define
 cql-js-details = Details
+
+# ---- Phase B data area (console UI consolidation, step 3) ----
+history-feed-heading = History feed
+bulk-export-empty-title = No exports yet
+bulk-export-empty-text = Exports you start appear here with their progress and files.
+bulk-export-basics = Basics
+bulk-export-all-types-hint = { $count } resource types. Uncheck to choose some.
+bulk-import-empty-title = No submissions yet
+bulk-import-empty-text = Create a submission to load a bulk data manifest into this endpoint.
+bulk-import-detail-summary = Submission
+sql-export-empty-title = No SQL exports yet
+sql-export-empty-text = Export ViewDefinitions and SQL queries as files; each job shows its progress and outputs here.
+sql-export-subject-status-active = Active
+sql-export-subject-status-draft = Draft
+sql-export-subject-status-retired = Retired
+sql-export-subject-status-unknown = Unknown
+sql-export-output-heading = Output
+cap-page-summary = { $from }–{ $to } of { $total }
+cap-page-prev = Previous
+cap-page-next = Next
+cmp-col-type = Resource type
+cmp-col-membership = Membership
+cmp-col-params = Linking parameters
+packages-required-by = Required by %count%
+packages-page-summary = %from%–%to% of %total%
+packages-page-prev = Previous
+packages-page-next = Next
+packages-col-requested = Requested
+packages-col-resolved = Resolved
+packages-show-all = Show all %count%
+packages-show-resources = Show resources
+cql-artifacts-heading = Knowledge artifacts
+cql-define-pick-placeholder = Pick a define…
+cql-decl-col-name = Name
+cql-decl-col-value = Value
+cql-decl-col-detail = Detail

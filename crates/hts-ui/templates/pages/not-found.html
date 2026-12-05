@@ -1,22 +1,14 @@
 {% extends "layouts/base.html" %}
-
+{% import "ds/macros.html" as ds %}
 {#
-  The "not found" page: every `{{ crate::paths::ui() }}/...` path no route answers renders this
+  The "not found" page: every terminology path no route answers renders this
   inside the full shell — sidebar, topbar, language — with a way back to Home,
-  instead of the bare 404 with an empty body the router used to return (a blank
-  tab in the browser, no `<title>`, no `lang`). Same shape and the same catalog
-  keys as HFS's `pages/not-found.html`, so the two consoles say the same thing.
+  instead of a bare 404. The catalog keys are HFS's own (`not-found-*`), so the
+  two consoles say the same thing.
 #}
-
 {% block title %}{{ chrome.i18n.t("not-found-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
-
-{% block content %}
-<div class="error-page">
-  <p class="error-page__code" aria-hidden="true">404</p>
-  <h1 class="page-head__title">{{ chrome.i18n.t("not-found-title") }}</h1>
-  <p class="error-page__text">{{ chrome.i18n.t("not-found-text") }}</p>
-  <div class="error-page__actions">
-    <a class="btn btn--primary" href="{{ crate::paths::ui() }}">{{ chrome.i18n.t("hts-nav-home") }}</a>
-  </div>
-</div>
+{% block page_head %}
+{% call ds::page_head(chrome.i18n.t("not-found-title"), chrome.i18n.t("not-found-text"), "", "", "404") %}
+  {% call ds::link_button(chrome.i18n.t("hts-nav-home"), crate::paths::ui(), "primary") %}{% endcall %}
+{% endcall %}
 {% endblock %}

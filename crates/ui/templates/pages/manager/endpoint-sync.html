@@ -1,27 +1,29 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 {# Sync jobs touching this endpoint (entry point; job and run pages are P6's /ui/sync/…). #}
 {% block title %}{{ i18n.t("mgr-nav-sync") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, can_admin) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-sync"), false, can_admin) %}{% endcall %}
-<section class="card table-card">
-  <div class="card-head">
-    <h2>{{ i18n.t("mgr-sync-jobs") }}</h2>
-    {% if available && can_admin %}<a class="btn btn--primary btn--small" href="/ui/sync/new?source={{ head.name }}">{% call ui::icon("plus") %}{% endcall %}{{ i18n.t("mgr-sync-new") }}</a>{% endif %}
-  </div>
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("mgr-sync-jobs")) %}
+    {% if available && can_admin && !sync_rows.is_empty() %}{% call ds::link_button(i18n.t("mgr-sync-new"), format!("/ui/sync/new?source={}", self.head.name), variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
+  {% endcall %}
   {% if sync_rows.is_empty() %}
     {% if available %}
     {% call ui::empty_state("sync", i18n.t("mgr-sync-empty-title"), i18n.t("mgr-sync-empty-text")) %}
-      {% if can_admin %}<a class="btn btn--primary" href="/ui/sync/new?source={{ head.name }}">{{ i18n.t("mgr-sync-new") }}</a>{% endif %}
-      <a class="btn" href="/ui/sync">{{ i18n.t("mgr-sync-all") }}</a>
+      {% if can_admin %}{% call ds::link_button(i18n.t("mgr-sync-new"), format!("/ui/sync/new?source={}", self.head.name), variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
+      {% call ds::link_button(i18n.t("mgr-sync-all"), "/ui/sync", variant="ghost") %}{% endcall %}
     {% endcall %}
     {% else %}
     {% call ui::empty_state("sync", i18n.t("mgr-sync-unavailable-title"), i18n.t("mgr-sync-unavailable")) %}
-      <a class="btn" href="/ui/e/{{ head.name }}/duplicate">{% call ui::icon("duplicate") %}{% endcall %}{{ i18n.t("mgr-action-duplicate") }}</a>
+      <a class="btn ds-btn" href="/ui/e/{{ head.name }}/duplicate">{% call ui::icon("duplicate") %}{% endcall %}<span>{{ i18n.t("mgr-action-duplicate") }}</span></a>
     {% endcall %}
     {% endif %}
   {% else %}
   {% include "partials/manager/sync-table.html" %}
   {% endif %}
-</section>
+{% endcall %}
 {% endblock %}

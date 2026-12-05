@@ -1,13 +1,13 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("validate-page-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title" id="validate-title">{{ i18n.t("validate-page-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("validate-page-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("validate-page-lede"), title_id="validate-title") %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 <!--
   Validate without importing: the resource (or Bundle) in the editor goes to
   this server's own `POST [base]/[type]/$validate` (crates/rest
@@ -22,15 +22,15 @@
      data-msg-read-failed="{{ i18n.t("batch-read-failed") }}"
      data-msg-profiles-loaded="{{ i18n.t("validate-profiles-loaded") }}"
      data-msg-sign-in-required="{{ i18n.t("batch-sign-in-required") }}">
-  <section class="card">
-    <div class="card-head">
-      <h2><span class="icon">{% include "icons/code.svg" %}</span> {{ i18n.t("validate-input") }}</h2>
-    </div>
-    <form class="validate-form" id="validate-form" novalidate>
-      <div class="validate-form__row">
-        <button type="button" class="btn" id="validate-upload"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("batch-mode-file") }}</button>
+  {% call ds::sections() %}
+  {% call ds::card() %}
+    {% call ds::card_head(i18n.t("validate-input")) %}{% endcall %}
+    {% call ds::card_body() %}
+    <form class="validate-form ds-stack ds-gap-md" id="validate-form" novalidate>
+      <div class="ds-cluster ds-gap-sm">
+        <button type="button" class="btn ds-btn" id="validate-upload"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("batch-mode-file") }}</button>
         <input type="file" id="validate-file" accept=".json,application/json,application/fhir+json" hidden>
-        <button type="button" class="btn" id="validate-format"><span class="icon">{% include "icons/sliders.svg" %}</span> {{ i18n.t("batch-format") }}</button>
+        <button type="button" class="btn ds-btn" id="validate-format"><span class="icon">{% include "icons/code.svg" %}</span> {{ i18n.t("batch-format") }}</button>
         <span class="muted batch-paste__hint" id="validate-file-name"></span>
       </div>
       <div class="editor__doc batch-paste__doc">
@@ -45,32 +45,37 @@
         </div>
       </div>
 
-      <label class="field">
-        <span class="field__label">{{ i18n.t("validate-profile") }}</span>
-        <input class="field__input" type="text" id="validate-profile" name="profile" list="validate-profiles"
+      <div class="mfield ds-field">
+        <label class="mfield__label ds-field__label" for="validate-profile">{{ i18n.t("validate-profile") }}</label>
+        <input class="mfield__input ds-field__control" type="text" id="validate-profile" name="profile" list="validate-profiles"
                inputmode="url" autocomplete="off" spellcheck="false"
                placeholder="{{ i18n.t("validate-profile-placeholder") }}" aria-describedby="validate-profile-hint">
-        <span class="field__hint" id="validate-profile-hint">{{ i18n.t("validate-profile-hint") }}</span>
-      </label>
+        <p class="mfield__hint ds-field__hint" id="validate-profile-hint">{{ i18n.t("validate-profile-hint") }}</p>
+      </div>
       <datalist id="validate-profiles"></datalist>
 
-      <div class="validate-form__row">
-        <label class="batch-validate__option" id="validate-per-entry-option" hidden><input type="checkbox" id="validate-per-entry"> {{ i18n.t("validate-per-entry") }}</label>
-        <span class="muted batch-validate__hint" id="validate-per-entry-hint" hidden>{{ i18n.t("validate-per-entry-hint") }}</span>
+      <div class="mcheck ds-check" id="validate-per-entry-option" hidden>
+        <input type="checkbox" class="mcheck__input ds-check__input" id="validate-per-entry" aria-describedby="validate-per-entry-hint">
+        <label class="mcheck__label ds-check__label" for="validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
+        <p class="mcheck__hint ds-check__hint" id="validate-per-entry-hint" hidden>{{ i18n.t("validate-per-entry-hint") }}</p>
       </div>
-      <div class="batch-footer batch-footer--end">
-        <button type="submit" class="btn btn--primary btn--busy-slot" id="validate-run" disabled><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-run") }}</button>
+      <div class="ds-cluster ds-gap-sm ds-justify-end">
+        <button type="submit" class="btn btn--primary btn--busy-slot ds-btn" id="validate-run" disabled><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-run") }}</button>
       </div>
     </form>
-  </section>
+    {% endcall %}
+  {% endcall %}
 
-  <section class="card validate-card" id="validate-result" tabindex="-1" hidden>
-    <div class="card-head">
-      <h2><span class="icon">{% include "icons/check-circle.svg" %}</span> {{ i18n.t("validate-result-heading") }}</h2>
-    </div>
+  <div id="validate-result" tabindex="-1" hidden>
+  {% call ds::card() %}
+    {% call ds::card_head(i18n.t("validate-result-heading")) %}{% endcall %}
+    {% call ds::card_body() %}
     <p class="busy-status" id="validate-progress" role="status" hidden><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
     <div class="validate-results" id="validate-results"></div>
-  </section>
+    {% endcall %}
+  {% endcall %}
+  </div>
+  {% endcall %}
 
 {% include "partials/bundle-check-messages.html" %}
 {% include "partials/validate-messages.html" %}

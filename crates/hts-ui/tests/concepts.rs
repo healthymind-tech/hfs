@@ -543,7 +543,7 @@ async fn a_bare_concepts_url_is_a_landing_with_the_address_form() {
         !html.contains(r#"data-severity="error""#),
         "a bare /concepts must not render an error outcome",
     );
-    assert!(html.contains(r#"<h1 class="page-head__title">Concept</h1>"#));
+    assert!(html.contains(r#"class="page-head__title ds-page-head__title">Concept</h1>"#));
     assert!(html.contains(r#"action="/ui/hts/concepts""#));
     assert!(html.contains(r#"name="system""#) && html.contains(r#"name="code""#));
 }

@@ -164,3 +164,7 @@ console-settings-register-title = 請在身分提供者的用戶端中登錄以�
 console-settings-redirect-uri = 重新導向 URI
 console-settings-post-logout-uri = 登出後重新導向 URI
 console-settings-pinned-explain = 由環境變數 { $var } 設定。請在部署設定（docker-compose／.env）中修改並重新啟動伺服器。
+
+# Phase B step 5 (IdP admin + auth pages)
+auth-continue-to = 登入後繼續前往 { $page }。
+console-forbidden-direct = 您沒有存取該頁面的權限。

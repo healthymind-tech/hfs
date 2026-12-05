@@ -1,54 +1,46 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {# Every built-in authorization server (realm) and unfinished wizard drafts. #}
 {% block title %}{{ i18n.t("idpc-title") }} — {{ i18n.t("app-title") }}{% endblock %}
-{% block content %}
+{% block page_head %}
 <link rel="stylesheet" href="/ui/assets/idp.css">
-{% call ui::page_header(i18n.t("idpc-title"), i18n.t("idpc-lede")) %}
-  {% if keys_available %}<a class="btn btn--primary" href="/ui/idp/new">{% call ui::icon("plus") %}{% endcall %}{{ i18n.t("idpc-new") }}</a>{% endif %}
+{% call ds::page_head(i18n.t("idpc-title"), lede=i18n.t("idpc-lede")) %}
+  {%- if keys_available && !rows.is_empty() %}{% call ds::link_button(i18n.t("idpc-new"), "/ui/idp/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
 {% endcall %}
+{% endblock %}
+{% block content %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
-{% if !keys_available %}
-<section class="notice notice--warn" role="alert"><p><strong>{{ i18n.t("idpc-no-keyring") }}</strong></p><p>{{ i18n.t("idpc-no-keyring-detail") }}</p></section>
+{% if !keys_available %}{% call ds::alert("warn", i18n.t("idpc-no-keyring"), i18n.t("idpc-no-keyring-detail")) %}{% endcall %}{% endif %}
+{% if let Some(e) = error %}{% call ds::alert("danger", "", e.clone()) %}{% endcall %}{% endif %}
+{% if rows.is_empty() %}
+{% call ds::card() %}
+  {% call ds::empty_state(i18n.t("idpc-empty"), i18n.t("idpc-empty-detail"), "plus") %}
+    {%- if keys_available %}{% call ds::link_button(i18n.t("idpc-new"), "/ui/idp/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
+  {% endcall %}
+{% endcall %}
+{% else %}
+{% call ds::card(flush=true) %}
+  {% call ds::table(crate::idp::cols(i18n, "idpc-col-name idpc-col-issuer idpc-col-endpoints #idpc-col-clients #idpc-col-users idpc-col-key-age idpc-col-status !idpc-col-actions"), i18n.t("idpc-title"), stack=true) %}
+  {% for r in rows %}
+    {% let look = self.status_look(r) %}
+    <tr>
+      {% call ds::td_link(self.href(r), r.display_name.clone(), r.name.clone(), i18n.t("idpc-col-name")) %}{% endcall %}
+      {% call ds::td_trunc(r.issuer.clone(), i18n.t("idpc-col-issuer"), true) %}{% endcall %}
+      <td data-label="{{ i18n.t("idpc-col-endpoints") }}">{% if r.endpoints.is_empty() %}—{% else %}<span class="ds-cluster ds-gap-xs">{% for e in r.endpoints %}<a href="/ui/e/{{ e }}/security">{{ e }}</a>{% endfor %}</span>{% endif %}</td>
+      {% call ds::td_num(r.clients, i18n.t("idpc-col-clients")) %}{% endcall %}
+      {% call ds::td_num(r.users, i18n.t("idpc-col-users")) %}{% endcall %}
+      <td data-label="{{ i18n.t("idpc-col-key-age") }}">{% if let Some(d) = r.key_age_days %}{{ i18n.t_arg("idpc-days", "count", *d) }}{% else %}—{% endif %}</td>
+      <td data-label="{{ i18n.t("idpc-col-status") }}">{% call ds::badge(look.0, look.2.clone()) %}{% endcall %}</td>
+      {% call ds::td_actions(i18n.t("idpc-col-actions")) %}
+        {%- if let Some(d) = r.draft %}{% call ds::link_button(i18n.t("idpc-resume"), self.href(r), variant="ghost") %}{% endcall %}
+        {%- else %}{% call ds::link_button(i18n.t("idpc-tab-settings"), self.settings_href(r), variant="ghost", icon_name="sliders", icon_only=true) %}{% endcall %}{% endif %}
+      {% endcall %}
+    </tr>
+  {% endfor %}
+  {% endcall %}
+{% endcall %}
 {% endif %}
-{% if let Some(e) = error %}<section class="notice notice--danger" role="alert"><p>{{ e }}</p></section>{% endif %}
-<section class="card table-card">
-  {% if rows.is_empty() %}
-    {% call ui::empty_state("shield", i18n.t("idpc-empty"), i18n.t("idpc-empty-detail")) %}
-      {% if keys_available %}<a class="btn btn--primary" href="/ui/idp/new">{{ i18n.t("idpc-new") }}</a>{% endif %}
-    {% endcall %}
-  {% else %}
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack idp-realms">
-      <thead><tr>
-        <th scope="col">{{ i18n.t("idpc-col-name") }}</th>
-        <th scope="col">{{ i18n.t("idpc-col-issuer") }}</th>
-        <th scope="col">{{ i18n.t("idpc-col-endpoints") }}</th>
-        <th scope="col">{{ i18n.t("idpc-col-clients") }}</th>
-        <th scope="col">{{ i18n.t("idpc-col-users") }}</th>
-        <th scope="col">{{ i18n.t("idpc-col-key-age") }}</th>
-        <th scope="col">{{ i18n.t("idpc-col-status") }}</th>
-      </tr></thead>
-      <tbody>
-      {% for r in rows %}
-        {% let look = self.status_look(r) %}
-        <tr>
-          <td data-label="{{ i18n.t("idpc-col-name") }}">
-            {% if let Some(d) = r.draft %}<a href="/ui/idp/new/{{ r.name }}/{{ d.step }}">{{ r.display_name }}</a> <a class="btn btn--small" href="/ui/idp/new/{{ r.name }}/{{ d.step }}">{{ i18n.t("idpc-resume") }}</a>
-            {% else %}<a href="/ui/idp/{{ r.name }}">{{ r.display_name }}</a>{% endif %}
-            <div class="idp-sub"><code>{{ r.name }}</code></div>
-          </td>
-          <td data-label="{{ i18n.t("idpc-col-issuer") }}"><code class="idp-wrap">{{ r.issuer }}</code></td>
-          <td data-label="{{ i18n.t("idpc-col-endpoints") }}">{% if r.endpoints.is_empty() %}—{% else %}{{ r.endpoints.join(", ") }}{% endif %}</td>
-          <td data-label="{{ i18n.t("idpc-col-clients") }}">{{ r.clients }}</td>
-          <td data-label="{{ i18n.t("idpc-col-users") }}">{{ r.users }}</td>
-          <td data-label="{{ i18n.t("idpc-col-key-age") }}">{% if let Some(d) = r.key_age_days %}{{ i18n.t_arg("idpc-days", "count", *d) }}{% else %}—{% endif %}</td>
-          <td data-label="{{ i18n.t("idpc-col-status") }}">{% call ui::pill_raw(look.0, look.1, look.2) %}{% endcall %}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-</section>
+{% endcall %}
 {% endblock %}

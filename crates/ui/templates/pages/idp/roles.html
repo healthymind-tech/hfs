@@ -1,139 +1,161 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-roles") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
+{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
 {% block content %}
-{% include "partials/idp/head.html" %}
+{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
 
-<section class="card table-card" id="roles">
-  <header class="card-head"><h2>{{ i18n.t("idpc-roles-title") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-roles-desc") }}</p></header>
-  {% if roles.is_empty() %}<div class="card__body"><p class="idp-sub" id="idp-roles-empty">{{ i18n.t("idpc-roles-empty") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack" id="idp-roles-table">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-role-name") }}</th><th scope="col">{{ i18n.t("idpc-role-description") }}</th><th scope="col">{{ i18n.t("idpc-role-composites") }}</th><th scope="col"><span class="visually-hidden">{{ i18n.t("idpc-col-actions") }}</span></th></tr></thead>
-    <tbody>{% for r in roles %}<tr id="idp-role-{{ r.name }}">
-      <td data-label="{{ i18n.t("idpc-role-name") }}"><code>{{ r.name }}</code></td>
-      <td data-label="{{ i18n.t("idpc-role-description") }}">{{ r.description }}</td>
-      <td data-label="{{ i18n.t("idpc-role-composites") }}">{% if r.composites.is_empty() %}—{% else %}<code class="idp-wrap">{{ r.composites }}</code>{% endif %}</td>
-      <td class="data-table__actions"><div class="form-actions form-actions--start">
-        <a class="btn btn--small" href="/ui/idp/{{ head.name }}/roles?edit_role={{ r.edit }}#role-form">{{ i18n.t("idpc-edit") }}</a>
-        <form method="post" action="/ui/idp/{{ head.name }}/roles/delete-role"><input type="hidden" name="name" value="{{ r.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-role-delete-confirm", "name", r.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form>
-      </div></td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+{% call ds::card(id="roles", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-roles-title"), i18n.t("idpc-roles-desc")) %}{% endcall %}
+  {% if roles.is_empty() %}
+  <div id="idp-roles-empty">{% call ds::empty_state(i18n.t("idpc-roles-empty"), "", "info", true) %}{% endcall %}</div>
+  {% else %}
+  <div id="idp-roles-table">
+  {% call ds::table(crate::idp::cols(i18n, "idpc-role-name idpc-role-description idpc-role-composites !idpc-col-actions"), i18n.t("idpc-roles-title"), stack=true) %}
+  {% for r in roles %}<tr id="idp-role-{{ r.name }}">
+    {% call ds::td_trunc(r.name.clone(), i18n.t("idpc-role-name"), true) %}{% endcall %}
+    {% call ds::td_clamp(r.description.clone(), i18n.t("idpc-role-description")) %}{% endcall %}
+    {% if r.composites.is_empty() %}<td data-label="{{ i18n.t("idpc-role-composites") }}">—</td>{% else %}{% call ds::td_trunc(r.composites.clone(), i18n.t("idpc-role-composites"), true) %}{% endcall %}{% endif %}
+    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}
+      <a class="btn btn--ghost ds-btn" href="{{ head.href("/roles") }}?edit_role={{ r.edit }}#role-form">{{ i18n.t("idpc-edit") }}</a>
+      <form method="post" action="{{ head.href("/roles/delete-role") }}"><input type="hidden" name="name" value="{{ r.name }}"><button type="submit" class="btn btn--ghost btn--icon ds-btn" aria-label="{{ i18n.t("idpc-delete") }} {{ r.name }}" title="{{ i18n.t("idpc-delete") }}" data-confirm="{{ i18n.t_arg("idpc-role-delete-confirm", "name", r.name.clone()) }}">{% call ds::icon("trash") %}{% endcall %}</button></form>
+    {% endcall %}
+  </tr>{% endfor %}
+  {% endcall %}
+  </div>
   {% endif %}
-</section>
-<form method="post" action="/ui/idp/{{ head.name }}/roles" novalidate data-idp-track id="role-form">
+{% endcall %}
+<form method="post" action="{{ head.href("/roles") }}" novalidate data-idp-track id="role-form">
   <input type="hidden" name="kind" value="role">
   <input type="hidden" name="revision" value="{{ revision }}">
   <input type="hidden" name="role_original" value="{{ self.rv("role_original") }}">
-  {% call ui::form_section("role", self.role_title(), i18n.t("idpc-role-form-desc")) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-role-name"), "role_name", self.rv("role_name"), self.err("role_name"), i18n.t("idpc-role-name-hint"), "text", true, "editor", role_editing) %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-role-description"), "role_description", self.rv("role_description"), self.err("role_description")) %}{% endcall %}
-    </div>
-    {% call ui::field_text(i18n.t("idpc-role-composites"), "role_composites", self.rv("role_composites"), self.err("role_composites"), i18n.t("idpc-role-composites-hint"), "text", false, "viewer, grafana:Editor", false, true) %}{% endcall %}
+  {% call ds::card(id="role") %}
+    {% call ds::card_head(self.role_title(), i18n.t("idpc-role-form-desc")) %}{% endcall %}
+    {% call ds::card_body() %}
+      {% call ds::grid(3) %}
+        {% call ds::field_input(i18n.t("idpc-role-name"), "role_name", self.rv("role_name"), hint=i18n.t("idpc-role-name-hint"), error=self.err("role_name"), required=true, placeholder="editor", disabled=role_editing) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-role-description"), "role_description", self.rv("role_description"), error=self.err("role_description")) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-role-composites"), "role_composites", self.rv("role_composites"), hint=i18n.t("idpc-role-composites-hint"), error=self.err("role_composites"), placeholder="viewer, grafana:Editor", mono=true) %}{% endcall %}
+      {% endcall %}
+    {% endcall %}
+    {% call ds::card_foot() %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::cluster("sm", "end") %}
+        {% if role_editing %}{% call ds::link_button(i18n.t("idpc-cancel"), head.href("/roles")) %}{% endcall %}{% endif %}
+        {% call ds::button(i18n.t("idpc-save"), "secondary", "submit", id="idp-role-save") %}{% endcall %}
+      {% endcall %}
+    {% endcall %}
   {% endcall %}
-  <div class="form-actions">{% if role_editing %}<a class="btn" href="/ui/idp/{{ head.name }}/roles">{{ i18n.t("idpc-cancel") }}</a>{% endif %}<button type="submit" class="btn btn--primary" id="idp-role-save">{{ i18n.t("idpc-save") }}</button></div>
 </form>
 
-<section class="card table-card" id="groups">
-  <header class="card-head"><h2>{{ i18n.t("idpc-groups-title") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-groups-desc") }}</p></header>
-  {% if groups.is_empty() %}<div class="card__body"><p class="idp-sub" id="idp-groups-empty">{{ i18n.t("idpc-groups-empty") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack" id="idp-groups-table">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-group-path") }}</th><th scope="col">{{ i18n.t("idpc-group-realm-roles") }}</th><th scope="col">{{ i18n.t("idpc-group-client-roles") }}</th><th scope="col"><span class="visually-hidden">{{ i18n.t("idpc-col-actions") }}</span></th></tr></thead>
-    <tbody>{% for g in groups %}<tr id="idp-group-{{ g.name }}">
-      <td data-label="{{ i18n.t("idpc-group-path") }}"><code>{{ g.path }}</code></td>
-      <td data-label="{{ i18n.t("idpc-group-realm-roles") }}">{% if g.realm_roles.is_empty() %}—{% else %}{{ g.realm_roles }}{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-group-client-roles") }}">{% if g.client_roles.is_empty() %}—{% else %}<code class="idp-wrap">{{ g.client_roles }}</code>{% endif %}</td>
-      <td class="data-table__actions"><div class="form-actions form-actions--start">
-        <a class="btn btn--small" href="/ui/idp/{{ head.name }}/roles?edit_group={{ g.edit }}#group-form">{{ i18n.t("idpc-edit") }}</a>
-        <form method="post" action="/ui/idp/{{ head.name }}/roles/delete-group"><input type="hidden" name="name" value="{{ g.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-group-delete-confirm", "name", g.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form>
-      </div></td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
+{% call ds::card(id="groups", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-groups-title"), i18n.t("idpc-groups-desc")) %}{% endcall %}
+  {% if groups.is_empty() %}
+  <div id="idp-groups-empty">{% call ds::empty_state(i18n.t("idpc-groups-empty"), "", "info", true) %}{% endcall %}</div>
+  {% else %}
+  <div id="idp-groups-table">
+  {% call ds::table(crate::idp::cols(i18n, "idpc-group-path idpc-group-realm-roles idpc-group-client-roles !idpc-col-actions"), i18n.t("idpc-groups-title"), stack=true) %}
+  {% for g in groups %}<tr id="idp-group-{{ g.name }}">
+    {% call ds::td_trunc(g.path.clone(), i18n.t("idpc-group-path"), true) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-group-realm-roles") }}">{% if g.realm_roles.is_empty() %}—{% else %}{{ g.realm_roles }}{% endif %}</td>
+    {% if g.client_roles.is_empty() %}<td data-label="{{ i18n.t("idpc-group-client-roles") }}">—</td>{% else %}{% call ds::td_trunc(g.client_roles.clone(), i18n.t("idpc-group-client-roles"), true) %}{% endcall %}{% endif %}
+    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}
+      <a class="btn btn--ghost ds-btn" href="{{ head.href("/roles") }}?edit_group={{ g.edit }}#group-form">{{ i18n.t("idpc-edit") }}</a>
+      <form method="post" action="{{ head.href("/roles/delete-group") }}"><input type="hidden" name="name" value="{{ g.name }}"><button type="submit" class="btn btn--ghost btn--icon ds-btn" aria-label="{{ i18n.t("idpc-delete") }} {{ g.name }}" title="{{ i18n.t("idpc-delete") }}" data-confirm="{{ i18n.t_arg("idpc-group-delete-confirm", "name", g.name.clone()) }}">{% call ds::icon("trash") %}{% endcall %}</button></form>
+    {% endcall %}
+  </tr>{% endfor %}
+  {% endcall %}
+  </div>
   {% endif %}
-</section>
-<form method="post" action="/ui/idp/{{ head.name }}/roles" novalidate data-idp-track id="group-form">
+{% endcall %}
+<form method="post" action="{{ head.href("/roles") }}" novalidate data-idp-track id="group-form">
   <input type="hidden" name="kind" value="group">
   <input type="hidden" name="revision" value="{{ revision }}">
   <input type="hidden" name="group_original" value="{{ self.gv("group_original") }}">
-  {% call ui::form_section("group", self.group_title(), i18n.t("idpc-group-form-desc")) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-group-name"), "group_name", self.gv("group_name"), self.err("group_name"), "", "text", true, "ward-a", group_editing) %}{% endcall %}
-      <div class="mfield{% if !self.err("group_parent").is_empty() %} mfield--error{% endif %}">
-        <label class="mfield__label" for="f-group_parent">{{ i18n.t("idpc-group-parent") }}</label>
-        <select class="mfield__input" id="f-group_parent" name="group_parent">
-          <option value="">{{ i18n.t("idpc-group-top") }}</option>
-          {% for p in group_parents %}<option value="{{ p.value }}"{% if p.checked %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
-        </select>
-        {% if !self.err("group_parent").is_empty() %}<p class="mfield__error">{{ self.err("group_parent") }}</p>{% endif %}
-      </div>
-    </div>
-    <fieldset class="checks" id="f-group_realm_roles">
-      <legend class="mfield__label">{{ i18n.t("idpc-group-realm-roles") }}</legend>
-      {% if group_roles.is_empty() %}<p class="mfield__hint">{{ i18n.t("idpc-roles-empty") }}</p>{% endif %}
-      {% for r in group_roles %}<div class="mcheck"><input type="checkbox" class="mcheck__input" id="idp-group-role-{{ r.value }}" name="group_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label" for="idp-group-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}
-    </fieldset>
-    {% call ui::field_text(i18n.t("idpc-group-client-roles"), "group_client_roles", self.gv("group_client_roles"), self.err("group_client_roles"), i18n.t("idpc-group-client-roles-hint"), "text", false, "grafana:Viewer", false, true) %}{% endcall %}
-    {% call ui::field_text(i18n.t("idpc-role-description"), "group_description", self.gv("group_description"), self.err("group_description")) %}{% endcall %}
+  {% call ds::card(id="group") %}
+    {% call ds::card_head(self.group_title(), i18n.t("idpc-group-form-desc")) %}{% endcall %}
+    {% call ds::card_body() %}
+      {% call ds::grid(3) %}
+        {% call ds::field_input(i18n.t("idpc-group-name"), "group_name", self.gv("group_name"), error=self.err("group_name"), required=true, placeholder="ward-a", disabled=group_editing) %}{% endcall %}
+        {% call ds::field_select(i18n.t("idpc-group-parent"), "group_parent", self.parent_opts(), error=self.err("group_parent")) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-role-description"), "group_description", self.gv("group_description"), error=self.err("group_description")) %}{% endcall %}
+      {% endcall %}
+      <fieldset class="checks" id="f-group_realm_roles">
+        <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-group-realm-roles") }}</legend>
+        {% if group_roles.is_empty() %}<p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-roles-empty") }}</p>{% endif %}
+        {% call ds::cluster("lg") %}{% for r in group_roles %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-group-role-{{ r.value }}" name="group_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-group-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
+      </fieldset>
+      {% call ds::field_input(i18n.t("idpc-group-client-roles"), "group_client_roles", self.gv("group_client_roles"), hint=i18n.t("idpc-group-client-roles-hint"), error=self.err("group_client_roles"), placeholder="grafana:Viewer", mono=true) %}{% endcall %}
+    {% endcall %}
+    {% call ds::card_foot() %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::cluster("sm", "end") %}
+        {% if group_editing %}{% call ds::link_button(i18n.t("idpc-cancel"), head.href("/roles")) %}{% endcall %}{% endif %}
+        {% call ds::button(i18n.t("idpc-save"), "secondary", "submit", id="idp-group-save") %}{% endcall %}
+      {% endcall %}
+    {% endcall %}
   {% endcall %}
-  <div class="form-actions">{% if group_editing %}<a class="btn" href="/ui/idp/{{ head.name }}/roles">{{ i18n.t("idpc-cancel") }}</a>{% endif %}<button type="submit" class="btn btn--primary" id="idp-group-save">{{ i18n.t("idpc-save") }}</button></div>
 </form>
 
-<section class="card table-card" id="mappers">
-  <header class="card-head"><h2>{{ i18n.t("idpc-mappers-title") }}</h2><p class="card-head__meta">{{ i18n.t("idpc-mappers-desc") }}</p></header>
-  <div class="card__body">
-    <form method="post" action="/ui/idp/{{ head.name }}/roles/keycloak-mappers" class="idp-toolbar"><button type="submit" class="btn" id="idp-mappers-keycloak">{{ i18n.t("idpc-mappers-keycloak") }}</button><p class="mfield__hint">{{ i18n.t("idpc-mappers-keycloak-hint") }}</p></form>
+{% call ds::card(id="mappers", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-mappers-title"), i18n.t("idpc-mappers-desc")) %}
+    <form method="post" action="{{ head.href("/roles/keycloak-mappers") }}"><button type="submit" class="btn ds-btn" id="idp-mappers-keycloak" title="{{ i18n.t("idpc-mappers-keycloak-hint") }}" aria-describedby="idp-mappers-keycloak-hint">{% call ds::icon("plus") %}{% endcall %}<span>{{ i18n.t("idpc-mappers-keycloak") }}</span></button></form>
+  {% endcall %}
+  {% if mappers.is_empty() %}
+  <div id="idp-mappers-empty">{% call ds::empty_state(i18n.t("idpc-mappers-empty"), "", "info", true) %}{% endcall %}</div>
+  {% else %}
+  <div id="idp-mappers-table">
+  {% call ds::table(crate::idp::cols(i18n, "idpc-mapper-name idpc-mapper-claim idpc-mapper-kind idpc-mapper-targets !idpc-col-actions"), i18n.t("idpc-mappers-title"), stack=true) %}
+  {% for m in mappers %}<tr>
+    {% call ds::td_trunc(m.name.clone(), i18n.t("idpc-mapper-name")) %}{% endcall %}
+    {% call ds::td_trunc(m.claim.clone(), i18n.t("idpc-mapper-claim"), true) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-mapper-kind") }}">{{ i18n.t(m.kind_key) }}{% if !m.detail.is_empty() %} <code class="ds-mono">{{ m.detail }}</code>{% endif %}</td>
+    <td data-label="{{ i18n.t("idpc-mapper-targets") }}">{{ m.targets }}</td>
+    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}<form method="post" action="{{ head.href("/roles/delete-mapper") }}"><input type="hidden" name="name" value="{{ m.name }}"><button type="submit" class="btn btn--ghost btn--icon ds-btn" aria-label="{{ i18n.t("idpc-delete") }} {{ m.name }}" title="{{ i18n.t("idpc-delete") }}" data-confirm="{{ i18n.t_arg("idpc-mapper-delete-confirm", "name", m.name.clone()) }}">{% call ds::icon("trash") %}{% endcall %}</button></form>{% endcall %}
+  </tr>{% endfor %}
+  {% endcall %}
   </div>
-  {% if mappers.is_empty() %}<div class="card__body"><p class="idp-sub" id="idp-mappers-empty">{{ i18n.t("idpc-mappers-empty") }}</p></div>{% else %}
-  <div class="table-wrap" tabindex="0"><table class="data-table data-table--stack" id="idp-mappers-table">
-    <thead><tr><th scope="col">{{ i18n.t("idpc-mapper-name") }}</th><th scope="col">{{ i18n.t("idpc-mapper-claim") }}</th><th scope="col">{{ i18n.t("idpc-mapper-kind") }}</th><th scope="col">{{ i18n.t("idpc-mapper-targets") }}</th><th scope="col"><span class="visually-hidden">{{ i18n.t("idpc-col-actions") }}</span></th></tr></thead>
-    <tbody>{% for m in mappers %}<tr>
-      <td data-label="{{ i18n.t("idpc-mapper-name") }}">{{ m.name }}</td>
-      <td data-label="{{ i18n.t("idpc-mapper-claim") }}"><code class="idp-wrap">{{ m.claim }}</code></td>
-      <td data-label="{{ i18n.t("idpc-mapper-kind") }}">{{ i18n.t(m.kind_key) }}{% if !m.detail.is_empty() %} <code class="idp-wrap">{{ m.detail }}</code>{% endif %}</td>
-      <td data-label="{{ i18n.t("idpc-mapper-targets") }}">{{ m.targets }}</td>
-      <td class="data-table__actions"><form method="post" action="/ui/idp/{{ head.name }}/roles/delete-mapper"><input type="hidden" name="name" value="{{ m.name }}"><button type="submit" class="btn btn--small btn--danger-outline" data-confirm="{{ i18n.t_arg("idpc-mapper-delete-confirm", "name", m.name.clone()) }}">{{ i18n.t("idpc-delete") }}</button></form></td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
   {% endif %}
-</section>
-<form method="post" action="/ui/idp/{{ head.name }}/roles" novalidate data-idp-track id="mapper-form">
+  {% call ds::card_foot() %}<p class="ds-page-meta__muted" id="idp-mappers-keycloak-hint">{{ i18n.t("idpc-mappers-keycloak-hint") }}</p>{% endcall %}
+{% endcall %}
+<form method="post" action="{{ head.href("/roles") }}" novalidate data-idp-track id="mapper-form">
   <input type="hidden" name="kind" value="mapper">
   <input type="hidden" name="revision" value="{{ revision }}">
-  {% call ui::form_section("mapper", i18n.t("idpc-mapper-add"), i18n.t("idpc-mapper-form-desc")) %}
-    <div class="form-grid">
-      {% call ui::field_text(i18n.t("idpc-mapper-name"), "mapper_name", self.mv("mapper_name"), self.err("mapper_name"), "", "text", true, "roles") %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-mapper-claim"), "mapper_claim", self.mv("mapper_claim"), self.err("mapper_claim"), i18n.t("idpc-mapper-claim-hint"), "text", true, "realm_access.roles", false, true) %}{% endcall %}
-      <div class="mfield">
-        <label class="mfield__label" for="f-mapper_kind">{{ i18n.t("idpc-mapper-kind") }}</label>
-        <select class="mfield__input" id="f-mapper_kind" name="mapper_kind">
-          {% for (val, key) in [("realm-roles", "idpc-mapper-kind-realm-roles"), ("client-roles", "idpc-mapper-kind-client-roles"), ("groups", "idpc-mapper-kind-groups"), ("user-attribute", "idpc-mapper-kind-user-attribute"), ("hardcoded", "idpc-mapper-kind-hardcoded"), ("user-property", "idpc-mapper-kind-user-property")] %}
-          <option value="{{ val }}"{% if self.mis("mapper_kind", val) %} selected{% endif %}>{{ i18n.t(key) }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      {% call ui::field_text(i18n.t("idpc-mapper-prefix"), "mapper_prefix", self.mv("mapper_prefix"), self.err("mapper_prefix"), i18n.t("idpc-mapper-prefix-hint")) %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-mapper-client"), "mapper_client", self.mv("mapper_client"), self.err("mapper_client"), i18n.t("idpc-mapper-client-hint")) %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-mapper-attribute"), "mapper_attribute", self.mv("mapper_attribute"), self.err("mapper_attribute"), i18n.t("idpc-mapper-attribute-hint")) %}{% endcall %}
-      {% call ui::field_text(i18n.t("idpc-mapper-value"), "mapper_value", self.mv("mapper_value"), self.err("mapper_value"), i18n.t("idpc-mapper-value-hint"), "text", false, "", false, true) %}{% endcall %}
-      <div class="mfield">
-        <label class="mfield__label" for="f-mapper_property">{{ i18n.t("idpc-mapper-property") }}</label>
-        <select class="mfield__input" id="f-mapper_property" name="mapper_property">
-          {% for p in ["username", "email", "kind", "id"] %}<option value="{{ p }}"{% if self.mis("mapper_property", p) %} selected{% endif %}>{{ p }}</option>{% endfor %}
-        </select>
-      </div>
-      {% call ui::field_text(i18n.t("idpc-mapper-clients"), "mapper_clients", self.mv("mapper_clients"), self.err("mapper_clients"), i18n.t("idpc-mapper-clients-hint")) %}{% endcall %}
-    </div>
-    {% call ui::checkbox(i18n.t("idpc-mapper-full-path"), "mapper_full_path", self.mv("mapper_full_path") == "on") %}{% endcall %}
-    {% call ui::checkbox(i18n.t("idpc-mapper-multivalued"), "mapper_multivalued", self.mv("mapper_multivalued") == "on") %}{% endcall %}
-    <fieldset class="checks"><legend class="mfield__label">{{ i18n.t("idpc-mapper-targets") }}</legend>
-      {% call ui::checkbox(i18n.t("idpc-mapper-at"), "mapper_at", self.mv("mapper_at") == "on") %}{% endcall %}
-      {% call ui::checkbox(i18n.t("idpc-mapper-id"), "mapper_id", self.mv("mapper_id") == "on") %}{% endcall %}
-      {% call ui::checkbox(i18n.t("idpc-mapper-userinfo"), "mapper_userinfo", self.mv("mapper_userinfo") == "on") %}{% endcall %}
-    </fieldset>
+  {% call ds::card(id="mapper") %}
+    {% call ds::card_head(i18n.t("idpc-mapper-add"), i18n.t("idpc-mapper-form-desc")) %}{% endcall %}
+    {% call ds::card_body() %}
+      {% call ds::grid(3) %}
+        {% call ds::field_input(i18n.t("idpc-mapper-name"), "mapper_name", self.mv("mapper_name"), error=self.err("mapper_name"), required=true, placeholder="roles") %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-mapper-claim"), "mapper_claim", self.mv("mapper_claim"), hint=i18n.t("idpc-mapper-claim-hint"), error=self.err("mapper_claim"), required=true, placeholder="realm_access.roles", mono=true) %}{% endcall %}
+        {% call ds::field_select(i18n.t("idpc-mapper-kind"), "mapper_kind", self.mapper_kind_opts()) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-mapper-prefix"), "mapper_prefix", self.mv("mapper_prefix"), hint=i18n.t("idpc-mapper-prefix-hint"), error=self.err("mapper_prefix")) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-mapper-client"), "mapper_client", self.mv("mapper_client"), hint=i18n.t("idpc-mapper-client-hint"), error=self.err("mapper_client")) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-mapper-attribute"), "mapper_attribute", self.mv("mapper_attribute"), hint=i18n.t("idpc-mapper-attribute-hint"), error=self.err("mapper_attribute")) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-mapper-value"), "mapper_value", self.mv("mapper_value"), hint=i18n.t("idpc-mapper-value-hint"), error=self.err("mapper_value"), mono=true) %}{% endcall %}
+        {% call ds::field_select(i18n.t("idpc-mapper-property"), "mapper_property", self.mapper_property_opts()) %}{% endcall %}
+        {% call ds::field_input(i18n.t("idpc-mapper-clients"), "mapper_clients", self.mv("mapper_clients"), hint=i18n.t("idpc-mapper-clients-hint"), error=self.err("mapper_clients")) %}{% endcall %}
+      {% endcall %}
+      {% call ds::cluster("lg") %}
+        {% call ds::field_checkbox(i18n.t("idpc-mapper-full-path"), "mapper_full_path", self.mv("mapper_full_path") == "on") %}{% endcall %}
+        {% call ds::field_checkbox(i18n.t("idpc-mapper-multivalued"), "mapper_multivalued", self.mv("mapper_multivalued") == "on") %}{% endcall %}
+      {% endcall %}
+      <fieldset class="checks"><legend class="mfield__label ds-field__label">{{ i18n.t("idpc-mapper-targets") }}</legend>
+        {% call ds::cluster("lg") %}
+        {% call ds::field_checkbox(i18n.t("idpc-mapper-at"), "mapper_at", self.mv("mapper_at") == "on") %}{% endcall %}
+        {% call ds::field_checkbox(i18n.t("idpc-mapper-id"), "mapper_id", self.mv("mapper_id") == "on") %}{% endcall %}
+        {% call ds::field_checkbox(i18n.t("idpc-mapper-userinfo"), "mapper_userinfo", self.mv("mapper_userinfo") == "on") %}{% endcall %}
+        {% endcall %}
+      </fieldset>
+    {% endcall %}
+    {% call ds::card_foot() %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::button(i18n.t("idpc-mapper-add"), "secondary", "submit", id="idp-mapper-save") %}{% endcall %}
+    {% endcall %}
   {% endcall %}
-  <div class="form-actions"><button type="submit" class="btn btn--primary" id="idp-mapper-save">{{ i18n.t("idpc-mapper-add") }}</button></div>
 </form>
+{% endcall %}
 {% endblock %}

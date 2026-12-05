@@ -1,0 +1,4 @@
+{#- The realm's tab strip (route tabs: each tab is its own route). Goes in
+    `{% block route_tabs %}` of every realm page. Needs `head: RealmHead`. -#}
+{%- import "ds/macros.html" as ds -%}
+{% call ds::route_tabs(head.tabs(i18n), i18n.t("idpc-tabs-label")) %}{% endcall %}

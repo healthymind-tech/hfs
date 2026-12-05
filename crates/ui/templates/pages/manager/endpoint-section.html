@@ -1,100 +1,102 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 
 {#
   One configuration section of an endpoint (design §10.3): General, Security
-  (FHIR auth + SMART + CORS + rate limits), Validation, Terminology. Each
-  policy section has an "Inherit from server" switch showing the effective
-  inherited value; field errors from the server (422) land on their inputs;
-  the sticky save bar previews the change as a field diff; a stale revision
-  shows a conflict banner with reload / overwrite.
+  (FHIR auth + SMART + CORS + rate limits), Validation, Terminology. Settings
+  sections (label left, fields right); each policy section has an "Inherit
+  from server" switch showing the effective inherited value; field errors
+  from the server (422) land on their inputs; the floating save bar previews
+  the change as a field diff; a stale revision shows a conflict banner with
+  reload / overwrite. Dangerous actions come last (General's danger zone).
 #}
 
 {% block title %}{{ i18n.t(title_key) }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-settings"), false, can_edit) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t(title_key), false, can_edit) %}{% endcall %}
-
+{% call ds::sections() %}
 {% if saved %}
-<div class="notice notice--ok" role="status">{% call ui::icon("check-circle") %}{% endcall %}<span>{{ i18n.t("mgr-saved") }}</span></div>
+{% call ds::alert("ok", "", i18n.t("mgr-saved")) %}{% endcall %}
 {% endif %}
 {% if let Some(current) = conflict %}
-<div class="notice notice--warn" role="alert">
-  {% call ui::icon("alert") %}{% endcall %}
-  <span>{{ i18n.t_arg("mgr-conflict", "revision", current.clone()) }}</span>
-  <a class="btn btn--small" href="/ui/e/{{ head.name }}/{{ section }}">{{ i18n.t("mgr-conflict-reload") }}</a>
-</div>
+{% call ds::alert("warn", "", i18n.t_arg("mgr-conflict", "revision", current.clone())) %}
+  {% call ds::cluster() %}{% call ds::link_button(i18n.t("mgr-conflict-reload"), format!("/ui/e/{}/{}", self.head.name, self.section)) %}{% endcall %}{% endcall %}
+{% endcall %}
 {% endif %}
 {% if !locked_key.is_empty() %}
-<div class="notice notice--info">{% call ui::icon("lock") %}{% endcall %}<span>{{ i18n.t(locked_key) }}</span></div>
+{% call ds::alert("info", "", i18n.t(locked_key)) %}{% endcall %}
 {% endif %}
 {% if self.bad("") %}
-<div class="notice notice--danger" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ self.err("") }}</span></div>
+{% call ds::alert("danger", "", self.err("")) %}{% endcall %}
 {% endif %}
 {% let form_id = "config-form" %}{% let anyway_key = "verify-block-save-anyway" %}
 {% include "partials/manager/verify-block.html" %}
 {% if errors.len() > 0 %}
-<div class="notice notice--danger error-summary" role="alert" tabindex="-1" data-autofocus>
-  {% call ui::icon("alert") %}{% endcall %}
-  <div>
-    <p>{{ i18n.t_arg("mgr-form-errors", "count", errors.len()) }}</p>
-    <ul class="error-summary__list">
-      {%- for e in self.error_links() %}
-      <li>{% if !e.href.is_empty() %}<a href="{{ e.href }}" data-verify-goto="{{ e.id }}">{{ e.label }}</a>: {% endif %}{{ e.message }}</li>
-      {%- endfor %}
-    </ul>
-  </div>
+<div class="error-summary" tabindex="-1" data-autofocus>
+{% call ds::alert("danger", i18n.t_arg("mgr-form-errors", "count", errors.len())) %}
+  <ul class="ds-alert__list">
+    {%- for e in self.error_links() %}
+    <li>{% if !e.href.is_empty() %}<a href="{{ e.href }}" data-verify-goto="{{ e.id }}">{{ e.label }}</a>: {% endif %}{{ e.message }}</li>
+    {%- endfor %}
+  </ul>
+{% endcall %}
 </div>
 {% endif %}
-{% for w in warnings %}
-<div class="notice {% if w.starts_with("mgr-warn") %}notice--warn{% else %}notice--info{% endif %}">{% if w.starts_with("mgr-warn") %}{% call ui::icon("alert") %}{% endcall %}{% else %}{% call ui::icon("info") %}{% endcall %}{% endif %}<span>{{ i18n.t(w) }}</span></div>
-{% endfor %}
+{% include "partials/manager/notices.html" %}
 
-<form method="post" action="/ui/e/{{ head.name }}/{{ section }}" class="config-form" id="config-form" novalidate data-unsaved-form>
+<form method="post" action="/ui/e/{{ head.name }}/{{ section }}" class="config-form ds-save-form ds-fieldset ds-fieldset--sections" id="config-form" novalidate data-unsaved-form>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
   <input type="hidden" name="revision" value="{{ revision }}">
-  <div class="config-layout{% if section == "security" || section == "terminology" %} config-layout--aside{% endif %}">
-  <fieldset class="config-form__fields"{% if !can_edit %} disabled{% endif %}>
-    <legend class="visually-hidden">{{ i18n.t(title_key) }}</legend>
+  <fieldset class="ds-fieldset ds-fieldset--sections"{% if !can_edit %} disabled{% endif %}>
+    <legend class="ds-visually-hidden">{{ i18n.t(title_key) }}</legend>
     {% if section == "config" %}{% include "partials/manager/section-general.html" %}
     {% else if section == "security" %}{% include "partials/manager/section-security.html" %}
     {% else if section == "validation" %}{% include "partials/manager/section-validation.html" %}
     {% else %}{% include "partials/manager/section-terminology.html" %}
     {% endif %}
   </fieldset>
-  {#- The Verify panel (console redesign §6): a sticky card beside the form
-      on wide screens, above it on narrow ones. Outside the section
-      fieldsets, so it also checks inherited (server) settings (UX-07/11). -#}
+  {#- The Verify section: outside the section fieldsets, so it also checks
+      inherited (server) settings (UX-07/11). With authentication off there
+      is nothing to verify (G6-17). -#}
   {% if section == "security" || section == "terminology" %}
-  <aside class="config-aside">
-    <fieldset class="config-aside__fields"{% if !can_edit %} disabled{% endif %}>
-      <legend class="visually-hidden">{{ i18n.t("verify-run") }}</legend>
-      {% if section == "security" %}
+  <fieldset class="ds-fieldset ds-fieldset--sections"{% if !can_edit %} disabled{% endif %}>
+    <legend class="ds-visually-hidden">{{ i18n.t("verify-run") }}</legend>
+    {% if section == "security" %}
+    {% call ui::form_section("sec-verify", i18n.t("verify-run"), i18n.t("verify-intro-auth")) %}
+      <div data-show-when="auth_mode=write-protect|full"{% if v.auth_mode == "off" %} hidden{% endif %}>
       {% call ui::verify_panel("verify-auth", "/ui/e/" ~ head.name ~ "/security/verify", "auth_inherit auth_mode auth_issuer auth_jwks_url auth_audience auth_algorithms", "verify-intro-auth", "verify-run", true, false) %}{% endcall %}
-      {% else %}
+      </div>
+      <p class="ds-field__hint" data-show-when="auth_mode=off"{% if v.auth_mode != "off" %} hidden{% endif %}>{{ i18n.t("mgr-verify-auth-off") }}</p>
+    {% endcall %}
+    {% else %}
+    {% call ui::form_section("sec-verify", i18n.t("verify-run-terminology"), i18n.t("verify-intro-terminology")) %}
       {% call ui::verify_panel("verify-terminology", "/ui/e/" ~ head.name ~ "/terminology/verify", "term_inherit term_server_url term_token term_timeout", "verify-intro-terminology", "verify-run-terminology", false, false) %}{% endcall %}
-      {% endif %}
-    </fieldset>
-  </aside>
+    {% endcall %}
+    {% endif %}
+  </fieldset>
   {% endif %}
-  </div>
   {% if can_edit %}
-  <div class="save-bar" role="region" aria-label="{{ i18n.t("mgr-save-bar") }}">
+  {% call ds::save_bar(i18n.t("mgr-save-bar")) %}
     <div class="save-bar__preview" id="diff-preview" aria-live="polite"></div>
     <div class="save-bar__actions">
       <span class="save-bar__rev">r{{ revision }}</span>
-      <button type="button" class="btn" hx-post="/ui/e/{{ head.name }}/{{ section }}/preview" hx-include="#config-form" hx-target="#diff-preview" hx-swap="innerHTML">{% call ui::icon("eye") %}{% endcall %}{{ i18n.t("mgr-review-changes") }}</button>
+      <button type="button" class="btn ds-btn" hx-post="/ui/e/{{ head.name }}/{{ section }}/preview" hx-include="#config-form" hx-target="#diff-preview" hx-swap="innerHTML">{% call ui::icon("eye") %}{% endcall %}<span>{{ i18n.t("mgr-review-changes") }}</span></button>
       {% if let Some(current) = conflict %}
-      <button type="submit" class="btn btn--danger" name="revision" value="{{ current }}">{{ i18n.t("mgr-conflict-overwrite") }}</button>
+      {% call ds::button(i18n.t("mgr-conflict-overwrite"), "danger", "submit", name="revision", value=current.to_string()) %}{% endcall %}
       {% else %}
-      <button type="submit" class="btn btn--primary">{% call ui::icon("check") %}{% endcall %}{{ i18n.t("mgr-save") }}</button>
+      {% call ds::button(i18n.t("mgr-save"), "primary", "submit", "check") %}{% endcall %}
       {% endif %}
     </div>
-  </div>
+  {% endcall %}
   {% endif %}
 </form>
 
 {% if section == "config" && can_edit && !head.is_default %}
 {% include "partials/manager/danger-zone.html" %}
 {% endif %}
+{% endcall %}
 {% endblock %}

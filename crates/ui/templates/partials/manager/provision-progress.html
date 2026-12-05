@@ -16,10 +16,11 @@
     <span class="provision__phase" data-provision-phase>{% if prov.resuming %}<span class="provision__resume">{{ i18n.t_arg("prov-resuming", "attempt", prov.attempt) }}</span> {% endif %}{{ i18n.t(prov.headline_key) }}{% if prov.live && !prov.current_type.is_empty() %} — <span class="provision__type">{{ prov.current_type }}{% if let Some(d) = prov.type_done %} <span class="provision__count">{{ i18n.num(d) }}{% if let Some(t) = prov.type_total %} / {{ i18n.num(t) }}{% endif %}</span>{% endif %}</span>{% endif %}</span>
     <span class="provision__pct" data-provision-percent="{{ prov.percent }}">{{ prov.percent }}%</span>
   </div>
-  <div class="provision__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ prov.percent }}"
-       aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ prov.percent }}% — {{ i18n.t(prov.headline_key) }}">
-    <div class="provision__bar{% if prov.state == "queued" %} provision__bar--waiting{% endif %}" style="width: {{ prov.width }}%"></div>
-  </div>
+  {%- if prov.state == "queued" %}
+  <progress class="ds-progress__bar ds-progress__bar--busy provision__bar--waiting" max="100" aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ i18n.t(prov.headline_key) }}"></progress>
+  {%- else %}
+  <progress class="ds-progress__bar" max="100" value="{{ prov.width }}" aria-label="{{ i18n.t("prov-title") }}" aria-valuetext="{{ prov.percent }}% — {{ i18n.t(prov.headline_key) }}">{{ prov.percent }}%</progress>
+  {%- endif %}
   <p class="provision__meta">
     {% if prov.live %}
       {% if !prov.eta_key.is_empty() %}<span data-provision-eta="{{ prov.eta_secs.unwrap_or(0) }}">{{ i18n.t_arg(prov.eta_key, "n", prov.eta_value) }}</span>{% else if prov.state == "running" %}<span>{{ i18n.t("prov-eta-unknown") }}</span>{% endif %}
@@ -37,22 +38,22 @@
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/purge-retry">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="{% if prov.mode == "card" %}/ui{% else %}/ui/e/{{ prov.endpoint }}{% endif %}">
-      <button type="submit" class="btn btn--small btn--danger" data-confirm="{{ i18n.t_arg("prov-purge-retry-confirm", "tenant", prov.endpoint.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-purge-retry") }}</button>
+      <button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t_arg("prov-purge-retry-confirm", "tenant", prov.endpoint.clone()) }}">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-purge-retry") }}</button>
     </form>
-    <a class="btn btn--small btn--ghost" href="/ui/e/{{ prov.endpoint }}/delete">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
+    <a class="btn btn--ghost" href="/ui/e/{{ prov.endpoint }}/delete">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
     {% else if prov.can_retry %}
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/retry">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="{% if prov.mode == "card" %}/ui{% else %}/ui/e/{{ prov.endpoint }}{% endif %}">
-      <button type="submit" class="btn btn--small">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("prov-retry") }}</button>
+      <button type="submit" class="btn">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("prov-retry") }}</button>
     </form>
-    <a class="btn btn--small btn--ghost" href="/ui/e/{{ prov.endpoint }}/config#danger-title">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
+    <a class="btn btn--ghost" href="/ui/e/{{ prov.endpoint }}/config#danger-zone">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("prov-delete") }}</a>
     {% endif %}
     {% if prov.can_cancel && prov.mode == "page" %}
     <form method="post" action="/ui/e/{{ prov.endpoint }}/provisioning/cancel">
       {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
       <input type="hidden" name="back" value="/ui/e/{{ prov.endpoint }}">
-      <button type="submit" class="btn btn--small btn--ghost" data-confirm="{{ i18n.t("prov-cancel-confirm") }}">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("prov-cancel") }}</button>
+      <button type="submit" class="btn btn--ghost" data-confirm="{{ i18n.t("prov-cancel-confirm") }}">{% call ui::icon("x") %}{% endcall %}{{ i18n.t("prov-cancel") }}</button>
     </form>
     {% endif %}
   </div>
@@ -68,12 +69,12 @@
       {% if !ph.types.is_empty() && ph.state != "pending" %}
       <details class="provision__types"{% if ph.state == "running" %} open{% endif %}>
         <summary>{{ i18n.t_arg("prov-types", "count", ph.types.len()) }}</summary>
-        <ul class="bar-list" role="list">
+        <ul class="ds-bars" role="list">
           {% for ty in ph.types %}
-          <li class="bar-list__row">
-            <span class="bar-list__name" title="{{ ty.name }}">{{ ty.name }}</span>
-            <span class="bar-list__track" aria-hidden="true"><span class="bar-list__bar" style="width: {{ ty.width }}%"></span></span>
-            <span class="bar-list__value">{{ i18n.num(ty.done) }}{% if let Some(t) = ty.total %} / {{ i18n.num(t) }}{% endif %}</span>
+          <li class="ds-bars__row">
+            <span class="ds-bars__name" title="{{ ty.name }}">{{ ty.name }}</span>
+            <progress class="ds-bars__bar" max="100" value="{{ ty.width }}" aria-hidden="true"></progress>
+            <span class="ds-bars__value">{{ i18n.num(ty.done) }}{% if let Some(t) = ty.total %} / {{ i18n.num(t) }}{% endif %}</span>
           </li>
           {% endfor %}
         </ul>

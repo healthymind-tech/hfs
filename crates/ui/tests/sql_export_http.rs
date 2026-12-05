@@ -483,11 +483,11 @@ async fn new_page_renders_the_builder_structure() {
     let html = body_text(response).await;
 
     // Back link to the list, sharing the list page's own title.
-    assert!(html.contains(r#"<a class="back-link" href="/ui/sql/export">"#));
+    assert!(html.contains(r#"<a class="back-link ds-back" href="/ui/sql/export">"#));
     assert!(html.contains(">SQL Exports<"));
 
     // The name field: present, optional (no `required`).
-    assert!(html.contains(r#"<input class="field__input" type="text" name="name""#));
+    assert!(html.contains(r#"id="sql-export-name" type="text" name="name""#));
     assert!(!html.contains(r#"name="name" required"#));
 
     // One row per subject — ViewDefinitions then SQL Queries, each group
@@ -497,8 +497,8 @@ async fn new_page_renders_the_builder_structure() {
     assert!(html.contains(r#"data-kind="sql-query" data-name="patient_counts""#));
     assert!(html.contains(">ViewDefinition<"));
     assert!(html.contains(">SQL Query<"));
-    assert!(html.contains(">active<"));
-    assert!(html.contains(">draft<"));
+    assert!(html.contains(">Active<"));
+    assert!(html.contains(">Draft<"));
 
     // Format radios: four, NDJSON checked, nothing else.
     assert_eq!(html.matches(r#"name="format""#).count(), 4);
@@ -512,13 +512,13 @@ async fn new_page_renders_the_builder_structure() {
     // one per enabled FHIR version, so this checks the specific control
     // rather than every `type="submit"` on the page).
     assert!(
-        html.contains(r#"<form method="post" action="/ui/sql/export" class="bulk-export-form">"#)
+        html.contains(r#"<form method="post" action="/ui/sql/export" class="bulk-export-form ds-sections ds-form">"#)
     );
     assert_eq!(html.matches("Start Export").count(), 1);
 
     // The table's tools and the header select-all render, but stay hidden
     // and inert until a later enhancement reveals them.
-    assert!(html.contains(r#"class="card-head__tools card-head__tools--subjects" hidden"#));
+    assert!(html.contains(r#"class="card-head__tools--subjects ds-cluster ds-gap-sm" hidden"#));
     assert!(html.contains(r#"aria-label="Select all" hidden"#));
     assert_eq!(html.matches(r#"class="seg__btn""#).count(), 4);
     assert!(html.contains(r#"type="search""#));
@@ -1443,7 +1443,7 @@ async fn new_page_renders_the_narrow_card_and_the_closed_advanced_disclosure() {
     // error markup rendered.
     assert!(html.contains("Advanced"));
     assert!(html.contains(r#"name="client_tracking_id""#));
-    assert!(!html.contains("<details class=\"card\" open>"));
+    assert!(!html.contains("<details class=\"disclosure\" open>"));
     assert!(!html.contains(r#"aria-invalid="true""#));
 
     // #1716: the CSV header switch, checked by default, sits in its own
@@ -1453,7 +1453,7 @@ async fn new_page_renders_the_narrow_card_and_the_closed_advanced_disclosure() {
     assert!(html.contains(r#"name="header" checked"#));
     let header_at = html.find(r#"data-csv-header-option"#).unwrap();
     let header_input_at = html.find(r#"name="header""#).unwrap();
-    let advanced_at = html.find("<details class=\"card\"").unwrap();
+    let advanced_at = html.find("<details class=\"disclosure\"").unwrap();
     let tracking_at = html.find(r#"name="client_tracking_id""#).unwrap();
     assert!(header_at < header_input_at && header_input_at < advanced_at);
     assert!(advanced_at < tracking_at);
@@ -1489,9 +1489,9 @@ async fn an_unchecked_header_no_longer_reopens_advanced() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(html.contains(r#"aria-describedby="sql-export-since-custom-error""#));
-    assert!(html.contains(r#"name="header">"#));
+    assert!(html.contains(r#"name="header" aria-describedby"#));
     assert!(!html.contains(r#"name="header" checked"#));
-    assert!(!html.contains("<details class=\"card\" open>"));
+    assert!(!html.contains("<details class=\"disclosure\" open>"));
     assert!(source.export_calls().is_empty());
 }
 
@@ -1712,7 +1712,7 @@ async fn an_invalid_custom_instant_rerenders_with_an_inline_error_and_no_kickoff
     // The tracking id the submission also carried is conserved, and since
     // that's a non-empty "Advanced" field, the disclosure reopens.
     assert!(html.contains(r#"value="trk-1""#));
-    assert!(html.contains("<details class=\"card\" open>"));
+    assert!(html.contains("<details class=\"disclosure\" open>"));
     assert!(
         source.export_calls().is_empty(),
         "an invalid custom instant must not reach $sql-export"
@@ -1902,8 +1902,8 @@ async fn new_page_shows_parameter_chips_and_open_values_rows_only_for_parameteri
     let html = body_text(response).await;
 
     // The chip, plural-aware, on every parameterized query — marked or not.
-    assert!(html.contains(r#"<span class="tag tag--param">1 parameter</span>"#));
-    assert!(html.contains(r#"<span class="tag tag--param">2 parameters</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">1 parameter</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">2 parameters</span>"#));
 
     // A values row for each parameterized query, keyed by its subject
     // reference and given a stable id, and none at all for the SQL View
@@ -1924,10 +1924,10 @@ async fn new_page_shows_parameter_chips_and_open_values_rows_only_for_parameteri
     // sql-export-form.js for a checked query), pointing at their own values
     // row by id.
     assert!(html.contains(
-        r#"<button type="button" class="btn btn--icon row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q1""#
+        r#"<button type="button" class="btn btn--icon btn--ghost row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q1""#
     ));
     assert!(html.contains(
-        r#"<button type="button" class="btn btn--icon row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q2""#
+        r#"<button type="button" class="btn btn--icon btn--ghost row-toggle" aria-expanded="true" aria-controls="sql-export-params-Library-q2""#
     ));
     assert_eq!(html.matches(r#"class="param-summary" hidden"#).count(), 2);
 
@@ -2778,12 +2778,16 @@ async fn detail_page_renders_a_complete_job_with_resolved_outputs() {
 
     // The Job card: id in <code>, format, started (with seconds), duration,
     // and both subjects as pills.
-    assert!(html.contains(r#"class="card__body kv-grid kv-grid--flush kv-grid--facts""#));
-    assert!(html.contains("<code>job-1</code>"));
+    assert!(html.contains(r#"ds-dl ds-dl--dense"#));
+    assert!(html.contains(r#"<dd class="ds-mono">job-1</dd>"#));
     assert!(html.contains(">2026-01-01 09:00:00 UTC<"));
     assert!(html.contains(">5m 08s<"));
-    assert!(html.contains(r#"<span class="tag tag--type">ViewDefinition</span> patients"#));
-    assert!(html.contains(r#"<span class="tag tag--type">SQL Query</span> encounter_counts"#));
+    assert!(html.contains(
+        r#"<span class="ds-badge__text">ViewDefinition</span></span><span>patients</span>"#
+    ));
+    assert!(html.contains(
+        r#"<span class="ds-badge__text">SQL Query</span></span><span>encounter_counts</span>"#
+    ));
 
     // The Output files table: 3 downloads total, in the record's own
     // `outputs` order — encounter_counts first, even though it is the
@@ -2829,14 +2833,20 @@ async fn detail_page_renders_a_complete_job_with_resolved_outputs() {
         );
     }
 
-    let encounter_output_at = html.find("<td>encounter_counts</td>").expect("output row");
-    let patients_output_at = html.find("<td>patients</td>").expect("output row");
+    let encounter_output_at = html
+        .find(r#"class="ds-mono">encounter_counts</td>"#)
+        .expect("output row");
+    let patients_output_at = html
+        .find(r#"class="ds-mono">patients</td>"#)
+        .expect("output row");
     assert!(
         encounter_output_at < patients_output_at,
         "outputs render in the record's own persisted order, not submission order"
     );
     let encounter_subject_at = html[encounter_output_at..]
-        .find(r#"<span class="tag tag--type">SQL Query</span> encounter_counts"#)
+        .find(
+            r#"<span class="ds-badge__text">SQL Query</span></span><span>encounter_counts</span>"#,
+        )
         .expect("the encounter_counts row resolves to its own sql-query subject");
     assert!(
         encounter_output_at + encounter_subject_at < patients_output_at,
@@ -2906,11 +2916,11 @@ async fn detail_page_renders_job_wide_filters_and_the_header_aware_format_label(
     let html = body_text(response).await;
 
     assert!(html.contains(">CSV\u{a0}·\u{a0}no header row<"));
-    assert!(html.contains("<code>ward-census-2026-q3</code>"));
+    assert!(html.contains(r#"<dd class="ds-mono">ward-census-2026-q3</dd>"#));
     assert!(html.contains(">2026-08-27T09:12:41Z<"));
-    assert!(html.contains(r#"<span class="tag tag--type">Patient/p-104</span>"#));
-    assert!(html.contains(r#"<span class="tag tag--type">Patient/p-205</span>"#));
-    assert!(html.contains(r#"<span class="tag tag--type">Group/diabetes-cohort</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">Patient/p-104</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">Patient/p-205</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">Group/diabetes-cohort</span>"#));
 }
 
 /// #837: the Job card's Subjects field carries a `:name = value` chip
@@ -2934,19 +2944,20 @@ async fn detail_page_shows_each_sql_query_subjects_own_parameter_chips() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
-    assert!(html.contains(r#"<span class="tag tag--param">:ward = Ward 3B</span>"#));
-    assert!(html.contains(r#"<span class="tag tag--param">:days = 30</span>"#));
-    assert!(html.contains(r#"<span class="tag tag--param">:from = 2026-06-01</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">:ward = Ward 3B</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">:days = 30</span>"#));
+    assert!(html.contains(r#"<span class="ds-badge__text">:from = 2026-06-01</span>"#));
 
     // The ViewDefinition subject, rendered first, carries no chip at all —
     // nothing appears between its own name and the next subject's tag.
-    let vd_marker = r#"<span class="tag tag--type">ViewDefinition</span> patients"#;
+    let vd_marker =
+        r#"<span class="ds-badge__text">ViewDefinition</span></span><span>patients</span>"#;
     let vd_end = html.find(vd_marker).expect("ViewDefinition subject") + vd_marker.len();
     let ward_start = html
-        .find(r#"<span class="tag tag--type">SQL Query</span> ward_counts"#)
+        .find(r#"<span class="ds-badge__text">SQL Query</span></span><span>ward_counts</span>"#)
         .expect("ward_counts subject");
     assert!(
-        !html[vd_end..ward_start].contains("tag--param"),
+        !html[vd_end..ward_start].contains("ds-badge--accent"),
         "the ViewDefinition subject must carry no parameter chip"
     );
 }
@@ -2992,7 +3003,7 @@ async fn detail_page_names_the_failed_subject_when_the_error_matches_a_known_pat
     assert!(html.contains("<strong>v03_counts</strong>"));
     assert!(html.contains("does not exist"));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/retry""#));
-    assert!(html.contains(r#"<button type="submit" class="btn btn--primary">"#));
+    assert!(html.contains(r#"<button type="submit" class="btn btn--primary ds-btn">"#));
     // A failed job never has files: the empty-state row, and a 0 count.
     assert!(html.contains(">0<"));
     assert!(html.contains(r#"<tr class="data-table__empty">"#));
@@ -3259,7 +3270,7 @@ async fn detail_page_shows_an_em_dash_and_no_copy_button_without_a_kickoff_job_i
     let html = body_text(response).await;
     assert!(html.contains(">Failed<"));
     assert!(!html.contains("data-copy-job-id"));
-    assert!(html.contains("<div>—</div>"));
+    assert!(html.contains(r#"<dd class="ds-mono">—</dd>"#));
 }
 
 /// An unknown id, another user's, and another tenant's are all a `404`
@@ -3297,7 +3308,7 @@ async fn sql_export_detail_page_isolates_jobs_by_tenant_and_user_with_a_404_insi
         // The full shell renders — the sidebar nav is present.
         assert!(html.contains(r#"<nav class="nav""#), "{path}");
         assert!(
-            html.contains(r#"<a class="btn btn--primary" href="/ui/sql/export">SQL Exports</a>"#),
+            html.contains(r#"<a href="/ui/sql/export" class="btn btn--primary ds-btn"><span>SQL Exports</span></a>"#),
             "{path}"
         );
     }
@@ -3354,7 +3365,9 @@ async fn card_shows_the_right_contextual_action_and_overflow_items_per_status() 
     // Remove from list, and the overflow itself is not hidden.
     let html = card_html(complete_job("job-1")).await;
     // #835: the card's own title also links to the detail page.
-    assert!(html.contains(r#"<h2 class="job-card__name"><a href="/ui/sql/export/job-a">"#));
+    assert!(html.contains(
+        r#"<h2 class="ds-card__title"><a class="ds-card__title-link" href="/ui/sql/export/job-a">"#
+    ));
     assert!(html.contains(r#"href="/ui/sql/export/job-a""#));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/rerun""#));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/remove""#));
@@ -3458,7 +3471,14 @@ async fn terminal_card_responses_refresh_the_summary_for_complete_failed_and_can
             assert!(
                 html::Dom::fragment(&html)
                     .one(".job-card .tag")
-                    .has_class(&format!("tag--{terminal}"))
+                    .has_class(&format!(
+                        "tag--{}",
+                        match terminal {
+                            "complete" => "ok",
+                            "failed" => "danger",
+                            _ => "muted",
+                        }
+                    ))
             );
             assert!(
                 !html::Dom::fragment(&html)
@@ -3529,9 +3549,9 @@ async fn a_stale_sql_poll_renders_a_concurrent_cancel_or_404_for_a_removed_membe
             assert!(
                 html::Dom::fragment(&html)
                     .one(".job-card .tag")
-                    .has_class("tag--cancelled")
+                    .has_class("tag--muted")
             );
-            assert_eq!(html::Dom::fragment(&html).count(".tag--complete"), 0);
+            assert_eq!(html::Dom::fragment(&html).count(".tag--ok"), 0);
             assert_sql_summary(&html, 1, 0);
         }
         let stored = backend.get_settings("l2:").await.unwrap().unwrap();
@@ -3561,5 +3581,5 @@ async fn a_failed_sql_poll_write_keeps_the_persisted_running_card_polling() {
         Some("every 5s")
     );
     assert_eq!(html::Dom::fragment(&html).count("#sql-export-summary"), 0);
-    assert_eq!(html::Dom::fragment(&html).count(".tag--complete"), 0);
+    assert_eq!(html::Dom::fragment(&html).count(".tag--ok"), 0);
 }

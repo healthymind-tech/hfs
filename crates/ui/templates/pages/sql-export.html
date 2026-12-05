@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
   Active SQL Exports (#833): the list-first entry page for $sql-export jobs,
@@ -13,51 +14,52 @@
 
 {% block breadcrumb %}{% endblock %}
 
-{% block content %}
-<header class="page-head page-head--row">
-  <div>
-    <h1 class="page-head__title">{{ i18n.t("sql-export-active-title") }}</h1>
-    {% if available %}
-    {% include "partials/sql_export_summary.html" %}
-    {% endif %}
-  </div>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-sql")) %}
   {% if available %}
-  <a class="btn btn--primary" href="/ui/sql/export/new">
-    <span class="icon">{% include "icons/plus.svg" %}</span> {{ i18n.t("sql-export-new") }}
-  </a>
+  {% call ds::link_button(i18n.t("sql-export-new"), "/ui/sql/export/new", variant="primary", icon_name="plus") %}{% endcall %}
   {% endif %}
-</header>
+{% endcall %}
+{% if available %}
+{% call ds::page_meta() %}{% include "partials/sql_export_summary.html" %}{% endcall %}
+{% endif %}
+{% endblock %}
 
+{% block content %}
+{% call ds::sections() %}
 {% if let Some(job_id) = store_error %}
-<div class="card notice notice--warn" role="alert">
-  {{ i18n.t("sql-export-store-error") }} <code>{{ job_id }}</code>
+{% call ds::alert("warn", "", "") %}
+  <p class="ds-alert__text">{{ i18n.t("sql-export-store-error") }} <code>{{ job_id }}</code></p>
   <!-- #835: the job started but this UI's own record of it never got
        written, so there is no notebook entry to link a detail page to
        (module docs of sql_export.rs) — Copy job id is all this notice can
        offer. Server-rendered hidden, like the same button on every card,
        and revealed only once JavaScript and the Clipboard API are both
        available (sql-export.js). -->
-  <button type="button" class="btn" hidden
+  <button type="button" class="btn ds-btn" hidden
           data-copy-job-id="{{ job_id }}"
           data-copy-label="{{ i18n.t("sql-export-copy-job-id") }}"
           data-copied-label="{{ i18n.t("sql-export-copied") }}">{{ i18n.t("sql-export-copy-job-id") }}</button>
-</div>
+{% endcall %}
 {% endif %}
 
 {% if !available %}
-<div class="card notice">{{ i18n.t("sql-export-unavailable") }}</div>
+{% call ds::alert("info", "", i18n.t("sql-export-unavailable")) %}{% endcall %}
 {% else %}
 {% if cards.is_empty() %}
-<div class="card notice">{{ i18n.t("sql-export-none") }}</div>
+{% call ds::card() %}
+  {% call ds::empty_state(i18n.t("sql-export-empty-title"), i18n.t("sql-export-empty-text"), "info", true) %}{% endcall %}
+{% endcall %}
 {% endif %}
 
 {# Keep a single request slot across card replacements so an older summary
    cannot overtake a newer terminal response. Each dropped tick retries. #}
-<div id="sql-export-jobs" class="export-jobs" hx-sync="#sql-export-jobs:drop">
+<div id="sql-export-jobs" class="export-jobs ds-stack ds-gap-md" hx-sync="#sql-export-jobs:drop">
 {% for card in cards %}
 {% include "partials/sql_export_card.html" %}
 {% endfor %}
 </div>
 {% endif %}
+{% endcall %}
 <script src="/ui/assets/sql-export.js" defer></script>
 {% endblock %}

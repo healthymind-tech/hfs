@@ -79,8 +79,8 @@ Use tokens by name; never copy their values. Source of truth in the table above.
 | Gap between sections / cards | 24 px (16 px inside a section) | `--ds-section-gap`, `--ds-section-gap-dense` |
 | Page head | ≥ 56 px, ≤ 96 px at 1440; 22 px title, one-line lede (72 ch), 16 px below | `--ds-page-head-min-h`, `--ds-measure` |
 | Form control | 36 px high, outlined, label above, hint below | `--ds-control-h` |
-| Chip / segmented item | 30 px | `--ds-control-h-compact` |
-| Button | 30 px, 12 px text, one size (the design-system guard enforces it) | — |
+| Chip / segmented item | 30 px (segmented track 32 px) | `--ds-control-h-compact` |
+| Button | 32 px, 13 px / 500 text, 6 px radius (`--r-sm`), 12 px side padding; icon-only 32 × 32. One size — the design-system guard enforces exactly these values | — |
 
 ## 4. Layout
 
@@ -105,10 +105,10 @@ macro in the file. All take already-localized strings.
 
 | Need | Macro |
 |---|---|
-| Page title, lede, primary action, back link | `page_head(title, lede, back_href, back_label, eyebrow)` + slot: actions |
+| Page title, lede, primary action, back link | `page_head(title, lede, back_href, back_label, eyebrow, id, title_id)` + slot: actions; `page_meta()` right after it for a one-line facts row (status, URL, version) |
 | Where am I (deep pages) | `breadcrumbs(items: [Crumb], label)` |
 | Sibling pages of a section | `route_tabs(items: [Tab], label)` (also rendered by the shell) |
-| Switch the view of a card, or 2–5 filters of one list | `segmented(items: [Tab], label)` — equal-width links, `?tab=`. With route_tabs, the only two switch components |
+| Switch the view of a card, or 2–5 filters of one list | `segmented(items: [Tab], label)` — links, `?tab=`; segments size to their label over a shared minimum width and never break inside a word; when they do not fit (phone, German) the track scrolls inside itself. With route_tabs, the only two switch components |
 | A surface | `card(title, sub, id, dense, flush)`; with actions: `card()` + `card_head(title, sub, id, level)` + `card_body(dense)` + `card_foot()` |
 | Filter bar | `toolbar(label)` + `search`, `filter_select(name, label, [Opt])`, `chip(label, href, active, count)`, `toolbar_spacer` |
 | Tabular data | `table(cols: [Col], label, dense, stack, empty, empty_text)` + rows using `td_link`, `td_trunc` (one line), `td_clamp` (2 lines), `td_num`, `td_actions`; `pagination(...)` in `card_foot`; lists over 25 rows page |
@@ -118,11 +118,61 @@ macro in the file. All take already-localized strings.
 | Nothing here yet | `empty_state(title, text, icon_name, compact)` + slot: the one action |
 | Inline message | `alert(tone, title, text)` + slot (danger is `role="alert"`) |
 | Actions | `button(label, variant, kind, icon_name, icon_only, disabled, …)`, `link_button(label, href, variant, icon_name, icon_only, external)`; variants primary / secondary / ghost / danger |
+| The one submit of a standalone sign-in card | add `ds-btn--block` to the `.btn` (full width, centred label; same 32 px scale) |
 | Form fields | `field_input` (`short=true` → 16 ch for numbers, ports, minutes), `field_select`, `field_textarea`, `field_checkbox` (label, hint, error, required, disabled wired to ARIA); one outlined 36 px input style |
 | 2–4 explained choices | `radio_cards(name, legend, [Opt], hint)` |
 | Settings topic | `settings_section(id, title, desc)` + slot: fields, then the save button |
 | Wizard progress | `steps(items: [Step], label)` |
+| Wizard progress with links back to finished steps | `steps_links(items, label, summary)` — items with `label`, `state`, `href`; done steps link; below 640 px the labels give way to the `summary` line ("Step 4 of 7 · Apps") |
+| Standalone actions (danger zone, rotate keys, sign everyone out) | `action_row(title, desc, id)` + slot: the control (form + button, optional type-to-confirm `field_input`); rows stack with dividers, the control centred against the text |
 | Icons | `icon(name)` — `helios_ui_chrome::ds::ICONS` |
+| Live filter (htmx) | `toolbar(…, id, hx_get, hx_target)` — every input / change (debounced) GETs `hx_get`, picks `hx_target` out of the response and swaps it; `action` stays the no-JS fallback. `search(…, id)` and `filter_select(…, id)` take an id |
+| Less-used filters | `more_filters(label, count)` inside a `toolbar` — a "Filters" button; open (or when `count` is set) its fields join the toolbar on their own row |
+| Version + date, size + note | `td_meta(text, sub, label)` — one line that never wraps; `td_trunc(…, title)` shows a shortened value with the full one in its tooltip |
+| Progress | `progress(value, label, tone)` — a native `<progress>` 0–100 (jobs, scans, uploads); tones "" / accent / ok / warn / danger / muted |
+| View switch that swaps in place | `tabs_segmented(items, label, hx_target)` — `segmented` whose links are htmx-boosted into `hx_target`; plain links without JS |
+| Repeatable checkboxes | `field_checkbox(…, value)` — one name, several values |
+| Tabs whose panes live client-side (Batch upload / paste, a dialog's views) | `segmented_tabs(label, id)` + `segmented_tab(label, id, controls, selected, data_name, data_value)` — the segmented look on a real ARIA tablist; the page script switches panels. Prefer `segmented` (links) whenever the view can be a URL |
+| A table a script fills | `table_live(cols, label, body_id, dense, stack)` — the `table` head and wrapper with an empty `<tbody id>` (history feeds, package dependencies) |
+| A card whose title opens the item (job cards) | `card_head_link(title, href, sub, id)` + slot: actions |
+
+**Layout and content helpers** (classes in `ds.css`, used with the macros
+above where a macro would add nothing): `ds-align-end` (a cluster of labelled
+fields + its button, bottom-aligned), `ds-grow` (the one cluster item that
+takes the free width), `ds-nowrap` (codes such as `code-invalid` never break),
+`ds-facts` (key facts as a 4 / 2 / 1 column grid of `label + value` pairs,
+`detail__field--wide` spans two), `ds-group-row` (a group header row inside a
+`table`, e.g. issues by severity), `ds-glyph` (a one- or two-letter badge with
+the full code in `title`), `ds-badge--link` (a badge that is a link),
+`ds-subhead` (a small heading inside a card body), `ds-scroll-x` (a wide
+drawing scrolls inside its card), `ds-table--fixed` (shared column widths
+across several tables), `ds-rail` (the resource-type rail as a card; capped
+and scrolling below 1250 px so the content comes first), `ds-form` (a form
+that embeds a shared combobox: its `.field__input` controls take the one
+outlined 36 px look), `ds-hint-disclosure` (a one-line collapsed operator
+note inside a card, no box of its own).
+
+**Admin-area additions** (appended for the console admin pages; gallery
+`/ui/_design#admin`):
+
+| Need | Macro |
+|---|---|
+| An entity in a grid of cards (endpoint, job) | `card_head_link(title, href, sub, id, level)` — card_head whose title is a link; cards in a `grid` line their body, metrics and foot up across a row |
+| A figure that is not known yet | `kpi_unknown(label, sub, unknown_label, href)` — an em dash named for assistive tech, never a made-up zero |
+| Compact figures inside a card | `metrics(label)` + `metric(label, value)` — 4 / 2 columns, pinned to the bottom of a grid card |
+| One fact of a health strip | `status_item(tone, label, value)` in a `cluster` (wraps; ok / warn / danger carry their icon) |
+| Progress of a job | `progress(label, percent, known, value_text)` — a native `<progress>`, indeterminate when not known; no inline widths |
+| A ranked list with bars (top types) | `bar_list(label)` + `bar_row(name, href, value, percent)` |
+| A search that filters as you type | `search_live(name, label, value, placeholder, id, get, target, swap, select, sync, push_url)` — `search` plus its htmx wiring |
+| A JS stepper | `wizard_steps(items, label)` — `steps` whose steps are `data-wizard-go` buttons |
+| A form's save bar | `save_bar(label)` (the endpoint settings float it until something changed; the form carries `ds-save-form` so its room is reserved only then) |
+| A value to copy (base URL, password) | `copy_value(value, label)` |
+
+The console's own `partials/components.html` macros emit the same markup:
+`form_section` is the `settings_section` layout (label column left, fields
+right), `inherit_toggle` a `ds-switch` with its inherited-value inset,
+`secret_field`, `job_progress`, `copy_field` and `verify_panel` the matching
+ds pieces.
 
 Tones: `ok | warn | danger | info | accent | muted` (`helios_ui_chrome::ds::TONES`). Buttons: at most one
 primary per view; danger only for destructive actions (and those confirm via
@@ -134,6 +184,19 @@ of that name); pass macro arguments as plain values or struct fields (not `~`
 concatenations or loop references to `&str` — compute them in Rust).
 
 ## 6. Page templates
+
+**Head and route tabs (one rule, every sectioned area).** A page's head goes
+in `{% block page_head %}` of the console layout; the shell renders the
+section's route tabs right after that block, then the page. So every page
+reads: breadcrumb / back link → title (+ actions on its baseline) → lede /
+`page_meta` → route tabs → content. On a sectioned page (endpoint Settings and
+Activity, Data tools, SQL on FHIR, Conformance, Console settings, terminology
+Browse and Loaded & imports) the **title names the sidebar entry** and the
+current route tab names the page — never the tab label again as the `<h1>`.
+A detail page under a section (a back link or breadcrumb to its list: a job,
+a code system, "New export") shows **no** route tabs: it overrides
+`{% block route_tabs %}` with nothing (embedded terminology: the host decides
+from the path, `terminology_console::is_section_page`).
 
 - **List page** — `page_head` (title, lede, primary "New …") → optional
   `kpi_row` → one `card`: `card_head` (count, secondary actions) → `toolbar` →
@@ -163,10 +226,10 @@ component each; a page that uses the component cannot reproduce the defect.
 | X3 double-gutter table cards | `table` inside `card` runs flush; first/last cell carry the card inset |
 | X4 4–6 badge styles | `badge` (one style; `.status-pill` and coloured text retire in Phase B) |
 | X5 two input styles | `field_*` and `toolbar` controls: one outlined 36 px style |
-| X6 tab / segmented variants | `route_tabs` (pages, fades on phone) and `segmented` (views, equal width) — nothing else |
+| X6 tab / segmented variants | `route_tabs` (pages, fades on phone) and `segmented` (views; label-sized segments over a shared minimum, scroll inside the track when too long) — nothing else |
 | X7 phone stacked tables | `table(stack=true)` + `label` on cells: 35 % label / 65 % value grid, badges start-aligned |
 | X8 dialog without scrim | not a macro: the shared `.addbox--modal` / `HfsConfirm` dialog fix (Phase B) |
-| X9 page-head drift | `page_head`: back link / breadcrumb, title + actions on one row, lede, then `route_tabs` |
+| X9 page-head drift | `page_head` in `{% block page_head %}`: back link / breadcrumb, title + actions on one row, lede / `page_meta`, then the shell's route tabs (§ 6) |
 | X10 wasted space | `settings_section` (label left), `grid(2)` field rows, `field_input(short=true)`, `kpi` ≤ 96 px, `summary` 32 % term column |
 | X11 five empty states | `empty_state` (and `table(empty=true)` inside tables) |
 | X12 i18n gaps | macros take localized strings only; the gallery shows en / es / de / zh-Hant side by side |

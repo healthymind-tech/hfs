@@ -71,6 +71,14 @@ pub(crate) struct TableQuery {
     /// `done=` flash of the user page (ignored here).
     #[serde(default)]
     pub done: Option<String>,
+    /// Sessions / authorizations lists of the user page: pages and the
+    /// expired filter (`super::manage::ListsQuery`).
+    #[serde(default)]
+    pub sp: Option<usize>,
+    #[serde(default)]
+    pub gp: Option<usize>,
+    #[serde(default)]
+    pub grants: Option<String>,
 }
 
 impl TableQuery {

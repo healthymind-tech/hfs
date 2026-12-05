@@ -54,19 +54,24 @@ pub struct LangLink {
     pub current: bool,
 }
 
-/// The languages the standalone pages offer (the manager's two: design
-/// §10.4 — de/es remain reachable from the console's own account menu).
-/// `suffix` is appended to each `?lang=` query (e.g. `&next=%2Fui`).
+/// The languages the standalone pages offer: every locale the consoles ship
+/// (the same four as the account menu, audit G1-05 / G5-42), each under its
+/// endonym. `suffix` is appended to each `?lang=` query (e.g. `&next=%2Fui`).
 pub fn lang_links(current: &str, suffix: &str) -> Vec<LangLink> {
-    [("en", "English"), ("zh-Hant", "繁體中文")]
-        .into_iter()
-        .map(|(code, label)| LangLink {
-            code,
-            label,
-            href: format!("?lang={code}{suffix}"),
-            current: current.eq_ignore_ascii_case(code),
-        })
-        .collect()
+    [
+        ("en", "English"),
+        ("es", "Español"),
+        ("de", "Deutsch"),
+        ("zh-Hant", "繁體中文"),
+    ]
+    .into_iter()
+    .map(|(code, label)| LangLink {
+        code,
+        label,
+        href: format!("?lang={code}{suffix}"),
+        current: current.eq_ignore_ascii_case(code),
+    })
+    .collect()
 }
 
 #[derive(Template)]
@@ -206,6 +211,12 @@ mod tests {
             "{html}"
         );
         assert!(!html.contains(r#"hreflang="en" aria-current"#));
+        for code in ["en", "es", "de", "zh-Hant"] {
+            assert!(
+                html.contains(&format!(r#"hreflang="{code}""#)),
+                "{code}: {html}"
+            );
+        }
         assert!(html.contains("data-theme-cycle"));
     }
 

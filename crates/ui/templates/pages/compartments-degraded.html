@@ -1,15 +1,15 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("cmp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ i18n.t("cmp-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("cmp-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("cmp-lede")) %}{% endcall %}
+{% endblock %}
 
+{% block content %}
 <!-- The definitions self-fetch failed or returned nothing (an outage, or an
      auth-enabled server whose outbound service token is missing, #320). The
      failed fetch is not cached, so the next request tries again. -->
-<p class="notice notice--warn">{% if unsupported %}{{ i18n.t("cmp-degraded-unsupported") }}{% else if empty %}{{ i18n.t("cmp-empty") }}{% else %}{{ i18n.t("cmp-degraded") }}{% endif %}</p>
+{% if unsupported %}{% call ds::alert("warn", "", i18n.t("cmp-degraded-unsupported")) %}{% endcall %}{% else if empty %}{% call ds::alert("warn", "", i18n.t("cmp-empty")) %}{% endcall %}{% else %}{% call ds::alert("warn", "", i18n.t("cmp-degraded")) %}{% endcall %}{% endif %}
 {% endblock %}

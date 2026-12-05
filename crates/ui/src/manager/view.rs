@@ -177,6 +177,127 @@ pub fn terminology_validation_value(t: TerminologyValidation) -> &'static str {
     }
 }
 
+/// Options of a radio_cards / field_select group from `(value, label key,
+/// description key)` triples; `selected` is the current value.
+pub fn options(
+    i18n: &crate::I18n,
+    items: &[(&str, &str, &str)],
+    selected: &str,
+) -> Vec<helios_ui_chrome::ds::Opt> {
+    items
+        .iter()
+        .map(|(value, label, desc)| {
+            let o =
+                helios_ui_chrome::ds::Opt::new(*value, i18n.t(label)).selected(*value == selected);
+            if desc.is_empty() {
+                o
+            } else {
+                o.desc(i18n.t(desc))
+            }
+        })
+        .collect()
+}
+
+/// The FHIR auth modes (one label per mode everywhere, audit G2-08).
+pub const AUTH_MODES: [(&str, &str, &str); 3] = [
+    ("off", "mgr-auth-mode-off", "mgr-auth-mode-off-desc"),
+    (
+        "write-protect",
+        "mgr-auth-mode-write-protect",
+        "mgr-auth-mode-write-protect-desc",
+    ),
+    ("full", "mgr-auth-mode-full", "mgr-auth-mode-full-desc"),
+];
+
+/// The validation modes.
+pub const VALIDATION_MODES: [(&str, &str, &str); 3] = [
+    (
+        "off",
+        "mgr-validation-mode-off",
+        "mgr-validation-mode-off-desc",
+    ),
+    (
+        "log",
+        "mgr-validation-mode-log",
+        "mgr-validation-mode-log-desc",
+    ),
+    (
+        "enforce",
+        "mgr-validation-mode-enforce",
+        "mgr-validation-mode-enforce-desc",
+    ),
+];
+
+/// Terminology checking during validation.
+pub const TERM_CHECKS: [(&str, &str, &str); 4] = [
+    ("off", "mgr-term-check-off", ""),
+    ("embedded", "mgr-term-check-embedded", ""),
+    ("remote", "mgr-term-check-remote", ""),
+    ("remote-only", "mgr-term-check-remote-only", ""),
+];
+
+/// Console access to an endpoint's data.
+pub const CONSOLE_ACCESS: [(&str, &str, &str); 3] = [
+    (
+        "role-based",
+        "mgr-console-access-role-based",
+        "mgr-console-access-role-based-desc",
+    ),
+    (
+        "read-only",
+        "mgr-console-access-read-only",
+        "mgr-console-access-read-only-desc",
+    ),
+    (
+        "off",
+        "mgr-console-access-off",
+        "mgr-console-access-off-desc",
+    ),
+];
+
+/// What a duplicate copies (G2-22, G6-26: three explained choices).
+pub const DUPLICATE_DATA: [(&str, &str, &str); 3] = [
+    ("none", "mgr-dup-data-none", "mgr-dup-data-none-desc"),
+    (
+        "current",
+        "mgr-dup-data-current",
+        "mgr-dup-data-current-desc",
+    ),
+    (
+        "history",
+        "mgr-dup-data-history",
+        "mgr-dup-data-history-desc",
+    ),
+];
+
+/// FHIR version options ("FHIR R4") of the enabled releases.
+pub fn version_options(
+    versions: &[&'static str],
+    selected: &str,
+) -> Vec<helios_ui_chrome::ds::Opt> {
+    versions
+        .iter()
+        .map(|v| helios_ui_chrome::ds::Opt::new(*v, format!("FHIR {v}")).selected(*v == selected))
+        .collect()
+}
+
+/// The label key of a raw configuration value in a revision diff
+/// (`auth.mode` = `full` → "SMART required"), so history speaks the same
+/// words as the settings (audit G2-08).
+pub fn diff_value_key(path: &str, value: &str) -> Option<&'static str> {
+    let table: &'static [(&'static str, &'static str, &'static str)] = match path {
+        "auth.mode" => &AUTH_MODES,
+        "validation.mode" => &VALIDATION_MODES,
+        "validation.terminology" => &TERM_CHECKS,
+        "consoleAccess" => &CONSOLE_ACCESS,
+        _ => return None,
+    };
+    table
+        .iter()
+        .find(|(v, _, _)| *v == value)
+        .map(|(_, k, _)| *k)
+}
+
 /// Short relative time ("3 min", "2 h", "5 d"), the overview's last-write
 /// column; the full timestamp goes in a `title`.
 pub fn ago(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
@@ -442,6 +563,12 @@ pub struct SyncRow {
     pub percent: Option<u8>,
     /// Items written so far by the last run.
     pub written: u64,
+    /// The last run is queued or running (only then a progress bar, G2-29).
+    pub active: bool,
+    /// When the last run finished (`2026-12-04 16:35 UTC`), else empty.
+    pub finished: String,
+    /// Short id (muted secondary line, never inside the name, G1-16).
+    pub short_id: String,
 }
 
 /// Rows for the jobs touching `name`.
@@ -451,7 +578,15 @@ pub fn sync_rows(name: &str, jobs: &[SyncJobView]) -> Vec<SyncRow> {
         .map(|j| {
             let p = j.last_run.as_ref().map(|r| &r.progress);
             let written = p.map(|p| p.created + p.updated + p.deleted).unwrap_or(0);
-            let percent = p.and_then(|p| {
+            let run = j.last_run.as_ref();
+            let active = run
+                .is_some_and(|r| matches!(r.state, SyncRunState::Queued | SyncRunState::Running));
+            let finished = run
+                .filter(|_| !active)
+                .and_then(|r| r.finished_at)
+                .map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string())
+                .unwrap_or_default();
+            let percent = p.filter(|_| active).and_then(|p| {
                 p.estimated_total
                     .filter(|t| *t > 0)
                     .map(|t| ((p.read.min(t) * 100) / t) as u8)
@@ -467,6 +602,9 @@ pub fn sync_rows(name: &str, jobs: &[SyncJobView]) -> Vec<SyncRow> {
                 last_run: j.last_run.as_ref().map(|r| run_badge(r.state)),
                 percent,
                 written,
+                active,
+                finished,
+                short_id: j.job.id.chars().take(8).collect(),
             }
         })
         .collect()
@@ -493,6 +631,20 @@ pub fn diff_rows(before: &serde_json::Value, after: &serde_json::Value) -> Vec<D
     ) {
         use serde_json::Value;
         match (a, b) {
+            // An object that appears or disappears is flattened to its leaf
+            // paths too, never shown as one JSON blob (G2-23).
+            (Some(Value::Object(x)), None | Some(Value::Null)) => walk(
+                path,
+                Some(&Value::Object(x.clone())),
+                Some(&Value::Object(Default::default())),
+                out,
+            ),
+            (None | Some(Value::Null), Some(Value::Object(y))) => walk(
+                path,
+                Some(&Value::Object(Default::default())),
+                Some(&Value::Object(y.clone())),
+                out,
+            ),
             (Some(Value::Object(x)), Some(Value::Object(y))) => {
                 let mut keys: Vec<&String> = x.keys().chain(y.keys()).collect();
                 keys.sort();
@@ -731,7 +883,7 @@ mod tests {
             serde_json::json!({"auth": {"mode": "full"}, "displayName": "B", "labels": {"x": "1"}});
         let rows = diff_rows(&a, &b);
         let paths: Vec<_> = rows.iter().map(|r| r.path.as_str()).collect();
-        assert_eq!(paths, vec!["auth", "displayName"]);
+        assert_eq!(paths, vec!["auth.mode", "displayName"]);
         assert_eq!(rows[1].before, "A");
         assert!(diff_rows(&a, &a).is_empty());
     }

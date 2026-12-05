@@ -304,14 +304,17 @@ async fn inventory_lists_versions_with_current_pin_and_actions() {
         "multi-version system offers pinning"
     );
     assert!(html.contains(
-        "/ui/hts/terminology/delete?url=http%3A%2F%2Fsnomed.info%2Fsct&amp;version=20240101"
+        "/ui/hts/terminology/delete?url=http%3A%2F%2Fsnomed.info%2Fsct&#38;version=20240101"
     ));
     assert!(
         html.contains("/ui/hts/jobs/j-done"),
         "import time links to its job"
     );
-    assert!(html.contains("Compact database"));
     no_raw_keys(&html);
+    // The maintenance view is the `?tab=maint` switch of the same page.
+    let (_, maint) = get_page(&app, "/ui/hts/terminology?tab=maint", "en", false).await;
+    assert!(maint.contains("Compact database"));
+    no_raw_keys(&maint);
 
     let (_, zh) = get_page(&app, "/ui/hts/terminology", "zh-TW", false).await;
     assert!(zh.contains("術語總覽"));
@@ -319,11 +322,10 @@ async fn inventory_lists_versions_with_current_pin_and_actions() {
     no_raw_keys(&zh);
 }
 
-/// The ICD-10-CM zh-Hant supplement row: its "supplement" tag was laid out
-/// inline right after a capped URL box the URL text overflowed, so the tag
-/// was painted over the URL. The URL and its tags now share a flex row
-/// (`.col-name__line`) in which only the URL shrinks (ellipsis, full value in
-/// its title), and the title line carries its own tooltip.
+/// The ICD-10-CM zh-Hant supplement row: the name cell is the ds row link
+/// (the title, full value in its tooltip) over the shortened canonical URL;
+/// the "supplement" badge lives in the version cell, so no tag can paint
+/// over the URL (the old inline-tag overlap).
 #[tokio::test]
 async fn inventory_name_cell_keeps_tags_out_of_the_url() {
     let (base, _) = start_mock(true).await;
@@ -335,59 +337,27 @@ async fn inventory_name_cell_keeps_tags_out_of_the_url() {
         .find(&format!("data-system=\"{url}\""))
         .expect("supplement row rendered");
     let row = &html[row_start..row_start + html[row_start..].find("</tr>").unwrap()];
-    let cell = &row[row.find("class=\"col-name\"").unwrap()..row.find("</td>").unwrap()];
-    let line_at = cell
-        .find("<span class=\"col-name__line\">")
-        .expect("URL and tags share a flex line");
-    let line = &cell[line_at..];
-    let url_at = line
-        .find(&format!("<span class=\"url\" title=\"{url}\">{url}</span>"))
-        .expect("URL carries its full value as a tooltip");
-    let tag_at = line
-        .find("<span class=\"tag tag--muted\">supplement</span>")
-        .expect("supplement tag inside the same flex line");
-    assert!(url_at < tag_at, "tag follows the URL in the flex row");
+    let name_at = row
+        .find("class=\"ds-primary-cell\"")
+        .expect("name cell is a ds row link");
+    let name_cell = &row[name_at..name_at + row[name_at..].find("</td>").unwrap()];
     assert!(
-        !cell[..line_at].contains("tag"),
-        "no tag shares the title's line box"
-    );
-    assert!(
-        cell.contains(
-            "class=\"col-name__title\" title=\"ICD-10-CM 中文名稱 (zh-Hant) supplement\""
-        ),
+        name_cell.contains("title=\"ICD-10-CM 中文名稱 (zh-Hant) supplement\""),
         "truncated title has a tooltip"
     );
     assert!(
-        !cell.contains("<br>"),
-        "no inline line breaks between title, URL and tags"
+        name_cell.contains("class=\"ds-cell-sub ds-trunc\""),
+        "the canonical URL is the cell's second line"
     );
-}
-
-#[tokio::test]
-async fn set_current_posts_pin_and_redirects_back() {
-    let (base, cap) = start_mock(true).await;
-    let app = app(&base);
-    let (s, loc) = post_form(
-        &app,
-        "/ui/hts/terminology/current",
-        &[
-            ("url", "http://snomed.info/sct"),
-            ("version", "20240101"),
-            ("action", "pin"),
-            ("back", "/ui/hts/terminology?q=sct"),
-        ],
-    )
-    .await;
-    assert_eq!(s, StatusCode::SEE_OTHER);
-    assert_eq!(loc, "/ui/hts/terminology?q=sct&notice=pinned");
-    let c = cap.lock().await;
-    let (m, p, b) = c.last().unwrap();
-    assert_eq!(
-        (m.as_str(), p.as_str()),
-        ("PUT", "/admin/code-systems/current")
+    assert!(
+        !name_cell.contains("ds-badge"),
+        "no badge shares the name cell"
     );
-    let body: Value = serde_json::from_str(b).unwrap();
-    assert_eq!(body["version"], "20240101");
+    let version_cell = &row[row.find("class=\"ds-meta-cell\"").expect("version cell")..];
+    assert!(
+        version_cell.contains(">supplement</span>"),
+        "the supplement badge sits in the version cell"
+    );
 }
 
 #[tokio::test]

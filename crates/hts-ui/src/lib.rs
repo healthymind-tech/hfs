@@ -53,6 +53,7 @@ mod chart;
 mod code_systems;
 mod concept_maps;
 mod concepts;
+mod ds_view;
 mod explore;
 mod home;
 mod i18n;
@@ -506,6 +507,18 @@ impl Chrome<'_> {
     /// The host console's shell, when this page is rendered embedded.
     pub(crate) fn host(&self) -> Option<Arc<helios_ui_chrome::shell::HostFrame>> {
         helios_ui_chrome::shell::host_frame()
+    }
+
+    /// The page title of a section's top-level page: embedded, the host
+    /// renders the section's route tabs under the head, so the title names
+    /// the sidebar entry (`group_key`) and the current tab names the page;
+    /// stand-alone there are no tabs and the title is the page's own.
+    pub(crate) fn section_title(&self, group_key: &str, page_key: &str) -> String {
+        if self.host().is_some() {
+            self.i18n.t(group_key)
+        } else {
+            self.i18n.t(page_key)
+        }
     }
 
     /// Render the topbar account menu from the shared chrome (#799).

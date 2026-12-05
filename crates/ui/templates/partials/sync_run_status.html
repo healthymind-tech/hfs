@@ -1,60 +1,62 @@
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 {#- Live run status. While the run is active the block re-fetches itself
     every 2 s (htmx); a terminal run carries no trigger, so polling stops. -#}
-<div id="sync-run-status" aria-live="polite"
+<div id="sync-run-status" class="ds-sections" aria-live="polite"
      {% if live %}hx-get="/ui/sync/runs/{{ run.id }}/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
-  <section class="card">
-    <div class="card-head">
-      <h2>{% call ui::pill_raw(run.tone(), run.icon(), run.state) %}{% endcall %} {{ run.reason }}&nbsp;·&nbsp;{{ run.created }}</h2>
-    </div>
-    <div class="card__body sync-run__body">
-    {% if live %}{% call ui::job_progress(percent, progress_label) %}{% endcall %}{% endif %}
-    <p class="sync-run__phase">{{ i18n.t("sync-phase") }}: {{ phase }}{% if !current_type.is_empty() %} ({{ current_type }}){% endif %}</p>
-    {% if !run.error.is_empty() %}<p class="notice notice--danger" role="alert">{% call ui::icon("alert") %}{% endcall %}<span>{{ run.error }}</span></p>{% endif %}
-    <dl class="sync-counters">
-      {% for (k, n) in counters %}
-      <div><dt>{{ k }}</dt><dd data-counter="{{ k }}">{{ n }}</dd></div>
+  {% call ds::card() %}
+    {% call ds::card_head(run.created.clone(), run.reason.clone()) %}
+      {% call ui::pill_raw(run.tone(), run.icon(), run.state) %}{% endcall %}
+    {% endcall %}
+    {% call ds::card_body() %}
+      {% if live %}{% call ui::job_progress(percent, progress_label) %}{% endcall %}{% endif %}
+      {% if !phase.is_empty() %}<p class="ds-field__hint">{{ i18n.t("sync-phase") }}: {{ phase }}{% if !current_type.is_empty() %} ({{ current_type }}){% endif %}</p>{% endif %}
+      {% if !run.error.is_empty() %}{% call ds::alert("danger", "", run.error.clone()) %}{% endcall %}{% endif %}
+      <dl class="ds-metrics ds-metrics--counters">
+        {% for (k, label, n) in counters %}
+        <div class="ds-metric"><dt class="ds-metric__label">{{ label }}</dt><dd class="ds-metric__value" data-counter="{{ k }}">{{ n }}</dd></div>
+        {% endfor %}
+      </dl>
+    {% endcall %}
+  {% endcall %}
+
+  {% call ds::card(flush=true) %}
+    {% call ds::card_head(i18n.t("sync-conflicts")) %}{% endcall %}
+    {% let conflict_cols = [helios_ui_chrome::ds::Col::new(i18n.t("sync-col-resource")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-versions")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-reason")), helios_ui_chrome::ds::Col::actions(i18n.t("sync-col-actions"))] %}
+    {% if conflicts.is_empty() %}
+    {% call ds::table(conflict_cols, i18n.t("sync-conflicts"), true, true, true, i18n.t("sync-no-conflicts")) %}{% endcall %}
+    {% else %}
+    {% call ds::table(conflict_cols, i18n.t("sync-conflicts"), true, true) %}
+      {% for c in conflicts %}
+      <tr>
+        <td class="ds-mono" data-label="{{ i18n.t("sync-col-resource") }}">{{ c.resource_type }}/{{ c.resource_id }}</td>
+        <td class="ds-mono" data-label="{{ i18n.t("sync-col-versions") }}">{{ c.source_version.as_deref().unwrap_or("-") }} → {{ c.target_version.as_deref().unwrap_or("-") }}</td>
+        <td data-label="{{ i18n.t("sync-col-reason") }}">{{ c.reason }}</td>
+        {% call ds::td_actions(i18n.t("sync-col-actions")) %}
+          <form method="post" action="/ui/sync/runs/{{ run.id }}/conflicts/{{ c.resource_type }}/{{ c.resource_id }}/overwrite">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--ghost ds-btn" type="submit"><span>{{ i18n.t("sync-overwrite") }}</span></button></form>
+          <form method="post" action="/ui/sync/runs/{{ run.id }}/conflicts/{{ c.resource_type }}/{{ c.resource_id }}/keep">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--ghost ds-btn" type="submit"><span>{{ i18n.t("sync-keep") }}</span></button></form>
+        {% endcall %}
+      </tr>
       {% endfor %}
-    </dl>
-    </div>
-  </section>
+    {% endcall %}
+    {% endif %}
+  {% endcall %}
 
-  <section class="card table-card">
-    <div class="card-head"><h2>{{ i18n.t("sync-conflicts") }}</h2></div>
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table data-table--stack">
-        <thead><tr><th>{{ i18n.t("sync-col-resource") }}</th><th>{{ i18n.t("sync-col-versions") }}</th><th>{{ i18n.t("sync-col-reason") }}</th><th></th></tr></thead>
-        <tbody>
-          {% for c in conflicts %}
-          <tr>
-            <td>{{ c.resource_type }}/{{ c.resource_id }}</td>
-            <td>{{ c.source_version.as_deref().unwrap_or("-") }} → {{ c.target_version.as_deref().unwrap_or("-") }}</td>
-            <td>{{ c.reason }}</td>
-            <td class="addbox__actions">
-              <form method="post" action="/ui/sync/runs/{{ run.id }}/conflicts/{{ c.resource_type }}/{{ c.resource_id }}/overwrite">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit">{{ i18n.t("sync-overwrite") }}</button></form>
-              <form method="post" action="/ui/sync/runs/{{ run.id }}/conflicts/{{ c.resource_type }}/{{ c.resource_id }}/keep">{% if let Some(token) = csrf %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit">{{ i18n.t("sync-keep") }}</button></form>
-            </td>
-          </tr>
-          {% else %}
-          <tr class="data-table__empty"><td colspan="4">{{ i18n.t("sync-no-conflicts") }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="card table-card">
-    <div class="card-head"><h2>{{ i18n.t("sync-log") }}</h2></div>
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table data-table--stack sync-log">
-        <tbody>
-          {% for l in log %}
-          <tr data-level="{{ l.level }}"><td class="sync-log__at">{{ l.at }}</td><td class="sync-log__level">{{ l.level }}</td><td class="sync-log__msg">{{ l.message }}</td></tr>
-          {% else %}
-          <tr class="data-table__empty"><td colspan="3">{{ i18n.t("sync-no-log") }}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
+  {% call ds::card(flush=true) %}
+    {% call ds::card_head(i18n.t("sync-log")) %}{% endcall %}
+    {% let log_cols = [helios_ui_chrome::ds::Col::new(i18n.t("sync-col-time")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-level")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-message"))] %}
+    {% if log.is_empty() %}
+    {% call ds::table(log_cols, i18n.t("sync-log"), true, true, true, i18n.t("sync-no-log")) %}{% endcall %}
+    {% else %}
+    {% call ds::table(log_cols, i18n.t("sync-log"), true, true) %}
+      {% for l in log %}
+      <tr data-level="{{ l.level }}">
+        <td class="ds-mono" data-label="{{ i18n.t("sync-col-time") }}">{{ l.at }}</td>
+        <td data-label="{{ i18n.t("sync-col-level") }}">{% if l.level == "error" %}{% call ds::badge("danger", l.level_label) %}{% endcall %}{% else if l.level == "warn" %}{% call ds::badge("warn", l.level_label) %}{% endcall %}{% else %}{% call ds::badge("muted", l.level_label) %}{% endcall %}{% endif %}</td>
+        {% call ds::td_clamp(l.message, i18n.t("sync-col-message")) %}{% endcall %}
+      </tr>
+      {% endfor %}
+    {% endcall %}
+    {% endif %}
+  {% endcall %}
 </div>

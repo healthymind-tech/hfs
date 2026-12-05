@@ -115,7 +115,7 @@
    answers each request by its HX-Target.
 
    The refresh. Every ready dashboard renders #dash-live with
-   `hx-trigger="every Ns [hfsDashCanRefresh()]"`, `hx-sync="this:drop"`,
+   `hx-trigger="every Ns"` (vetoed by htmx:confirm below), `hx-sync="this:drop"`,
    data-dash-refresh and a data-dash-state digest of its figures — every few
    seconds while they are still moving (approximate, or an import running:
    data-dash-moving), slower once they settle, so a tab opened before an
@@ -361,6 +361,20 @@
     wrap.dispatchEvent(
       new MouseEvent("mousemove", { clientX: pointer.x, clientY: pointer.y, bubbles: true })
     );
+  });
+
+  // The periodic tick (hx-trigger="every Ns") is vetoed here, not by an
+  // htmx trigger filter: base.html runs htmx with allowEval off, so a
+  // `[hfsDashCanRefresh()]` filter never ran and logged
+  // htmx:evalDisallowedError on every load (audit M-03).
+  document.addEventListener("htmx:confirm", function (event) {
+    var elt = event.detail && event.detail.elt;
+    if (!isRefresh(elt)) return;
+    var trigger = event.detail.triggeringEvent;
+    // Only the timer's own ticks; a picker click or the visibility refresh
+    // (already checked) goes ahead.
+    if (trigger && trigger.type !== "every") return;
+    if (!window.hfsDashCanRefresh()) event.preventDefault();
   });
 
   document.addEventListener("htmx:beforeHistorySave", function () {

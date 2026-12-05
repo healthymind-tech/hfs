@@ -1,43 +1,59 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
+{#- A sync job: back link to the list, the name as title (its id as a
+    fact, G5-26), Run / Cancel / Retry / Delete, the runs, the definition as
+    rows with the raw JSON collapsed (G5-27). -#}
 {% block title %}{{ row.name }} — {{ i18n.t("sync-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-{% call ui::page_header(row.name, lede) %}
+{% block page_head %}
+{% call ds::page_head(row.name, "", "/ui/sync", i18n.t("sync-title")) %}
   {% if active %}
-  <form method="post" action="/ui/sync/{{ row.id }}/cancel">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit">{% call ui::icon("stop-circle") %}{% endcall %}{{ i18n.t("sync-action-cancel") }}</button></form>
+  <form method="post" action="/ui/sync/{{ row.id }}/cancel">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn ds-btn" type="submit">{% call ui::icon("stop-circle") %}{% endcall %}<span>{{ i18n.t("sync-action-cancel") }}</span></button></form>
   {% else %}
-  <form method="post" action="/ui/sync/{{ row.id }}/run">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--primary" type="submit">{% call ui::icon("sync") %}{% endcall %}{{ i18n.t("sync-action-run") }}</button></form>
-  {% if retryable %}<form method="post" action="/ui/sync/{{ row.id }}/retry">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn" type="submit">{{ i18n.t("sync-action-retry") }}</button></form>{% endif %}
+  {% if retryable %}<form method="post" action="/ui/sync/{{ row.id }}/retry">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn ds-btn" type="submit"><span>{{ i18n.t("sync-action-retry") }}</span></button></form>{% endif %}
+  <form method="post" action="/ui/sync/{{ row.id }}/run">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--primary ds-btn" type="submit">{% call ui::icon("sync") %}{% endcall %}<span>{{ i18n.t("sync-action-run") }}</span></button></form>
   {% endif %}
-  <form method="post" action="/ui/sync/{{ row.id }}/delete" data-confirm="{{ i18n.t("sync-delete-confirm") }}">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--danger" type="submit">{% call ui::icon("trash") %}{% endcall %}{{ i18n.t("sync-action-delete") }}</button></form>
+  <form method="post" action="/ui/sync/{{ row.id }}/delete" data-confirm="{{ i18n.t("sync-delete-confirm") }}">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--danger ds-btn" type="submit">{% call ui::icon("trash") %}{% endcall %}<span>{{ i18n.t("sync-action-delete") }}</span></button></form>
+{% endcall %}
+{% call ds::page_meta() %}
+  {% if row.run_id.is_empty() %}{% call ds::badge("muted", row.state) %}{% endcall %}{% else %}{% call ui::pill_raw(row.tone(), row.icon(), row.state) %}{% endcall %}{% endif %}
+  <span>{{ lede }}</span>
+  <code class="ds-mono">{{ row.id }}</code>
+{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
+
+{% block content %}
+{% call ds::sections() %}
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("sync-runs")) %}{% endcall %}
+  {% if runs.is_empty() %}
+  {% call ds::card_body() %}{% call ds::empty_state(i18n.t("sync-no-runs"), row.trigger.clone(), "info", true) %}{% endcall %}{% endcall %}
+  {% else %}
+  {% let run_cols = [helios_ui_chrome::ds::Col::new(i18n.t("sync-col-started")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-state")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-reason")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-progress"))] %}
+  {% call ds::table(run_cols, i18n.t("sync-runs"), true, true) %}
+    {% for r in runs %}
+    <tr>
+      <td class="ds-primary-cell" data-label="{{ i18n.t("sync-col-started") }}"><a class="ds-row-link ds-mono" href="/ui/sync/runs/{{ r.id }}">{{ r.created }}</a></td>
+      <td data-label="{{ i18n.t("sync-col-state") }}">{% call ui::pill_raw(r.tone(), r.icon(), r.state) %}{% endcall %}</td>
+      <td data-label="{{ i18n.t("sync-col-reason") }}">{{ r.reason }}</td>
+      <td data-label="{{ i18n.t("sync-col-progress") }}">{{ r.progress }}{% if !r.error.is_empty() %}<span class="ds-cell-sub">{{ r.error }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% endif %}
 {% endcall %}
 
-<section class="card table-card">
-  <div class="card-head"><h2>{{ i18n.t("sync-runs") }}</h2></div>
-  {% if runs.is_empty() %}
-  {% call ui::empty_state("history", i18n.t("sync-no-runs"), row.trigger) %}{% endcall %}
-  {% else %}
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack">
-      <thead><tr><th scope="col">{{ i18n.t("sync-col-started") }}</th><th scope="col">{{ i18n.t("sync-col-state") }}</th><th scope="col">{{ i18n.t("sync-col-reason") }}</th><th scope="col">{{ i18n.t("sync-col-progress") }}</th></tr></thead>
-      <tbody>
-        {% for r in runs %}
-        <tr>
-          <td data-label="{{ i18n.t("sync-col-started") }}"><a href="/ui/sync/runs/{{ r.id }}">{{ r.created }}</a></td>
-          <td data-label="{{ i18n.t("sync-col-state") }}">{% call ui::pill_raw(r.tone(), r.icon(), r.state) %}{% endcall %}</td>
-          <td data-label="{{ i18n.t("sync-col-reason") }}">{{ r.reason }}</td>
-          <td data-label="{{ i18n.t("sync-col-progress") }}">{{ r.progress }}{% if !r.error.is_empty() %}<br><span class="mfield__hint">{{ r.error }}</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-</section>
-
-<section class="card">
-  <div class="card-head"><h2>{{ i18n.t("sync-definition") }}</h2></div>
-  <pre class="code-block">{{ definition }}</pre>
-</section>
+{% call ds::card() %}
+  {% call ds::card_head(i18n.t("sync-definition")) %}{% endcall %}
+  {% call ds::card_body() %}
+  {% call ds::summary(summary, true) %}{% endcall %}
+  <details class="ds-disclosure">
+    <summary>{{ i18n.t("sync-raw-definition") }}</summary>
+    <pre class="code-block" tabindex="0">{{ definition }}</pre>
+  </details>
+  {% endcall %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

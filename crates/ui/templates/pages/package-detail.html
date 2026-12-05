@@ -1,16 +1,24 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ name }}#{{ version }} — {{ i18n.t("packages-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <p class="page-head__back"><a href="/ui/packages">← {{ i18n.t("packages-back") }}</a></p>
-  <h1 class="page-head__title" id="pkg-detail-title">{{ name }} <span class="muted">#{{ version }}</span></h1>
-  <p class="page-head__lede" id="pkg-detail-lede"></p>
-</section>
+{% block page_head %}
+{% call ds::page_head(self.heading(), "", "/ui/packages", i18n.t("packages-back"), "", "", "pkg-detail-title") %}
+  {% if enabled %}
+  <span class="ds-field__hint" id="pkg-upgrade-note" aria-live="polite"></span>
+  <span id="pkg-cql" hidden></span>
+  <button type="button" class="btn ds-btn" id="pkg-upgrade"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("packages-upgrade") }}</button>
+  <button type="button" class="btn btn--danger ds-btn" id="pkg-remove"><span class="icon">{% include "icons/trash.svg" %}</span> {{ i18n.t("packages-remove") }}</button>
+  {% endif %}
+{% endcall %}
+{% call ds::page_meta() %}<span id="pkg-detail-lede"></span>{% endcall %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
 
+{% block content %}
 {% if !enabled %}
-<div class="card notice" id="pkg-disabled">{{ i18n.t("packages-disabled") }}</div>
+<div id="pkg-disabled">{% call ds::alert("info", "", i18n.t("packages-disabled")) %}{% endcall %}</div>
 {% else %}
 <!--
   One installed package: metadata, resolved dependencies and dependents,
@@ -18,41 +26,36 @@
   removal with a typed-name confirmation. Filled by packages.js from
   `GET [base]/admin/packages/{name}/{version}`.
 -->
-<div id="pkg-detail" class="pkg" data-name="{{ name }}" data-version="{{ version }}">
+<div id="pkg-detail" class="pkg ds-stack ds-gap-md" data-name="{{ name }}" data-version="{{ version }}">
   <p class="busy-status" id="pkg-detail-busy" role="status"><span class="spinner" aria-hidden="true"></span><span>{{ i18n.t("packages-detail-loading") }}</span></p>
-  <div class="notice notice--warn" id="pkg-detail-error" hidden></div>
+  <div class="notice notice--warn ds-alert ds-alert--warn" id="pkg-detail-error" hidden></div>
 
-  <div id="pkg-detail-body" hidden>
-    <div class="pkg-actions">
-      <button type="button" class="btn" id="pkg-upgrade"><span class="icon">{% include "icons/import.svg" %}</span> {{ i18n.t("packages-upgrade") }}</button>
-      <button type="button" class="btn btn--danger" id="pkg-remove"><span class="icon">{% include "icons/trash.svg" %}</span> {{ i18n.t("packages-remove") }}</button>
-      <span class="muted" id="pkg-upgrade-note" aria-live="polite"></span>
-      <span id="pkg-cql" hidden></span>
-    </div>
+  <div id="pkg-detail-body" class="ds-sections" hidden>
+    {% call ds::card() %}
+      {% call ds::card_head(i18n.t("packages-detail-meta")) %}{% endcall %}
+      {% call ds::card_body() %}
+      <dl class="ds-facts" id="pkg-meta"></dl>
+      {% endcall %}
+    {% endcall %}
 
-    <section class="card">
-      <div class="card-head"><h2><span class="icon">{% include "icons/package.svg" %}</span> {{ i18n.t("packages-detail-meta") }}</h2></div>
-      <dl class="kv-grid pkg-meta" id="pkg-meta"></dl>
-    </section>
-
-    <div class="pkg-columns">
-      <section class="card">
-        <div class="card-head"><h2><span class="icon">{% include "icons/hierarchy.svg" %}</span> {{ i18n.t("packages-detail-dependencies") }}</h2></div>
-        <ul class="pkg-deps" id="pkg-deps"></ul>
-      </section>
-      <section class="card">
-        <div class="card-head"><h2><span class="icon">{% include "icons/layers-platforms.svg" %}</span> {{ i18n.t("packages-detail-dependents") }}</h2></div>
+    {% call ds::grid(2) %}
+      {% call ds::card(flush=true) %}
+        {% call ds::card_head(i18n.t("packages-detail-dependencies")) %}{% endcall %}
+        {% let dep_cols = [helios_ui_chrome::ds::Col::new(i18n.t("packages-col-requested")), helios_ui_chrome::ds::Col::new(i18n.t("packages-col-resolved"))] %}
+        {% call ds::table_live(dep_cols, i18n.t("packages-detail-dependencies"), "pkg-deps", true, true) %}{% endcall %}
+      {% endcall %}
+      {% call ds::card() %}
+        {% call ds::card_head(i18n.t("packages-detail-dependents")) %}{% endcall %}
+        {% call ds::card_body(true) %}
         <ul class="pkg-deps" id="pkg-dependents"></ul>
-      </section>
-    </div>
+        {% endcall %}
+      {% endcall %}
+    {% endcall %}
 
-    <section class="card">
-      <div class="card-head">
-        <h2><span class="icon">{% include "icons/code.svg" %}</span> {{ i18n.t("packages-detail-resources") }}</h2>
-        <span class="card-head__meta muted" id="pkg-resources-count"></span>
-      </div>
-      <div class="pkg-types" id="pkg-types"></div>
-    </section>
+    {% call ds::card(flush=true) %}
+      {% call ds::card_head(i18n.t("packages-detail-resources")) %}<span class="ds-card__sub" id="pkg-resources-count"></span>{% endcall %}
+      <div id="pkg-types"></div>
+    {% endcall %}
   </div>
 
   <dialog class="pkg-dialog" id="pkg-remove-dialog" aria-labelledby="pkg-remove-title">

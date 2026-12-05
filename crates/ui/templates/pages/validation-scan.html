@@ -1,30 +1,11 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 {% block title %}{{ i18n.t("vscan-title") }} — {{ endpoint }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-{#- Validation scan (src/validation_scan.rs): validate what the endpoint
-    already stores, as enforce would, before switching enforce on.
-
-    Layout: page head (the scan options open from its primary action as a
-    dialog; the validator settings are one line under the lede), the
-    selected scan's summary — status, verdict, KPI tiles, progress — then
-    the results behind one segmented tab strip (by issue / by type /
-    failing resources / history). Tabs are plain links (`?tab=`), so every
-    view has a URL, works without JavaScript and survives the live poll. -#}
-<header class="page-head page-head--row">
-  <div class="page-head__text">
-    <h1 class="page-head__title">{{ i18n.t("vscan-title") }}</h1>
-    <p class="page-head__lede">{{ i18n.t("vscan-lede") }}</p>
-    {% if available && !settings_digest.is_empty() %}
-    <p class="meta-line vscan-head__meta" id="vscan-settings-digest">
-      {% for part in settings_digest %}<span>{% if loop.first %}<span class="vscan-head__meta-label">{{ i18n.t("vscan-settings-label") }}</span> {% endif %}{{ part }}</span>{% endfor %}
-      <a href="{{ settings_href }}">{{ i18n.t("vscan-endpoint-settings") }}</a>
-    </p>
-    {% endif %}
-  </div>
-  <div class="page-head__actions">
-    <a class="btn" href="{{ validate_href }}">{% call ui::icon("check-circle") %}{% endcall %}{{ i18n.t("vscan-validate-one") }}</a>
+{% block page_head %}
+{% call ds::page_head(i18n.t("vscan-title"), lede=i18n.t("vscan-lede")) %}
+    {% call ds::link_button(i18n.t("vscan-validate-one"), validate_href, "secondary", "check-circle") %}{% endcall %}
     {% if available %}
     <details class="addbox addbox--modal vscan-new">
       <summary class="btn btn--primary" id="vscan-new">{% call ui::icon("activity") %}{% endcall %}{{ i18n.t("vscan-start") }}</summary>
@@ -39,7 +20,7 @@
             <legend class="mfield__label" id="vscan-types-legend">{{ i18n.t("vscan-types") }}</legend>
             {% if types_unavailable || type_options.is_empty() %}
             <p class="mfield__hint" id="vscan-types-hint">{{ i18n.t("vscan-types-text-hint") }}</p>
-            <input class="mfield__input mfield__input--mono" type="text" name="types" id="vscan-types-text"
+            <input class="mfield__input ds-field__control ds-mono" type="text" name="types" id="vscan-types-text"
                    aria-labelledby="vscan-types-legend" aria-describedby="vscan-types-hint" placeholder="Patient, Observation" autocomplete="off" spellcheck="false">
             {% else %}
             <p class="mfield__hint" id="vscan-types-hint">{{ i18n.t("vscan-types-hint") }}{% if !types_total.is_empty() %} {{ types_total }}{% endif %}</p>
@@ -65,26 +46,26 @@
             </div>
           </fieldset>
           <details class="vscan-advanced disclosure">
-            <summary>{{ i18n.t("vscan-advanced") }}</summary>
+            <summary class="disclosure__summary"><span class="icon disclosure__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>{{ i18n.t("vscan-advanced") }}</summary>
             <p class="mfield__hint">{{ i18n.t("vscan-defaults") }} {{ defaults }}</p>
             <div class="vscan-advanced__row">
               <div class="mfield">
                 <label class="mfield__label" for="vscan-concurrency">{{ i18n.t("vscan-concurrency") }}</label>
-                <input class="mfield__input" type="number" min="1" max="16" name="concurrency" id="vscan-concurrency" inputmode="numeric">
+                <input class="mfield__input ds-field__control ds-field__control--short" type="number" min="1" max="16" name="concurrency" id="vscan-concurrency" inputmode="numeric" placeholder="{{ default_concurrency }}">
               </div>
               <div class="mfield">
                 <label class="mfield__label" for="vscan-rate">{{ i18n.t("vscan-rate") }}</label>
-                <input class="mfield__input" type="number" min="0" max="100000" name="max_per_second" id="vscan-rate" inputmode="numeric" aria-describedby="vscan-rate-hint">
+                <input class="mfield__input ds-field__control ds-field__control--short" type="number" min="0" max="100000" name="max_per_second" id="vscan-rate" inputmode="numeric" aria-describedby="vscan-rate-hint" placeholder="{{ default_rate }}">
                 <p class="mfield__hint" id="vscan-rate-hint">{{ i18n.t("vscan-rate-hint") }}</p>
               </div>
             </div>
           </details>
           <details class="vscan-advanced disclosure">
-            <summary>{{ i18n.t("vscan-settings-title") }}</summary>
+            <summary class="disclosure__summary"><span class="icon disclosure__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>{{ i18n.t("vscan-settings-title") }}</summary>
             <p class="mfield__hint">{{ i18n.t("vscan-settings-lede") }}</p>
-            <dl class="summary-list summary-list--flush" id="vscan-settings">
+            <dl class="summary-list ds-dl ds-dl--dense" id="vscan-settings">
               {% for r in settings %}
-              <div class="summary-list__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="summary-list__mono vscan-pre"{% else %} class="vscan-pre"{% endif %}>{{ r.value }}</dd></div>
+              <div class="summary-list__row ds-dl__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="summary-list__mono vscan-pre"{% else %} class="vscan-pre"{% endif %}>{{ r.value }}</dd></div>
               {% endfor %}
             </dl>
           </details>
@@ -100,42 +81,59 @@
       </div>
     </details>
     {% endif %}
-  </div>
-</header>
+{% endcall %}
+{% if available && !settings_digest.is_empty() %}
+{% call ds::page_meta() %}
+{% for part in settings_digest %}<span>{% if loop.first %}<span class="ds-page-meta__muted">{{ i18n.t("vscan-settings-label") }}</span> {% endif %}{{ part }}</span>{% endfor %}
+<a href="{{ settings_href }}">{{ i18n.t("vscan-endpoint-settings") }}</a>
+{% endcall %}
+{% endif %}
+{% endblock %}
 
+{% block content %}
+{#- Validation scan (src/validation_scan.rs): validate what the endpoint
+    already stores, as enforce would, before switching enforce on.
+
+    Layout: page head (the scan options open from its primary action as a
+    dialog; the validator settings are one line under the lede), the
+    selected scan's summary — status, verdict, KPI tiles, progress — then
+    the results behind one segmented tab strip (by issue / by type /
+    failing resources / history). Tabs are plain links (`?tab=`), so every
+    view has a URL, works without JavaScript and survives the live poll. -#}
+
+{% call ds::sections() %}
 {% if !error.is_empty() %}
-<div class="notice notice--danger" role="alert" id="vscan-error">{% call ui::icon("alert") %}{% endcall %}<span>{{ error }}</span></div>
+<div id="vscan-error">{% call ds::alert("danger", "", error) %}{% endcall %}</div>
 {% endif %}
 
 {% if !available %}
-<section class="card">
-  {% call ui::empty_state("shield", i18n.t("vscan-unavailable-title"), i18n.t("vscan-unavailable")) %}{% endcall %}
-</section>
+{% call ds::card() %}
+  {% call ds::empty_state(i18n.t("vscan-unavailable-title"), i18n.t("vscan-unavailable"), "info", true) %}{% endcall %}
+{% endcall %}
 {% else if status_html.is_empty() %}
-<section class="card">
-  {% call ui::empty_state("activity", i18n.t("vscan-none-yet-title"), i18n.t("vscan-none-yet")) %}{% endcall %}
-</section>
+{% call ds::card() %}
+  {% call ds::empty_state(i18n.t("vscan-none-yet-title"), i18n.t("vscan-none-yet"), "info", true) %}{% endcall %}
+{% endcall %}
 {% else %}
 {{ status_html|safe }}
 {% if tab == "failures" %}{{ failures_html|safe }}{% endif %}
 {% if tab == "history" %}
-<section class="card table-card vscan-panel" id="vscan-panel-history" aria-labelledby="vscan-history-title">
-  <div class="card-head"><h2 id="vscan-history-title">{{ i18n.t("vscan-history") }}</h2></div>
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack" id="vscan-history">
-      <thead><tr><th scope="col">{{ i18n.t("vscan-col-started") }}</th><th scope="col">{{ i18n.t("vscan-col-state") }}</th><th scope="col">{{ i18n.t("vscan-col-result") }}</th></tr></thead>
-      <tbody>
-        {% for h in history %}
-        <tr{% if h.current %} aria-current="true" class="vscan-history__current"{% endif %}>
-          <td data-label="{{ i18n.t("vscan-col-started") }}"><a href="{{ h.href }}">{{ h.when }}</a></td>
-          <td data-label="{{ i18n.t("vscan-col-state") }}">{% call ui::pill_raw(h.tone, h.icon, h.state) %}{% endcall %}</td>
-          <td data-label="{{ i18n.t("vscan-col-result") }}">{{ h.verdict }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+{% call ds::card(id="vscan-panel-history", flush=true) %}
+  {% call ds::card_head(i18n.t("vscan-history"), id="vscan-history-title") %}{% endcall %}
+  {% let history_cols = [helios_ui_chrome::ds::Col::new(i18n.t("vscan-col-started")), helios_ui_chrome::ds::Col::new(i18n.t("vscan-col-state")), helios_ui_chrome::ds::Col::new(i18n.t("vscan-col-result"))] %}
+  <div id="vscan-history">
+  {% call ds::table(history_cols, i18n.t("vscan-history"), false, true) %}
+    {% for h in history %}
+    <tr{% if h.current %} aria-current="true"{% endif %}>
+      {% call ds::td_link(h.href, h.when, "", i18n.t("vscan-col-started")) %}{% endcall %}
+      <td data-label="{{ i18n.t("vscan-col-state") }}">{% call ds::badge(h.tone, h.state) %}{% endcall %}</td>
+      {% call ds::td_clamp(h.verdict, i18n.t("vscan-col-result")) %}{% endcall %}
+    </tr>
+    {% endfor %}
+  {% endcall %}
   </div>
-</section>
+{% endcall %}
 {% endif %}
 {% endif %}
+{% endcall %}
 {% endblock %}

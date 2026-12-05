@@ -75,10 +75,10 @@
 
 {% when RunResultsState::Success(table, ms) %}
 {% if part.notice() %}<div id="run-notice"></div>
-{% endif %}{% if part.results() %}<section class="card table-card" id="run-results"{% if fragment %} hx-swap-oob="outerHTML"{% endif %}>
-  <div class="card-head">
-    <h3>{{ i18n.t(heading_key) }}</h3>
-    <div class="card-head__tools">
+{% endif %}{% if part.results() %}<section class="card ds-card ds-card--flush" id="run-results"{% if fragment %} hx-swap-oob="outerHTML"{% endif %}>
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">{{ i18n.t(heading_key) }}</h3>
+    <div class="card-head__tools ds-card__actions">
       <p class="busy-status run-busy" role="status" hidden data-busy-text="{{ i18n.t("vd-results-running") }}"><span class="spinner" aria-hidden="true"></span><span data-busy-label></span></p>
       <span id="run-results-meta" class="card-head__meta">{{ i18n.t_arg2("vd-results-meta", "rows", table.rows.len(), "ms", *ms) }}</span>
       {% if let Some(href) = export_href %}
@@ -86,8 +86,8 @@
       {% endif %}
     </div>
   </div>
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table">
+  <div class="table-wrap ds-table-wrap" tabindex="0">
+    <table class="data-table ds-table">
       <thead>
         <tr>{% for c in table.columns %}<th>{{ c }}</th>{% endfor %}</tr>
       </thead>
@@ -105,7 +105,7 @@
 {%- endif %}
 
 {% when RunResultsState::Failure(message, line) %}
-{% if part.notice() %}<div id="run-notice"><p class="notice notice--warn"{% if let Some(line) = line %} data-error-line="{{ line }}"{% endif %}>{{ i18n.t(failed_key) }} {{ message }}</p></div>
+{% if part.notice() %}<div id="run-notice"><p class="notice notice--warn ds-alert ds-alert--warn"{% if let Some(line) = line %} data-error-line="{{ line }}"{% endif %}>{{ i18n.t(failed_key) }} {{ message }}</p></div>
 {% endif %}{% if part.results() %}{% if fragment %}
 <span id="run-results-meta" class="card-head__meta" hx-swap-oob="outerHTML">{{ i18n.t("vd-results-stale") }}</span>
 {% else %}
@@ -118,7 +118,7 @@
     `data-error-line` (there is no SQL error to tint). Otherwise the exact
     same OOB shape as `Failure` above: the previous table (if any) is left
     untouched, and only its meta is relabelled "last successful run". -#}
-{% if part.notice() %}<div id="run-notice"><p class="notice">{{ message }}</p></div>
+{% if part.notice() %}<div id="run-notice"><p class="notice notice--info ds-alert ds-alert--info">{{ message }}</p></div>
 {% endif %}{% if part.results() %}{% if fragment %}
 <span id="run-results-meta" class="card-head__meta" hx-swap-oob="outerHTML">{{ i18n.t("vd-results-stale") }}</span>
 {% else %}

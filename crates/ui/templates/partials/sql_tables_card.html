@@ -58,17 +58,17 @@
   row.
 #}
 {% import "partials/combobox.html" as combobox %}
-<section class="card" id="lib-tables"{% if oob %} hx-swap-oob="outerHTML"{% endif %}{% if let Some(document) = data_document %} data-document="{{ document }}"{% endif %}>
+<section class="card ds-card" id="lib-tables"{% if oob %} hx-swap-oob="outerHTML"{% endif %}{% if let Some(document) = data_document %} data-document="{{ document }}"{% endif %}>
   <input type="hidden" name="tables_sig" form="lib-editor-form" value="{{ signature }}">
 
-  <div class="card-head">
-    <h3>
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">
       <span class="icon">{% include "icons/import.svg" %}</span>
       {{ i18n.t("lib-tables-heading") }}
       <span class="toolbar__count">{{ i18n.num(rows.len()) }}</span>
     </h3>
   </div>
-  <div class="card__body">
+  <div class="card__body ds-card__body">
     {% if rows.is_empty() && unknown_rows.is_empty() %}
     <p class="page-head__lede">{{ i18n.t("lib-tables-empty") }}</p>
     {% else %}
@@ -154,14 +154,14 @@
     </div>
   </div>
 
-  <div class="card-head">
-    <h3>
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">
       <span class="icon">{% include "icons/export.svg" %}</span>
       {{ i18n.t("lib-used-by-heading") }}
       <span class="toolbar__count">{{ i18n.num(used_by.len()) }}</span>
     </h3>
   </div>
-  <div class="card__body">
+  <div class="card__body ds-card__body">
     {% if used_by.is_empty() %}
     <p class="page-head__lede">{{ i18n.t("lib-used-by-empty") }}</p>
     {% else %}

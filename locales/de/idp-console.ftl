@@ -880,3 +880,26 @@ idpc-logouts-error = Letzter Fehler
 idpc-logouts-status-pending = Ausstehend
 idpc-logouts-status-delivered = Zugestellt
 idpc-logouts-status-failed = Fehlgeschlagen
+
+idpc-not-enabled = Der integrierte Autorisierungsserver ist auf diesem Server nicht aktiviert (HFS_IDP=on setzen).
+
+# Phase B step 5 (IdP admin + auth pages)
+idpc-verify-steps-ok = { $ok } von { $total } Schritten bestanden
+idpc-verify-pass-notes = Bestanden mit Hinweisen
+idpc-list-range = { $from }–{ $to } von { $total }
+idpc-grants-active = Aktiv
+idpc-grants-all = Alle
+idpc-client-general = Allgemein
+idpc-client-general-desc = Name, Weiterleitungs-URIs und wie die App startet und sich anmeldet.
+idpc-user-profile = Profil
+idpc-user-profile-desc = Name, E-Mail und Art des Benutzers sowie ob das Konto sich anmelden kann.
+idpc-ep-current = Aktuelle Autorisierung
+idpc-step-of = Schritt { $step } von { $total }
+
+# Phase B step 5 (IdP admin + auth pages)
+idpc-otp-options = Einstellungen der Authenticator-App
+idpc-lockout-options = Einstellungen der steigenden Sperre
+idpc-smtp-fields = SMTP-Server-Einstellungen
+
+# Phase B step 5 (IdP admin + auth pages)
+idpc-client-scopes-edit = Erlaubte Scopes bearbeiten

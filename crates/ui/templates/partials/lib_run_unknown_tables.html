@@ -21,7 +21,7 @@
       unknown table — `setDiagnostics`'s own input, underlining each one
       with a hover tooltip and a lint-gutter mark.
 #}
-{% if part.notice() %}<div id="run-notice"><p class="notice notice--warn" data-error-line="{{ first_line }}" data-diagnostics="{{ diagnostics_json }}">{{ message }}</p></div>
+{% if part.notice() %}<div id="run-notice"><p class="notice notice--warn ds-alert ds-alert--warn" data-error-line="{{ first_line }}" data-diagnostics="{{ diagnostics_json }}">{{ message }}</p></div>
 {% endif %}{% if part.results() %}{% if fragment %}
 <span id="run-results-meta" class="card-head__meta" hx-swap-oob="outerHTML">{{ i18n.t("vd-results-stale") }}</span>
 {% else %}

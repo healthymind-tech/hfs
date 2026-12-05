@@ -1,25 +1,21 @@
 {#-
   Verify panel (UX audit UX-02): ordered checklist, status in text + icon,
   "How to fix", "Go to field", URL contacted. `verify: Option<VerifyView>`.
+  Steps are divider rows (details) in the surrounding card, never nested
+  cards (G5-23); step status via ds::badge.
 -#}
+{%- import "ds/macros.html" as ds -%}
 {%- import "partials/components.html" as ui -%}
 <div class="idp-verify" id="idp-verify" aria-live="polite">
 {% if let Some(v) = verify %}
-  <div class="idp-verify__summary idp-verify__summary--{{ v.status }}">
-    <span class="idp-verify__icon">{% call ui::icon(v.icon) %}{% endcall %}</span>
-    <div>
-      <p class="idp-verify__headline">{{ v.headline }}</p>
-      {% if !v.detail.is_empty() %}<p class="idp-verify__detail">{{ v.detail }}</p>{% endif %}
-      <p class="idp-verify__when">{{ i18n.t("idpc-verify-when") }} {{ v.when }}</p>
-    </div>
-  </div>
+  {% call ds::alert(v.status, v.headline.clone(), v.detail.clone()) %}
+    <p class="ds-alert__text idp-verify__when">{{ i18n.t("idpc-verify-when") }} {{ v.when }}</p>
+  {% endcall %}
   {% if let Some(p) = v.first_problem %}
-  <div class="idp-verify__first">
-    <p class="idp-verify__first-label">{{ i18n.t("idpc-verify-fix-first") }}</p>
-    <p>{{ p.message }}</p>
-    {% if !p.fix.is_empty() %}<p class="idp-verify__fix"><strong>{{ i18n.t("idpc-verify-how-to-fix") }}</strong> {{ p.fix }}</p>{% endif %}
-    {% if let Some(g) = p.goto %}<a class="btn btn--small" href="{{ g }}" data-idp-goto-href>{% call ui::icon("arrow-right") %}{% endcall %}{{ i18n.t("idpc-verify-goto") }}</a>{% endif %}
-  </div>
+  {% call ds::alert("danger", i18n.t("idpc-verify-fix-first"), p.message.clone()) %}
+    {% if !p.fix.is_empty() %}<p class="ds-alert__text"><strong>{{ i18n.t("idpc-verify-how-to-fix") }}</strong> {{ p.fix }}</p>{% endif %}
+    {% if let Some(g) = p.goto %}<p class="ds-alert__text"><a href="{{ g }}" data-idp-goto-href>{{ i18n.t("idpc-verify-goto") }}</a></p>{% endif %}
+  {% endcall %}
   {% endif %}
   <ol class="idp-verify__steps">
   {% for s in v.steps %}
@@ -28,7 +24,7 @@
         <summary>
           <span class="idp-verify__num">{{ s.n }}</span>
           <span class="idp-verify__title">{{ s.title }}</span>
-          <span class="status-pill status-pill--sm status-pill--{{ s.status }}">{% call ui::icon(s.icon) %}{% endcall %}<span>{{ s.status_label }}</span></span>
+          {% call ds::badge(s.status, s.status_label.clone()) %}{% endcall %}
           <span class="idp-verify__ms">{{ s.duration }}</span>
         </summary>
         <ul class="idp-verify__checks">
@@ -38,11 +34,13 @@
             <div class="idp-verify__check-body">
               <p><span class="visually-hidden">{{ c.status_label }}: </span>{{ c.message }}</p>
               {% if !c.fix.is_empty() %}<p class="idp-verify__fix"><strong>{{ i18n.t("idpc-verify-how-to-fix") }}</strong> {{ c.fix }}</p>{% endif %}
+              {% if c.goto.is_some() || !c.url.is_empty() || !c.spec.is_empty() %}
               <p class="idp-verify__meta">
                 {% if let Some(g) = c.goto %}<a href="{{ g }}" data-idp-goto-href>{{ i18n.t("idpc-verify-goto") }}</a>{% endif %}
                 {% if !c.url.is_empty() %}<code class="idp-verify__url">{{ c.url }}</code>{% endif %}
                 {% if !c.spec.is_empty() %}<span class="idp-verify__spec">{{ c.spec }}</span>{% endif %}
               </p>
+              {% endif %}
             </div>
           </li>
         {% endfor %}

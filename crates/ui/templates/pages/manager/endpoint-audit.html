@@ -1,42 +1,46 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
-{# AuditEvents of this endpoint (its tenant's /AuditEvent), newest first. #}
+{% import "ds/macros.html" as ds %}
+{#- AuditEvents of this endpoint (its tenant's /AuditEvent), newest first:
+    25 a page, failed-only and console-traffic filters (G2-10, G2-11),
+    localized event labels and the action as a word (G2-34), request paths
+    relative to the server, compact stacked rows on phones (G2-12). -#}
 {% block title %}{{ i18n.t("mgr-nav-audit") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
+{% block page_head %}
+{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, false, false) %}{% endcall %}
+{% endblock %}
 {% block content %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-audit"), false, false, false) %}{% endcall %}
-<section class="card table-card">
-  <div class="card-head">
-    <h2>{{ i18n.t_arg("mgr-audit-latest", "count", count.clone()) }}</h2>
-    <a class="btn btn--small" href="/ui/e/{{ head.name }}/data/resources?type=AuditEvent">{% call ui::icon("search") %}{% endcall %}{{ i18n.t("mgr-audit-search") }}</a>
-  </div>
+{% let cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-time")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-event")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-entity")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-agent")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-outcome"))] %}
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t_arg("mgr-audit-latest", "count", count.clone())) %}
+    {% call ds::link_button(i18n.t("mgr-audit-search"), format!("/ui/e/{}/data/resources?type=AuditEvent", self.head.name), variant="ghost", icon_name="search") %}{% endcall %}
+  {% endcall %}
+  {% call ds::toolbar(i18n.t("mgr-nav-audit")) %}
+    {% call ds::segmented(self.filters(), i18n.t("mgr-audit-col-outcome")) %}{% endcall %}
+    {% call ds::toolbar_spacer() %}{% endcall %}
+    {% if show_console %}
+    {% call ds::chip(i18n.t("mgr-audit-show-console"), console_href.clone(), true) %}{% endcall %}
+    {% else %}
+    {% call ds::chip(i18n.t("mgr-audit-show-console"), console_href.clone(), false) %}{% endcall %}
+    {% endif %}
+  {% endcall %}
   {% if !error.is_empty() %}
-  {% call ui::empty_state("alert", i18n.t("mgr-audit-unavailable"), error.clone()) %}{% endcall %}
+  {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-audit-unavailable"), error.clone(), "alert") %}{% endcall %}{% endcall %}
   {% else if rows.is_empty() %}
-  {% call ui::empty_state("history", i18n.t("mgr-audit-empty"), i18n.t("mgr-audit-empty-text")) %}{% endcall %}
+  {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-audit-empty"), i18n.t("mgr-audit-empty-text"), "info") %}{% endcall %}{% endcall %}
   {% else %}
-  <div class="table-wrap" tabindex="0" aria-label="{{ i18n.t("mgr-nav-audit") }}">
-    <table class="data-table data-table--stack">
-      <thead><tr>
-        <th scope="col">{{ i18n.t("mgr-audit-col-time") }}</th>
-        <th scope="col">{{ i18n.t("mgr-audit-col-event") }}</th>
-        <th scope="col">{{ i18n.t("mgr-audit-col-entity") }}</th>
-        <th scope="col">{{ i18n.t("mgr-audit-col-agent") }}</th>
-        <th scope="col">{{ i18n.t("mgr-audit-col-outcome") }}</th>
-      </tr></thead>
-      <tbody>
-        {% for a in rows %}
-        <tr>
-          <td data-label="{{ i18n.t("mgr-audit-col-time") }}"><time class="mono">{{ a.at }}</time></td>
-          <td data-label="{{ i18n.t("mgr-audit-col-event") }}">{{ a.kind }}{% if !a.action.is_empty() %} <span class="tag tag--muted">{{ a.action }}</span>{% endif %}</td>
-          <td data-label="{{ i18n.t("mgr-audit-col-entity") }}" class="mono">{{ a.what }}</td>
-          <td data-label="{{ i18n.t("mgr-audit-col-agent") }}">{{ a.agent }}</td>
-          <td data-label="{{ i18n.t("mgr-audit-col-outcome") }}">{% if a.outcome_ok %}{% call ui::pill_raw("ok", "check-circle", i18n.t("mgr-outcome-ok")) %}{% endcall %}{% else %}{% call ui::pill_raw("danger", "alert", i18n.t("mgr-outcome-failed")) %}{% endcall %} <span class="mono">{{ a.outcome }}</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% if has_more %}<div class="card__body"><a class="btn" href="{{ more_href }}">{{ i18n.t("mgr-load-more") }}</a></div>{% endif %}
+  {% call ds::table(cols, i18n.t("mgr-nav-audit"), true, true) %}
+    {% for a in rows %}
+    <tr>
+      <td data-label="{{ i18n.t("mgr-audit-col-time") }}"><time class="ds-mono">{{ a.at }}</time></td>
+      <td data-label="{{ i18n.t("mgr-audit-col-event") }}">{{ self.kind_label(a) }}{% if !a.action_key.is_empty() %}<span class="ds-cell-sub">{{ i18n.t(a.action_key) }}</span>{% endif %}</td>
+      {% call ds::td_trunc(a.what, i18n.t("mgr-audit-col-entity"), true) %}{% endcall %}
+      {% call ds::td_trunc(a.agent, i18n.t("mgr-audit-col-agent")) %}{% endcall %}
+      <td data-label="{{ i18n.t("mgr-audit-col-outcome") }}">{% if a.outcome_ok %}{% call ds::badge("ok", i18n.t("mgr-outcome-ok")) %}{% endcall %}{% else %}{% call ds::badge("danger", i18n.t("mgr-outcome-failed"), "", a.outcome) %}{% endcall %}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
   {% endif %}
-</section>
+  {% if has_more %}{% call ds::card_foot() %}<span></span>{% call ds::link_button(i18n.t("mgr-load-more"), more_href) %}{% endcall %}{% endcall %}{% endif %}
+{% endcall %}
 {% endblock %}

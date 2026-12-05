@@ -20,54 +20,59 @@
   `empty_colspan` is computed alongside `show_include_columns` in Rust: an
   empty row that spans the wrong number of columns stops spanning the table.
 #}
-<section class="card table-card cap-resource-card">
-  <div class="card-head">
-    <h2>{{ i18n.t("cap-resources-heading") }}</h2>
+{% import "ds/macros.html" as ds %}
+<div class="cap-resource-card">
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("cap-resources-heading"), "R read · V vread · U update · P patch · D delete · Hi history-instance · Ht history-type · C create · S search-type") %}
     {%- if let Some(filter) = filter %}
     <!-- Server-side narrowing: a plain GET form, so it works without JS. -->
-    <form class="filter-rail__search cap-resource-filter" method="get" action="{{ filter.action }}" role="search">
+    <form class="cap-resource-filter" method="get" action="{{ filter.action }}" role="search">
       <input type="hidden" name="version" value="{{ filter.version }}">
-      <input type="search" name="filter" value="{{ filter.value }}"
-             placeholder="{{ i18n.t("cap-filter-placeholder") }}"
-             aria-label="{{ i18n.t("cap-filter-placeholder") }}"
-             hx-get="{{ filter.action }}" hx-include="closest form"
-             hx-trigger="input changed delay:300ms, search"
-             hx-target="#cap-resource-table" hx-select="#cap-resource-table"
-             hx-swap="outerHTML">
+      <label class="ds-search">
+        <span class="ds-visually-hidden">{{ i18n.t("cap-filter-placeholder") }}</span>
+        {% call ds::icon("search") %}{% endcall %}
+        <input class="ds-search__input" type="search" name="filter" value="{{ filter.value }}"
+               placeholder="{{ i18n.t("cap-filter-placeholder") }}" autocomplete="off"
+               hx-get="{{ filter.action }}" hx-include="closest form"
+               hx-trigger="input changed delay:300ms, search"
+               hx-target="#cap-resource-table" hx-select="#cap-resource-table"
+               hx-swap="outerHTML">
+      </label>
     </form>
     {%- endif %}
-  </div>
+  {% endcall %}
   {%- if let Some(notice) = notice %}
-  <p class="notice notice--warn">{{ notice }}</p>
+  {% call ds::card_body() %}<p class="notice notice--warn">{{ notice }}</p>{% endcall %}
   {%- else %}
-  <div class="table-wrap" tabindex="0" id="cap-resource-table">
-    <table class="data-table">
+  <div id="cap-resource-table">
+  <div class="table-wrap ds-table-wrap" tabindex="0" role="region" aria-label="{{ i18n.t("cap-resources-heading") }}">
+    <table class="data-table ds-table ds-table--dense data-table--stack">
       <thead>
         <tr>
           <th scope="col">{{ i18n.t("cap-col-type") }}</th>
           <th scope="col">{{ i18n.t("cap-col-interactions") }}</th>
-          <th scope="col" class="col-num">{{ i18n.t("cap-col-search-params") }}</th>
+          <th scope="col" class="num ds-num">{{ i18n.t("cap-col-search-params") }}</th>
           {% if show_include_columns %}
-          <th scope="col" class="col-num">{{ i18n.t("cap-col-includes") }}</th>
-          <th scope="col" class="col-num">{{ i18n.t("cap-col-revincludes") }}</th>
+          <th scope="col" class="num ds-num">{{ i18n.t("cap-col-includes") }}</th>
+          <th scope="col" class="num ds-num">{{ i18n.t("cap-col-revincludes") }}</th>
           {% endif %}
         </tr>
       </thead>
       <tbody>
         {% for r in resources %}
         <tr>
-          <td>
+          <td class="ds-nowrap" data-label="{{ i18n.t("cap-col-type") }}">
             {% if !r.resource_href.is_empty() %}
             <a href="{{ r.resource_href }}" target="_blank" rel="noopener">{{ r.resource_type }}</a>
             {% else %}
             <span>{{ r.resource_type }}</span>
             {% endif %}
           </td>
-          <td>{% for i in r.interactions %}<span class="tag {{ i.tag_class }}">{{ i.code }}</span> {% endfor %}</td>
-          <td class="col-num">{{ i18n.num(r.search_param_count) }}</td>
+          <td data-label="{{ i18n.t("cap-col-interactions") }}"><span class="ds-cluster ds-gap-xs ds-nowrap">{% for i in r.interactions %}<abbr class="tag {{ i.tag_class }} ds-badge ds-glyph" title="{{ i.code }}">{{ i.abbr() }}</abbr>{% endfor %}</span></td>
+          <td class="num ds-num" data-label="{{ i18n.t("cap-col-search-params") }}">{{ i18n.num(r.search_param_count) }}</td>
           {% if show_include_columns %}
-          <td class="col-num">{{ i18n.num(r.include_count) }}</td>
-          <td class="col-num">{{ i18n.num(r.revinclude_count) }}</td>
+          <td class="num ds-num" data-label="{{ i18n.t("cap-col-includes") }}">{{ i18n.num(r.include_count) }}</td>
+          <td class="num ds-num" data-label="{{ i18n.t("cap-col-revincludes") }}">{{ i18n.num(r.revinclude_count) }}</td>
           {% endif %}
         </tr>
         {% endfor %}
@@ -77,5 +82,12 @@
       </tbody>
     </table>
   </div>
+  {% if let Some(p) = pager %}
+  {% call ds::card_foot() %}
+    {% call ds::pagination(p.summary, p.label, p.prev_href, p.next_href, p.prev_label, p.next_label) %}{% endcall %}
+  {% endcall %}
+  {% endif %}
+  </div>
   {%- endif %}
-</section>
+{% endcall %}
+</div>

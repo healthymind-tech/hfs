@@ -872,8 +872,8 @@ async fn dashboard_renders_job_cards_with_unavailable_state_when_no_provider() {
 
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
-    assert!(html.contains("Export Jobs"));
-    assert!(html.contains("Import Jobs"));
+    assert!(html.contains("Export jobs"));
+    assert!(html.contains("Import jobs"));
     assert!(html.contains(r#"href="/ui/bulk-export""#));
     assert!(html.contains(r#"href="/ui/bulk-import""#));
     assert!(html.contains("unavailable"));
@@ -1576,7 +1576,7 @@ async fn capability_statement_page_renders_summary_and_degrades() {
         .unwrap();
     let html = body_text(response).await;
     assert!(html.contains("4.0.1"));
-    assert!(html.contains(r#"<div class="kv-grid kv-grid--flush">"#));
+    assert!(html.contains(r#"<div class="kv-grid kv-grid--flush ds-facts">"#));
     assert!(
         html.contains(r#"<div class="detail__field detail__field--wide"><span>Description</span>"#)
     );
@@ -1591,16 +1591,16 @@ async fn capability_statement_page_renders_summary_and_degrades() {
     ));
     assert!(html.contains(r#"href="https://hl7.org/fhir/R4/http.html#search""#));
     assert!(html.contains(r#"href="https://hl7.org/fhir/R4/http.html#history""#));
-    assert!(html.contains(r#"class="tag tag--muted">future-code</span>"#));
+    assert!(html.contains(r#"class="tag tag--muted ds-badge">future-code</span>"#));
     // Duplicate transaction declarations still produce one subordinate note.
     assert_eq!(html.matches("atomic transactions").count(), 1);
-    assert!(html.contains(r#"<p class="cap-transaction-note">"#));
+    assert!(html.contains(r#"<p class="cap-transaction-note ds-field__hint">"#));
     assert!(!html.contains(r#"<p class="page-head__lede">atomic transactions"#));
     assert!(html.contains("#primarysecondary-role-matrix"));
     // Absolute HTTP(S) canonicals are clickable and their FHIR `|version`
     // qualifier is omitted from href while remaining visible as link text.
     assert!(html.contains(
-        r#"href="https://example.org/OperationDefinition/export" target="_blank" rel="noopener">https://example.org/OperationDefinition/export|1.2.3</a>"#
+        r#"href="https://example.org/OperationDefinition/export" target="_blank" rel="noopener" title="https://example.org/OperationDefinition/export|1.2.3">https://example.org/OperationDefinition/export|1.2.3</a>"#
     ));
     assert!(html.contains("javascript:alert(1)"));
     assert!(!html.contains(r#"href="javascript:"#));
@@ -1622,9 +1622,11 @@ async fn capability_statement_page_renders_summary_and_degrades() {
     ));
     assert!(html.contains("<span>UnknownUnsafe</span>"));
     assert!(!html.contains(r#"href="javascript:alert(2)""#));
-    assert!(html.contains(r#"class="tag tag--member">read</span>"#));
-    assert!(html.contains(r#"class="tag tag--config">create</span>"#));
-    assert!(html.contains(r#"class="tag tag--excluded">delete</span>"#));
+    assert!(html.contains(r#"class="tag tag--member ds-badge ds-glyph" title="read">R</abbr>"#));
+    assert!(html.contains(r#"class="tag tag--config ds-badge ds-glyph" title="create">C</abbr>"#));
+    assert!(
+        html.contains(r#"class="tag tag--excluded ds-badge ds-glyph" title="delete">D</abbr>"#)
+    );
     // The ordinary page carries the bounded root outline immediately. It
     // does not pretty-print the entire CapabilityStatement or need a second
     // metadata request before the first level becomes usable.
@@ -1689,8 +1691,8 @@ async fn capability_statement_page_renders_summary_and_degrades() {
     assert!(html.contains(r#"hx-get="/ui/capability-statement" hx-include="closest form""#));
     assert!(html.contains(r#"hx-trigger="input changed delay:300ms, search""#));
     assert!(html.contains(r##"hx-target="#cap-resource-table" hx-select="#cap-resource-table""##));
-    assert!(html.contains(r#"class="card table-card cap-resource-card""#));
-    assert!(html.contains(r#"class="filter-rail__search cap-resource-filter""#));
+    assert!(html.contains(r#"<div class="cap-resource-card">"#));
+    assert!(html.contains(r#"<form class="cap-resource-filter""#));
     // Both resource rows, then the server-side filter narrows to one.
     assert!(html.contains(">Patient<") && html.contains(">Observation<"));
     let response = app
@@ -2021,9 +2023,9 @@ async fn search_parameters_page_serves_the_registry_view() {
     let html = body_text(response).await;
     assert!(html.contains("<!doctype html>"));
     assert!(html.contains("<title>Search Parameters — MedWeave</title>"));
-    assert!(html.contains(r#"<h1 class="page-head__title">Search Parameters</h1>"#));
+    assert!(html.contains(r#"<h1 class="page-head__title ds-page-head__title">Conformance</h1>"#));
     assert!(html.contains(
-        r#"<table class="data-table sp-table" data-row-navigation aria-label="Search Parameters">"#
+        r#"<table class="data-table ds-table sp-table" data-row-navigation aria-label="Search Parameters">"#
     ));
     assert!(
         html.contains(
@@ -2043,14 +2045,19 @@ async fn search_parameters_page_serves_the_registry_view() {
         .expect("SearchParameter table body");
     let row_count = table_body.matches("<tr").count();
     assert!(row_count > 0);
-    assert_eq!(table_body.matches(r#"class="row-link""#).count(), row_count);
+    assert_eq!(
+        table_body
+            .matches(r#"class="row-link ds-row-link""#)
+            .count(),
+        row_count
+    );
     // This page, not Home, carries aria-current in the sidebar.
     assert!(html.contains(r#"href="/ui/search-parameters" aria-current="page""#));
     // The rail matches the flat Resources look (#603 follow-up): no bordered
     // card wrapper, and a divider + "All Types" heading separate the
     // Recently used group from the general list.
     assert!(!html.contains(r#"class="card filter-rail""#));
-    assert!(html.contains(r#"class="filter-rail""#));
+    assert!(html.contains(r#"class="filter-rail ds-rail""#));
     assert!(html.contains(r#"class="filter-rail__divider""#));
     // "All Types" now renders twice: the new section heading, and the
     // existing "clear filter" row it sits above.
@@ -2134,7 +2141,7 @@ async fn search_parameters_without_a_selection_render_no_detail_column() {
                 "{uri}: {col}"
             );
             assert!(
-                html.contains(&format!(r#"<td class="{col}""#)),
+                html.contains(&format!(r#"<td class="{col}"#)),
                 "{uri}: {col}"
             );
         }
@@ -2606,7 +2613,9 @@ async fn results_pages_enable_row_navigation() {
         assert_eq!(response.status(), StatusCode::OK, "{path}");
         let html = body_text(response).await;
         assert!(
-            html.contains(r#"<table class="data-table query-results__table" data-row-navigation>"#),
+            html.contains(
+                r#"<table class="data-table ds-table query-results__table" data-row-navigation>"#
+            ),
             "{path}: {html}"
         );
         assert!(
@@ -3727,7 +3736,7 @@ async fn resources_page_has_the_filter_search_and_create_button() {
     // The rail is handled in place by search-builder.js, never boosted by
     // the persistent shell (a boosted reload raced its settings write).
     let aside = html
-        .split(r#"<aside class="filter-rail""#)
+        .split(r#"<aside class="filter-rail ds-rail""#)
         .nth(1)
         .and_then(|rest| rest.split('>').next())
         .unwrap_or_default();
@@ -3802,7 +3811,7 @@ async fn resources_deep_links_focus_the_selected_type() {
         "rail entry mismatch; rendered around the anchor: {:?}",
         html.find(anchor).map(|i| &html[i..html.len().min(i + 220)]),
     );
-    assert!(html.contains(r#"class="filter-rail" id="resources""#));
+    assert!(html.contains(r#"class="filter-rail ds-rail" id="resources""#));
     // Create and the builder prefill both follow the deep-linked type.
     assert!(html.contains("Create new Observation"));
     assert!(html.contains(r#"value="GET /Observation?_summary=true""#));
@@ -4266,7 +4275,9 @@ async fn batch_page_carries_the_shared_busy_affordances() {
     assert!(html.contains(r#"data-msg-executing="Executing…""#));
     assert!(html.contains(r#"data-msg-read-failed="The file could not be read.""#));
     // The stage that receives focus when the preflight appears (#679).
-    assert!(html.contains(r#"<section id="batch-preflight" tabindex="-1" hidden>"#));
+    assert!(html.contains(
+        r#"<section class="ds-stack ds-gap-md" id="batch-preflight" tabindex="-1" hidden>"#
+    ));
     // The helper loads from the shared layout, before the page script (both
     // defer, so document order is execution order).
     let busy = html
@@ -4548,7 +4559,7 @@ async fn sql_export_new_offers_subjects_and_validates_submission() {
     assert!(html.contains(r#"value="ViewDefinition/vd1""#));
     assert!(html.contains(r#"value="Library/q1""#));
     assert!(
-        html.contains(r#"<form method="post" action="/ui/sql/export" class="bulk-export-form">"#)
+        html.contains(r#"<form method="post" action="/ui/sql/export" class="bulk-export-form ds-sections ds-form">"#)
     );
 
     // No subject selected: the page explains instead of submitting (settings
@@ -7701,7 +7712,7 @@ async fn sql_query_run_without_a_required_value_waits_instead_of_running() {
     let html = body_text(response).await;
     assert!(html.contains("Waiting for a value for :ward"));
     assert!(!html.contains(r#"id="run-results""#));
-    assert!(html.contains(r#"<p class="notice">"#));
+    assert!(html.contains(r#"<p class="notice notice--info ds-alert ds-alert--info">"#));
     assert!(source.sql_run_calls().is_empty());
 }
 
@@ -9787,8 +9798,8 @@ async fn packages_page_serves_tabs_wizard_and_nav_entry() {
             "step {step}"
         );
     }
-    assert!(html.contains(r#"class="data-table data-table--stack pkg-table""#));
-    assert!(html.contains(r#"class="table-wrap" tabindex="0""#));
+    assert!(html.contains(r#"class="data-table ds-table data-table--stack pkg-table""#));
+    assert!(html.contains(r#"class="table-wrap ds-table-wrap" tabindex="0""#));
     assert!(html.contains(r#"accept=".tgz,.tar.gz,application/gzip,application/x-gzip""#));
     assert!(html.contains(r#"src="/ui/assets/packages.js""#));
     assert!(html.contains(r#"name="dependencyPolicy" value="newer" checked"#));
@@ -9892,7 +9903,7 @@ async fn legacy_queries_namespace_renders_the_not_found_page() {
         assert!(response.headers().get(header::LOCATION).is_none());
         let html = body_text(response).await;
         assert!(
-            html.contains(r#"<h1 class="page-head__title">Not found</h1>"#),
+            html.contains(r#"<h1 class="page-head__title ds-page-head__title">Not found</h1>"#),
             "{path}"
         );
         assert!(!html.contains("fhir-fallback"), "{path}");
@@ -10399,16 +10410,14 @@ async fn history_tabs_control_the_instance_and_feed_panels() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
     assert!(html.contains(
-        r#"data-tab="instance" aria-selected="true" aria-controls="history-panel-instance""#
+        r#"aria-selected="true" aria-controls="history-panel-instance" data-tab="instance""#
+    ));
+    assert!(html.contains(
+        r#"aria-selected="false" aria-controls="history-panel-feed" tabindex="-1" data-tab="type""#
     ));
     assert!(
         html.contains(
-            r#"data-tab="type" aria-selected="false" aria-controls="history-panel-feed""#
-        )
-    );
-    assert!(
-        html.contains(
-            r#"data-tab="system" aria-selected="false" aria-controls="history-panel-feed""#
+            r#"aria-selected="false" aria-controls="history-panel-feed" tabindex="-1" data-tab="system""#
         )
     );
     assert!(html.contains(r#"id="history-panel-instance" role="tabpanel""#));
@@ -10448,11 +10457,11 @@ async fn unknown_ui_paths_render_the_not_found_page() {
         );
         let html = body_text(response).await;
         assert!(
-            html.contains(r#"<h1 class="page-head__title">Not found</h1>"#),
+            html.contains(r#"<h1 class="page-head__title ds-page-head__title">Not found</h1>"#),
             "{path}"
         );
         assert!(
-            html.contains(r#"<a class="btn btn--primary" href="/ui">Home</a>"#),
+            html.contains(r#"<a href="/ui" class="btn btn--primary ds-btn"><span>Home</span></a>"#),
             "{path}"
         );
         assert!(!html.contains("OperationOutcome"), "{path}");
@@ -10721,7 +10730,11 @@ async fn run_busy_status_is_unique_and_every_preview_trigger_points_at_it() {
             "{route}: {notice}"
         );
         if has_params {
-            let params = text_between(&html, r#"<section class="card" id="lib-params""#, ">");
+            let params = text_between(
+                &html,
+                r#"<section class="card ds-card" id="lib-params""#,
+                ">",
+            );
             assert!(
                 params.contains(r#"data-busy-region=".run-busy""#),
                 "{params}"
@@ -10748,7 +10761,11 @@ async fn run_busy_status_rides_the_success_fragment_before_the_meta() {
         .unwrap();
     let html = body_text(response).await;
     assert_eq!(run_busy_count(&html), 1);
-    let tools = text_between(&html, r#"<div class="card-head__tools">"#, "</div>");
+    let tools = text_between(
+        &html,
+        r#"<div class="card-head__tools ds-card__actions">"#,
+        "</div>",
+    );
     let busy = tools
         .find(RUN_BUSY_ELEMENT)
         .expect("run-busy inside the tools");
@@ -10887,7 +10904,7 @@ async fn implicit_submit_guard_is_the_first_submit_button_of_the_sql_editor_form
 
 /// The exact Format button markup (#1757) every JSON editor card carries.
 const EDITOR_FORMAT_BUTTON: &str =
-    r#"<button type="button" class="editor-json__act" data-editor-format hidden"#;
+    r#"<button type="button" class="btn btn--ghost ds-btn" data-editor-format hidden"#;
 
 fn assert_editor_format_markup(html: &str, label: &str, invalid_msg: &str) {
     assert_eq!(
@@ -10934,7 +10951,10 @@ async fn editor_format_button_renders_hidden_on_the_view_definitions_page() {
         "view-definitions",
         "Fix the JSON syntax errors before formatting.",
     );
-    assert!(html.contains(r#">Format</button>"#), "button text: {html}");
+    assert!(
+        html.contains(r#"<span>Format</span></button>"#),
+        "button text: {html}"
+    );
 
     let es = body_text(
         app.oneshot(
@@ -10946,7 +10966,7 @@ async fn editor_format_button_renders_hidden_on_the_view_definitions_page() {
         .unwrap(),
     )
     .await;
-    assert!(es.contains(r#">Formatear</button>"#), "{es}");
+    assert!(es.contains(r#">Formatear</span></button>"#), "{es}");
 }
 
 #[tokio::test]
@@ -10978,7 +10998,10 @@ async fn editor_format_button_renders_once_on_the_sql_library_pages() {
         )
         .await;
         assert_editor_format_markup(&html, uri, "Fix the JSON syntax errors before formatting.");
-        assert!(html.contains(">Format</button>"), "{uri}: {html}");
+        assert!(
+            html.contains("<span>Format</span></button>"),
+            "{uri}: {html}"
+        );
 
         let es = body_text(
             app.clone()
@@ -10987,7 +11010,7 @@ async fn editor_format_button_renders_once_on_the_sql_library_pages() {
                 .unwrap(),
         )
         .await;
-        assert!(es.contains(">Formatear</button>"), "{es_uri}: {es}");
+        assert!(es.contains(">Formatear</span></button>"), "{es_uri}: {es}");
     }
 }
 
@@ -11060,7 +11083,7 @@ async fn run_notice_sits_between_the_sql_editor_and_the_save_row() {
         assert_eq!(html.matches(r#"id="run-results""#).count(), 1, "{route}");
         let sql = find_from(&html, r#"name="sql""#, 0);
         let notice = find_from(&html, r#"id="run-notice""#, 0);
-        let actions = find_from(&html, r#"class="form-actions""#, notice);
+        let actions = find_from(&html, r#"class="form-actions"#, notice);
         let tables = find_from(&html, r#"id="lib-tables-panel""#, 0);
         let results = find_from(&html, r#"id="run-results""#, 0);
         assert!(sql < notice, "{route}: notice after the SQL textarea");
@@ -11100,9 +11123,9 @@ async fn run_notice_failure_renders_under_the_sql_editor_on_a_full_page() {
         .unwrap();
     let html = body_text(response).await;
     let sql = find_from(&html, r#"name="sql""#, 0);
-    let warn = find_from(&html, r#"<p class="notice notice--warn""#, 0);
+    let warn = find_from(&html, r#"<p class="notice notice--warn"#, 0);
     let text = find_from(&html, "Could not run the view.", warn);
-    let actions = find_from(&html, r#"class="form-actions""#, warn);
+    let actions = find_from(&html, r#"class="form-actions"#, warn);
     let tables = find_from(&html, r#"id="lib-tables-panel""#, 0);
     assert!(sql < warn && text < actions, "warning under the SQL editor");
     assert!(actions < tables, "warning before the tables panel");
@@ -11135,7 +11158,7 @@ async fn run_notice_unknown_tables_render_under_the_sql_editor_on_a_full_page() 
     let sql = find_from(&html, r#"name="sql""#, 0);
     let notice = find_from(&html, r#"id="run-notice""#, 0);
     let diagnostics = find_from(&html, "data-diagnostics=", notice);
-    let actions = find_from(&html, r#"class="form-actions""#, notice);
+    let actions = find_from(&html, r#"class="form-actions"#, notice);
     let tables = find_from(&html, r#"id="lib-tables-panel""#, 0);
     let results = find_from(&html, r#"id="run-results""#, 0);
     assert!(sql < notice && diagnostics < actions);

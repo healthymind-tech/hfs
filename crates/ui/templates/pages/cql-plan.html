@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
   One PlanDefinition: its action tree (flattened, indented by depth) with
@@ -9,52 +10,51 @@
 
 {% block title %}{{ view.header.name }} — {{ i18n.t("cql-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(self.heading(), i18n.t("cql-plan-lede"), "/ui/cql?type=PlanDefinition", i18n.t("cql-back")) %}
+  <a class="btn ds-btn" href="{{ editor_href }}"><span class="icon">{% include "icons/pencil.svg" %}</span> {{ i18n.t("cql-open-editor") }}</a>
+{% endcall %}
+{% if let Some(v) = view.header.version %}{% call ds::page_meta() %}<span class="ds-mono">{{ v }}</span>{% endcall %}{% endif %}
+{% endblock %}
+{% block route_tabs %}{% endblock %}
+
 {% block content %}
-<section class="page-head page-head--row">
-  <div>
-    <p class="page-head__back"><a href="/ui/cql?type=PlanDefinition">← {{ i18n.t("cql-back") }}</a></p>
-    <h1 class="page-head__title">{% if let Some(t) = view.header.title %}{{ t }}{% else %}{{ view.header.name }}{% endif %}{% if let Some(v) = view.header.version %} <span class="muted">{{ v }}</span>{% endif %}</h1>
-    <p class="page-head__lede">{{ i18n.t("cql-plan-lede") }}</p>
-  </div>
-  <div class="page-head__actions">
-    <a class="btn" href="{{ editor_href }}"><span class="icon">{% include "icons/pencil.svg" %}</span> {{ i18n.t("cql-open-editor") }}</a>
-  </div>
-</section>
+{% call ds::sections() %}
 
 {% if let Some(error) = degraded %}
-<div class="notice notice--warn" role="status">{{ i18n.t("cql-degraded") }} <span class="muted">{{ error }}</span></div>
+{% call ds::alert("warn", i18n.t("cql-degraded"), error) %}{% endcall %}
 {% endif %}
 
-<section class="card panel">
-  <dl class="kv-grid kv-grid--facts kv-grid--flush">
-    {% if let Some(u) = view.header.url %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-url") }}</dt><dd><code>{{ u }}</code></dd></div>{% endif %}
-    {% if !view.header.status.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-col-status") }}</dt><dd><span class="tag tag--{{ status_class }}">{{ view.header.status }}</span></dd></div>{% endif %}
+{% call ds::card() %}
+  {% call ds::card_body() %}
+  <dl class="ds-facts">
+    {% if let Some(u) = view.header.url %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-url") }}</dt><dd class="ds-mono">{{ u }}</dd></div>{% endif %}
+    {% if !view.header.status.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-col-status") }}</dt><dd>{% call ds::badge(crate::status_tone(status_class), view.header.status) %}{% endcall %}</dd></div>{% endif %}
     {% if let Some(t) = view.plan_type %}<div class="detail__field"><dt>{{ i18n.t("cql-plan-type") }}</dt><dd>{{ t }}</dd></div>{% endif %}
     <div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-libraries") }}</dt><dd>
       {% if view.header.libraries.is_empty() %}<span class="muted">—</span>{% endif %}
       <ul class="cql-inline-list">
-        {% for l in view.header.libraries %}<li>{% if let Some(h) = l.href %}<a href="{{ h }}">{{ l.label }}</a>{% else %}{{ l.label }} <span class="tag tag--unknown">{{ i18n.t("cql-decl-not-found") }}</span>{% endif %} <code class="cql-canonical">{{ l.canonical }}</code></li>{% endfor %}
+        {% for l in view.header.libraries %}<li>{% if let Some(h) = l.href %}<a href="{{ h }}">{{ l.label }}</a>{% else %}{{ l.label }} {% call ds::badge("warn", i18n.t("cql-decl-not-found")) %}{% endcall %}{% endif %} <code class="cql-canonical">{{ l.canonical }}</code></li>{% endfor %}
       </ul>
     </dd></div>
     {% if let Some(d) = view.header.description %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-description") }}</dt><dd>{{ d }}</dd></div>{% endif %}
   </dl>
-</section>
+  {% endcall %}
+{% endcall %}
 
-<section class="card table-card">
-  <div class="card-head">
-    <h2><span class="icon">{% include "icons/hierarchy.svg" %}</span> {{ i18n.t("cql-plan-actions") }}</h2>
-    <span class="card-head__meta muted">{{ i18n.t_arg("cql-plan-action-count", "count", view.actions.len()) }}</span>
-  </div>
+{% call ds::card() %}
+  {% call ds::card_head(i18n.t("cql-plan-actions"), i18n.t_arg("cql-plan-action-count", "count", view.actions.len())) %}{% endcall %}
   {% if view.actions.is_empty() %}
-  <p class="empty-state">{{ i18n.t("cql-plan-no-actions") }}</p>
+  {% call ds::empty_state(i18n.t("cql-plan-no-actions"), "", "info", true) %}{% endcall %}
   {% else %}
+  {% call ds::card_body() %}
   <ol class="cql-actions">
     {% for a in view.actions %}
     <li class="cql-action cql-action--d{{ a.depth }}">
       <div class="cql-action__head">
         <strong class="cql-action__title">{% if a.title.is_empty() %}{{ i18n.t("cql-plan-untitled") }}{% else %}{{ a.title }}{% endif %}</strong>
-        {% if let Some(s) = a.selection %}<span class="tag tag--param">{{ s }}</span>{% endif %}
-        {% for t in a.triggers %}<span class="tag tag--type">{{ t }}</span>{% endfor %}
+        {% if let Some(sel) = a.selection %}{% call ds::badge("accent", sel) %}{% endcall %}{% endif %}
+        {% for t in a.triggers %}{% call ds::badge("muted", t) %}{% endcall %}{% endfor %}
       </div>
       {% if let Some(d) = a.description %}<p class="cql-prose muted">{{ d }}</p>{% endif %}
       {% if !a.conditions.is_empty() %}
@@ -75,13 +75,15 @@
       {% endif %}
       {% if let Some(def) = a.definition %}
       <p class="cql-action__def">{{ i18n.t("cql-plan-definition") }}
-        {% if let Some(h) = def.href %}<a href="{{ h }}">{{ def.label }}</a>{% else %}{{ def.label }} <span class="tag tag--unknown">{{ i18n.t("cql-decl-not-found") }}</span>{% endif %}
+        {% if let Some(h) = def.href %}<a href="{{ h }}">{{ def.label }}</a>{% else %}{{ def.label }} {% call ds::badge("warn", i18n.t("cql-decl-not-found")) %}{% endcall %}{% endif %}
         <code class="cql-canonical">{{ def.canonical }}</code></p>
       {% endif %}
     </li>
     {% endfor %}
   </ol>
-  {% if view.truncated %}<p class="muted">{{ i18n.t("cql-plan-truncated") }}</p>{% endif %}
+  {% if view.truncated %}<p class="ds-field__hint">{{ i18n.t("cql-plan-truncated") }}</p>{% endif %}
+  {% endcall %}
   {% endif %}
-</section>
+{% endcall %}
+{% endcall %}
 {% endblock %}

@@ -1,124 +1,133 @@
 {% extends "layouts/base.html" %}
 {% import "partials/components.html" as ui %}
+{% import "ds/macros.html" as ds %}
 
 {#
-  Endpoint home (design §10.3): identity header with quick actions, KPI
-  tiles, configuration at a glance, top resource types, recent activity
-  (audit + configuration changes), sync jobs, warnings.
+  Endpoint home (design §10.3, DESIGN.md dashboard template): identity head
+  with quick actions, notices for risky states, KPI row, then a grid of
+  short cards — configuration at a glance, top resource types, recent
+  activity, configuration changes — and the sync jobs.
 #}
 
 {% block title %}{{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
-{% block content %}
+{% block page_head %}
 {% call ui::ep_head(head, head.display_name.clone(), true, can_admin) %}{% endcall %}
-
-{% for w in warnings %}
-<div class="notice {% if w.starts_with("mgr-warn") %}notice--warn{% else %}notice--info{% endif %}">{% if w.starts_with("mgr-warn") %}{% call ui::icon("alert") %}{% endcall %}{% else %}{% call ui::icon("info") %}{% endcall %}{% endif %}<span>{{ i18n.t(w) }}</span></div>
-{% endfor %}
+{% endblock %}
+{% block content %}
+{% call ds::sections() %}
+{% include "partials/manager/notices.html" %}
 
 {% if let Some(prov) = provisioning %}
 {% include "partials/manager/provision-progress.html" %}
 {% endif %}
 
-<section class="kpi-grid" aria-label="{{ i18n.t("mgr-kpi-title") }}">
-  <a class="card kpi" href="/ui/e/{{ head.name }}/data/resources">
-    <span class="kpi__label">{{ i18n.t("mgr-stat-resources") }}</span>
-    <span class="kpi__value">{% if let Some(n) = resources %}{{ i18n.num(n) }}{% else %}—{% endif %}</span>
-    <span class="kpi__sub">{% if let Some(t) = types %}{{ i18n.t_arg("mgr-kpi-types", "count", t.clone()) }}{% else %}{{ i18n.t("mgr-kpi-pending") }}{% endif %}</span>
-  </a>
-  <a class="card kpi" href="/ui/e/{{ head.name }}/data/bulk-export">
-    <span class="kpi__label">{{ i18n.t("mgr-kpi-export") }}</span>
-    <span class="kpi__value">{% if let Some(n) = export_jobs %}{{ i18n.num(n) }}{% else %}—{% endif %}</span>
-    <span class="kpi__sub">{{ i18n.t("mgr-kpi-active") }}</span>
-  </a>
-  <a class="card kpi" href="/ui/e/{{ head.name }}/data/bulk-import">
-    <span class="kpi__label">{{ i18n.t("mgr-kpi-import") }}</span>
-    <span class="kpi__value">{% if let Some(n) = import_jobs %}{{ i18n.num(n) }}{% else %}—{% endif %}</span>
-    <span class="kpi__sub">{{ i18n.t("mgr-kpi-active") }}</span>
-  </a>
-  <a class="card kpi" href="{{ data_href }}">
-    <span class="kpi__label">{{ i18n.t("mgr-kpi-dashboard") }}</span>
-    <span class="kpi__value kpi__value--icon">{% call ui::icon("activity") %}{% endcall %}</span>
-    <span class="kpi__sub">{{ i18n.t("mgr-kpi-dashboard-sub") }}</span>
-  </a>
-</section>
+{% call ds::kpi_row() %}
+  {% if let Some(n) = resources %}
+  {% call ds::kpi(i18n.t("mgr-stat-resources"), i18n.num(n), self.types_sub(), format!("/ui/e/{}/data/resources", self.head.name)) %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("mgr-stat-resources"), i18n.t("mgr-kpi-pending"), i18n.t("mgr-kpi-pending"), format!("/ui/e/{}/data/resources", self.head.name)) %}{% endcall %}
+  {% endif %}
+  {% if let Some(n) = export_jobs %}
+  {% call ds::kpi(i18n.t("mgr-kpi-export"), i18n.num(n), i18n.t("mgr-kpi-active"), format!("/ui/e/{}/data/bulk-export", self.head.name)) %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("mgr-kpi-export"), i18n.t("mgr-kpi-active"), i18n.t("mgr-kpi-pending"), format!("/ui/e/{}/data/bulk-export", self.head.name)) %}{% endcall %}
+  {% endif %}
+  {% if let Some(n) = import_jobs %}
+  {% call ds::kpi(i18n.t("mgr-kpi-import"), i18n.num(n), i18n.t("mgr-kpi-active"), format!("/ui/e/{}/data/bulk-import", self.head.name)) %}{% endcall %}
+  {% else %}
+  {% call ds::kpi_unknown(i18n.t("mgr-kpi-import"), i18n.t("mgr-kpi-active"), i18n.t("mgr-kpi-pending"), format!("/ui/e/{}/data/bulk-import", self.head.name)) %}{% endcall %}
+  {% endif %}
+  {% call ds::kpi(i18n.t("mgr-nav-sync"), i18n.num(sync_rows.len()), i18n.t("mgr-home-sync-sub"), format!("/ui/e/{}/sync", self.head.name)) %}{% endcall %}
+{% endcall %}
 
-<div class="ep-home-grid">
-  <section class="card" aria-labelledby="cfg-title">
-    <div class="card-head"><h2 id="cfg-title">{{ i18n.t("mgr-home-config") }}</h2><a class="btn btn--small" href="/ui/e/{{ head.name }}/config">{{ i18n.t("mgr-action-edit") }}</a></div>
-    <dl class="summary-list">
+{% call ds::grid(2) %}
+  {% call ds::card(id="cfg") %}
+    {% call ds::card_head(i18n.t("mgr-home-config"), id="cfg-title") %}
+      {% call ds::link_button(i18n.t("mgr-action-edit"), format!("/ui/e/{}/config", self.head.name), variant="ghost") %}{% endcall %}
+    {% endcall %}
+    {% call ds::card_body() %}
+    {% call ds::dl(true) %}
       {% for row in summary %}
-      <div class="summary-list__row">
-        <dt>{{ i18n.t(row.label_key) }}</dt>
-        <dd>
-          <a href="{{ row.href }}">{% if !row.value_key.is_empty() %}{{ i18n.t(row.value_key) }}{% endif %}{% if !row.value.is_empty() %} <span class="summary-list__mono">{{ row.value }}</span>{% endif %}{% if row.value_key.is_empty() && row.value.is_empty() %}{{ i18n.t("mgr-server-default") }}{% endif %}</a>
-          {% if row.inherited %}<span class="status-pill status-pill--muted status-pill--sm">{% call ui::icon("server") %}{% endcall %}<span>{{ i18n.t("mgr-inherited-short") }}</span></span>{% endif %}
-        </dd>
-      </div>
+      {% call ds::dl_row(i18n.t(row.label_key)) %}
+        {%- if row.label_key == "mgr-field-auth-mode" %}<a href="{{ row.href }}">{% call ui::pill(head.auth) %}{% endcall %}</a>{% if !row.value.is_empty() %} <code class="ds-mono">{{ row.value }}</code>{% endif %}
+        {%- else %}
+        <a href="{{ row.href }}">{% if !row.value_key.is_empty() %}{{ i18n.t(row.value_key) }}{% endif %}{% if !row.value.is_empty() %} <code class="ds-mono">{{ row.value }}</code>{% endif %}{% if row.value_key.is_empty() && row.value.is_empty() %}{{ i18n.t("mgr-server-default") }}{% endif %}</a>
+        {%- if row.inherited %} {% call ds::badge("muted", i18n.t("mgr-inherited-short")) %}{% endcall %}{% endif %}
+        {%- endif %}
+      {% endcall %}
       {% endfor %}
-    </dl>
-  </section>
+    {% endcall %}
+    {% endcall %}
+  {% endcall %}
 
-  <section class="card" aria-labelledby="types-title">
-    <div class="card-head"><h2 id="types-title">{{ i18n.t("mgr-home-types") }}</h2></div>
+  {% call ds::card(id="types") %}
+    {% call ds::card_head(i18n.t("mgr-home-types"), id="types-title") %}
+      {% call ds::link_button(i18n.t("mgr-home-chart"), data_href.clone() + "/dashboard", variant="ghost") %}{% endcall %}
+    {% endcall %}
+    {% call ds::card_body() %}
     {% if top_types.is_empty() %}
-    <div class="card__body"><p class="muted">{{ i18n.t("mgr-home-types-empty") }}</p></div>
+      {% call ds::empty_state(i18n.t("mgr-home-types-empty"), "", "info", true) %}{% endcall %}
     {% else %}
-    <ul class="bar-list" role="list">
-      {% for t in top_types %}
-      <li class="bar-list__row">
-        <a class="bar-list__name" href="{{ t.href }}" title="{{ t.name }}">{{ t.name }}</a>
-        <span class="bar-list__track" aria-hidden="true"><span class="bar-list__bar" style="width: {{ t.percent }}%"></span></span>
-        <span class="bar-list__value">{{ i18n.num(t.total) }}</span>
-      </li>
-      {% endfor %}
-    </ul>
+      {% call ds::bar_list(i18n.t("mgr-home-types")) %}
+        {% for t in top_types %}{% call ds::bar_row(t.name, t.href, i18n.num(t.total), t.percent) %}{% endcall %}{% endfor %}
+      {% endcall %}
     {% endif %}
-  </section>
+    {% endcall %}
+  {% endcall %}
 
-  <section class="card" aria-labelledby="audit-title">
-    <div class="card-head"><h2 id="audit-title">{{ i18n.t("mgr-home-activity") }}</h2><a class="btn btn--small" href="/ui/e/{{ head.name }}/audit">{{ i18n.t("mgr-action-view-all") }}</a></div>
+  {% call ds::card(id="audit", flush=true) %}
+    {% call ds::card_head(i18n.t("mgr-home-activity"), id="audit-title") %}
+      {% call ds::link_button(i18n.t("mgr-action-view-all"), format!("/ui/e/{}/audit", self.head.name), variant="ghost") %}{% endcall %}
+    {% endcall %}
     {% if audit_error %}
-    <div class="card__body"><p class="muted">{{ i18n.t("mgr-audit-unavailable") }}</p></div>
+    {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-audit-unavailable"), "", "alert", true) %}{% endcall %}{% endcall %}
     {% else if audit.is_empty() %}
-    <div class="card__body"><p class="muted">{{ i18n.t("mgr-audit-empty") }}</p></div>
+    {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-audit-empty"), "", "info", true) %}{% endcall %}{% endcall %}
     {% else %}
-    <ul class="activity-list" role="list">
+    {% let audit_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-event")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-entity")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-time"))] %}
+    {% call ds::table(audit_cols, i18n.t("mgr-home-activity"), true, true) %}
       {% for a in audit %}
-      <li class="activity-list__row">
-        <span class="activity-list__dot activity-list__dot--{% if a.outcome_ok %}ok{% else %}danger{% endif %}" aria-hidden="true"></span>
-        <span class="activity-list__main"><strong>{{ a.kind }}</strong> {{ a.what }}<span class="visually-hidden">{% if a.outcome_ok %}{{ i18n.t("mgr-outcome-ok") }}{% else %}{{ i18n.t("mgr-outcome-failed") }}{% endif %}</span></span>
-        <span class="activity-list__meta">{{ a.agent }}&nbsp;·&nbsp;<time>{{ a.at }}</time></span>
-      </li>
+      <tr>
+        <td data-label="{{ i18n.t("mgr-audit-col-event") }}">{% if a.outcome_ok %}{% call ds::badge("ok", self.kind_label(a)) %}{% endcall %}{% else %}{% call ds::badge("danger", self.kind_label(a)) %}{% endcall %}{% endif %}</td>
+        {% call ds::td_trunc(a.what, i18n.t("mgr-audit-col-entity"), true) %}{% endcall %}
+        <td data-label="{{ i18n.t("mgr-audit-col-time") }}"><time class="ds-mono">{{ a.at }}</time><span class="ds-cell-sub ds-trunc" title="{{ a.agent }}">{{ a.agent }}</span></td>
+      </tr>
       {% endfor %}
-    </ul>
+    {% endcall %}
     {% endif %}
-  </section>
+  {% endcall %}
 
-  <section class="card" aria-labelledby="rev-title">
-    <div class="card-head"><h2 id="rev-title">{{ i18n.t("mgr-home-changes") }}</h2><a class="btn btn--small" href="/ui/e/{{ head.name }}/history">{{ i18n.t("mgr-action-view-all") }}</a></div>
+  {% call ds::card(id="rev", flush=true) %}
+    {% call ds::card_head(i18n.t("mgr-home-changes"), id="rev-title") %}
+      {% call ds::link_button(i18n.t("mgr-action-view-all"), format!("/ui/e/{}/history", self.head.name), variant="ghost") %}{% endcall %}
+    {% endcall %}
     {% if revisions.is_empty() %}
-    <div class="card__body"><p class="muted">{{ i18n.t("mgr-history-empty") }}</p></div>
+    {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-history-empty"), "", "info", true) %}{% endcall %}{% endcall %}
     {% else %}
-    <ul class="activity-list" role="list">
+    {% let rev_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-col-change")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-agent")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-time"))] %}
+    {% call ds::table(rev_cols, i18n.t("mgr-home-changes"), true, true) %}
       {% for r in revisions %}
-      <li class="activity-list__row">
-        <span class="activity-list__dot activity-list__dot--info" aria-hidden="true"></span>
-        <span class="activity-list__main"><strong>{{ i18n.t(r.change_key) }}</strong> r{{ r.revision }}{% if !r.diff.is_empty() %}&nbsp;·&nbsp;{{ i18n.t_arg("mgr-changed-fields", "count", r.diff.len()) }}{% endif %}</span>
-        <span class="activity-list__meta">{{ r.by }}&nbsp;·&nbsp;<time>{{ r.at }}</time></span>
-      </li>
+      <tr>
+        <td data-label="{{ i18n.t("mgr-col-change") }}">{% call ds::badge("info", i18n.t(r.change_key)) %}{% endcall %} <span class="ds-mono">r{{ r.revision }}</span>{% if !r.diff.is_empty() %}<span class="ds-cell-sub">{{ i18n.t_arg("mgr-changed-fields", "count", r.diff.len()) }}</span>{% endif %}</td>
+        <td data-label="{{ i18n.t("mgr-audit-col-agent") }}">{{ r.by }}</td>
+        <td data-label="{{ i18n.t("mgr-audit-col-time") }}"><time class="ds-mono">{{ r.at }}</time></td>
+      </tr>
       {% endfor %}
-    </ul>
+    {% endcall %}
     {% endif %}
-  </section>
+  {% endcall %}
+{% endcall %}
 
-  <section class="card ep-home-grid__wide" aria-labelledby="sync-title">
-    <div class="card-head"><h2 id="sync-title">{{ i18n.t("mgr-nav-sync") }}</h2><a class="btn btn--small" href="/ui/e/{{ head.name }}/sync">{{ i18n.t("mgr-action-view-all") }}</a></div>
-    {% if sync_rows.is_empty() %}
-    <div class="card__body"><p class="muted">{% if sync_available %}{{ i18n.t("mgr-sync-none") }}{% else %}{{ i18n.t("mgr-sync-unavailable") }}{% endif %}</p></div>
-    {% else %}
-    {% include "partials/manager/sync-table.html" %}
-    {% endif %}
-  </section>
-</div>
+{% call ds::card(id="sync", flush=true) %}
+  {% call ds::card_head(i18n.t("mgr-nav-sync"), id="sync-title") %}
+    {% call ds::link_button(i18n.t("mgr-action-view-all"), format!("/ui/e/{}/sync", self.head.name), variant="ghost") %}{% endcall %}
+  {% endcall %}
+  {% if sync_rows.is_empty() %}
+  {% call ds::card_body() %}{% call ds::empty_state(self.sync_empty(), "", "info", true) %}{% endcall %}{% endcall %}
+  {% else %}
+  {% include "partials/manager/sync-table.html" %}
+  {% endif %}
+{% endcall %}
+{% endcall %}
 {% endblock %}

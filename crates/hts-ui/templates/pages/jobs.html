@@ -3,19 +3,19 @@
   The list fragment polls itself every 2 s while any job is queued or running.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-nav-jobs") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
+{% block page_head %}
+{% call ds::page_head(chrome.section_title("hts-nav-group-loaded", "hts-nav-jobs"), lede=chrome.i18n.t("hts-jobs-lede"), title_id="hts-jobs-heading") %}
+  {% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}
+{% endcall %}
+{% endblock %}
+
 {% block content %}
-<section class="page-head page-head--row">
-  <div>
-    <h1 id="hts-jobs-heading" class="page-head__title">{{ chrome.i18n.t("hts-nav-jobs") }}</h1>
-    <p class="page-head__lede">{{ chrome.i18n.t("hts-jobs-lede") }}</p>
-  </div>
-  <div class="page-head__actions">
-    <a class="btn btn--primary" href="{{ crate::paths::ui() }}/import">{{ chrome.i18n.t("hts-term-import-action") }}</a>
-  </div>
-</section>
-{% if let Some(e) = flash.error %}<p class="notice notice--danger" role="alert">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>{% endif %}
+{% call ds::sections() %}
+{% if let Some(e) = flash.error %}{% call ds::alert("danger", chrome.i18n.t("hts-admin-request-failed"), e) %}{% endcall %}{% endif %}
 {% include "partials/hts-jobs-list.html" %}
+{% endcall %}
 {% endblock %}
