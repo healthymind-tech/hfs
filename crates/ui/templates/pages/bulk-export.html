@@ -45,12 +45,13 @@
     {% let scope_opts = [helios_ui_chrome::ds::Opt::new("system", i18n.t("bulk-export-scope-system")).desc(i18n.t("bulk-export-scope-system-hint")).selected(form.scope == "system"), helios_ui_chrome::ds::Opt::new("patient", i18n.t("bulk-export-scope-patient")).desc(i18n.t("bulk-export-scope-patient-hint")).selected(form.scope == "patient"), helios_ui_chrome::ds::Opt::new("group", i18n.t("bulk-export-scope-group")).desc(i18n.t("bulk-export-scope-group-hint")).selected(form.scope == "group")] %}
     {% call ds::radio_cards("scope", i18n.t("bulk-export-scope"), scope_opts) %}{% endcall %}
 
-    {% call ds::grid(2) %}
-    <div class="mfield ds-field field--group-id">
+    <div class="field--group-id">
+    <div class="mfield ds-field">
       <label class="mfield__label ds-field__label" for="bulk-export-group-id">{{ i18n.t("bulk-export-field-group-id") }}</label>
       <input class="mfield__input ds-field__control ds-mono" id="bulk-export-group-id" type="text" name="group_id" autocomplete="off"
              value="{{ form.group_id }}" aria-describedby="bulk-export-group-id-hint">
       <p class="mfield__hint ds-field__hint" id="bulk-export-group-id-hint">{{ i18n.t("bulk-export-field-group-id-hint") }}</p>
+    </div>
     </div>
 
     {% call combobox::multi_select(
@@ -70,7 +71,6 @@
       resource_type="Patient",
       invalid_message=i18n.t("bulk-export-patient-invalid")
     ) %}{% endcall %}
-    {% endcall %}
     {% endcall %}
   {% endcall %}
 
