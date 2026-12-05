@@ -1,23 +1,21 @@
-{#- One job: phases, live progress, result, log, cancel. A detail page:
-    the back link to Jobs, no route tabs (audit G4-38). -#}
-{% extends "layouts/base.html" %}
+{#- One job: phases, live progress, result, log, cancel. Detail page template:
+    the crumb to Jobs, no route tabs (audit G4-38); the polling job
+    fragment is the workbench (its facts live in its progress card). -#}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-job-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% if let Some(j) = job_opt %}
-{% call ds::page_head(j.title, "", crate::paths::fixed("/ui/hts/jobs"), chrome.i18n.t("hts-nav-jobs"), chrome.i18n.t("hts-job-title"), "", "hts-job-heading") %}{% endcall %}
-{% if !j.source.is_empty() %}{% call ds::page_meta() %}<span class="ds-mono">{{ j.source }}</span>{% endcall %}{% endif %}
-{% else %}
-{% call ds::page_head(chrome.i18n.t("hts-job-title"), "", crate::paths::fixed("/ui/hts/jobs"), chrome.i18n.t("hts-nav-jobs"), "", "", "hts-job-heading") %}{% endcall %}
-{% endif %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(chrome.i18n.t("breadcrumb-label")) %}{% call ds::crumb(chrome.i18n.t("hts-nav-jobs"), crate::paths::fixed("/ui/hts/jobs")) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{% if let Some(j) = job_opt %}{{ j.title }}{% else %}{{ chrome.i18n.t("hts-job-title") }}{% endif %}{% endblock %}
+{% block head_sub %}{% if let Some(j) = job_opt %}{% call ds::page_meta() %}<span>{{ chrome.i18n.t("hts-job-title") }}</span>{% if !j.source.is_empty() %}<span class="ds-mono">{{ j.source }}</span>{% endif %}{% endcall %}{% endif %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if let Some(n) = flash.notice %}{% call ds::alert("ok", "", chrome.i18n.t(format!("hts-job-notice-{}", n).as_str())) %}{% endcall %}{% endif %}
 {% if let Some(e) = flash.error %}{% call ds::alert("danger", chrome.i18n.t("hts-admin-request-failed"), e) %}{% endcall %}{% endif %}
+{% endblock %}
+
+{% block main %}
 {% if let Some(u) = unavailable %}
   {% include "partials/hts-admin-unavailable.html" %}
 {% else if let Some(job) = job_opt %}
@@ -25,5 +23,4 @@
 {% else %}
   {% call ds::alert("danger", "", chrome.i18n.t("hts-job-not-found")) %}{% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

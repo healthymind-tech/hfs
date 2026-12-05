@@ -1,47 +1,5 @@
 {#- Sessions + grants with revoke buttons, 25 per page, expired
     authorizations behind an Active / All filter (G5-03). Needs
     `lists: SessionLists` and `self.back()`. -#}
-{% call ds::card(id="sessions", flush=true) %}
-  {% call ds::card_head(i18n.t("idpc-sessions"), i18n.t("idpc-sessions-hint")) %}
-    {%- if lists.revoke_all && !lists.sessions.is_empty() %}
-    <form method="post" action="{{ head.href("/sessions/all-sessions/all/revoke") }}"><button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t("idpc-sessions-revoke-all-confirm") }}">{{ i18n.t("idpc-sessions-revoke-all") }}</button></form>
-    {%- endif %}
-  {% endcall %}
-  {% if lists.sessions.is_empty() %}
-  {% call ds::empty_state(i18n.t("idpc-sessions-none"), "", "info", true) %}{% endcall %}
-  {% else %}
-  {% call ds::table(crate::idp::cols(i18n, "idpc-col-user idpc-col-started idpc-col-last-seen !idpc-col-actions"), i18n.t("idpc-sessions"), stack=true) %}
-  {% for s in lists.sessions %}<tr>
-    <td data-label="{{ i18n.t("idpc-col-user") }}"><span class="ds-cluster ds-gap-xs">{{ s.user }}{% if !s.alive %}{% call ds::badge("muted", i18n.t("idpc-session-idle")) %}{% endcall %}{% endif %}</span></td>
-    <td data-label="{{ i18n.t("idpc-col-started") }}">{{ s.started }}</td>
-    <td data-label="{{ i18n.t("idpc-col-last-seen") }}">{{ s.last_seen }}</td>
-    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}<form method="post" action="{{ head.href("/sessions/session/") }}{{ s.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--ghost ds-btn" data-confirm="{{ i18n.t_arg("idpc-session-revoke-confirm", "user", s.user.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form>{% endcall %}
-  </tr>{% endfor %}
-  {% endcall %}
-  {% if lists.sessions_paged() %}
-  {% call ds::card_foot() %}{% call ds::pagination(lists.sessions_range(i18n), i18n.t("idpc-sessions"), lists.sessions_prev(), lists.sessions_next(), i18n.t("idpa-prev"), i18n.t("idpa-next")) %}{% endcall %}{% endcall %}
-  {% endif %}
-  {% endif %}
-{% endcall %}
-{% call ds::card(id="grants", flush=true) %}
-  {% call ds::card_head(i18n.t("idpc-grants"), i18n.t("idpc-grants-hint")) %}
-    {%- if lists.grants_expired > 0 %}{% call ds::segmented(lists.grant_filter(i18n), i18n.t("idpc-grants")) %}{% endcall %}{% endif %}
-  {% endcall %}
-  {% if lists.grants.is_empty() %}
-  {% call ds::empty_state(i18n.t("idpc-grants-none"), "", "info", true) %}{% endcall %}
-  {% else %}
-  {% call ds::table(crate::idp::cols(i18n, "idpc-col-app idpc-col-user idpc-col-scopes idpc-col-granted idpc-col-expires !idpc-col-actions"), i18n.t("idpc-grants"), stack=true) %}
-  {% for g in lists.grants %}<tr>
-    {% call ds::td_trunc(g.client.clone(), i18n.t("idpc-col-app"), true) %}{% endcall %}
-    {% call ds::td_trunc(g.user.clone(), i18n.t("idpc-col-user")) %}{% endcall %}
-    {% call ds::td_trunc(g.scopes.clone(), i18n.t("idpc-col-scopes"), true) %}{% endcall %}
-    <td data-label="{{ i18n.t("idpc-col-granted") }}">{{ g.created }}</td>
-    <td data-label="{{ i18n.t("idpc-col-expires") }}"><span class="ds-cluster ds-gap-xs">{{ g.expires }}{% if !g.active %}{% call ds::badge("muted", i18n.t("idpc-grant-expired")) %}{% endcall %}{% endif %}</span></td>
-    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}<form method="post" action="{{ head.href("/sessions/grant/") }}{{ g.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--ghost ds-btn" data-confirm="{{ i18n.t_arg("idpc-grant-revoke-confirm", "client", g.client.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form>{% endcall %}
-  </tr>{% endfor %}
-  {% endcall %}
-  {% if lists.grants_paged() %}
-  {% call ds::card_foot() %}{% call ds::pagination(lists.grants_range(i18n), i18n.t("idpc-grants"), lists.grants_prev(), lists.grants_next(), i18n.t("idpa-prev"), i18n.t("idpa-next")) %}{% endcall %}{% endcall %}
-  {% endif %}
-  {% endif %}
-{% endcall %}
+{% call ds::card(flush=true) %}{% include "partials/idp/sessions-table.html" %}{% endcall %}
+{% include "partials/idp/grants-card.html" %}

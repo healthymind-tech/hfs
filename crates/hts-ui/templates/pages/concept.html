@@ -1,8 +1,8 @@
 {#-
   Concept information plane — the permalink page (Direction B, "concept-first").
 
-  Shape: ds::page_head in the page_head block, then the panels stacked in
-  ds::sections (24 px apart).
+  Shape: Detail page template — crumb to Code systems, title, lede; the
+  panels stack in the workbench (24 px apart).
 
   Panel order is the order the questions get asked: what is this code,
   what does it map to, does the hierarchy agree with itself.
@@ -21,17 +21,16 @@
   lint__item, lint__item--warn, lint__sev, field, field__label,
   field__input, field__hint, form-actions, btn, btn--primary.
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{% if !view.is_landing() %}{{ view.heading() }} · {% endif %}{{ chrome.i18n.t("hts-concept-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(self.page_title(), chrome.i18n.t("hts-concept-lede"), crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title")) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(chrome.i18n.t("breadcrumb-label")) %}{% call ds::crumb(chrome.i18n.t("hts-cs-browser-title"), crate::paths::fixed("/ui/hts/code-systems")) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ self.page_title() }}{% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-concept-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block main %}
 {#- A half-typed permalink is an `invalid` OperationOutcome at HTTP 200, not
     a bare 400: the operator pasted this out of a ticket and needs to read
     which half is missing. A bare `/concepts` is the landing: the address
@@ -56,5 +55,4 @@
   {% include "partials/hts-concept-mappings.html" %}
   {% include "partials/hts-concept-relations.html" %}
 {% endif %}
-{% endcall %}
 {% endblock %}

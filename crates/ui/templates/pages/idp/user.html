@@ -1,25 +1,35 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {#- One user of a realm: a detail page — breadcrumb to the Users list, the
     user as the h1, kind and status in the facts row (G5-11). -#}
 {% block title %}{{ user.username }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}
-<link rel="stylesheet" href="/ui/assets/idp.css">
-<script src="/ui/assets/idp.js" defer></script>
-{% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-users", "/users"), i18n.t("breadcrumb-label")) %}{% endcall %}
-{% call ds::page_head(user.username.clone(), eyebrow=i18n.t(user.kind_key)) %}{% endcall %}
+{% block head_context %}{% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-users", "/users"), i18n.t("breadcrumb-label")) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ user.username }}{% endblock %}
+{% block head_sub %}
 {% call ds::page_meta() %}
   {%- if user.disabled %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}
+  <span>{{ i18n.t(user.kind_key) }}</span>
   {%- if !user.display.is_empty() %}<span>{{ user.display }}</span>{% endif %}
-  {%- if !user.fhir_user.is_empty() %}<code class="ds-mono">{{ user.fhir_user }}</code>{% endif %}
 {% endcall %}
 {% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
+
+{% block summary %}
+  {% call ds::dl(true) %}
+    {% call ds::dl_row(i18n.t("idpc-user-kind")) %}{{ i18n.t(user.kind_key) }}{% endcall %}
+    {% call ds::dl_row(i18n.t("idpc-user-display")) %}{% if user.display.is_empty() %}—{% else %}{{ user.display }}{% endif %}{% endcall %}
+    {% call ds::dl_row(i18n.t("idpc-user-email")) %}{% if self.v("user_email").is_empty() %}—{% else %}{{ self.v("user_email") }}{% endif %}{% endcall %}
+    {% call ds::dl_row(i18n.t("idpc-user-link"), true) %}{% if user.fhir_user.is_empty() %}—{% else %}{{ user.fhir_user }}{% endif %}{% endcall %}
+  {% endcall %}
+{% endblock %}
+
+{% block main %}
 <form method="post" action="{{ self.back() }}" novalidate data-idp-track>
   <input type="hidden" name="names_form" value="1">
   {% call ds::settings_section("user", i18n.t("idpc-user-profile"), i18n.t("idpc-user-profile-desc")) %}
@@ -55,6 +65,5 @@
   {% call ds::action_row(i18n.t("idpc-user-delete"), i18n.t("idpc-user-delete-detail")) %}
     <form method="post" action="{{ self.back() }}/delete"><button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t_arg("idpc-user-delete-confirm", "user", user.username.clone()) }}">{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-user-delete") }}</span></button></form>
   {% endcall %}
-{% endcall %}
 {% endcall %}
 {% endblock %}

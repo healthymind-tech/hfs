@@ -2419,3 +2419,4 @@ cql-decl-col-detail = Detail
 
 # ---- Phase C page templates ----
 hts-detail-description = Description
+cql-filter-more = Filters

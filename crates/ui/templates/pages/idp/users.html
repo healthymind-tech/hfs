@@ -1,15 +1,23 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-users") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
-{% call ds::card(flush=true) %}
+{% endblock %}
+
+{% block toolbar %}
   {% call ds::card_head(i18n.t("idpc-tab-users"), self.source_line()) %}{% endcall %}
+{% endblock %}
+
+{% block table %}
   {% if rows.is_empty() %}
   {% call ds::empty_state(i18n.t("idpc-users-none"), i18n.t("idpc-users-none-detail"), "info", true) %}{% endcall %}
   {% else %}
@@ -25,7 +33,9 @@
   {% endfor %}
   {% endcall %}
   {% endif %}
-{% endcall %}
+{% endblock %}
+
+{% block after %}
 <form method="post" action="{{ head.href("/users") }}" novalidate data-idp-track>
 {% call ds::card() %}
   <details class="disclosure idp-add" id="user-add"{% if open_form || rows.is_empty() %} open{% endif %}>
@@ -41,5 +51,4 @@
   </details>
 {% endcall %}
 </form>
-{% endcall %}
 {% endblock %}

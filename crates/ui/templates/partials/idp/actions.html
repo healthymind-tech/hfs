@@ -1,0 +1,4 @@
+{#- Realm pages' head_actions: Test this authorization server (not on the
+    Test tab itself). Needs `head: RealmHead`. -#}
+{%- import "ds/macros.html" as ds -%}
+{%- if head.tab != "test" %}{% call ds::link_button(i18n.t("idpc-test-run"), head.href("/test")) %}{% endcall %}{% endif %}

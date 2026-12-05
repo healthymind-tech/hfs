@@ -1082,7 +1082,8 @@ async fn browser_renders_v2_top_strip_shell() {
     let html = body_text(response).await;
 
     for hook in [
-        r#"class="card ds-card""#,
+        r#"data-page-type="list""#,
+        r#"class="card ds-card ds-card--flush ds-pg-card ds-pg-list__card""#,
         r#"class="ds-toolbar""#,
         r#"class="ds-search__input""#,
         r#"class="segmented ds-segmented""#,

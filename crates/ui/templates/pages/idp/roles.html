@@ -1,16 +1,23 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-roles") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
 
-{% call ds::card(id="roles", flush=true) %}
-  {% call ds::card_head(i18n.t("idpc-roles-title"), i18n.t("idpc-roles-desc")) %}{% endcall %}
+{% block toolbar %}
+<div id="roles">{% call ds::card_head(i18n.t("idpc-roles-title"), i18n.t("idpc-roles-desc")) %}{% endcall %}</div>
+{% endblock %}
+
+{% block table %}
   {% if roles.is_empty() %}
   <div id="idp-roles-empty">{% call ds::empty_state(i18n.t("idpc-roles-empty"), "", "info", true) %}{% endcall %}</div>
   {% else %}
@@ -28,7 +35,9 @@
   {% endcall %}
   </div>
   {% endif %}
-{% endcall %}
+{% endblock %}
+
+{% block after %}
 <form method="post" action="{{ head.href("/roles") }}" novalidate data-idp-track id="role-form">
   <input type="hidden" name="kind" value="role">
   <input type="hidden" name="revision" value="{{ revision }}">
@@ -157,5 +166,4 @@
     {% endcall %}
   {% endcall %}
 </form>
-{% endcall %}
 {% endblock %}

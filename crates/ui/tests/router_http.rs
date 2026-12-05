@@ -2094,7 +2094,9 @@ async fn search_parameters_selection_renders_the_detail_panel() {
     // (no slide on first paint), and its × link drops only the selection.
     assert!(html.contains(r#"data-md="search-parameters" data-md-open>"#));
     assert_eq!(html.matches("data-md-detail").count(), 1);
-    assert!(html.contains(r#"<aside class="card detail" id="sp-detail""#));
+    // Page templates: the detail sits beside the table inside the list card
+    // (no card in a card).
+    assert!(html.contains(r#"<aside class="detail ds-pg-md__detail" id="sp-detail""#));
     let close = html
         .split_once("data-md-close")
         .map(|(before, _)| before)

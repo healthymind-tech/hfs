@@ -1,14 +1,7 @@
-{#- Realm head of every /ui/idp/{realm} page (DESIGN.md § 6): back link,
-    h1 = realm name, facts row (status badge · issuer), actions on the title
-    row. Goes in `{% block page_head %}`; the realm's tab strip follows in
-    `{% block route_tabs %}` (partials/idp/tabs.html). Needs `head: RealmHead`. -#}
+{#- Realm pages' head_sub: the facts row (status badge · issuer with copy).
+    Needs `head: RealmHead`. -#}
 {%- import "ds/macros.html" as ds -%}
 {%- import "partials/components.html" as ui -%}
-<link rel="stylesheet" href="/ui/assets/idp.css">
-<script src="/ui/assets/idp.js" defer></script>
-{% call ds::page_head(head.display_name.clone(), back_href="/ui/idp", back_label=i18n.t("idpc-title"), id="idp-head") %}
-  {%- if head.tab != "test" %}{% call ds::link_button(i18n.t("idpc-test-run"), head.href("/test")) %}{% endcall %}{% endif %}
-{% endcall %}
 {% call ds::page_meta() %}
   {%- if head.draft_step.is_some() %}{% call ds::badge("accent", i18n.t("idpc-status-draft-short")) %}{% endcall %}
   {%- else if head.enabled %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}

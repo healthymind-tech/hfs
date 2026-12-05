@@ -1,15 +1,16 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ self.heading() }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{{ self.breadcrumb()?|safe }}
-{% call ds::page_head(self.heading(), lede=i18n.t("history-lede")) %}{% endcall %}
-{% endblock %}
+{#- Detail page template (DESIGN.md § 6): the resource's parents on the
+    context line, the locate form, the feeds and the diff as the workbench. -#}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% for c in self.parent_crumbs() %}<li class="ds-crumbs__item">{% if let Some(href) = c.href %}<a href="{{ href }}">{{ c.label }}</a>{% else %}<span>{{ c.label }}</span>{% endif %}</li>{% endfor %}{% endcall %}{% endblock %}
+{% block head_title %}{{ self.heading() }}{% endblock %}
+{% block head_sub %}{{ i18n.t("history-lede") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block main %}
 <!--
   History & Versions (#236), following the Figma "History & Versions" frame: the
   Instance / Type feed / System feed tabs, the version rail, and the diff panel.

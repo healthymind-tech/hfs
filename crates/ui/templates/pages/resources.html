@@ -1,22 +1,21 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/type_rail.html" as rail %}
 {% import "partials/rail_recent.html" as recent %}
 
 {% block title %}{{ i18n.t("resources-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block body_class %}app-shell{% endblock %}
-{% block content_class %} content--app{% endblock %}
-
-<!--
-  Resources workspace (#282): the resource-type rail lives in the content
-  under the fixed page head — the same app-shell pattern as Search
-  Parameters (the page never scrolls; the rail list and the main column each
-  scroll on their own) — and the centre is search + a "Create new" primary
-  button + the results table.
--->
-{% block page_head %}
-{% call ds::page_head(i18n.t("resources-heading"), i18n.t("resources-lede")) %}
+{#-
+  Resources workspace (#282) on the List page template (DESIGN.md § 6): the
+  resource-type rail in the rail slot (the same rail as Search and Search
+  Parameters), the one list card — the query (natural language / builder)
+  as its toolbar band, the results as its table — and a "Create new" primary
+  in the head.
+-#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("resources-heading") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("resources-lede") }}{% endblock %}
+{% block head_actions %}
     {#- When this type cannot be created the button hides and the reason
         stays as a muted note (G6-31): the primary slot only ever holds an
         action that works. search-builder.js keeps both in step with the
@@ -30,7 +29,9 @@
       <span class="icon">{% include "icons/plus.svg" %}</span>
       <span class="resources-create__label">{{ create_label }}</span>
     </button>
-{% endcall %}
+{% endblock %}
+
+{% block notices %}
 {# #1065: results may miss stored resources while the search index rebuilds,
    #1125: or after the last rebuild left resources unindexed. #}
 {% if let Some(activity) = rebuild %}
@@ -38,9 +39,7 @@
 {% endif %}
 {% endblock %}
 
-{% block content %}
-
-<div class="queries-layout search-page" data-mode="{% if nl.configured %}nl{% else %}builder{% endif %}">
+{% block rail %}
   {#- hx-boost="false": search-builder.js handles a rail click in place
       (select, pushState, one queued settings write). Boosted, the persistent
       shell would also reload the page — a second, server-side settings write
@@ -76,9 +75,10 @@
       {% call rail::rail_items(rail_entries, rail_counts_approximate) %}{% endcall %}
     </div>
   </aside>
+{% endblock %}
 
-  <div class="queries-main">
-    <section class="card query-form-card">
+{% block toolbar %}
+    <div class="search-page query-form-card ds-pg-band" data-mode="{% if nl.configured %}nl{% else %}builder{% endif %}">
       {% if nl.configured %}
       <div class="seg" role="group" aria-label="{{ i18n.t("search-mode-label") }}">
         <button type="button" class="seg__btn" data-mode-btn="nl" aria-pressed="true">
@@ -138,12 +138,15 @@ HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
       {% endif %}
 
       {% include "partials/search-builder.html" %}
-    </section>
+    </div>
+{% endblock %}
 
+{% block table %}
     {% include "partials/search-results.html" %}
     {% include "partials/search-messages.html" %}
-  </div>
-</div>
+{% endblock %}
+
+{% block after %}
 
 <!--
   Edit Resource modal (shadowbox). Opened by JS when a result row is clicked, or

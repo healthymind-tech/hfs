@@ -1,13 +1,17 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/dialog.html" as dialog %}
 
 {% block title %}{{ i18n.t("tenants-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-console"), lede=i18n.t("tenants-lede")) %}
+{#- List page template (DESIGN.md § 6): tenant figures as the KPI row, the
+    live search as the list card's toolbar, the rows as its table. Every
+    request that swaps #tenant-rows synchronizes on #tenants-card (#1851),
+    which wraps the rows inside the list card. -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-console") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("tenants-lede") }}{% endblock %}
+{% block head_actions %}
   {% if available %}
     {% call dialog::modal(i18n.t("tenants-add"), "tenants-add-dialog-title", i18n.t("tenants-add-title")) %}
         <form
@@ -41,16 +45,9 @@
         </form>
     {% endcall %}
   {% endif %}
-{% endcall %}
 {% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
-{% if !available %}
-{% call ds::card() %}{% call ds::empty_state(i18n.t("tenants-title"), i18n.t("tenants-unavailable"), "info") %}{% endcall %}{% endcall %}
-{% else %}
-
-{% include "partials/tenant_stats.html" %}
+{% block kpis %}{% if available %}{% include "partials/tenant_stats.html" %}{% endif %}{% endblock %}
 
 {#
   Every request that swaps #tenant-rows synchronizes on the tenants card
@@ -69,13 +66,19 @@
   they are not htmx elements: tenants.js confirms, then issues the DELETE
   from [data-tenant-mutations] below, which stays put.
 #}
-{% call ds::card(id="tenants-card", flush=true) %}
+{% block toolbar %}{% if available %}
   {% call ds::toolbar(i18n.t("tenants-search-placeholder")) %}
     {% call ds::search_live("q", i18n.t("tenants-search-placeholder"), q, i18n.t("tenants-search-placeholder"), "tenants-q", "/ui/tenants/rows", "#tenant-rows", "innerHTML", "", "#tenants-card:queue all") %}{% endcall %}
     {% call ds::toolbar_spacer() %}{% endcall %}
     {% include "partials/tenant_counts_status.html" %}
   {% endcall %}
+{% endif %}{% endblock %}
 
+{% block table %}
+{% if !available %}
+  {% call ds::empty_state(i18n.t("tenants-title"), i18n.t("tenants-unavailable"), "info") %}{% endcall %}
+{% else %}
+<div id="tenants-card">
   <span
     hidden
     data-tenant-mutations
@@ -88,8 +91,10 @@
   <div id="tenant-rows">
     {% include "partials/tenant_rows.html" %}
   </div>
-{% endcall %}
+</div>
 {% endif %}
-{% endcall %}
+{% endblock %}
+
+{% block after %}
 <script src="/ui/assets/tenants.js" defer></script>
 {% endblock %}

@@ -1,16 +1,27 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-clients") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% if let Some((cid, secret)) = new_secret %}{% include "partials/idp/secret-once.html" %}{% endif %}
 {% include "partials/idp/errors.html" %}
-{% if !rows.is_empty() %}
-{% call ds::card(flush=true) %}
+{% endblock %}
+
+{% block toolbar %}
+{% call ds::card_head(i18n.t("idpc-tab-clients"), i18n.t("idpc-clients-none-detail")) %}{% endcall %}
+{% endblock %}
+
+{% block table %}
+{% if rows.is_empty() %}
+  {% call ds::empty_state(i18n.t("idpc-clients-none"), i18n.t("idpc-clients-none-detail"), "info", true) %}{% endcall %}
+{% else %}
   {% call ds::table(crate::idp::cols(i18n, "idpc-client-name idpc-client-id idpc-client-kind idpc-client-redirects idpc-col-status"), i18n.t("idpc-tab-clients"), stack=true) %}
   {% for c in rows %}
     <tr>
@@ -22,8 +33,10 @@
     </tr>
   {% endfor %}
   {% endcall %}
-{% endcall %}
 {% endif %}
+{% endblock %}
+
+{% block after %}
 <form method="post" action="{{ head.href("/clients") }}" novalidate data-idp-track>
 {% call ds::card() %}
   <details class="disclosure idp-add" id="client-add"{% if open_form || rows.is_empty() %} open{% endif %}>
@@ -38,5 +51,4 @@
   </details>
 {% endcall %}
 </form>
-{% endcall %}
 {% endblock %}

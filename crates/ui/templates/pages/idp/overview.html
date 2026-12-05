@@ -1,12 +1,18 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/dashboard.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
+{% endblock %}
+
+{% block kpis %}
 {% call ds::kpi_row() %}
   {% call ds::kpi(i18n.t("idpc-tab-clients"), clients, href=head.href("/clients")) %}{% endcall %}
   {% call ds::kpi(i18n.t("idpc-tab-users"), users, href=head.href("/users")) %}{% endcall %}
@@ -14,7 +20,10 @@
   {% else %}{% call ds::kpi(i18n.t("idpc-active-keys"), active_keys, href=head.href("/keys")) %}{% endcall %}{% endif %}
   {% call ds::kpi(i18n.t("idpc-active-sessions"), sessions, href=head.href("/sessions")) %}{% endcall %}
 {% endcall %}
-{% call ds::card(dense=true) %}
+{% endblock %}
+
+{% block cards %}
+<div class="ds-pg-span">{% call ds::card(dense=true) %}
   {% call ds::card_head(i18n.t("idpc-last-test")) %}{% call ds::link_button(i18n.t("idpc-tab-test"), head.href("/test"), variant="ghost", icon_name="arrow-right") %}{% endcall %}{% endcall %}
   {% call ds::card_body(dense=true) %}
   {% if let Some(v) = verify %}
@@ -27,8 +36,7 @@
     <p class="ds-page-meta__muted" id="idp-last-test">{{ i18n.t("idpc-never-tested") }}</p>
   {% endif %}
   {% endcall %}
-{% endcall %}
-{% call ds::grid(2) %}
+{% endcall %}</div>
   {% call ds::card() %}
     {% call ds::card_head(i18n.t("idpc-endpoints-bound")) %}{% endcall %}
     {% if endpoints.is_empty() %}
@@ -55,7 +63,9 @@
       {% endcall %}
     {% endcall %}
   {% endcall %}
-{% endcall %}
+{% endblock %}
+
+{% block after %}
 {% if !capabilities.is_empty() %}
 {% call ds::card(i18n.t("idpc-capabilities"), dense=true) %}
   {% call ds::card_body(dense=true) %}
@@ -63,5 +73,4 @@
   {% endcall %}
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

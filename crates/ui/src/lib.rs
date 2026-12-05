@@ -1954,22 +1954,23 @@ impl HistoryPage {
         }
     }
 
-    /// Resources › Patient › a12 › History (UI/UX review §4.2).
-    fn breadcrumb(&self) -> Result<String, askama::Error> {
+    /// The page head's context line (page templates): Resources › Patient ›
+    /// a12 (UI/UX review §4.2) — the parents of this History page, never
+    /// the page itself (the `<h1>` names it).
+    fn parent_crumbs(&self) -> Vec<helios_ui_chrome::Crumb> {
         let (resource_type, resource_id) = if self.resource_id.is_empty() {
             ("", "")
         } else {
             (self.resource_type.as_str(), self.resource_id.as_str())
         };
-        helios_ui_chrome::breadcrumb(
+        let mut crumbs = editor::resource_crumbs(
             &self.i18n,
-            &editor::resource_crumbs(
-                &self.i18n,
-                resource_type,
-                resource_id,
-                Some(self.i18n.t("history-crumb")),
-            ),
-        )
+            resource_type,
+            resource_id,
+            Some(self.i18n.t("history-crumb")),
+        );
+        crumbs.pop();
+        crumbs
     }
 
     /// The locate form's type field: the deep link's type, else `Patient`.

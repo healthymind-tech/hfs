@@ -1,27 +1,25 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {# Every built-in authorization server (realm) and unfinished wizard drafts. #}
 {% block title %}{{ i18n.t("idpc-title") }} — {{ i18n.t("app-title") }}{% endblock %}
-{% block page_head %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("idpc-title") }}{% endblock %}
+{% block head_actions %}{%- if keys_available && !rows.is_empty() %}{% call ds::link_button(i18n.t("idpc-new"), "/ui/idp/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}{% endblock %}
+{% block head_sub %}{{ i18n.t("idpc-lede") }}{% endblock %}
+{% block notices %}
 <link rel="stylesheet" href="/ui/assets/idp.css">
-{% call ds::page_head(i18n.t("idpc-title"), lede=i18n.t("idpc-lede")) %}
-  {%- if keys_available && !rows.is_empty() %}{% call ds::link_button(i18n.t("idpc-new"), "/ui/idp/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
-{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::sections() %}
 {% include "partials/idp/flash.html" %}
 {% if !keys_available %}{% call ds::alert("warn", i18n.t("idpc-no-keyring"), i18n.t("idpc-no-keyring-detail")) %}{% endcall %}{% endif %}
 {% if let Some(e) = error %}{% call ds::alert("danger", "", e.clone()) %}{% endcall %}{% endif %}
+{% endblock %}
+
+{% block table %}
 {% if rows.is_empty() %}
-{% call ds::card() %}
   {% call ds::empty_state(i18n.t("idpc-empty"), i18n.t("idpc-empty-detail"), "plus") %}
     {%- if keys_available %}{% call ds::link_button(i18n.t("idpc-new"), "/ui/idp/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
   {% endcall %}
-{% endcall %}
 {% else %}
-{% call ds::card(flush=true) %}
   {% call ds::table(crate::idp::cols(i18n, "idpc-col-name idpc-col-issuer idpc-col-endpoints #idpc-col-clients #idpc-col-users idpc-col-key-age idpc-col-status !idpc-col-actions"), i18n.t("idpc-title"), stack=true) %}
   {% for r in rows %}
     {% let look = self.status_look(r) %}
@@ -40,7 +38,5 @@
     </tr>
   {% endfor %}
   {% endcall %}
-{% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

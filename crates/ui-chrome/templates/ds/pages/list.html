@@ -10,13 +10,15 @@
                   empty_state; flush to the card edges
         foot      ds::pagination or a count line; hidden when empty
       [after]     secondary cards below (a create form, recent jobs)
+    list_attrs / card_attrs: attributes only (a master-detail container's
+    data-md hooks, htmx boost) on the rail+card row / the list card.
 -#}
 {% extends "ds/pages/page.html" %}
 {% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--list" data-page-type="list{% endblock %}
 {% block body %}
 {% block notices %}{% endblock %}
 <div class="ds-pg-kpis">{% block kpis %}{% endblock %}</div>
-<div class="ds-pg-list">
+<div class="ds-pg-list"{% block list_attrs %}{% endblock %}>
   <div class="ds-pg-list__rail">{% block rail %}{% endblock %}</div>
   <section class="card ds-card ds-card--flush ds-pg-card ds-pg-list__card" id="page-card"{% block card_attrs %}{% endblock %}>
     <div class="ds-pg-toolbar">{% block toolbar %}{% endblock %}</div>

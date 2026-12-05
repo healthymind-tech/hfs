@@ -1,13 +1,19 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-test") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
+{% endblock %}
+
+{% block form %}
+<div id="test">
 <form method="post" action="{{ head.href("/test") }}" hx-post="{{ head.href("/test") }}" hx-target="#idp-verify" hx-swap="outerHTML" hx-indicator="#idp-running" data-idp-test>
-{% call ds::card(id="test") %}
   {% call ds::card_head(i18n.t("idpc-test-title"), i18n.t("idpc-test-lede"), "test-title") %}{% endcall %}
   {% call ds::card_body() %}
     <details class="disclosure idp-options"{% if !self.v("app_client").is_empty() || !self.v("patient").is_empty() %} open{% endif %}>
@@ -35,8 +41,11 @@
       {% call ds::button(i18n.t("idpc-test-run"), "primary", "submit") %}{% endcall %}
     {% endcall %}
   {% endcall %}
-{% endcall %}
 </form>
+</div>
+{% endblock %}
+
+{% block after %}
 {% call ds::card(dense=true) %}
   {% call ds::card_body() %}
   {% if verify.is_none() %}<p class="ds-page-meta__muted">{{ i18n.t("idpc-never-tested") }}</p>{% endif %}
@@ -55,5 +64,4 @@
   {% endcall %}
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

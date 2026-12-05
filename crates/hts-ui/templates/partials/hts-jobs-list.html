@@ -1,5 +1,6 @@
 {#-
-  Jobs list fragment: one ds::table (Job · Status · Progress · Requested
+  Jobs list fragment (the table slot of the Jobs List page — no card of
+  its own): one ds::table (Job · Status · Progress · Requested
   by · Submitted · Duration, audit G4-35) with the progress bar only on
   active jobs, 25 a page. Polls itself every 2 s while anything is active.
 -#}
@@ -10,9 +11,8 @@
   {% if let Some(u) = unavailable %}
     {% include "partials/hts-admin-unavailable.html" %}
   {% else if jobs.is_empty() %}
-  {% call ds::card() %}{% call ds::empty_state(chrome.i18n.t("hts-jobs-empty"), "", "info") %}{% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}{% endcall %}{% endcall %}
+  {% call ds::empty_state(chrome.i18n.t("hts-jobs-empty"), "", "info") %}{% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}{% endcall %}
   {% else %}
-  {% call ds::card() %}
     {% call ds::table(crate::admin::jobs_cols(chrome.i18n), chrome.i18n.t("hts-jobs-table"), false, true) %}
       {% for job in jobs %}
       <tr id="job-{{ job.id }}" data-status="{{ job.status }}">
@@ -37,6 +37,5 @@
       {% call ds::pagination(paging.summary(chrome.i18n), chrome.i18n.t("hts-browser-pager"), paging.prev_href(), paging.next_href(), chrome.i18n.t("hts-browser-page-prev"), chrome.i18n.t("hts-browser-page-next")) %}{% endcall %}
     {% endcall %}
     {% endif %}
-  {% endcall %}
   {% endif %}
 </div>

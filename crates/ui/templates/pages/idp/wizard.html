@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {#
@@ -9,17 +9,15 @@
   card (step strip, the step's fields, Back / Continue in the footer).
 #}
 {% block title %}{{ i18n.t("idpc-new-title") }} · {{ self.step_label() }} — {{ i18n.t("app-title") }}{% endblock %}
-{% block page_head %}
-<link rel="stylesheet" href="/ui/assets/idp.css">
-<script src="/ui/assets/idp.js" defer></script>
-{% if realm.is_empty() %}
-{% call ds::page_head(i18n.t("idpc-new-title"), lede=i18n.t("idpc-new-lede"), back_href="/ui/idp", back_label=i18n.t("idpc-title")) %}{% endcall %}
-{% else %}
-{% call ds::page_head(display_name.clone(), back_href="/ui/idp", back_label=i18n.t("idpc-title")) %}
-  {%- if finish.is_none() %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("idpc-title"), "/ui/idp") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{% if realm.is_empty() %}{{ i18n.t("idpc-new-title") }}{% else %}{{ display_name }}{% endif %}{% endblock %}
+{% block head_actions %}
+{%- if !realm.is_empty() && finish.is_none() %}
   <form method="post" action="/ui/idp/new/{{ realm }}/discard"><button type="submit" class="btn btn--ghost ds-btn" data-confirm="{{ i18n.t("idpc-discard-confirm") }}">{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-discard") }}</span></button></form>
-  {%- endif %}
-{% endcall %}
+{%- endif %}
+{% endblock %}
+{% block head_sub %}
+{% if realm.is_empty() %}{{ i18n.t("idpc-new-lede") }}{% else %}
 {% call ds::page_meta() %}
   {%- if self.finished_ok() %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% else %}{% call ds::badge("accent", i18n.t("idpc-status-draft-short")) %}{% endcall %}{% endif %}
   <span>{% if self.finished_ok() %}{{ i18n.t("idpc-finish-lede") }}{% else %}{{ i18n.t("idpc-draft-saved") }}{% endif %}</span>
@@ -27,15 +25,19 @@
 {% endif %}
 {% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
+
+{% block steps %}{% if finish.is_none() %}{% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}{% endif %}{% endblock %}
+
+{% block form %}
 
 {% if step == 1 %}
 <form method="post" action="/ui/idp/new" class="wizard" novalidate data-idp-track>
 {% call ds::card(id="basics") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     {% if !keys_available %}{% call ds::alert("warn", "", i18n.t("idpc-no-keyring-detail")) %}{% endcall %}{% endif %}
     {% call ds::grid(2) %}
@@ -67,7 +69,6 @@
 <form method="post" action="/ui/idp/new/{{ realm }}/2" novalidate data-idp-track>
 {% call ds::card(id="keys-step") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     <fieldset class="checks{% if !self.err("signingAlgs").is_empty() %} checks--error{% endif %}" id="f-signingAlgs">
       <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-algs") }}</legend>
@@ -94,7 +95,6 @@
 <form method="post" action="/ui/idp/new/{{ realm }}/3" novalidate data-idp-track>
 {% call ds::card(id="users") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     <fieldset class="radio-cards ds-radio-cards" id="f-userSource">
       <legend class="ds-field__label">{{ i18n.t("idpc-source") }}</legend>
@@ -131,7 +131,6 @@
 {% if let Some((cid, secret)) = new_secret %}{% include "partials/idp/secret-once.html" %}{% endif %}
 {% call ds::card(id="clients") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     {% if clients.is_empty() %}<p class="ds-page-meta__muted">{{ i18n.t("idpc-clients-none") }}</p>{% else %}
     {% call ds::table(crate::idp::cols(i18n, "idpc-client-name idpc-client-id idpc-client-kind idpc-client-redirects !idpc-col-actions"), i18n.t("idpc-step-clients"), dense=true, stack=true) %}
@@ -162,7 +161,6 @@
 <form method="post" action="/ui/idp/new/{{ realm }}/5" novalidate data-idp-track id="caps-form">
 {% call ds::card(id="capabilities") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     {% call ds::split() %}
       <div class="ds-stack ds-gap-md">{% include "partials/idp/capabilities.html" %}</div>
@@ -181,7 +179,6 @@
 <form method="post" action="/ui/idp/new/{{ realm }}/6" novalidate data-idp-track>
 {% call ds::card(id="endpoints") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     {% if endpoints.is_empty() %}<p class="ds-page-meta__muted">{{ i18n.t("idpc-no-endpoints") }}</p>{% else %}
     <div class="idp-eps">
@@ -235,7 +232,6 @@
 <form method="post" action="/ui/idp/new/{{ realm }}/7" data-idp-finish>
 {% call ds::card(id="review") %}
   {% call ds::card_body() %}
-    {% call ds::steps_links(self.step_links(), i18n.t("idpc-steps-label"), self.step_summary()) %}{% endcall %}
     <div class="ds-stack ds-gap-xs"><h2 class="ds-card__title">{{ self.step_label() }}</h2><p class="ds-card__sub">{{ self.step_desc() }}</p></div>
     {% call ds::dl(true) %}
       {% for r in review %}
@@ -251,10 +247,14 @@
 {% endcall %}
 </form>
 {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block after %}
+{% if step > 6 %}
 {% call ds::card(id="preflight") %}
   {% if finish.is_none() %}{% call ds::card_head(i18n.t("idpc-preflight-title")) %}{% endcall %}{% endif %}
   {% call ds::card_body() %}{% include "partials/idp/verify.html" %}{% endcall %}
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

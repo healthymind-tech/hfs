@@ -2737,7 +2737,8 @@
     grid-column: 1 / -1;
   }
 
-  :is(.ds-pg--settings, .ds-pg--wizard) .ds-settings__body > .ds-field:has(> :is(input:not([type="checkbox"], [type="radio"]), select)):not(:has(textarea)) {
+  .ds-pg--settings .ds-settings__body > .ds-field:has(> .ds-field__control:not(textarea)),
+  .ds-pg--wizard .ds-settings__body > .ds-field:has(> .ds-field__control:not(textarea)) {
     grid-column: auto;
   }
 
@@ -2818,7 +2819,7 @@
   /* Empty slots take no room (last: beats each slot's own display). */
   .ds-pg-summary:not(:has(.ds-card__body *)),
   .ds-pg-views:not(:has(*)),
-  .ds-pg-after:not(:has(*)),
+  .ds-pg-after:not(:has(> :not(script))),
   .ds-pg-kpis:not(:has(*)),
   .ds-pg-grid:not(:has(*)),
   .ds-pg-toolbar:not(:has(*)),
@@ -2826,5 +2827,122 @@
   .ds-pg-steps:not(:has(*)),
   .ds-pg-list__rail:not(:has(*)) {
     display: none;
+  }
+}
+
+@layer ds {
+  /* Phase C fork A1 — a back link and crumbs can share the context line. */
+  .ds-pg-head__context {
+    gap: var(--s3);
+  }
+
+  /* Phase C fork A1 — the type rail in the list's rail slot: the slot is
+     the sticky element; the rail is capped to the viewport and its list
+     scrolls inside it (Resources, Search, Search Parameters, Compartments). */
+  .ds-pg-list__rail > .ds-rail {
+    position: static;
+    top: auto;
+    max-height: calc(100dvh - var(--s7) - var(--s7));
+  }
+
+  @media (max-width: 1100px) {
+    .ds-pg-list__rail > .ds-rail {
+      max-height: calc(var(--s7) * 6);
+    }
+  }
+
+  /* Phase C fork A1 — slot helpers for the list card. A band is a padded
+     region of the list card (a query form standing in for the one-row
+     toolbar on Resources / Search); whatever fills the table slot sits flush
+     (no outer margins of its own). */
+  .ds-pg-band {
+    margin: 0;
+    padding: var(--ds-card-pad);
+    border-bottom: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-pg-table > * {
+    margin-block: 0;
+  }
+
+  /* A list with a preview: the selected row's detail beside the table,
+     inside the list card (Search Parameters; shell.js mdSwap regions). */
+  .ds-pg-md {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ds-pg-md:has(> .ds-pg-md__detail) {
+    grid-template-columns: minmax(0, 1fr) calc(var(--ds-aside-w) + var(--s6));
+  }
+
+  .ds-pg-md__list {
+    container: md-list / inline-size;
+    min-width: 0;
+  }
+
+  .ds-pg-md__detail {
+    align-self: stretch;
+    border-left: var(--ds-border) solid var(--surface-border);
+  }
+
+  @media (max-width: 1100px) {
+    .ds-pg-md:has(> .ds-pg-md__detail) { grid-template-columns: minmax(0, 1fr); }
+
+    .ds-pg-md__detail {
+      border-left: 0;
+      border-top: var(--ds-border) solid var(--surface-border);
+    }
+  }
+}
+
+/* Phase C fork A2 */
+@layer ds {
+  /* Job lists (Bulk Data / SQL exports) inside the List template's card:
+     each job's own card (kept: it polls its own fragment) becomes a row —
+     no card in a card. */
+  .ds-pg-rows {
+    gap: 0;
+  }
+
+  .ds-pg-rows > * > .ds-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ds-pg-rows > * + * {
+    border-top: var(--ds-border) solid var(--surface-border);
+  }
+
+  /* The list card runs flush for its table; a card body inside its table
+     slot (a job row, a client-side view's form) keeps the card inset. */
+  .ds-pg-list__card .ds-pg-table .ds-card__body {
+    padding: var(--ds-card-pad);
+  }
+
+  /* An empty notice host (an out-of-band swap target, e.g. the bulk
+     import's #submission-error) takes no room in the body's rhythm. */
+  .ds-pg-body > :empty {
+    display: none;
+  }
+
+  /* A badge that opens a fact's value sits on the value's start edge. */
+  .ds-pg-summary dd > .ds-badge:first-child {
+    margin-left: 0;
+  }
+
+  /* A workbench Detail page in the fixed-height app layout (SQL on FHIR):
+     the body and its main slot pass the window height down to the
+     workbench (`.content--app .filter-layout { flex: 1 }`). */
+  @media (min-width: 1101px) {
+    .ds-pg.content--app > .ds-pg-body,
+    .ds-pg.content--app .ds-pg-main {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
   }
 }

@@ -2369,3 +2369,4 @@ cql-decl-col-detail = 詳細資料
 
 # ---- Phase C page templates ----
 hts-detail-description = 說明
+cql-filter-more = 篩選

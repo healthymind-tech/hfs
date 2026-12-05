@@ -1,14 +1,21 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% import "partials/workspace.html" as ws %}
 
 {% block title %}{{ i18n.t("cmp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("cmp-lede")) %}
+{#- Compartments on the List page template (DESIGN.md § 6): the
+    compartment rail in the rail slot, the one card — the selected
+    definition's head and view switch as its toolbar, the view as its body.
+    The workspace container (`data-ws`, workspace.js rail toggle) is the
+    rail+card row (list_attrs). -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-conformance") }}{% endblock %}
+{% block head_actions %}
   <a class="btn btn--primary ds-btn" id="cmp-new" data-md-sync href="{{ self.editor_href("") }}" data-editor-link>{% call ds::icon("plus") %}{% endcall %}<span>{{ i18n.t("cmp-new") }}</span></a>
-{% endcall %}
+{% endblock %}
+{% block head_sub %}
 {% if view.versions.len() > 1 %}
 {% call ds::page_meta() %}
   <nav class="version-switch" id="cmp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
@@ -17,12 +24,13 @@
     {% endfor %}
   </nav>
 {% endcall %}
-{% endif %}
+{% else %}{{ i18n.t("cmp-lede") }}{% endif %}
 {% endblock %}
 
-{% block content %}
-<div class="filter-layout filter-layout--two" hx-boost="true" data-ws>
-  <aside class="filter-rail" id="ws-rail" aria-label="{{ i18n.t("cmp-rail-label") }}">
+{% block list_attrs %} hx-boost="true" data-ws{% endblock %}
+
+{% block rail %}
+  <aside class="filter-rail ds-rail" id="ws-rail" aria-label="{{ i18n.t("cmp-rail-label") }}">
     <div class="filter-rail__top">
       <div class="filter-rail__heading">{{ i18n.t("cmp-rail-heading") }}</div>
       {% call ws::rail_toggle("ws-rail") %}{% endcall %}
@@ -37,9 +45,9 @@
     </div>
     <p class="filter-rail__note">{{ i18n.t("cmp-rail-note") }}</p>
   </aside>
+{% endblock %}
 
-  <div class="filter-center">
-    {% call ds::card() %}
+{% block toolbar %}
       {% call ds::card_head(view.def.code, view.def.url) %}
         {#- Phones hide the rail; this opens it as a sheet (workspace.js). -#}
         <button type="button" class="rail-toggle ws-title__rail btn btn--icon btn--ghost" data-rail-toggle aria-controls="ws-rail" aria-expanded="false"
@@ -50,6 +58,9 @@
         {% let cmp_tabs = self.tab_links() %}
         {% call ds::segmented(cmp_tabs, i18n.t("cmp-tabs-label")) %}{% endcall %}
       {% endcall %}
+{% endblock %}
+
+{% block table %}
       {% call ds::card_body() %}
       {% if view.tab == "definition" %}
       <!-- Definition metadata. Definitions the server stores (they carry an
@@ -148,10 +159,9 @@
       </div>
       {% endif %}
       {% endcall %}
-    {% endcall %}
-  </div>
-</div>
+{% endblock %}
 
+{% block after %}
 <script src="/ui/assets/conformance-crud.js" defer></script>
 <script src="/ui/assets/workspace.js" defer></script>
 {% endblock %}

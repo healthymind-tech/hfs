@@ -209,7 +209,7 @@ console page template that does not extend a page layout.
 
 | Slot | Row | Content |
 |---|---|---|
-| `head_context` | 20 px | `ds::crumbs` + `ds::crumb`: the parent pages (a detail names its list), or the endpoint in scope (`partials/shell/context.html` in the HFS console). Never the current page. Reserved when empty. |
+| `head_context` | 20 px | `ds::crumbs` + `ds::crumb`: the parent pages (a detail names its list); on a top-level page the endpoint in scope, else the sidebar section (`partials/shell/context.html` in the HFS console, `partials/hts-context.html` in terminology). Never the current page. |
 | `head_title` + `head_actions` | 32 px | the one `<h1>` (one line, ellipsis) and the actions on its baseline — at most one primary |
 | `head_sub` | 20 px | one line: the lede text, or a `ds::page_meta()` facts row (status, URL, version …; a long last fact ellipsizes). Reserved when empty. |
 
@@ -229,21 +229,29 @@ route tab names the page.
   `summary` holds the key facts (`ds::summary`, `ds::dl` or `ds-facts`; all
   render as one 4 / 2 / 1-column fact grid there) · `views` (optional
   `ds::segmented`) · `main` (the workbench: a stack of cards).
-- **Settings** — the narrow column (960 px): `notices` · `sections` (a stack
-  of `ds::settings_section`; label column 240 px, fields at the same x on
-  every settings page; dangerous actions last) · `after` (save bar).
+- **Settings** — `notices` · `sections` (a stack of `ds::settings_section`:
+  a 280 px label column, then a field area that is a two-column grid on
+  wide screens — a short field (one input / select) takes a column,
+  textareas, radio cards, groups and notices the row; one column below
+  1100 px, label above fields below 900 px; dangerous actions last) ·
+  `after` (save bar).
 - **Dashboard** — `notices` · `kpis` (one `ds::kpi_row`) · `cards` (a
   two-up grid; `ds-pg-span` spans the row) · `after` (full-width cards).
-- **Wizard** — the narrow column: `notices` · **the wizard card, emitted by
+- **Wizard** — `notices` · **the wizard card, emitted by
   the layout**: `steps` (or a `ds-pg-steps` wrapper inside the form when a
   script needs the steps in it), `form` (the page's `<form>`: sections
-  inside it lose their own card chrome — no card in a card — and end with
+  inside it lose their own card chrome — no card in a card — use the
+  settings-section grid, and end with
   `ds::card_foot`: Cancel / Back / Continue) · `after` (the task's result).
-- **Message** — the narrow column, no route tabs: the status code in
+- **Message** — no route tabs: the status code in
   `head_context`, the situation as the title, one card with a
   `ds::empty_state` (its slot: the way on).
 
-A page needing an extra class on `<main>` fills `content_extra`. Pages never
+Every type uses the same content width: the whole column between the
+`.content` gutters (x 280 → 1408 at 1440). A page needing an extra class on
+`<main>` fills `content_extra`; a List page whose rail and card share a
+master-detail / workspace container puts its data hooks in `list_attrs`
+(attributes only) and the card's in `card_attrs`. Pages never
 add page CSS: a variant the slots cannot express is a change to the layout
 (and its guard), reviewed like any component.
 

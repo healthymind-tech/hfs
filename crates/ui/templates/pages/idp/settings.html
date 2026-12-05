@@ -1,15 +1,21 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/settings.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {#- Realm settings: settings sections (label left, fields right, G5-13),
     each form's Save closes its last section (G5-10). -#}
 {% block title %}{{ i18n.t("idpc-tab-settings") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
+
+{% block sections %}
 <form method="post" action="{{ head.href("/settings") }}" novalidate data-idp-track class="ds-sections">
   <input type="hidden" name="revision" value="{{ revision }}">
   {% call ds::settings_section("general", i18n.t("idpc-step-basics"), i18n.t("idpc-settings-general-desc")) %}
@@ -74,6 +80,5 @@
       <button type="submit" class="btn btn--danger ds-btn" data-typed-confirm-submit>{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-delete-realm") }}</span></button>
     </form>
   {% endcall %}
-{% endcall %}
 {% endcall %}
 {% endblock %}

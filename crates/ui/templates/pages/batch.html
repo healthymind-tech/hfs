@@ -1,13 +1,16 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("batch-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("batch-lede"), title_id="batch-title") %}{% endcall %}
-{% endblock %}
+{#- Wizard page template (DESIGN.md § 6): the three stages (upload →
+    preflight → response) live in the one wizard card; their own cards
+    render as flat bands inside it. -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-data-tools") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("batch-lede") }}{% endblock %}
 
-{% block content %}
+{% block form %}
 <!--
   One page, three client-driven stages (Brett's Batch/Transaction frames):
   upload → preflight → response. The server renders the shell; batch.js parses
@@ -198,7 +201,9 @@
 {% include "partials/bundle-check-messages.html" %}
 {% include "partials/validate-messages.html" %}
 </div>
+{% endblock %}
 
+{% block after %}
 <script src="/ui/assets/vendor/codemirror.bundle.js" defer></script>
 <script src="/ui/assets/code-editor.js" defer></script>
 <script src="/ui/assets/bundle-check.js" defer></script>

@@ -1,29 +1,35 @@
 {#-
-  Import page (design doc §7.7): one page head, then two sibling cards
-  with the same treatment (audit G4-33) — the terminology archive (upload,
+  Import page (design doc §7.7): Wizard page template — the wizard card
+  holds two sibling sections with the same treatment (audit G4-33) — the terminology archive (upload,
   server directory, package registry → a background job) and the FHIR
   Bundle (pasted or picked → `POST /import`). The Bundle result appears
   in `#hts-import-status` only after a submit (htmx innerHTML, or inline on
   the no-JS re-render). Degraded: the shared banner above the Bundle card
   and its submit disabled.
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}
 {{ chrome.i18n.t("hts-import-title") }} · {{ chrome.i18n.t("hts-app-title") }}
 {% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(chrome.section_title("hts-nav-group-loaded", "hts-import-heading"), lede=chrome.i18n.t("hts-import-help-admin"), title_id="hts-import-heading") %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/hts-context.html" %}{% endblock %}
+{% block head_title %}{{ chrome.section_title("hts-nav-group-loaded", "hts-import-heading") }}{% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-import-help-admin") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if let Some(e) = flash_error %}
 <div data-flash="error">{% call ds::alert("danger", chrome.i18n.t("hts-admin-request-failed"), e) %}{% endcall %}</div>
 {% endif %}
+{% if let Some(reason) = degraded_reason %}
+  {% let request_id = None::<String> %}
+  {% let since = None::<String> %}
+  {% include "partials/hts-degraded.html" %}
+{% endif %}
+{% endblock %}
 
+{% block form %}
 {% if let Some(a) = admin %}
   {% include "partials/hts-import-archive.html" %}
 {% else if let Some(u) = admin_off %}
@@ -32,20 +38,15 @@
 {% endcall %}
 {% endif %}
 
-{% if let Some(reason) = degraded_reason %}
-  {% let request_id = None::<String> %}
-  {% let since = None::<String> %}
-  {% include "partials/hts-degraded.html" %}
-{% endif %}
-
 {% include "partials/hts-import-form.html" %}
+{% endblock %}
 
+{% block after %}
 <div id="hts-import-status" aria-live="polite" aria-atomic="true">
   {% if let Some(view) = status %}
     {% include "partials/hts-import-status.html" %}
   {% endif %}
 </div>
-{% endcall %}
 {#-
   Paste/file toggle + FileReader sink, and the archive upload. Loaded once
   from the page so htmx re-renders of #hts-import-status don't re-run them.

@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/dashboard.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#- The resources dashboard (endpoint Data › dashboard, /ui/status): titled
@@ -8,18 +8,18 @@
     title, so no tile is orphaned on a phone (G1-45). -#}
 {% block title %}{% if status.manager_on() %}{{ i18n.t("chart-title") }}{% else %}{{ i18n.t("nav-home") }}{% endif %} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% if status.manager_on() %}
-{% call ds::page_head(i18n.t("chart-title")) %}{% endcall %}
-{% else %}
-{% call ds::page_head(i18n.t("nav-home")) %}{% endcall %}
-{% endif %}
+{#- Dashboard page template (DESIGN.md § 6): the KPI row and the chart card
+    live in the one live region (`#dash-live`, the `dash_live` block), which
+    spans the dashboard grid (ds-pg-span). -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{% if status.manager_on() %}{{ i18n.t("chart-title") }}{% else %}{{ i18n.t("nav-home") }}{% endif %}{% endblock %}
+{% block head_sub %}
 {% call ds::page_meta() %}
   <span>{{ i18n.t("card-uptime") }}: {% if let Some(uptime) = metrics.uptime %}<b>{{ uptime }}</b> · {{ i18n.t("card-uptime-sub") }}{% else %}{{ i18n.t("card-jobs-unavailable") }}{% endif %}</span>
 {% endcall %}
 {% endblock %}
 
-{% block content %}
+{% block cards %}
 
 {#
   Everything derived from the dashboard snapshot lives in one swappable
@@ -55,7 +55,7 @@
   mismatch with HX-Refresh so contexts never mix on one page.
 #}
 {% block dash_live -%}
-<div id="dash-live" class="ds-stack ds-gap-lg" data-dash-ctx="{{ dash_ctx }}"
+<div id="dash-live" class="ds-stack ds-gap-lg ds-pg-span" data-dash-ctx="{{ dash_ctx }}"
   {% if let Some(href) = auto_retry_href %}
      hx-get="{{ href }}" hx-trigger="load delay:1200ms"
      hx-target="this" hx-select="#dash-live" hx-swap="outerHTML" hx-sync="this:drop"
