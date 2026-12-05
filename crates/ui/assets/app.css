@@ -1376,13 +1376,6 @@ html.theme-fade *::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* The single accent moment on a stat tile — used sparingly (currently only
-   the "up" state of the HTS dashboard Status tile). Reuses the accent token
-   already tuned for AA contrast per theme, so no new palette values enter. */
-.stat__value--ok {
-  color: var(--accent-text);
-}
-
 .stat__sub {
   display: block;
   font-size: 12.5px;
@@ -3602,13 +3595,6 @@ details.json-fold[open] > summary .icon {
 /* HTS browsers: bound Name column so long computer-friendly names
    (`hl7.terminology.r4.CodeSystem-*`) don't crowd Title. */
 .data-table .col-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* HTS ConceptMap stacked source/target cell (Phase-5 §7.5 Gate 1):
-   two vertically-stacked lines with a monospace `S:` / `T:` prefix
-   so the mapping direction stays scannable in-row. */
-.cm-mapping { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cm-mapping__line { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
-.cm-mapping__prefix { font-size: 11px; font-weight: 600; color: var(--muted); flex: none; }
-.cm-mapping__line .url { min-width: 0; }
 
 /* Facet chip rows */
 
@@ -4000,31 +3986,6 @@ tr:hover .result-id__copy,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.table-foot__goto {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-
-.table-foot__goto label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.table-foot__goto input {
-  width: 8ch;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
-  background: var(--input-bg, var(--surface));
-  color: var(--text);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 
 .pagination {
@@ -4627,7 +4588,6 @@ tr:hover .result-id__copy,
   }
 }
 
-
 /* Detail panel (right rail on the SearchParameter viewer) */
 
 .detail {
@@ -5089,12 +5049,6 @@ tr:hover .result-id__copy,
   color: var(--muted);
 }
 
-.builder-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 18px;
-}
-
 .builder-rows {
   display: flex;
   flex-direction: column;
@@ -5304,9 +5258,6 @@ tr:hover .result-id__copy,
 }
 
 @media (max-width: 900px) {
-  .builder-grid {
-    grid-template-columns: 1fr;
-  }
 
   .builder-row {
     flex-wrap: wrap;
@@ -6511,7 +6462,6 @@ details.card > summary.card-head::-webkit-details-marker {
   font-size: var(--fs-xs);
   color: #cf222e;
 }
-
 
 }
 @layer components {
@@ -12949,43 +12899,19 @@ select.ctl {
 
 /* ---------- UIF functional fixes (HTS browsers + terminology inventory) ---------- */
 @layer pages {
-  /* A long canonical URL on one line, clipped, full value in the tooltip
-     (defect 3: it wrapped mid-word across three lines). Stacked phone rows
-     keep wrapping — there is room for it there. */
-  .data-table .url--clip {
-    display: inline-block;
-    max-width: 34ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: bottom;
-  }
   @media (max-width: 640px) {
     /* Long values (audit request URLs, canonicals) wrap inside stacked
        phone rows instead of running past the card edge. */
     .data-table--stack td {
       overflow-wrap: anywhere;
     }
-    .data-table--stack .url--clip {
-      max-width: none;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-  }
 
-  .table-meta {
-    padding: 10px 14px 0;
   }
 
   /* Row action buttons on one baseline: the pin form used to be a
      .form-actions block (12px top margin, even when empty) above Delete. */
   .data-table .row-actions {
     align-items: center;
-  }
-  /* The inventory is wide (eight columns): keep the source file short so
-     the actions column stays on screen at 1440 px. */
-  #hts-term-table .url--clip {
-    max-width: 20ch;
   }
   .data-table .row-actions form {
     display: contents;
@@ -13512,22 +13438,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   transform: rotate(180deg);
 }
 
-/* ---------- Name cells with a canonical URL and tags ----------
-   `.data-table .col-name` is a one-line ellipsis cell (max 240px). A
-   `.url` inside it used to be an inline-block capped at 40ch that cannot
-   wrap there (the cell is nowrap), so its text ran past its own box and the
-   status/supplement tag laid out after the box was painted over it (the
-   "supplement" tag on the ICD-10-CM zh-Hant row). Now the title and the URL
-   are block lines that truncate with an ellipsis (the full value is in their
-   title attribute) and the tags sit beside the URL in a flex row whose URL
-   can shrink — the tags always keep their own space. */
-.data-table .col-name__title {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .data-table .col-name .url {
   display: block;
   min-width: 0;
@@ -13535,22 +13445,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.data-table .col-name__line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin-top: 2px;
-}
-
-.data-table .col-name__line > .url {
-  flex: 0 1 auto;
-}
-
-.data-table .col-name__line > .tag {
-  flex: none;
 }
 
 @media (max-width: 640px) {
@@ -13561,9 +13455,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     overflow: visible;
     overflow-wrap: anywhere;
   }
-  .data-table--stack td.col-name .col-name__line {
-    flex-wrap: wrap;
-  }
+
 }
 
 /* ---------- Vertical rhythm between cards ----------
@@ -15497,10 +15389,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     display: none;
   }
 
-  .page-tabpanel.page-enter {
-    animation: hm-page-in var(--dur-3) var(--ease-out) backwards;
-  }
-
   /* Grouped versions under their code system. */
   html.js tr[data-older]:not(.is-open) {
     display: none;
@@ -15525,12 +15413,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
   .versions-toggle:hover {
     text-decoration: underline;
-  }
-
-  .col-name__older {
-    padding-left: var(--s4);
-    font-size: var(--fs-xs);
-    color: var(--text-3);
   }
 
   tr[data-older] > td {
@@ -15567,16 +15449,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .data-table tr:has(.row-menu[open]) {
     position: relative;
     z-index: 5;
-  }
-
-  .menu__note {
-    display: block;
-    overflow: hidden;
-    padding: 6px 8px;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* Rows rise in (stagger set by shell.js); `backwards` so a finished row
@@ -15784,60 +15656,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     padding-right: var(--s2);
   }
 
-  .phase__track {
-    display: flex;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-
-  .phase__node {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--border-strong);
-    border-radius: 50%;
-    background: var(--surface);
-  }
-
-  .phase--done .phase__node {
-    border-color: var(--ok);
-    background: var(--ok);
-  }
-
-  .phase--current .phase__node {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-
-  .phase__line {
-    flex: 1;
-    height: 2px;
-    margin: 0 6px;
-    border-radius: 2px;
-    background: var(--border);
-    transform-origin: left;
-  }
-
-  .phase--done .phase__line {
-    background: color-mix(in srgb, var(--ok) 45%, transparent);
-  }
-
-  .phase:last-child .phase__line {
-    display: none;
-  }
-
-  .phase__name {
-    display: block;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
-  .phase--done .phase__name,
-  .phase--current .phase__name {
-    color: var(--text);
-    font-weight: 500;
-  }
-
   @keyframes hm-node-pop {
     from {
       transform: scale(0.4);
@@ -15853,11 +15671,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     from {
       transform: scaleX(0);
     }
-  }
-
-  /* Log viewer. */
-  .log-panel {
-    padding: 0;
   }
 
   pre.log {
@@ -15879,16 +15692,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   pre.log.log--nowrap {
     white-space: pre;
     overflow-wrap: normal;
-  }
-
-  .log-tools {
-    display: flex;
-    gap: 2px;
-  }
-
-  .log-tools [aria-pressed="true"] {
-    color: var(--text);
-    background: var(--surface-2);
   }
 
   /* Toast. */
@@ -15939,10 +15742,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     animation: hm-pulse 1.6s ease-out infinite;
   }
 
-  .phase--current .phase__node {
-    position: relative;
-  }
-
   @keyframes hm-pulse {
     from {
       transform: scale(1);
@@ -15972,14 +15771,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
       display: flex;
       align-items: center;
       gap: 10px;
-    }
-
-    .phase__track {
-      margin: 0;
-    }
-
-    .phase__line {
-      display: none;
     }
 
     .toast {
@@ -16463,11 +16254,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     color: var(--text-2);
   }
 
-  a.col-name__older {
-    display: inline-block;
-    color: var(--text-2);
-  }
-
   @media (max-width: 720px) {
     .data-table--stack td.col-older-url {
       display: none;
@@ -16688,31 +16474,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
       margin-left: 0;
     }
 
-    :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .url--clip {
-      max-width: 22ch;
-    }
   }
-}
-
-/* (Unlayered, like the base `.url` rule it overrides.) A concept map's
-   scope URIs stay on one line, clipped with the full value in the title —
-   the same truncation as the URL column beside them. Between the stacked
-   phone layout (≤ 640px) and 1280px the name and title columns are capped
-   so the six columns fit; stacked cards keep full-width values. */
-#hts-cm-rows .cm-mapping__line .url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#hts-cm-rows .cm-mapping {
-  max-width: 34ch;
 }
 
 @media (min-width: 641px) and (max-width: 1280px) {
-  #hts-cm-rows .cm-mapping {
-    max-width: 26ch;
-  }
 
   :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .data-table .col-name {
     max-width: 160px;
@@ -19997,30 +19762,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     margin-top: 16px;
   }
 
-  /* A control that keeps its natural width (a status segmented control);
-     it wraps to the next line as a whole when the row is full. */
-  .filter-form > .filter-form__fixed {
-    flex: none;
-    max-width: 100%;
-  }
-
-  /* Terminology browsers: the scrolling column's 10px scrollbar gutter
-     sits in the content padding, so the cards end on the same right edge
-     as every other console page. */
-  .content--app > .filter-center:has(.table-card__rows) {
-    margin-right: -10px;
-  }
-
-  /* In-page tab panels stack their cards on the page's card rhythm. */
-  .page-tabpanel > .card + .card {
-    margin-top: 24px;
-  }
-
-  /* A browser's result block under its filters, in the same card. */
-  .table-card__rows {
-    margin-top: 16px;
-  }
-
   /* Facts written as <dl>: `dt` reads as the field label, `dd` is flush. */
   .detail__field > dt {
     font-size: var(--fs-xs);
@@ -20039,53 +19780,10 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     padding-bottom: 4px;
   }
 
-  /* Detail page body: the work area beside a narrow facts column on wide
-     screens; one column (facts first) below 1200px. */
-  .detail-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-  }
-
-  .detail-split > * {
-    min-width: 0;
-    margin: 0;
-  }
-
-  @media (min-width: 1200px) {
-    .detail-split {
-      grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
-    }
-
-    .detail-split > .detail-split__aside {
-      grid-column: 2;
-      grid-row: 1;
-    }
-
-    .detail-split__aside > .kv-grid--facts {
-      column-gap: 24px;
-    }
-  }
-
-  /* A version and its date travel as one value (one grid item when a
-     stacked phone row lays the cell out as label | value). */
-  .cell-version {
-    min-width: 0;
-    white-space: nowrap;
-  }
-
   @media (max-width: 640px) {
     .data-table--stack td > .tag {
       justify-self: start;
       margin-left: 0;
-    }
-
-    /* Out-ranks the ≤ 1280px browser rule that drops the date under the
-       version (an id selector), so the stacked value stays one line. */
-    :is(#hts-cs-rows, #hts-vs-rows, #hts-cm-rows) .data-table--stack .cell-version .cell-sub {
-      display: inline;
-      margin-left: 6px;
     }
   }
 
