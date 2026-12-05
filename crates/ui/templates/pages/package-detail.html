@@ -34,7 +34,7 @@
     {% call ds::card() %}
       {% call ds::card_head(i18n.t("packages-detail-meta")) %}{% endcall %}
       {% call ds::card_body() %}
-      <dl class="ds-facts pkg-meta" id="pkg-meta"></dl>
+      <dl class="ds-facts" id="pkg-meta"></dl>
       {% endcall %}
     {% endcall %}
 
@@ -54,7 +54,7 @@
 
     {% call ds::card(flush=true) %}
       {% call ds::card_head(i18n.t("packages-detail-resources")) %}<span class="ds-card__sub" id="pkg-resources-count"></span>{% endcall %}
-      <div class="pkg-types" id="pkg-types"></div>
+      <div id="pkg-types"></div>
     {% endcall %}
   </div>
 

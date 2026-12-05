@@ -1622,3 +1622,12 @@
     background: var(--surface-2);
   }
 }
+
+@layer ds {
+  /* Job lists (Bulk / SQL export): the polled .job-card wrapper only
+     carries the htmx hooks; the ds card inside is the surface, so the
+     wrapper keeps no padding of its own. */
+  .ds-stack > .job-card {
+    padding: 0;
+  }
+}

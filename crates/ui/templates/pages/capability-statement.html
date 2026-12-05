@@ -26,6 +26,7 @@
 {% endblock %}
 
 {% block content %}
+{% call ds::sections() %}
 {% if let Some(cards) = cards %}
 {{ cards.summary|safe }}
 
@@ -37,7 +38,8 @@
 
 {{ cards.raw|safe }}
 {% else %}
-<p class="notice notice--warn">{{ i18n.t("cap-unavailable") }}</p>
+{% call ds::alert("warn", "", i18n.t("cap-unavailable")) %}{% endcall %}
 {% endif %}
+{% endcall %}
 <script src="/ui/assets/capability-json.js" defer></script>
 {% endblock %}
