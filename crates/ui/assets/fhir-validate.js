@@ -188,7 +188,7 @@
   function issueTable(issues, bundle, m) {
     var wrap = el("div", "table-wrap");
     wrap.tabIndex = 0;
-    var table = el("table", "data-table data-table--stack validate-table");
+    var table = el("table", "data-table ds-table data-table--stack validate-table");
     var thead = el("thead");
     var hr = el("tr");
     [m.colSeverity, m.colLocation, m.colCode, m.colMessage].forEach(function (h) {

@@ -78,14 +78,14 @@
     return range.getBoundingClientRect().width > label.getBoundingClientRect().width + 0.01;
   }
 
-  /* An open modal dialog (the Resources editor, or a shared `addbox--modal`)
+  /* An open modal dialog (the Resources editor, or a ds::dialog)
      paints over the page but leaves the item that opened it focused and,
      until the pointer moves, hovered. The tooltip sits above the dialog's
      z-index band, so without this check it would stay drawn over the open
      dialog (#1770). A dialog's panel only has client rects while it is
      rendered, which covers both `[hidden]` and a closed `<details>`. */
   function isUnderOpenModal(item) {
-    var dialogs = document.querySelectorAll('[aria-modal="true"]');
+    var dialogs = document.querySelectorAll('[aria-modal="true"], dialog[open]');
     for (var i = 0; i < dialogs.length; i++) {
       if (dialogs[i].getClientRects().length && !dialogs[i].contains(item)) {
         return true;

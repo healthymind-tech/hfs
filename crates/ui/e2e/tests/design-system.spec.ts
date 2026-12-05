@@ -267,7 +267,7 @@ test("emphasis variants cannot declare geometry and the retired accent variant s
       for (const selector of rule.selectors) {
         const target = selector.trim();
         if (!/\.btn(?:--[\w-]+)?(?:\[[^\]]+\]|:[\w()-]+)*$/.test(target)) continue;
-        if (target === ".btn" || target === ".btn--icon" || target === ".addbox--modal[open] > summary.btn") continue;
+        if (target === ".btn" || target === ".btn--icon") continue;
         contextual.push(`${target}: ${decl.prop}: ${decl.value}`);
       }
     });
@@ -536,7 +536,7 @@ test("every exercised detail field gets external spacing from its direct parent"
       })
     ).text();
     const detailHref = exportListHtml.match(
-      new RegExp(`href="(/ui/sql/export/[^"]+)"[^>]*>${vdName}<`),
+      new RegExp(`href="(/ui/sql/export/[^"]+)"[^>]*>(?:<span[^>]*>)?${vdName}<`),
     )?.[1];
     if (!detailHref) {
       throw new Error(`seeded SQL Export job "${vdName}" not found on the list`);

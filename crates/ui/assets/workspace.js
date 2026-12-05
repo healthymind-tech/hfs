@@ -261,6 +261,12 @@
       pop.hidden = false;
       btn.setAttribute("aria-expanded", "true");
       render();
+      // Capped to the room below the button, so its foot ("Open the full
+      // list") never runs past the screen's bottom edge (844 × 390, RWD-23);
+      // the list scrolls inside.
+      pop.style.maxHeight = "";
+      var room = window.innerHeight - pop.getBoundingClientRect().top - 12;
+      if (room < pop.getBoundingClientRect().height) pop.style.maxHeight = Math.max(160, room) + "px";
       var m = motion();
       if (m) m.animate(pop, [
         { opacity: 0, transform: "translateY(-4px) scale(.98)" },

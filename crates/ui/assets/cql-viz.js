@@ -81,7 +81,8 @@
   /* ---------------------------------------------------------- graph */
 
   var NODE_W = 230;
-  var NODE_H = 34;
+  // 40 px tall on touch screens: each node is a tap target (DESIGN.md § 4a).
+  var NODE_H = window.matchMedia && window.matchMedia("(pointer: coarse)").matches ? 40 : 34;
   var GAP_X = 64;
   var GAP_Y = 12;
   var PAD = 12;
@@ -111,12 +112,44 @@
     var width = PAD * 2 + layers * NODE_W + (layers - 1) * GAP_X;
     var height = PAD * 2 + rows * NODE_H + Math.max(0, rows - 1) * GAP_Y;
     var pos = {};
-    graph.nodes.forEach(function (n) {
-      pos[n.id] = {
-        x: PAD + (layers - 1 - n.layer) * (NODE_W + GAP_X),
-        y: PAD + n.order * (NODE_H + GAP_Y),
-      };
-    });
+    var nodeW = NODE_W;
+    // A phone shows a few hundred pixels of a graph laid out left to right
+    // (RWD-14): there the layers run top to bottom instead, each layer's
+    // nodes filling the width row by row, and the box grows with the page
+    // rather than scrolling inside it.
+    var room = container.clientWidth;
+    var vertical = room > 0 && room < 640 && room < width;
+    container.classList.toggle("ds-scroll-x--fit", vertical);
+    if (vertical) {
+      var perRow = Math.max(1, Math.floor((room - PAD * 2 + GAP_Y) / (NODE_W + GAP_Y)));
+      // One node per row: it takes the whole width (more of its label shows).
+      nodeW = perRow === 1 ? room - PAD * 2 : NODE_W;
+      var byLayer = {};
+      graph.nodes.forEach(function (n) {
+        (byLayer[n.layer] = byLayer[n.layer] || []).push(n);
+      });
+      var y = PAD;
+      for (var layer = layers - 1; layer >= 0; layer--) {
+        var list = (byLayer[layer] || []).slice().sort(function (p, q) { return p.order - q.order; });
+        if (!list.length) continue;
+        list.forEach(function (n, i) {
+          pos[n.id] = {
+            x: PAD + (i % perRow) * (nodeW + GAP_Y),
+            y: y + Math.floor(i / perRow) * (NODE_H + GAP_Y),
+          };
+        });
+        y += Math.ceil(list.length / perRow) * (NODE_H + GAP_Y) - GAP_Y + GAP_X / 2;
+      }
+      width = room;
+      height = y - GAP_X / 2 + PAD;
+    } else {
+      graph.nodes.forEach(function (n) {
+        pos[n.id] = {
+          x: PAD + (layers - 1 - n.layer) * (NODE_W + GAP_X),
+          y: PAD + n.order * (NODE_H + GAP_Y),
+        };
+      });
+    }
     var svg = s("svg", {
       class: "cql-svg",
       width: String(width),
@@ -138,19 +171,34 @@
       if (!a || !b) return;
       (deps[e.from] = deps[e.from] || []).push(e.to);
       (users[e.to] = users[e.to] || []).push(e.from);
-      var x1 = a.x + NODE_W;
-      var y1 = a.y + NODE_H / 2;
-      var x2 = b.x;
-      var y2 = b.y + NODE_H / 2;
-      if (x2 <= x1) {
-        // Same or reversed layer (a cycle): route around the right side.
-        x2 = b.x + NODE_W;
+      var d;
+      if (vertical) {
+        var vx1 = a.x + nodeW / 2;
+        var vy1 = a.y + NODE_H;
+        var vx2 = b.x + nodeW / 2;
+        var vy2 = b.y;
+        if (vy2 <= vy1) {
+          // Same or reversed layer (a cycle): leave and enter from the side.
+          vx1 = a.x + nodeW;
+          vy1 = a.y + NODE_H / 2;
+          vx2 = b.x + nodeW;
+          vy2 = b.y + NODE_H / 2;
+        }
+        var vmid = (vy1 + vy2) / 2;
+        d = "M" + vx1 + "," + vy1 + " C" + vx1 + "," + vmid + " " + vx2 + "," + vmid + " " + vx2 + "," + vy2;
+      } else {
+        var x1 = a.x + NODE_W;
+        var y1 = a.y + NODE_H / 2;
+        var x2 = b.x;
+        var y2 = b.y + NODE_H / 2;
+        if (x2 <= x1) {
+          // Same or reversed layer (a cycle): route around the right side.
+          x2 = b.x + NODE_W;
+        }
+        var mid = (x1 + x2) / 2;
+        d = "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2;
       }
-      var mid = (x1 + x2) / 2;
-      var path = s("path", {
-        class: "cql-edge",
-        d: "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2,
-      });
+      var path = s("path", { class: "cql-edge", d: d });
       path.dataset.from = e.from;
       path.dataset.to = e.to;
       edgeLayer.appendChild(path);
@@ -170,9 +218,9 @@
       var title = s("title");
       title.textContent = n.label;
       g.appendChild(title);
-      g.appendChild(s("rect", { width: String(NODE_W), height: String(NODE_H), rx: "6", ry: "6" }));
+      g.appendChild(s("rect", { width: String(nodeW), height: String(NODE_H), rx: "6", ry: "6" }));
       var text = s("text", { x: "10", y: String(NODE_H / 2 + 4) });
-      text.textContent = ellipsis(n.label, 34);
+      text.textContent = ellipsis(n.label, Math.max(12, Math.floor((34 * nodeW) / NODE_W)));
       g.appendChild(text);
       function activate() {
         var href = safeHref(n.href);
@@ -231,7 +279,7 @@
       });
       if (id && scroll && nodeEls[id]) {
         var p = pos[id];
-        var left = Math.max(0, p.x - container.clientWidth / 2 + NODE_W / 2);
+        var left = Math.max(0, p.x - container.clientWidth / 2 + nodeW / 2);
         var top = Math.max(0, p.y - container.clientHeight / 2 + NODE_H / 2);
         container.scrollTo({ left: left, top: top, behavior: "smooth" });
       }

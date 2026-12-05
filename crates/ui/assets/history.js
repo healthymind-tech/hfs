@@ -335,7 +335,10 @@
       feedPath.textContent = feedBase(scope);
       url = feedBase(scope) + "?_count=" + FEED_PAGE;
     }
-    feedStatus.hidden = true;
+    // While the first page loads the empty table says so (RWD-23); an empty
+    // table body hides its header row (ds.css), so nothing reads as broken.
+    feedStatus.hidden = !!feedRows.children.length;
+    feedStatus.textContent = messages.msgFeedLoading || "";
     feedMore.hidden = true;
     fetch(fhirUrl(url), { headers: fhirHeaders() })
       .then(function (response) {
@@ -349,6 +352,7 @@
         });
         feedNext = nextLink(bundle);
         feedMore.hidden = !feedNext;
+        feedStatus.hidden = true;
         if (!feedRows.children.length) {
           feedStatus.textContent = messages.msgFeedEmpty;
           feedStatus.hidden = false;
@@ -397,6 +401,11 @@
     row.appendChild(cell(version ? "v" + version : ""));
     row.appendChild(cell(labelFor((request.method || "").toUpperCase())));
     row.appendChild(cell(shortTime(meta.lastUpdated || response.lastModified || "")));
+    // Stacked on phones: each cell carries its column name.
+    var heads = feedRows.parentNode.querySelectorAll("thead th");
+    for (var i = 0; i < row.children.length && i < heads.length; i++) {
+      row.children[i].setAttribute("data-label", heads[i].textContent.trim());
+    }
     return row;
   }
 

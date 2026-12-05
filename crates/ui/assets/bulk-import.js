@@ -1,6 +1,6 @@
 /* Page script for /ui/bulk-import/{id} (#1240): opt the detail page's Edit
    dialog — which edits a stored submission — into the shared unsaved-changes
-   tracker, cued next to its own Cancel/Save row. `addbox.js` already asks
+   tracker, cued next to its own Cancel/Save row. `ds.js` (ds::dialog) asks
    before Cancel, Escape or an outside click discards a dirty dialog; nothing
    more is needed here. The New Submission dialog on /ui/bulk-import is a
    one-shot submit form, not a saved document, so it is deliberately left
@@ -11,7 +11,7 @@
   if (!window.HfsUnsaved) return;
 
   document
-    .querySelectorAll("details.addbox--modal form[action$='/edit']")
+    .querySelectorAll("dialog.ds-dialog form[action$='/edit']")
     .forEach(function (form) {
       window.HfsUnsaved.track({ root: form, cue: form.querySelector(".addbox__actions") });
     });

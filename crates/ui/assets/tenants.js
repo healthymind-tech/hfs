@@ -1,8 +1,8 @@
 /* Page script for /ui/tenants. Four responsibilities:
    - #583: after a successful create the server answers with
      `HX-Trigger: tenant-created`; htmx dispatches that as a bubbling event on
-     the form. Clear the form, collapse the add-tenant panel and hand focus
-     back to its toggle. Failures carry no trigger, so the user's input
+     the form. Clear the form, close the add-tenant dialog (focus returns to
+     its trigger). Failures carry no trigger, so the user's input
      survives alongside the error banner.
    - #582: while the user types a display name, mirror a slug of it into the
      tenant id, until they take the id over by editing it themselves.
@@ -22,11 +22,10 @@
     var form = event.target && event.target.closest("form[hx-post='/ui/tenants']");
     if (!form) return;
     form.reset();
-    var box = form.closest("details.addbox");
-    if (!box) return;
-    box.removeAttribute("open");
-    var toggle = box.querySelector("summary");
-    if (toggle) toggle.focus();
+    // ds::dialog: close it (focus goes back to its trigger).
+    var dialog = form.closest("dialog");
+    if (dialog && window.HfsDialog) window.HfsDialog.close(dialog, { force: true });
+    else if (dialog) dialog.close();
   });
 
   /* Row deletes (#1851). Every request that swaps #tenant-rows queues on the
@@ -67,8 +66,9 @@
     var issuer = document.querySelector("[data-tenant-mutations]");
     if (!issuer) return;
     event.preventDefault();
-    var box = form.closest("details");
-    if (box) box.removeAttribute("open");
+    var dialog = form.closest("dialog");
+    if (dialog && window.HfsDialog) window.HfsDialog.close(dialog, { force: true, keep: true });
+    else if (dialog) dialog.close();
     window.htmx.ajax("DELETE", form.getAttribute("data-tenant-delete"), { source: issuer }).catch(function () {});
   });
 
