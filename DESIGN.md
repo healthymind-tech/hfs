@@ -1,0 +1,217 @@
+# MedWeave console design system
+
+The rulebook for every page of the HFS console (`crates/ui`) and the
+terminology console (`crates/hts-ui`). Target feel: a modern, information-dense
+admin console in the family of Linear, Vercel, the Stripe dashboard and GitHub
+settings — quiet surfaces, one accent, tight but legible density, no
+decoration that does not carry information.
+
+**Living reference:** `/ui/_design` (signed-in console, hidden from the nav)
+renders every component below in every state, in light and dark, with strings
+from all four locales. When this file and the gallery disagree, fix one of
+them in the same change.
+
+| Piece | Where |
+|---|---|
+| Component macros | `crates/ui-chrome/templates/ds/macros.html` (symlinked as `templates/ds` into both consoles) |
+| Their view models | `helios_ui_chrome::ds` (`Tab`, `Crumb`, `Opt`, `Col`, `Sort`, `Row`, `Step`) |
+| Component CSS | `crates/ui/assets/ds.css` — `@layer ds`, tokens only |
+| Colour, type, spacing tokens | `crates/ui/assets/app.css` `@layer tokens` (light `:root`, dark `[data-theme="dark"]`), typed mirror + contrast proofs in `crates/ui-chrome/src/tokens.rs` |
+| Density / layout tokens | `ds.css` token block, mirrored as `tokens::DENSITY` |
+| Gallery | `crates/ui/src/design_gallery.rs`, `crates/ui/templates/pages/design-gallery.html` |
+| Enforcement | `scripts/ui-lint/` (lint + ratchets), `.github/workflows/hm-ui.yml` |
+
+## 1. Principles
+
+1. **Compose, don't style.** A page is a sequence of `ds::` macro calls. If a
+   page needs something the macros cannot express, add or extend a macro (and
+   its states in the gallery) — never page CSS.
+2. **Density with air.** 40 px table rows, 16 px card padding, 24 px between
+   sections. Fit a full working set on a 1440 × 900 screen without scrolling
+   the frame; never cram (text and controls stay ≥ 12 px from a card edge).
+3. **One accent, semantic colour only.** Blue (`--accent*`) marks the primary
+   action, links and selection. Green/amber/red appear only to mean ok / warn /
+   danger, and always with an icon or text — never colour alone.
+4. **Hierarchy by type and space, not boxes.** No card inside a card; use a
+   divider or a `--surface-2` inset. One `<h1>` per page.
+5. **Every state designed.** Empty, loading, error, disabled, long text,
+   German, CJK, phone. The gallery shows each; a new component lands with all.
+6. **Works without JS, accessible by default.** Tabs, filters and pagination
+   are links/GET forms; WCAG 2.2 AA in both themes (axe gate).
+
+## 2. Tokens
+
+Use tokens by name; never copy their values. Source of truth in the table above.
+
+- **Surfaces:** `--bg-content` (page), `--bg-frame` / `--bg` (sidebar, topbar),
+  `--surface` (cards, inputs), `--surface-2` (insets, hover, header strips),
+  `--popover` (menus, dialogs).
+- **Borders:** `--border` / `--surface-border` (hairlines), `--border-strong`
+  (inputs), `--divider`.
+- **Text:** `--text` / `--text-strong` (primary), `--text-2` / `--muted`
+  (secondary), `--text-3` (captions, table headers, meta).
+- **Accent:** `--accent` (rules, focus ink), `--accent-strong` + `--on-accent-strong`
+  (primary button), `--accent-soft` + `--accent-text` (selected item, info tint).
+- **Status pairs:** `--ok-soft`/`--ok-text`, `--warn-soft`/`--warn-text`,
+  `--danger-soft`/`--danger-text`, `--muted-soft`/`--muted-text`; strokes
+  `--ok`, `--warn`, `--danger`.
+- **Focus:** `--color-focus-ring` (2 px outline, 2 px offset).
+- **Type:** `--fs-xs` 12 · `--fs-sm` 13 · `--fs-md` 14 · `--fs-lg` 16 ·
+  `--fs-xl` 22 · `--fs-2xl` 28; `--font-mono`. Weights 400 / 500 / 600 only.
+- **Spacing:** `--s1`…`--s7` = 4 · 8 · 12 · 16 · 24 · 32 · 48 (`--space-*` is the
+  same scale, legacy name). 10, 14, 18, 20 px are drift.
+- **Radius:** `--r-sm` 6 (inputs, tags), `--r-md` 10 (cards), `--r-full`.
+- **Motion:** `--dur-1..4`, `--ease-*`; respect `prefers-reduced-motion`.
+- **Dark mode:** the same names, re-declared under `[data-theme="dark"]`.
+  Components never branch on theme; if a pair fails contrast in one theme,
+  fix the token (and `tokens.rs` proves it).
+
+## 3. Density
+
+| Target | Value | Token |
+|---|---|---|
+| Table row | 40 px (dense 36 px) | `--ds-row-h`, `--ds-row-h-dense` |
+| Table header row | 36 px, 12 px / 600, `--text-3` | `--ds-head-row-h` |
+| Card padding | 16 px; 20 px for settings sections | `--ds-card-pad`, `--ds-card-pad-roomy` |
+| Card head | ≥ 48 px, 12 × 16 px padding, 16 px / 600 title | |
+| Badge | 20 px, 12 px / 600, pill shape | `--ds-badge-h` |
+| KPI tile | ≤ 96 px tall | |
+| Gap between sections / cards | 24 px (16 px inside a section) | `--ds-section-gap`, `--ds-section-gap-dense` |
+| Page head | ≥ 56 px, ≤ 96 px at 1440; 22 px title, one-line lede (72 ch), 16 px below | `--ds-page-head-min-h`, `--ds-measure` |
+| Form control | 36 px high, outlined, label above, hint below | `--ds-control-h` |
+| Chip / segmented item | 30 px | `--ds-control-h-compact` |
+| Button | 30 px, 12 px text, one size (the design-system guard enforces it) | — |
+
+## 4. Layout
+
+The shell (sidebar 248 px, topbar 52 px) is fixed; pages own only the content
+column (24 / 32 px gutters from `.content`).
+
+| Width | Content | Grids |
+|---|---|---|
+| 1440 | ~1160 px between gutters. Tables, dashboards and lists use the full width. Forms and detail reading columns cap at 960 px (`--ds-content-narrow`); prose at 72 ch. | KPI row 4 · card grid 3–4 · `ds::split` main + 320 px aside |
+| 834 (tablet) | Drawer nav, full-width content. | KPI 2 · grids 2 · split stacks (below 1100) · settings sections stack (below 900) |
+| 390 (phone) | 16 px gutters, no horizontal page scroll. Tables scroll inside their wrapper or become stacked cards (`stack=true`). | everything 1 column |
+
+Layout macros: `ds::sections()` (the page body, once), `ds::stack(gap)`,
+`ds::cluster(gap, justify)`, `ds::grid(cols, gap)`, `ds::split(aside)`.
+Askama cannot call a macro inside its own slot, so stack-in-stack is not
+possible — use `sections` at page level and `stack` inside sections.
+
+## 5. Component catalogue
+
+`{% import "ds/macros.html" as ds %}` — parameters are documented above each
+macro in the file. All take already-localized strings.
+
+| Need | Macro |
+|---|---|
+| Page title, lede, primary action, back link | `page_head(title, lede, back_href, back_label, eyebrow)` + slot: actions |
+| Where am I (deep pages) | `breadcrumbs(items: [Crumb], label)` |
+| Sibling pages of a section | `route_tabs(items: [Tab], label)` (also rendered by the shell) |
+| Switch the view of a card, or 2–5 filters of one list | `segmented(items: [Tab], label)` — equal-width links, `?tab=`. With route_tabs, the only two switch components |
+| A surface | `card(title, sub, id, dense, flush)`; with actions: `card()` + `card_head(title, sub, id, level)` + `card_body(dense)` + `card_foot()` |
+| Filter bar | `toolbar(label)` + `search`, `filter_select(name, label, [Opt])`, `chip(label, href, active, count)`, `toolbar_spacer` |
+| Tabular data | `table(cols: [Col], label, dense, stack, empty, empty_text)` + rows using `td_link`, `td_trunc` (one line), `td_clamp` (2 lines), `td_num`, `td_actions`; `pagination(...)` in `card_foot`; lists over 25 rows page |
+| Status, kind, version, count | `badge(tone, text, icon_name)` — the one badge; ok / warn / danger always carry their icon |
+| Headline numbers | `kpi_row()` + `kpi(label, value, sub, href, tone)` |
+| Key → value details | `summary(rows: [Row], dense)`; rich values: `dl()` + `dl_row(term, mono)` |
+| Nothing here yet | `empty_state(title, text, icon_name, compact)` + slot: the one action |
+| Inline message | `alert(tone, title, text)` + slot (danger is `role="alert"`) |
+| Actions | `button(label, variant, kind, icon_name, icon_only, disabled, …)`, `link_button(label, href, variant, icon_name, icon_only, external)`; variants primary / secondary / ghost / danger |
+| Form fields | `field_input` (`short=true` → 16 ch for numbers, ports, minutes), `field_select`, `field_textarea`, `field_checkbox` (label, hint, error, required, disabled wired to ARIA); one outlined 36 px input style |
+| 2–4 explained choices | `radio_cards(name, legend, [Opt], hint)` |
+| Settings topic | `settings_section(id, title, desc)` + slot: fields, then the save button |
+| Wizard progress | `steps(items: [Step], label)` |
+| Icons | `icon(name)` — `helios_ui_chrome::ds::ICONS` |
+
+Tones: `ok | warn | danger | info | accent | muted` (`helios_ui_chrome::ds::TONES`). Buttons: at most one
+primary per view; danger only for destructive actions (and those confirm via
+`HfsConfirm`); ghost for row and toolbar actions; icon-only buttons always get
+a label (it becomes `aria-label`).
+
+Template gotchas: don't name a page field `tabs` (the base layout has a local
+of that name); pass macro arguments as plain values or struct fields (not `~`
+concatenations or loop references to `&str` — compute them in Rust).
+
+## 6. Page templates
+
+- **List page** — `page_head` (title, lede, primary "New …") → optional
+  `kpi_row` → one `card`: `card_head` (count, secondary actions) → `toolbar` →
+  `table` → `card_foot` with `pagination`. Empty: `table(empty=true)` or an
+  `empty_state` card with the create action.
+- **Detail page** — `breadcrumbs` or the `page_head` back link → `page_head`
+  (eyebrow = resource kind, title = name, status `badge` and actions in the
+  slot) → `route_tabs` (sibling pages) or `segmented` (views) → `split`: main column of cards (`summary`,
+  tables), aside of dense cards.
+- **Settings page** — `page_head` → `sections` of `settings_section`, each
+  ending with its own Save (or one sticky save bar for the whole form);
+  dangerous actions last, in a section with a danger button.
+- **Dashboard** — `page_head` → `kpi_row` → `grid(2|3)` of cards (charts,
+  short tables ≤ 10 rows with a "View all" link in the card head).
+- **Wizard** — `page_head` → one `card`: `steps` → the step's fields →
+  `card_foot` with Back (secondary) and Continue (primary).
+
+## 6a. Audit patterns → components
+
+The UI audit (2026-12, cross-cutting patterns X1–X14) maps onto exactly one
+component each; a page that uses the component cannot reproduce the defect.
+
+| Audit pattern | Solved by |
+|---|---|
+| X1 cards without inset | `card_body` / `card_head` / `card_foot` (16 px), `settings_section` (20 px); gallery guard: text ≥ 12 px from a card edge |
+| X2 endless unpaged lists | `pagination` in `card_foot`, `toolbar` filters, `td_clamp` for long prose |
+| X3 double-gutter table cards | `table` inside `card` runs flush; first/last cell carry the card inset |
+| X4 4–6 badge styles | `badge` (one style; `.status-pill` and coloured text retire in Phase B) |
+| X5 two input styles | `field_*` and `toolbar` controls: one outlined 36 px style |
+| X6 tab / segmented variants | `route_tabs` (pages, fades on phone) and `segmented` (views, equal width) — nothing else |
+| X7 phone stacked tables | `table(stack=true)` + `label` on cells: 35 % label / 65 % value grid, badges start-aligned |
+| X8 dialog without scrim | not a macro: the shared `.addbox--modal` / `HfsConfirm` dialog fix (Phase B) |
+| X9 page-head drift | `page_head`: back link / breadcrumb, title + actions on one row, lede, then `route_tabs` |
+| X10 wasted space | `settings_section` (label left), `grid(2)` field rows, `field_input(short=true)`, `kpi` ≤ 96 px, `summary` 32 % term column |
+| X11 five empty states | `empty_state` (and `table(empty=true)` inside tables) |
+| X12 i18n gaps | macros take localized strings only; the gallery shows en / es / de / zh-Hant side by side |
+| X13 wrong active nav | shell: each route declares its nav item (Phase B, not a macro) |
+| X14 fragments as pages | routing rule, not a macro (Phase B) |
+
+## 7. Hard bans
+
+Enforced by `scripts/ui-lint/ds_lint.py` (CI job "design lint") and the
+Playwright guards; existing violations are baselined, new ones fail.
+
+- No raw colours (`#hex`, `rgb()`, `hsl()`) outside the token layer.
+- No raw `px` for margin / padding / gap / inset outside token blocks — use
+  `--s*` / `--ds-*`.
+- No `!important` (exceptions: `[hidden]`, reduced-motion).
+- **No new page-specific CSS.** No new selector in app.css's `pages` layer or
+  unlayered; `ds.css` rules target `.ds-*` classes only. Need a variant? Add it
+  to a macro.
+- No hand-written `<table>`, card (`class="card…"`), or tab markup
+  (`role="tablist"`, `*-tabs`) in templates — use the macros. No inline
+  `style=""`.
+- No second spelling of an existing primitive; no `<h1>` other than
+  `page_head`'s; no button geometry overrides.
+- No hard-coded English in product pages (Fluent keys; `/ui/_design`'s
+  explanatory prose is the one exception — it is a developer tool).
+
+## 8. Enforcement and how to run it
+
+| Check | Local command | CI (`hm-ui.yml`) |
+|---|---|---|
+| CSS + template lint (ratchet) | `python3 scripts/ui-lint/ds_lint.py` (`--summary`, `--update` after fixing) | job "design lint" |
+| Macro rendering, density tokens | `cargo test -p helios-ui-chrome` | HealthyMind CI |
+| Gallery route + locales | `cargo test -p helios-ui design_gallery` | HealthyMind CI |
+| Gallery structure + visual regression | `npx playwright test tests/design-gallery.spec.ts --project=chromium` (in the Playwright container, see docs/ops/ci.md) | job "browser checks" |
+| design-system + a11y guards (ratchet) | `PLAYWRIGHT_JSON_OUTPUT_NAME=r.json npx playwright test tests/design-system.spec.ts tests/a11y.spec.ts --project=chromium --reporter=json` then `python3 scripts/ui-lint/pw_ratchet.py r.json` | job "browser checks" |
+
+Ratchets: `scripts/ui-lint/baseline.json` (lint) and
+`crates/ui/e2e/ratchet-baseline.json` (Playwright findings) list today's known
+violations. CI fails only on new ones and prints a notice when entries are
+fixed — then run the `--update` command and commit the smaller baseline.
+Never grow a baseline to make a PR pass without review.
+
+Visual baselines: `crates/ui/e2e/tests/design-gallery.spec.ts-snapshots/`,
+Linux PNGs generated in `mcr.microsoft.com/playwright:v1.49.1-noble`. To
+regenerate after an intended visual change: run the "HealthyMind UI" workflow
+with `update_snapshots` (or let a run with a missing baseline write it), take
+the `gallery-snapshots` artifact, copy it into that folder, commit. Never
+commit snapshots rendered on a workstation.

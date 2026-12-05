@@ -51,6 +51,7 @@ mod console_settings;
 mod console_users;
 mod cql;
 mod csrf;
+mod design_gallery;
 mod editor;
 mod editor_controls;
 mod editor_json;
@@ -2427,6 +2428,9 @@ pub fn mount_with_conformance_source_and_runtime(
             axum::routing::post(render_json_view).layer(DefaultBodyLimit::max(max_body_size)),
         )
         .route("/ui/status", get(status))
+        // The design-system gallery (DESIGN.md): every ds macro in every state.
+        // Hidden from navigation; the console sign-in applies as everywhere.
+        .route("/ui/_design", get(design_gallery::page))
         .route("/ui/history", get(history_page))
         // The diff is computed server-side (the decision in
         // crates/ui/docs/history-diff-rendering.md); the browser posts the two versions

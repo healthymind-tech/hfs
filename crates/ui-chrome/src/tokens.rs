@@ -137,6 +137,31 @@ pub const SCALE: &[(&str, &str)] = &[
     ("--sidebar-w", "248px"),
 ];
 
+/// Design-system density and layout tokens (DESIGN.md § Density, § Layout).
+/// Declared in the token block of `crates/ui/assets/ds.css`, the source of
+/// truth; this is the typed mirror, kept in step by
+/// `tests::density_tokens_match_ds_css`.
+pub const DENSITY: &[(&str, &str)] = &[
+    ("--ds-row-h", "40px"),
+    ("--ds-row-h-dense", "36px"),
+    ("--ds-head-row-h", "36px"),
+    ("--ds-control-h", "36px"),
+    ("--ds-control-h-compact", "30px"),
+    ("--ds-card-pad", "16px"),
+    ("--ds-card-pad-roomy", "20px"),
+    ("--ds-section-gap", "24px"),
+    ("--ds-section-gap-dense", "16px"),
+    ("--ds-page-head-min-h", "56px"),
+    ("--ds-measure", "72ch"),
+    ("--ds-content-narrow", "960px"),
+    ("--ds-settings-intro-w", "240px"),
+    ("--ds-aside-w", "320px"),
+    ("--ds-badge-h", "20px"),
+    ("--ds-icon", "16px"),
+    ("--ds-border", "1px"),
+    ("--ds-gap-2xs", "2px"),
+];
+
 /// Both themes.
 pub const THEMES: [Theme; 2] = [LIGHT, DARK];
 
@@ -263,5 +288,31 @@ mod tests {
         assert!(contrast("#1e9bff", "#ffffff") < 3.0);
         assert!(contrast("#14aed0", "#ffffff") < 3.0);
         assert!(BRAND_GRADIENT.contains("#1e9bff") && BRAND_GRADIENT.contains("#2ad3b0"));
+    }
+
+    #[test]
+    fn density_tokens_match_ds_css() {
+        let css = include_str!("../../ui/assets/ds.css");
+        for (name, value) in DENSITY {
+            assert!(
+                css.contains(&format!("{name}: {value};")),
+                "ds.css must declare {name}: {value}"
+            );
+        }
+        // Density targets (DESIGN.md): rows 36-40px, card padding 16-20px,
+        // section gap 16-24px.
+        let px = |name: &str| -> u32 {
+            let v = DENSITY.iter().find(|(k, _)| *k == name).unwrap().1;
+            v.trim_end_matches("px").parse().unwrap()
+        };
+        for row in ["--ds-row-h", "--ds-row-h-dense"] {
+            assert!((36..=40).contains(&px(row)), "{row}");
+        }
+        for pad in ["--ds-card-pad", "--ds-card-pad-roomy"] {
+            assert!((16..=20).contains(&px(pad)), "{pad}");
+        }
+        for gap in ["--ds-section-gap", "--ds-section-gap-dense"] {
+            assert!((16..=24).contains(&px(gap)), "{gap}");
+        }
     }
 }

@@ -16,6 +16,7 @@
 {%- if let Some(host) = chrome.host() -%}{{ host.seg(1)|safe }}{%- else -%}</title>
 {{ chrome.brand_head()?|safe }}{# markup: crates/ui-chrome/templates/partials/brand-head.html #}
   <link rel="stylesheet" href="/ui/hts/assets/app.css">
+  <link rel="stylesheet" href="/ui/hts/assets/ds.css">
   <!-- Inline first-paint theme stamp, shared with HFS (see its layout):
        crates/ui-chrome/templates/partials/theme-boot.html. -->
   {{ chrome.theme_boot()?|safe }}
