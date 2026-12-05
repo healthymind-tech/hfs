@@ -582,7 +582,7 @@
 -#}
 {% macro td_meta(text, sub="", label="") %}<td class="ds-meta-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-meta">{{ text }}{% if !sub.is_empty() %}<span class="ds-cell-sub">{{ sub }}</span>{% endif %}</span></td>{% endmacro %}
 
-{% macro progress(value, label, tone="") %}<progress class="ds-progress{% if !tone.is_empty() %} ds-progress--{{ tone }}{% endif %}" max="100" value="{{ value }}" aria-label="{{ label }}">{{ value }}%</progress>{% endmacro %}
+{% macro progress(value, label, tone="") %}<progress class="ds-progress{% if !tone.is_empty() %} ds-progress--{{ tone }}{% endif %}" max="100" value="{{ value }}" aria-valuenow="{{ value }}" aria-label="{{ label }}">{{ value }}%</progress>{% endmacro %}
 
 {% macro more_filters(label, count="") %}
 <details class="ds-more"{% if !count.is_empty() %} open{% endif %}>
