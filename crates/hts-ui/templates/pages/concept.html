@@ -1,12 +1,8 @@
 {#-
   Concept information plane — the permalink page (Direction B, "concept-first").
 
-  Shape of record: a `.page-head`, then stacked `<section class="card">`
-  blocks, exactly like `pages/diagnostics.html`. The cards are *direct*
-  children of `<main class="content">` on purpose — the shared rule
-  `.content > .card ~ .card { margin-top: 20px }` is a direct-child
-  selector, so any wrapper element here would collapse the vertical rhythm
-  between panels.
+  Shape: ds::page_head in the page_head block, then the panels stacked in
+  ds::sections (24 px apart).
 
   Panel order is the order the questions get asked: what is this code,
   what does it map to, does the hierarchy agree with itself.
@@ -26,15 +22,16 @@
   field__input, field__hint, form-actions, btn, btn--primary.
 -#}
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{% if !view.is_landing() %}{{ view.heading() }} · {% endif %}{{ chrome.i18n.t("hts-concept-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{% if view.is_landing() %}{{ chrome.i18n.t("hts-concept-title") }}{% else %}{{ view.heading() }}{% endif %}</h1>
-  <p class="page-head__lede">{{ chrome.i18n.t("hts-concept-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(self.page_title(), chrome.i18n.t("hts-concept-lede"), crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title")) %}{% endcall %}
+{% endblock %}
 
+{% block content %}
+{% call ds::sections() %}
 {#- A half-typed permalink is an `invalid` OperationOutcome at HTTP 200, not
     a bare 400: the operator pasted this out of a ticket and needs to read
     which half is missing. A bare `/concepts` is the landing: the address
@@ -43,24 +40,21 @@
   {% if let Some(outcome) = view.address_outcome() %}
     {% include "partials/hts-outcome.html" %}
   {% endif %}
-  <section class="card">
-    <form class="panel filter-form" method="get" action="{{ crate::paths::ui() }}/concepts" role="search">
-      <label class="field">
-        <span class="field__label">{{ chrome.i18n.t("hts-concept-field-system") }}</span>
-        <input class="field__input" type="url" name="system" value="{{ view.reference().system }}" placeholder="http://loinc.org" required autocomplete="off" spellcheck="false">
-      </label>
-      <label class="field filter-form__fixed">
-        <span class="field__label">{{ chrome.i18n.t("hts-concept-field-code") }}</span>
-        <input class="field__input" type="text" name="code" value="{{ view.reference().code }}" required autocomplete="off" spellcheck="false">
-      </label>
-      <div class="filter-form__actions">
-        <button type="submit" class="btn btn--primary">{{ chrome.i18n.t("hts-concept-open") }}</button>
-      </div>
+  {% call ds::card() %}
+    {% call ds::card_body() %}
+    <form method="get" action="{{ crate::paths::ui() }}/concepts" role="search" class="ds-stack ds-gap-md">
+      {% call ds::grid(3) %}
+        {% call ds::field_input(chrome.i18n.t("hts-concept-field-system"), "system", view.reference().system, "url", "", "", true, "http://loinc.org", false, true, "concept-system") %}{% endcall %}
+        {% call ds::field_input(chrome.i18n.t("hts-concept-field-code"), "code", view.reference().code, "text", "", "", true, "", false, true, "concept-code") %}{% endcall %}
+      {% endcall %}
+      {% call ds::cluster("sm", "end") %}{% call ds::button(chrome.i18n.t("hts-concept-open"), "primary", "submit", "arrow-right") %}{% endcall %}{% endcall %}
     </form>
-  </section>
+    {% endcall %}
+  {% endcall %}
 {% else %}
   {% include "partials/hts-concept-identity.html" %}
   {% include "partials/hts-concept-mappings.html" %}
   {% include "partials/hts-concept-relations.html" %}
 {% endif %}
+{% endcall %}
 {% endblock %}

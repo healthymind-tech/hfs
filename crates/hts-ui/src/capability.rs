@@ -122,6 +122,18 @@ struct CapabilityPageTemplate<'a> {
     view: CapabilityPageView,
 }
 
+impl CapabilityPageTemplate<'_> {
+    /// A tri-state capability flag: yes / no, or an em-dash when the server
+    /// did not say.
+    fn flag(&self, v: &Option<bool>) -> String {
+        match v {
+            Some(true) => self.chrome.i18n.t("hts-capability-flag-true"),
+            Some(false) => self.chrome.i18n.t("hts-capability-flag-false"),
+            None => "—".to_owned(),
+        }
+    }
+}
+
 /// Everything the stacked cards render, gathered in one pass.
 ///
 /// The four shared cards arrive here as finished HTML — rendered in the

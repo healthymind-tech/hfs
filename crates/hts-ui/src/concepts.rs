@@ -378,6 +378,18 @@ struct ConceptPageTemplate<'a> {
     view: ConceptView,
 }
 
+impl ConceptPageTemplate<'_> {
+    /// The page's `<h1>`: the concept's display (or code), or the page name
+    /// on the landing.
+    fn page_title(&self) -> String {
+        if self.view.is_landing() {
+            self.chrome.i18n.t("hts-concept-title")
+        } else {
+            self.view.heading()
+        }
+    }
+}
+
 #[derive(Template)]
 #[template(path = "partials/hts-concept-identity.html")]
 struct IdentityFragmentTemplate<'a> {
