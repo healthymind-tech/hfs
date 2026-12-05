@@ -3365,9 +3365,7 @@ async fn card_shows_the_right_contextual_action_and_overflow_items_per_status() 
     // Remove from list, and the overflow itself is not hidden.
     let html = card_html(complete_job("job-1")).await;
     // #835: the card's own title also links to the detail page.
-    assert!(html.contains(
-        r#"<h2 class="ds-card__title"><a class="ds-card__title-link" href="/ui/sql/export/job-a">"#
-    ));
+    assert!(html.contains(r#"<a class="ds-row-link" href="/ui/sql/export/job-a">"#));
     assert!(html.contains(r#"href="/ui/sql/export/job-a""#));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/rerun""#));
     assert!(html.contains(r#"action="/ui/sql/export/job-a/remove""#));

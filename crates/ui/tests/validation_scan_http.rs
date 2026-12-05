@@ -488,7 +488,7 @@ async fn validation_scan_page_end_to_end() {
         vec!["Not safe to enable enforce yet: 10 invalid of 32."]
     );
     assert_eq!(
-        select(&html, "#vscan-skipped li"),
+        select(&html, "#vscan-skipped .ds-status"),
         vec!["2 package resources skipped", "3 AuditEvents skipped"]
     );
     let (_, _, types) = send(&app, get(&format!("{loc3}&tab=types&all=1"))).await;
@@ -512,7 +512,7 @@ async fn validation_scan_page_end_to_end() {
         select(&html, "#vscan-verdict"),
         vec!["Not safe to enable enforce yet: 10 invalid of 37."]
     );
-    assert!(select(&html, "#vscan-skipped li").is_empty());
+    assert!(select(&html, "#vscan-skipped .ds-status").is_empty());
     let (_, _, types) = send(&app, get(&format!("{loc4}&tab=types&all=1"))).await;
     assert_eq!(
         attr(&types, "#vscan-by-type tbody tr", "data-type").len(),
@@ -521,7 +521,7 @@ async fn validation_scan_page_end_to_end() {
     assert!(attr(&types, "#vscan-by-type td[data-skipped]", "data-skipped").is_empty());
     let (_, _, zh) = send(&app, get(&format!("{loc3}&lang=zh-Hant"))).await;
     assert_eq!(
-        select(&zh, "#vscan-skipped li"),
+        select(&zh, "#vscan-skipped .ds-status"),
         vec!["已略過 2 筆套件資源", "已略過 3 筆 AuditEvent"]
     );
 

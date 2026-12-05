@@ -26,12 +26,12 @@
 -#}
 {% if view.relations_pending() %}
 <section id="hts-concept-relations"
-         class="card"
+         class="card ds-card"
          hx-get="{{ view.relations_url() }}"
          hx-trigger="load"
          hx-swap="outerHTML">
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-concept-relations-heading") }}</h3>
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">{{ chrome.i18n.t("hts-concept-relations-heading") }}</h3>
   </div>
   <p class="query-empty" aria-live="polite">{{ chrome.i18n.t("hts-concept-panel-loading") }}</p>
   <noscript>
@@ -39,10 +39,11 @@
   </noscript>
 </section>
 {% else %}
-<section id="hts-concept-relations" class="card table-card">
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-concept-relations-heading") }}</h3>
+<section id="hts-concept-relations" class="card ds-card">
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">{{ chrome.i18n.t("hts-concept-relations-heading") }}</h3>
   </div>
+  <div class="card__body ds-card__body">
 
   <p class="query-empty">{{ chrome.i18n.t("hts-concept-relations-lede") }}</p>
 
@@ -69,8 +70,8 @@
     <p class="notice notice--warn">{{ chrome.i18n.t_arg("hts-concept-relations-dropped", "n", report.dropped_count()) }}</p>
     {% endif %}
 
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table">
+    <div class="table-wrap ds-table-wrap" tabindex="0">
+      <table class="data-table ds-table">
         <thead>
           <tr>
             <th>{{ chrome.i18n.t("hts-concept-relations-column-relation") }}</th>
@@ -138,5 +139,6 @@
       <button class="btn btn--primary" type="submit">{{ chrome.i18n.t("hts-concept-relations-compare-submit") }}</button>
     </div>
   </form>
+  </div>
 </section>
 {% endif %}

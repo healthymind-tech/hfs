@@ -14,13 +14,14 @@
   Deliberately not `.addbox`: that is the Add-tenant dropdown and its
   `.addbox__panel` is `position: absolute`.
 -#}
-<section id="hts-concept-identity" class="card">
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-concept-identity-heading") }}</h3>
+<section id="hts-concept-identity" class="card ds-card">
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">{{ chrome.i18n.t("hts-concept-identity-heading") }}</h3>
     {% if let Some(identity) = view.identity() %}
     <span class="tag tag--{{ identity.status_tag() }}">{{ chrome.i18n.t(format!("hts-concept-status-{}", identity.status_suffix()).as_str()) }}</span>
     {% endif %}
   </div>
+  <div class="card__body ds-card__body">
 
   {% if let Some(reason) = view.identity_degraded() %}
   <p class="notice notice--warn">{{ chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str()) }}</p>
@@ -77,8 +78,8 @@
     </div>
 
     {% if !identity.designations.is_empty() %}
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table">
+    <div class="table-wrap ds-table-wrap" tabindex="0">
+      <table class="data-table ds-table">
         <caption class="visually-hidden">{{ chrome.i18n.t("hts-concept-designations-heading") }}</caption>
         <thead>
           <tr>
@@ -101,8 +102,8 @@
     {% endif %}
 
     {% if !identity.properties.is_empty() %}
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table">
+    <div class="table-wrap ds-table-wrap" tabindex="0">
+      <table class="data-table ds-table">
         <caption class="visually-hidden">{{ chrome.i18n.t("hts-concept-properties-heading") }}</caption>
         <thead>
           <tr>
@@ -128,4 +129,5 @@
     </details>
   </div>
   {% endif %}
+  </div>
 </section>

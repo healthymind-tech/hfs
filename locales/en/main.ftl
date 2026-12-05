@@ -2420,3 +2420,16 @@ cql-decl-col-detail = Detail
 # ---- Phase C page templates ----
 hts-detail-description = Description
 cql-filter-more = Filters
+bulk-export-col-name = Export
+bulk-export-col-status = Status
+bulk-export-col-progress = Progress
+bulk-export-col-files = Files
+bulk-export-col-actions = Actions
+sp-facet-type-all = All types
+sp-facet-source-all = All sources
+sp-filter-apply = Apply
+packages-jobs-col-package = Package
+packages-jobs-col-kind = Job
+packages-jobs-col-status = Status
+packages-jobs-col-when = Started
+packages-jobs-col-actions = Actions

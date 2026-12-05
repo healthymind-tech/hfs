@@ -29,6 +29,11 @@
 {% block toolbar %}
 {% if enabled %}
 <div class="ds-toolbar">
+  <label class="ds-search">
+    <span class="ds-visually-hidden">{{ i18n.t("packages-installed-search") }}</span>
+    {% call ds::icon("search") %}{% endcall %}
+    <input class="ds-search__input" type="search" id="pkg-installed-filter" placeholder="{{ i18n.t("packages-installed-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-installed-search") }}">
+  </label>
   {% call ds::segmented_tabs(i18n.t("packages-tabs-label")) %}
     {% call ds::segmented_tab(i18n.t("packages-tab-installed"), "pkg-tab-installed", "pkg-pane-installed", true, "pkg-tab", "installed") %}{% endcall %}
     {% call ds::segmented_tab(i18n.t("packages-tab-market"), "pkg-tab-market", "pkg-pane-market", false, "pkg-tab", "market") %}{% endcall %}
@@ -36,11 +41,6 @@
   {% endcall %}
   {% call ds::toolbar_spacer() %}{% endcall %}
   <span class="ds-card__sub" id="pkg-installed-count"></span>
-  <label class="ds-search">
-    <span class="ds-visually-hidden">{{ i18n.t("packages-installed-search") }}</span>
-    {% call ds::icon("search") %}{% endcall %}
-    <input class="ds-search__input" type="search" id="pkg-installed-filter" placeholder="{{ i18n.t("packages-installed-search") }}" autocomplete="off" aria-label="{{ i18n.t("packages-installed-search") }}">
-  </label>
 </div>
 {% endif %}
 {% endblock %}
@@ -152,11 +152,10 @@
 
 {% block after %}
 {% if enabled %}
-{% call ds::card() %}
+{% call ds::card(flush=true) %}
   {% call ds::card_head(i18n.t("packages-jobs-heading")) %}{% endcall %}
-  {% call ds::card_body(true) %}
-  <ul class="pkg-job-list" id="pkg-jobs"></ul>
-  {% endcall %}
+  {% let job_cols = [helios_ui_chrome::ds::Col::new(i18n.t("packages-jobs-col-package")), helios_ui_chrome::ds::Col::new(i18n.t("packages-jobs-col-kind")), helios_ui_chrome::ds::Col::new(i18n.t("packages-jobs-col-status")), helios_ui_chrome::ds::Col::new(i18n.t("packages-jobs-col-when")), helios_ui_chrome::ds::Col::actions(i18n.t("packages-jobs-col-actions"))] %}
+  {% call ds::table_live(job_cols, i18n.t("packages-jobs-heading"), "pkg-jobs", true, true) %}{% endcall %}
 {% endcall %}
 
   <!-- ============ Install wizard ============ -->
@@ -226,7 +225,7 @@
         <div class="progress-track" role="progressbar" aria-labelledby="pkg-progress-resources-label" id="pkg-progress-resources"><div class="progress-fill" style="width:0%"></div></div>
       </div>
       <div class="table-wrap" tabindex="0">
-        <table class="data-table data-table--stack pkg-counts">
+        <table class="data-table ds-table data-table--stack pkg-counts">
           <thead><tr>
             <th scope="col">{{ i18n.t("packages-col-package") }}</th>
             <th scope="col">{{ i18n.t("packages-col-type") }}</th>
@@ -252,7 +251,7 @@
       <div class="pkg-errors" id="pkg-errors" hidden>
         <h4>{{ i18n.t("packages-errors-heading") }}</h4>
         <div class="table-wrap" tabindex="0">
-          <table class="data-table data-table--stack">
+          <table class="data-table ds-table data-table--stack">
             <thead><tr>
               <th scope="col">{{ i18n.t("packages-col-package") }}</th>
               <th scope="col">{{ i18n.t("packages-col-resource") }}</th>

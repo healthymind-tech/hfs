@@ -524,6 +524,55 @@ pub(crate) struct SpView {
     pub max_recent: usize,
 }
 
+impl SpView {
+    /// The parameter-type facet as one toolbar select (List page template):
+    /// "All types", then each type with its count.
+    pub(crate) fn type_options(&self, i18n: &crate::i18n::I18n) -> Vec<helios_ui_chrome::ds::Opt> {
+        facet_options(
+            i18n.t("sp-facet-type-all"),
+            &self.facets_type,
+            |f| f.label.clone(),
+            |f| f.label.clone(),
+        )
+    }
+
+    /// The source facet as one toolbar select: "All sources", then each.
+    pub(crate) fn source_options(
+        &self,
+        i18n: &crate::i18n::I18n,
+    ) -> Vec<helios_ui_chrome::ds::Opt> {
+        facet_options(
+            i18n.t("sp-facet-source-all"),
+            &self.facets_source,
+            |f| f.label.clone(),
+            |f| {
+                if f.key.is_empty() {
+                    f.label.clone()
+                } else {
+                    i18n.t(f.key.as_str())
+                }
+            },
+        )
+    }
+}
+
+fn facet_options(
+    all: String,
+    facets: &[Facet],
+    value: impl Fn(&Facet) -> String,
+    label: impl Fn(&Facet) -> String,
+) -> Vec<helios_ui_chrome::ds::Opt> {
+    let mut out = vec![helios_ui_chrome::ds::Opt {
+        selected: !facets.iter().any(|f| f.pressed),
+        ..helios_ui_chrome::ds::Opt::new("", all)
+    }];
+    out.extend(facets.iter().map(|f| helios_ui_chrome::ds::Opt {
+        selected: f.pressed,
+        ..helios_ui_chrome::ds::Opt::new(value(f), format!("{} ({})", label(f), f.count))
+    }));
+    out
+}
+
 /// How `other` relates to `param` on a shared `(base, code)` slot.
 ///
 /// Same source: a real `"conflict"` only when the two definitions would

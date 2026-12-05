@@ -92,26 +92,17 @@
 {% endblock %}
 
 {% block toolbar %}
-  <div class="ds-toolbar" role="group" aria-label="{{ i18n.t("sp-heading") }}">
-    <div class="ds-cluster ds-gap-md">
-        <div class="ds-cluster ds-gap-xs" role="group" aria-label="{{ i18n.t("sp-facet-type-label") }}">
-          <span class="ds-field__hint">{{ i18n.t("sp-facet-type") }}</span>
-          {% for f in view.facets_type %}
-          {% call ds::chip(f.label, f.href, f.pressed, i18n.num(f.count)) %}{% endcall %}
-          {% endfor %}
-        </div>
-        <div class="ds-cluster ds-gap-xs" role="group" aria-label="{{ i18n.t("sp-facet-source-label") }}">
-          <span class="ds-field__hint">{{ i18n.t("sp-facet-source") }}</span>
-          {% for f in view.facets_source %}
-          {% if f.key.is_empty() %}
-          {% call ds::chip(f.label, f.href, f.pressed, i18n.num(f.count)) %}{% endcall %}
-          {% else %}
-          {% call ds::chip(i18n.t(f.key.as_str()), f.href, f.pressed, i18n.num(f.count)) %}{% endcall %}
-          {% endif %}
-          {% endfor %}
-        </div>
-      </div>
-  </div>
+  {#- One toolbar row like every list: the parameter-type and source facets
+      as selects (with counts); a live filter over the whole page body (the
+      rail counts follow the filters), a plain GET without JavaScript. -#}
+  {% call ds::toolbar(i18n.t("sp-heading"), "/ui/search-parameters", "get", "sp-filters", "/ui/search-parameters", "#page-body") %}
+    {% for field in view.hidden_fields %}{% if field.0 != "type" && field.0 != "source" %}<input type="hidden" name="{{ field.0 }}" value="{{ field.1 }}">{% endif %}{% endfor %}
+    {% if !view.q.is_empty() %}<input type="hidden" name="q" value="{{ view.q }}">{% endif %}
+    {% call ds::filter_select("type", i18n.t("sp-facet-type-label"), view.type_options(i18n), "sp-filter-type") %}{% endcall %}
+    {% call ds::filter_select("source", i18n.t("sp-facet-source-label"), view.source_options(i18n), "sp-filter-source") %}{% endcall %}
+    {% call ds::toolbar_spacer() %}{% endcall %}
+    <noscript>{% call ds::button(i18n.t("sp-filter-apply"), "secondary", "submit") %}{% endcall %}</noscript>
+  {% endcall %}
 {% endblock %}
 
 {% block table %}

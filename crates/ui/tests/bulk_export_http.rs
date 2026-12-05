@@ -1416,7 +1416,7 @@ async fn starting_a_system_export_kicks_off_and_tracks_the_job() {
     // The Exports page shows it in progress.
     let (_, html) = get_text(&base, "/ui/bulk-export").await;
     assert!(
-        html.contains(">Everything &#60;img src=x&#62;</a></h2>"),
+        html.contains(">Everything &#60;img src=x&#62;</span></a>"),
         "{html}"
     );
     assert!(html.contains("In progress"));
@@ -1431,7 +1431,7 @@ async fn starting_a_system_export_kicks_off_and_tracks_the_job() {
     // First card fetch: one poll -> 202 with progress, still polling.
     let (_, html) = get_text(&base, &card_path).await;
     assert!(
-        html.contains(">Everything &#60;img src=x&#62;</a></h2>"),
+        html.contains(">Everything &#60;img src=x&#62;</span></a>"),
         "{html}"
     );
     assert!(html.contains("18% complete"), "{html}");
@@ -1440,7 +1440,7 @@ async fn starting_a_system_export_kicks_off_and_tracks_the_job() {
     // Second: the mock flips to 200 -> complete with two files, no polling.
     let (_, html) = get_text(&base, &card_path).await;
     assert!(
-        html.contains(">Everything &#60;img src=x&#62;</a></h2>"),
+        html.contains(">Everything &#60;img src=x&#62;</span></a>"),
         "{html}"
     );
     assert!(html.contains("Complete"), "{html}");
@@ -5114,9 +5114,7 @@ async fn every_card_title_links_to_the_detail_page_in_all_states() {
     }
     let (_, list) = get_text(&base, "/ui/bulk-export").await;
     for id in ["t1", "t2", "t3", "t4"] {
-        let needle = format!(
-            r#"<h2 class="ds-card__title"><a class="ds-card__title-link" href="/ui/bulk-export/active/{id}">"#
-        );
+        let needle = format!(r#"<a class="ds-row-link" href="/ui/bulk-export/active/{id}">"#);
         assert!(list.contains(&needle), "missing {needle}: {list}");
     }
 }

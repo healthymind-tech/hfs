@@ -2370,3 +2370,16 @@ cql-decl-col-detail = 詳細資料
 # ---- Phase C page templates ----
 hts-detail-description = 說明
 cql-filter-more = 篩選
+bulk-export-col-name = 匯出
+bulk-export-col-status = 狀態
+bulk-export-col-progress = 進度
+bulk-export-col-files = 檔案
+bulk-export-col-actions = 動作
+sp-facet-type-all = 所有類型
+sp-facet-source-all = 所有來源
+sp-filter-apply = 套用
+packages-jobs-col-package = 套件
+packages-jobs-col-kind = 工作
+packages-jobs-col-status = 狀態
+packages-jobs-col-when = 開始時間
+packages-jobs-col-actions = 動作

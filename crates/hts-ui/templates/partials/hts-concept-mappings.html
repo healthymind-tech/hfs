@@ -28,12 +28,12 @@
 -#}
 {% if view.mappings_pending() %}
 <section id="hts-concept-mappings"
-         class="card"
+         class="card ds-card"
          hx-get="{{ view.mappings_url() }}"
          hx-trigger="load"
          hx-swap="outerHTML">
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-concept-mappings-heading") }}</h3>
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">{{ chrome.i18n.t("hts-concept-mappings-heading") }}</h3>
   </div>
   <p class="query-empty" aria-live="polite">{{ chrome.i18n.t("hts-concept-panel-loading") }}</p>
   <noscript>
@@ -41,15 +41,15 @@
   </noscript>
 </section>
 {% else %}
-<section id="hts-concept-mappings" class="card table-card">
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-concept-mappings-heading") }}</h3>
+<section id="hts-concept-mappings" class="card ds-card">
+  <div class="card-head ds-card__head">
+    <h3 class="ds-card__title">{{ chrome.i18n.t("hts-concept-mappings-heading") }}</h3>
     {#- Askama rewrites template *fields* to `self.…`, but not inside a
         `format!()` argument — only local bindings survive there. Bind the two
         direction suffixes first so the Fluent keys can be composed. -#}
     {% let toggle_suffix = view.toggle_suffix() %}
     {% let direction_suffix = view.direction_suffix() %}
-    <a class="chip"
+    <a class="btn ds-btn btn--ghost"
        href="{{ view.mappings_toggle_url() }}"
        hx-get="{{ view.mappings_toggle_url() }}"
        hx-target="#hts-concept-mappings"
@@ -57,6 +57,7 @@
       {{ chrome.i18n.t(format!("hts-concept-mappings-switch-{}", toggle_suffix).as_str()) }}
     </a>
   </div>
+  <div class="card__body ds-card__body">
 
   <p class="query-empty">{{ chrome.i18n.t(format!("hts-concept-mappings-direction-{}", direction_suffix).as_str()) }}</p>
 
@@ -97,8 +98,8 @@
       <div>&mdash;</div>
       {%- endif -%}
     </div>
-    <div class="table-wrap" tabindex="0">
-      <table class="data-table">
+    <div class="table-wrap ds-table-wrap" tabindex="0">
+      <table class="data-table ds-table">
         <thead>
           <tr>
             <th>{{ chrome.i18n.t("hts-concept-mappings-column-code") }}</th>
@@ -130,5 +131,6 @@
       {% if !mappings.raw_body_json.is_empty() %}{{ mappings.raw_body_json|safe }}{% else %}<pre class="detail__code" tabindex="0">{{ mappings.raw_body }}</pre>{% endif %}
     </details>
   {% endif %}
+  </div>
 </section>
 {% endif %}

@@ -45,11 +45,10 @@
         {% let dep_cols = [helios_ui_chrome::ds::Col::new(i18n.t("packages-col-requested")), helios_ui_chrome::ds::Col::new(i18n.t("packages-col-resolved"))] %}
         {% call ds::table_live(dep_cols, i18n.t("packages-detail-dependencies"), "pkg-deps", true, true) %}{% endcall %}
       {% endcall %}
-      {% call ds::card() %}
+      {% call ds::card(flush=true) %}
         {% call ds::card_head(i18n.t("packages-detail-dependents")) %}{% endcall %}
-        {% call ds::card_body(true) %}
-        <ul class="pkg-deps" id="pkg-dependents"></ul>
-        {% endcall %}
+        {% let dependent_cols = [helios_ui_chrome::ds::Col::new(i18n.t("packages-detail-dependents"))] %}
+        {% call ds::table_live(dependent_cols, i18n.t("packages-detail-dependents"), "pkg-dependents", true, true) %}{% endcall %}
       {% endcall %}
     {% endcall %}
 

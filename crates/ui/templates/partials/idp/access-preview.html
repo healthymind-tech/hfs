@@ -20,7 +20,7 @@
   <label class="mcheck access-pv__missing"><input type="checkbox" data-access-include-missing><span>{{ i18n.t("idpa-pv-include-missing") }}</span></label>
   {% endif %}
   <div class="table-wrap access-pv__wrap" tabindex="0">
-    <table class="data-table access-pv__t">
+    <table class="data-table ds-table access-pv__t">
       <thead><tr><th scope="col">{{ i18n.t("idpa-pv-line") }}</th><th scope="col">{{ i18n.t("idpa-col-resource") }}</th><th scope="col">{{ i18n.t("idpa-col-endpoint") }}</th><th scope="col">{{ i18n.t("idpa-col-kind") }}</th><th scope="col">{{ i18n.t("idpa-col-status") }}</th></tr></thead>
       <tbody>
       {% for r in rows %}

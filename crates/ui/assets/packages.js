@@ -347,22 +347,21 @@
         clear(jobsList);
         var jobs = (res.body && res.body.jobs) || [];
         if (!jobs.length) {
-          jobsList.appendChild(h("li", { class: "muted", text: M("jobs-empty") }));
+          jobsList.appendChild(h("tr", { class: "data-table__empty" }, [h("td", { colspan: "5", text: M("jobs-empty") })]));
           return;
         }
+        // Rows of the Recent jobs table (ds::table_live): package · kind ·
+        // status · when (+ progress, errors) · action.
+        var cols = jobsList.closest("table").querySelectorAll("thead th");
+        function label(i) { return cols[i] ? cols[i].textContent.trim() : ""; }
         jobs.slice(0, 15).forEach(function (j) {
           var progress = j.resourcesTotal ? "\u00a0·\u00a0" + M("progress-resources", { done: num(j.resourcesDone), total: num(j.resourcesTotal) }) : "";
-          var item = h("li", { class: "pkg-job" }, [
-            tag(M("job-" + j.kind), "type"),
-            h("code", { text: j.package }),
-            jobTag(j.status),
-            h("span", { class: "muted", text: when(j.createdAt) + progress + (j.errors ? "\u00a0·\u00a0" + M("errors-heading") + " " + num(j.errors) : "") }),
-          ]);
+          var action = h("td", { class: "ds-actions-cell", "data-label": label(4) }, [h("div", { class: "ds-row-actions" })]);
           if (j.kind === "install" && (j.status === "running" || j.status === "queued")) {
-            item.appendChild(
+            action.firstChild.appendChild(
               h("button", {
                 type: "button",
-                class: "btn",
+                class: "btn ds-btn btn--ghost",
                 text: M("step-progress"),
                 onclick: function () {
                   wizard.watch(j.id, j.package);
@@ -370,6 +369,13 @@
               })
             );
           }
+          var item = h("tr", { class: "pkg-job" }, [
+            h("td", { class: "ds-primary-cell", "data-label": label(0) }, [h("code", { class: "ds-mono", text: j.package })]),
+            h("td", { "data-label": label(1) }, [tag(M("job-" + j.kind), "type")]),
+            h("td", { "data-label": label(2) }, [jobTag(j.status)]),
+            h("td", { class: "ds-meta-cell", "data-label": label(3) }, [h("span", { class: "ds-meta", text: when(j.createdAt) + progress + (j.errors ? "\u00a0·\u00a0" + M("errors-heading") + " " + num(j.errors) : "") })]),
+            action,
+          ]);
           jobsList.appendChild(item);
         });
       });
@@ -1152,10 +1158,10 @@
         ]));
       });
       var dependents = clear(document.getElementById("pkg-dependents"));
-      if (!(d.dependents || []).length) dependents.appendChild(h("li", { class: "muted", text: M("detail-no-dependents") }));
+      if (!(d.dependents || []).length) dependents.appendChild(h("tr", { class: "data-table__empty" }, [h("td", { text: M("detail-no-dependents") })]));
       (d.dependents || []).forEach(function (k) {
         var p = k.split("#");
-        dependents.appendChild(h("li", null, [h("a", { href: packageHref(p[0], p[1]), text: k })]));
+        dependents.appendChild(h("tr", null, [h("td", { class: "ds-primary-cell", "data-label": (dependents.closest("table").querySelector("thead th") || {}).textContent || "" }, [h("a", { class: "ds-row-link ds-mono", href: packageHref(p[0], p[1]), text: k })])]));
       });
 
       document.getElementById("pkg-resources-count").textContent = M("detail-resources-count", { count: num(d.resourceCount || 0) });

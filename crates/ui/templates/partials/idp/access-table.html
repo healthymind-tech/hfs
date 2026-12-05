@@ -15,7 +15,7 @@
 {% else %}
   {% if name_search_failed %}<p class="access__note">{% call ui::icon("info") %}{% endcall %}{{ i18n.t("idpa-name-search-failed") }}</p>{% endif %}
   <div class="table-wrap" tabindex="0">
-    <table class="data-table data-table--stack access-t">
+    <table class="data-table ds-table data-table--stack access-t">
       <thead>
         <tr>
           {% if can_edit %}<th scope="col" class="access-t__check"><input type="checkbox" data-access-all aria-label="{{ i18n.t("idpa-select-page") }}"></th>{% endif %}

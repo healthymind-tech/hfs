@@ -28,7 +28,7 @@
         {% endfor %}
       {% endcall %}
       </div>
-      {% if !skipped.is_empty() %}<ul class="vscan-skipped" id="vscan-skipped">{% for line in skipped %}<li>{% call ui::icon("info") %}{% endcall %}<span>{{ line }}</span></li>{% endfor %}</ul>{% endif %}
+      {% if !skipped.is_empty() %}<div class="ds-cluster ds-gap-md" id="vscan-skipped">{% for line in skipped %}{% call ds::status_item("muted", line) %}{% endcall %}{% endfor %}</div>{% endif %}
       {% if !error.is_empty() %}<div id="vscan-run-error">{% call ds::alert("danger", "", error) %}{% endcall %}</div>{% endif %}
       {% if !dropped_note.is_empty() %}<div id="vscan-dropped">{% call ds::alert("warn", "", dropped_note) %}{% endcall %}</div>{% endif %}
       <details class="vscan-run__settings disclosure">

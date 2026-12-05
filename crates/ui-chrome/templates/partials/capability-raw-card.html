@@ -6,7 +6,7 @@
   JavaScript reveals the aggregate controls; the plain-JSON link is the no-JS
   path and `raw=1` remains an unbounded, explicit fallback.
 #}
-<section class="card capability-raw-card" id="capability-json-fold"{% if !raw_requested %}
+<section class="card capability-raw-card ds-card" id="capability-json-fold"{% if !raw_requested %}
          data-capability-json-root
          data-expand-url="{{ expand_url }}"
          data-expanding-text="{{ i18n.t("cap-json-expanding") }}"
@@ -14,7 +14,7 @@
          data-partial-text="{{ i18n.t("cap-json-expand-partial") }}"
          data-limit-text="{{ i18n.t("cap-json-limit-reached") }}"
          data-error-text="{{ i18n.t("cap-json-expand-error") }}"{% endif %}>
-  <div class="card-head">
+  <div class="card-head ds-card__head">
     <h2 id="capability-json-heading">{{ i18n.t("cap-raw-toggle") }}</h2>
     {% if !raw_requested %}
     <div class="card-head__tools capability-json-actions" data-capability-json-actions hidden>
@@ -24,7 +24,7 @@
     </div>
     {% endif %}
   </div>
-  <div class="card__body">
+  <div class="card__body ds-card__body">
     {% if raw_requested %}
     <p class="notice">{{ i18n.t("cap-raw-plain") }}</p>
     <pre class="detail__code">{{ raw }}</pre>

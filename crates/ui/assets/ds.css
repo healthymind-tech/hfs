@@ -2899,21 +2899,15 @@
 
 /* Phase C fork A2 */
 @layer ds {
-  /* Job lists (Bulk Data / SQL exports) inside the List template's card:
-     each job's own card (kept: it polls its own fragment) becomes a row —
-     no card in a card. */
-  .ds-pg-rows {
-    gap: 0;
+  /* A progress meter in a table cell (job lists): the meter, then the
+     job's one-line state under it. */
+  .ds-progress-cell {
+    min-width: calc(var(--s7) * 4);
   }
 
-  .ds-pg-rows > * > .ds-card {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .ds-pg-rows > * + * {
-    border-top: var(--ds-border) solid var(--surface-border);
+  .ds-progress-cell > .ds-progress {
+    display: block;
+    width: 100%;
   }
 
   /* The list card runs flush for its table; a card body inside its table
