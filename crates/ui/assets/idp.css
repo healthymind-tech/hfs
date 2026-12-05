@@ -1,6 +1,7 @@
 /* Authorization servers console (/ui/idp). Uses the shared tokens only. */
-.form-section__body fieldset, .card fieldset, .idp-provider { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
-.form-section__body legend, .idp-provider legend { padding: 0; margin-bottom: 6px; }
+.card fieldset,
+.idp-provider { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.idp-provider legend { padding: 0; margin-bottom: 6px; }
 .idp-flash { display: flex; gap: 8px; align-items: center; }
 .idp-errors ul { margin: 6px 0 0; padding-left: 18px; }
 .idp-errors a { color: inherit; text-decoration: underline; }
@@ -9,7 +10,6 @@
 .idp-eps { display: grid; gap: 8px; margin-bottom: 12px; }
 .idp-ep .mcheck__hint { display: block; }
 .idp-warn { color: var(--warn); display: inline-flex; gap: 4px; align-items: center; }
-.idp-secret .copy-field { max-width: 100%; }
 .idp-highlight { outline: 3px solid var(--accent-strong); outline-offset: 3px; border-radius: var(--radius); transition: outline-color 0.6s; }
 .idp-running { color: var(--muted-text); align-self: center; }
 /* htmx's own indicator styles are off (CSP, layouts/base.html): shown only while the run is in flight. */

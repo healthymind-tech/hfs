@@ -17,7 +17,9 @@ export async function expectDetailFieldSpacing(page: Page, surface: string): Pro
         "unnamed field";
       const fieldStyle = getComputedStyle(field);
       const issues: string[] = [];
-      if (fieldStyle.rowGap !== "5px") {
+      // A design-system facts grid (ds-facts) uses the 4px token step.
+      const expectedGap = field.closest(".ds-facts") ? "4px" : "5px";
+      if (fieldStyle.rowGap !== expectedGap) {
         issues.push(`field row-gap=${fieldStyle.rowGap}`);
       }
 

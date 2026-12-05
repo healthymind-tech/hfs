@@ -210,10 +210,10 @@ async fn overview_lists_endpoints_with_badges_and_filters() {
     }
     let (_, filtered) = get(&f.app, "/ui?q=tw").await;
     assert!(filtered.contains("TW Core sandbox"));
-    assert!(!filtered.contains(r#"class="ds-card__link" href="/ui/e/lab""#));
+    assert!(!filtered.contains(r#"class="ds-card__title-link" href="/ui/e/lab""#));
     let (_, disabled) = get(&f.app, "/ui?status=disabled").await;
-    assert!(disabled.contains(r#"class="ds-card__link" href="/ui/e/lab""#));
-    assert!(!disabled.contains(r#"class="ds-card__link" href="/ui/e/twcore""#));
+    assert!(disabled.contains(r#"class="ds-card__title-link" href="/ui/e/lab""#));
+    assert!(!disabled.contains(r#"class="ds-card__title-link" href="/ui/e/twcore""#));
     let (_, none) = get(&f.app, "/ui?q=zzz").await;
     assert!(none.contains("ds-empty"));
 }

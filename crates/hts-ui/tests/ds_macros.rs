@@ -61,7 +61,7 @@ fn step_8a_macro_additions_render() {
     ));
     assert!(html.contains(r#"title="http://hl7.org/x">hl7.org/x</span>"#));
     assert!(
-        html.contains(r#"<progress class="ds-progress" max="100" value="41" aria-label="Import">"#)
+        html.contains(r#"<progress class="ds-progress" max="100" value="41" aria-valuenow="41" aria-label="Import">"#)
     );
     assert!(html.contains(r##"hx-boost="true" hx-target="#region" hx-select="#region""##));
     assert!(html.contains(r#"name="property" value="child""#));
