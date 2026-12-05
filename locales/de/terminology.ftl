@@ -64,7 +64,7 @@ hts-cs-status-active = aktiv
 hts-cs-status-retired = zurückgezogen
 hts-cs-status-unknown = unbekannt
 hts-cs-browser-title = Codesysteme
-hts-cs-browser-subtitle = Durchsuche den CodeSystem-Katalog des Terminologieservers und öffne eine Zeile, um Metadaten und Workbench einzusehen.
+hts-cs-browser-subtitle = Durchsuchen Sie den CodeSystem-Katalog des Terminologieservers und öffnen Sie eine Zeile, um Metadaten und Workbench einzusehen.
 hts-cs-browser-filter-legend = CodeSysteme filtern
 hts-cs-browser-filter-url = Kanonische URL
 hts-cs-browser-filter-version = Version
@@ -102,7 +102,7 @@ hts-cs-detail-tabs-label = CodeSystem-Workbench-Abschnitte
 hts-cs-detail-tab-lookup = Nachschlagen
 hts-cs-detail-tab-validate = Validieren
 hts-cs-detail-tab-subsumes = Subsumption
-hts-cs-detail-result-empty = Führe die Operation aus, um das Ergebnis hier zu sehen.
+hts-cs-detail-result-empty = Führen Sie die Operation aus, um das Ergebnis hier zu sehen.
 hts-cs-lookup-heading = Konzept nachschlagen
 hts-cs-lookup-code = Code
 hts-cs-lookup-version = Version
@@ -145,7 +145,7 @@ hts-vs-status-active = aktiv
 hts-vs-status-retired = zurückgezogen
 hts-vs-status-unknown = unbekannt
 hts-vs-browser-title = ValueSets
-hts-vs-browser-subtitle = Durchsuche den ValueSet-Katalog des Terminologieservers und öffne eine Zeile, um Metadaten oder eine Expansion einzusehen.
+hts-vs-browser-subtitle = Durchsuchen Sie den ValueSet-Katalog des Terminologieservers und öffnen Sie eine Zeile, um Metadaten oder eine Expansion einzusehen.
 hts-vs-browser-filter-legend = ValueSets filtern
 hts-vs-browser-filter-url = Kanonische URL
 hts-vs-browser-filter-version = Version
@@ -162,7 +162,7 @@ hts-browser-page-next = Nächste Seite
 hts-browser-goto-offset = Zu Offset springen
 hts-browser-goto = Los
 hts-vs-expand-count-hint = Höchstens 500 Konzepte pro Seite; für den Rest Offset oder „Mehr laden“ verwenden.
-hts-vs-browser-showing-count = Zeige { $count ->
+hts-vs-browser-showing-count = Angezeigt: { $count ->
     [one] { $count } ValueSet
    *[other] { $count } ValueSets
 }
@@ -186,7 +186,7 @@ hts-vs-detail-purpose = Zweck
 hts-vs-detail-copyright = Urheberrecht
 hts-vs-detail-tabs-label = ValueSet-Werkbank-Abschnitte
 hts-vs-detail-tab-expand = Expandieren
-hts-vs-detail-result-empty = Führe die Operation aus, um das Ergebnis hier zu sehen.
+hts-vs-detail-result-empty = Führen Sie die Operation aus, um das Ergebnis hier zu sehen.
 hts-vs-expand-heading = Diesen ValueSet expandieren
 hts-vs-expand-scoped-valueset = ValueSet (fixiert)
 hts-vs-expand-filter = Filter
@@ -225,7 +225,7 @@ hts-vs-expand-too-costly-title = Expansion als zu teuer abgelehnt
 hts-vs-expand-too-costly-body = HTS hat die Expansion oberhalb der aktuellen Schwelle abgelehnt. Höher setzen und erneut versuchen, oder den Filter enger fassen.
 hts-vs-expand-raise-threshold = Schwelle anheben auf
 hts-vs-expand-raise-submit = Erneut versuchen
-hts-vs-expand-tree-label = zeige den ganzen Baum { $count ->
+hts-vs-expand-tree-label = ganzen Baum anzeigen { $count ->
     [one] { $count } Blatt
    *[other] { $count } Blätter
 }
@@ -243,8 +243,8 @@ hts-cm-status-draft = Entwurf
 hts-cm-status-active = aktiv
 hts-cm-status-retired = ausgemustert
 hts-cm-status-unknown = unbekannt
-hts-cm-browser-title = ConceptMaps
-hts-cm-browser-subtitle = Durchsuche den Katalog der ConceptMaps auf dem Terminologieserver und öffne eine Zeile, um Metadaten anzuzeigen oder eine Übersetzung auszuführen.
+hts-cm-browser-title = Konzeptzuordnungen
+hts-cm-browser-subtitle = Durchsuchen Sie den Katalog der Konzeptzuordnungen auf dem Terminologieserver und öffnen Sie eine Zeile, um Metadaten anzuzeigen oder eine Übersetzung auszuführen.
 hts-cm-browser-filter-legend = ConceptMaps filtern
 hts-cm-browser-filter-url = Kanonische URL
 hts-cm-browser-filter-name = Name
@@ -272,16 +272,16 @@ hts-cm-detail-title = { $name } · ConceptMap
 hts-cm-detail-title-fallback = ConceptMap
 hts-cm-detail-eyebrow = ConceptMap
 hts-cm-detail-section-identity = Identität
-hts-cm-detail-section-mapping = Mapping
+hts-cm-detail-section-mapping = Zuordnung
 hts-cm-detail-publisher = Herausgeber
 hts-cm-detail-jurisdiction = Zuständigkeit
 hts-cm-detail-purpose = Zweck
 hts-cm-detail-source-uri = Quelle
 hts-cm-detail-target-uri = Ziel
 hts-cm-detail-group-count = Gruppen
-hts-cm-detail-tabs-label = Workbench-Bereiche der ConceptMap
+hts-cm-detail-tabs-label = Bereiche der Konzeptzuordnung
 hts-cm-detail-tab-translate = Übersetzen
-hts-cm-detail-result-empty = Führe die Operation aus, um das Ergebnis hier zu sehen.
+hts-cm-detail-result-empty = Führen Sie die Operation aus, um das Ergebnis hier zu sehen.
 hts-cm-translate-heading = Einen Code übersetzen
 hts-cm-translate-scoped-map = ConceptMap (fest)
 hts-cm-translate-direction-legend = Richtung
@@ -317,14 +317,14 @@ hts-cm-translate-column-display = Anzeige
 hts-cm-translate-column-mapping = { $kind ->
     [equivalence] Äquivalenz
     [relationship] Beziehung
-   *[other] Mapping
+   *[other] Zuordnung
 }
 hts-cm-translate-column-origin = Ursprung
 hts-vs-expand-advanced = Erweiterte Parameter
 hts-vs-expand-total = Gesamt { $n }
 hts-import-title = Terminologie importieren
 hts-import-heading = Terminologie importieren
-hts-import-help = Sende ein FHIR-Bundle als JSON. HTS akzeptiert CodeSystem, ValueSet und ConceptMap in einem POST.
+hts-import-help = Senden Sie ein FHIR-Bundle als JSON. HTS akzeptiert CodeSystem, ValueSet und ConceptMap in einem POST.
 hts-import-source-legend = Quelle
 hts-import-source-paste = JSON einfuegen
 hts-import-source-file = Datei hochladen
@@ -346,8 +346,8 @@ hts-import-issues-heading = { $n ->
     [one] { $n } Hinweis
    *[other] { $n } Hinweise
 }
-hts-import-too-large-hint = Die Anfrage hat das Serverlimit ueberschritten. Teile das Bundle in kleinere Batches auf und versuche es erneut.
-hts-import-empty-bundle-error = Bitte ein JSON-Bundle einfuegen, bevor du absendest.
+hts-import-too-large-hint = Die Anfrage hat das Serverlimit überschritten. Teilen Sie das Bundle in kleinere Batches auf und versuchen Sie es erneut.
+hts-import-empty-bundle-error = Fügen Sie ein JSON-Bundle ein, bevor Sie absenden.
 hts-import-invalid-json-error = Der uebermittelte Inhalt ist kein gueltiges JSON.
 # Import in Schritten (V3, #551): Quelle waehlen, pruefen, Ergebnis.
 # Schritt 2 zeigt bewusst keine Anzahlen: HTS liefert sie erst in der
@@ -458,7 +458,7 @@ hts-vs-expand-result-heading = Expansion
 hts-vs-expand-table-caption = Vom Terminologieserver zurückgegebene Expansionsmitglieder.
 hts-vs-expand-tree-note = Der Baummodus liefert die gesamte Hierarchie; der Pager gibt es nur im flachen Modus.
 hts-cm-translate-table-caption = Vom Terminologieserver zurückgegebene Übersetzungstreffer.
-hts-cm-translate-origin-reverse-note = Im Rückwärtsmodus lässt HTS originMap weg, daher kann ein Treffer keiner bestimmten ConceptMap zugeordnet werden. Jede Herkunftszelle bleibt bewusst ein Gedankenstrich – es fehlt kein Wert.
+hts-cm-translate-origin-reverse-note = Im Rückwärtsmodus lässt HTS originMap weg, daher kann ein Treffer keiner bestimmten Konzeptzuordnung zugeordnet werden. Jede Herkunftszelle bleibt bewusst ein Gedankenstrich – es fehlt kein Wert.
 # Capability & Conformance page (HTS mirror of HFS's page). The shared
 # `cap-*` and `nav-capability-conformance` keys carry everything both
 # pages say identically; only what is specific to a terminology server
@@ -533,7 +533,7 @@ hts-term-empty = Kein Codesystem passt.
 hts-term-supplement = Supplement
 hts-term-current = aktuell
 hts-term-pinned = festgelegt
-hts-term-unpin = Festlegung aufheben
+hts-term-unpin = Lösen
 hts-term-set-current = Als aktuell festlegen
 hts-term-delete = Löschen…
 hts-term-other-heading = ValueSet oder ConceptMap löschen
@@ -542,13 +542,13 @@ hts-term-other-type = Ressourcentyp
 hts-term-other-url = Kanonische URL
 hts-term-other-delete = Löschen
 hts-term-maint-heading = Datenbankwartung
-hts-term-compact-warning = Gelöschte Terminologie verkleinert die SQLite-Datei nicht. Komprimieren (VACUUM) schreibt sie neu und gibt den freien Platz an die Festplatte zurück, blockiert aber währenddessen jeden anderen Schreibzugriff – bei mehreren Gigabyte einige Minuten – und braucht freien Platz von etwa der doppelten Datenbankgröße. Führe es in einem Wartungsfenster aus.
+hts-term-compact-warning = Gelöschte Terminologie verkleinert die SQLite-Datei nicht. Komprimieren (VACUUM) schreibt sie neu und gibt den freien Platz an die Festplatte zurück, blockiert aber währenddessen jeden anderen Schreibzugriff – bei mehreren Gigabyte einige Minuten – und braucht freien Platz von etwa der doppelten Datenbankgröße. Führen Sie es in einem Wartungsfenster aus.
 hts-term-compact = Datenbank komprimieren
 hts-term-notice-pinned = Die festgelegte Version beantwortet jetzt Anfragen ohne Versionsangabe.
 hts-term-notice-unpinned = Die Festlegung wurde aufgehoben; die neueste Version ist wieder aktuell.
 hts-del-title = CodeSystem-Version löschen
 hts-del-back = ← Terminologiebestand
-hts-del-confirm-mismatch = Gib die kanonische URL exakt ein, um das Löschen zu bestätigen.
+hts-del-confirm-mismatch = Geben Sie die kanonische URL exakt ein, um das Löschen zu bestätigen.
 hts-del-what = Was entfernt wird
 hts-del-rows = Mit entfernt
 hts-del-rows-value = Konzepte, Bezeichnungen, Eigenschaften, Hierarchie, transitive Hülle, Volltextindex-Zeilen und zwischengespeicherte Expansionen dieser Version
@@ -610,7 +610,7 @@ hts-job-status-interrupted = Unterbrochen
 hts-job-phase-queued = wartet
 hts-job-phase-running = läuft
 hts-job-phase-prepare = Vorbereitung
-hts-job-phase-download = Download
+hts-job-phase-download = Herunterladen
 hts-job-phase-parse = Einlesen
 hts-job-phase-write = Schreiben
 hts-job-phase-closure = Hierarchiehülle
@@ -637,7 +637,7 @@ hts-import-help-admin = Terminologie aus einem Release-Archiv (SNOMED CT RF2, LO
 hts-import-archive-heading = Terminologiearchiv
 hts-import-bundle-section = FHIR-Bundle
 hts-import-licence-title = Lizenzpflichtige Inhalte
-hts-import-licence-body = SNOMED CT und LOINC (sowie RxNorm) sind lizenzpflichtig: Besorge die Release-Dateien unter deiner eigenen Lizenz und lade sie hoch oder lege sie in das Importverzeichnis des Servers. Dieser Server lädt sie nie selbst herunter. Mit * markierte Formate sind lizenzpflichtig.
+hts-import-licence-body = SNOMED CT und LOINC (sowie RxNorm) sind lizenzpflichtig: Beschaffen Sie die Release-Dateien unter Ihrer eigenen Lizenz und laden Sie sie hoch oder legen Sie sie in das Importverzeichnis des Servers. Dieser Server lädt sie nie selbst herunter. Mit * markierte Formate sind lizenzpflichtig.
 hts-import-src-upload = Datei hochladen
 hts-import-src-dir = Importverzeichnis des Servers
 hts-import-src-registry = Paket-Registry
@@ -656,18 +656,18 @@ hts-up-pause = Pausieren
 hts-up-resume = Fortsetzen
 hts-up-format = Format
 hts-up-growth = Geschätztes Datenbankwachstum
-hts-up-incomplete = Unvollständige Uploads
-hts-up-incomplete-hint = Wähle dieselbe Datei erneut, um an der Abbruchstelle fortzufahren.
+hts-up-incomplete = Unvollständige Hochladevorgänge
+hts-up-incomplete-hint = Wählen Sie dieselbe Datei erneut, um an der Abbruchstelle fortzufahren.
 hts-up-uploaded = Hochgeladene Dateien
 hts-up-none = Noch keine Datei hochgeladen.
-hts-up-uploading = Lade {"{name}"} hoch: {"{done}"} von {"{total}"} ({"{pct}"} %) · {"{speed}"}/s · noch {"{eta}"}
+hts-up-uploading = {"{name}"} wird hochgeladen: {"{done}"} von {"{total}"} ({"{pct}"} %) · {"{speed}"}/s · noch {"{eta}"}
 hts-up-paused = Bei {"{pct}"} % pausiert. Fortsetzen oder die Datei später erneut wählen.
-hts-up-resumed = Setze {"{name}"} bei {"{pct}"} % fort
+hts-up-resumed = {"{name}"} wird bei {"{pct}"} % fortgesetzt
 hts-up-verifying = Alle Teile empfangen; Prüfsumme wird berechnet und das Archiv untersucht …
 hts-up-done = {"{name}"} hochgeladen.
-hts-up-failed = Der Upload wurde unterbrochen: {"{error}"}. Er wird fortgesetzt, wenn du dieselbe Datei erneut wählst.
+hts-up-failed = Das Hochladen wurde unterbrochen: {"{error}"}. Er wird fortgesetzt, wenn Sie dieselbe Datei erneut wählen.
 hts-up-detected = Erkannt: {"{format}"}
-hts-up-undetected = Das Format wurde nicht erkannt – wähle es unter Importoptionen.
+hts-up-undetected = Das Format wurde nicht erkannt – wählen Sie es unter Importoptionen.
 hts-up-space = Nicht genug freier Speicherplatz für diesen Import: {"{free}"} frei, {"{need}"} benötigt.
 hts-dir-empty = Das Verzeichnis ist leer.
 hts-dir-file = Datei
@@ -688,8 +688,8 @@ hts-term-stat-systems-counting = Konzepte werden gezählt …
 hts-term-stat-concepts-counting = wird gezählt …
 hts-term-stat-concepts-shown = über alle passenden Codesysteme
 
-tx-denied-current-role = You are signed in with the { $role } role.
-tx-searching = Searching…
+tx-denied-current-role = Sie sind mit der Rolle { $role } angemeldet.
+tx-searching = Suche läuft…
 
 # Console redesign: sidebar blocks and route tabs (REDESIGN.md §5)
 hts-nav-overview = Übersicht
@@ -712,7 +712,7 @@ hts-browser-delete-confirm = Version { $version } von { $url } löschen?
 hts-browser-older-failed = Die älteren Versionen konnten nicht geladen werden.
 hts-cs-browser-total-grouped = { $total } Codesysteme · { $versions } Versionen
 hts-vs-browser-total-grouped = { $total } Value Sets · { $versions } Versionen
-hts-cm-browser-total-grouped = { $total } Concept Maps · { $versions } Versionen
+hts-cm-browser-total-grouped = { $total } Konzeptzuordnungen · { $versions } Versionen
 hts-version-switch = Version
 hts-version-switch-count = { $count } Versionen
 hts-version-switch-current = aktuell
