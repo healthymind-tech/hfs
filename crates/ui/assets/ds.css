@@ -2417,7 +2417,8 @@
     overflow-wrap: anywhere;
   }
 
+  /* Muted keeps the row's ink; only its dot is neutral (see .ds-status__dot). */
   .ds-status--muted {
-    color: var(--text-2);
+    color: inherit;
   }
 }
