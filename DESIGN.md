@@ -123,6 +123,12 @@ macro in the file. All take already-localized strings.
 | Settings topic | `settings_section(id, title, desc)` + slot: fields, then the save button |
 | Wizard progress | `steps(items: [Step], label)` |
 | Icons | `icon(name)` — `helios_ui_chrome::ds::ICONS` |
+| Live filter (htmx) | `toolbar(…, id, hx_get, hx_target)` — every input / change (debounced) GETs `hx_get`, picks `hx_target` out of the response and swaps it; `action` stays the no-JS fallback. `search(…, id)` and `filter_select(…, id)` take an id |
+| Less-used filters | `more_filters(label, count)` inside a `toolbar` — a "Filters" button; open (or when `count` is set) its fields join the toolbar on their own row |
+| Version + date, size + note | `td_meta(text, sub, label)` — one line that never wraps; `td_trunc(…, title)` shows a shortened value with the full one in its tooltip |
+| Progress | `progress(value, label, tone)` — a native `<progress>` 0–100 (jobs, uploads) |
+| View switch that swaps in place | `tabs_segmented(items, label, hx_target)` — `segmented` whose links are htmx-boosted into `hx_target`; plain links without JS |
+| Repeatable checkboxes | `field_checkbox(…, value)` — one name, several values |
 
 Tones: `ok | warn | danger | info | accent | muted` (`helios_ui_chrome::ds::TONES`). Buttons: at most one
 primary per view; danger only for destructive actions (and those confirm via

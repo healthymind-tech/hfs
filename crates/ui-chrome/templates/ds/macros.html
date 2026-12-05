@@ -201,33 +201,39 @@
 {% macro card_foot() %}<footer class="ds-card__foot">{{ caller() }}</footer>{% endmacro %}
 
 {#- ================================================================== Toolbar
-    toolbar(label, action="", method="get")
+    toolbar(label, action="", method="get", id="", hx_get="", hx_target="")
       Filter bar above a list: a GET <form role="search"> so it works without
       JS (htmx may enhance it). Slot: search, filter_select, chip,
       toolbar_spacer, buttons. `label` names the search landmark.
-    search(name, label, value="", placeholder="")  the search input (label is visually hidden)
-    filter_select(name, label, options)            compact select; label visually hidden
+      `hx_get` + `hx_target` make it a live filter: every input / change
+      (debounced 300 ms) GETs `hx_get` with the form's fields, picks
+      `hx_target` out of the response (a fragment or the whole page) and
+      swaps it (outerHTML); `action` stays the no-JS fallback.
+    search(name, label, value="", placeholder="", id="")  the search input (label is visually hidden)
+    filter_select(name, label, options, id="")            compact select; label visually hidden
     chip(label, href, active=false, count="")      toggle filter as a link
     toolbar_spacer()                               pushes what follows to the end
 -#}
-{% macro toolbar(label, action="", method="get") %}
-<form class="ds-toolbar" role="search" aria-label="{{ label }}" method="{{ method }}"{% if !action.is_empty() %} action="{{ action }}"{% endif %}>
+{% macro toolbar(label, action="", method="get", id="", hx_get="", hx_target="") %}
+<form class="ds-toolbar" role="search" aria-label="{{ label }}" method="{{ method }}"{% if !action.is_empty() %} action="{{ action }}"{% endif %}
+  {%- if !id.is_empty() %} id="{{ id }}"{% endif %}
+  {%- if !hx_get.is_empty() %} hx-get="{{ hx_get }}" hx-target="{{ hx_target }}" hx-select="{{ hx_target }}" hx-swap="outerHTML" hx-trigger="input changed delay:300ms, change, submit" hx-sync="this:replace"{% endif %}>
   {{ caller() }}
 </form>
 {% endmacro %}
 
-{% macro search(name, label, value="", placeholder="") %}
+{% macro search(name, label, value="", placeholder="", id="") %}
 <label class="ds-search">
   <span class="ds-visually-hidden">{{ label }}</span>
   {% call icon("search") %}{% endcall %}
-  <input class="ds-search__input" type="search" name="{{ name }}" value="{{ value }}" autocomplete="off"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}>
+  <input class="ds-search__input" type="search" name="{{ name }}" value="{{ value }}" autocomplete="off" spellcheck="false"{% if !placeholder.is_empty() %} placeholder="{{ placeholder }}"{% endif %}{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
 </label>
 {% endmacro %}
 
-{% macro filter_select(name, label, options) %}
+{% macro filter_select(name, label, options, id="") %}
 <label class="ds-filter">
   <span class="ds-visually-hidden">{{ label }}</span>
-  <select class="ds-filter__select" name="{{ name }}">
+  <select class="ds-filter__select" name="{{ name }}"{% if !id.is_empty() %} id="{{ id }}"{% endif %}>
     {%- for o in options.iter() %}
     <option value="{{ o.value }}"{% if o.selected %} selected{% endif %}{% if o.disabled %} disabled{% endif %}>{{ o.label }}</option>
     {%- endfor %}
@@ -252,7 +258,9 @@
       rows into cards below 640px (give every td a `label`). `dense` = 36px
       rows; default 40px. The wrapper scrolls horizontally, never the page.
     td_num(value, label="")            right-aligned tabular figure
-    td_trunc(text, label="", mono=false) one line, ellipsis, full text in title
+    td_trunc(text, label="", mono=false, title="") one line, ellipsis, full text
+                                       in title (`title` overrides it, e.g. the
+                                       full URL behind a shortened one)
     td_clamp(text, label="")           long prose (issue examples): 2 lines, full text in title
     td_link(href, text, sub="", label="") primary cell: row link + secondary line
     td_actions(label="")               slot: row action buttons (ghost/icon)
@@ -284,7 +292,7 @@
 
 {% macro td_num(value, label="") %}<td class="num ds-num"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}>{{ value }}</td>{% endmacro %}
 
-{% macro td_trunc(text, label="", mono=false) %}<td class="ds-trunc-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-trunc{% if mono %} ds-mono{% endif %}" title="{{ text }}">{{ text }}</span></td>{% endmacro %}
+{% macro td_trunc(text, label="", mono=false, title="") %}<td class="ds-trunc-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-trunc{% if mono %} ds-mono{% endif %}" title="{% if title.is_empty() %}{{ text }}{% else %}{{ title }}{% endif %}">{{ text }}</span></td>{% endmacro %}
 
 {% macro td_clamp(text, label="") %}<td class="ds-clamp-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-clamp" title="{{ text }}">{{ text }}</span></td>{% endmacro %}
 
@@ -432,7 +440,8 @@
     field_select(label, name, options, hint="", error="", required=false, disabled=false, id="")
     field_textarea(label, name, value="", rows=4, hint="", error="",
                    required=false, placeholder="", disabled=false, mono=false, id="")
-    field_checkbox(label, name, checked=false, hint="", disabled=false, id="")
+    field_checkbox(label, name, checked=false, hint="", disabled=false, id="", value="on")
+                   `value` for repeatable checkboxes sharing one name
 -#}
 {% macro field_input(label, name, value="", kind="text", hint="", error="", required=false, placeholder="", disabled=false, mono=false, id="", autocomplete="off", short=false) %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
@@ -494,10 +503,10 @@
 </div>
 {% endmacro %}
 
-{% macro field_checkbox(label, name, checked=false, hint="", disabled=false, id="") %}
+{% macro field_checkbox(label, name, checked=false, hint="", disabled=false, id="", value="on") %}
 {%- let fid = helios_ui_chrome::ds::field_id(id, name) -%}
 <div class="mcheck ds-check">
-  <input type="checkbox" class="mcheck__input ds-check__input" id="{{ fid }}" name="{{ name }}" value="on"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
+  <input type="checkbox" class="mcheck__input ds-check__input" id="{{ fid }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if disabled %} disabled{% endif %}{% if !hint.is_empty() %} aria-describedby="{{ fid }}-hint"{% endif %}>
   <label class="mcheck__label ds-check__label" for="{{ fid }}">{{ label }}</label>
   {%- if !hint.is_empty() %}
   <p class="mcheck__hint ds-check__hint" id="{{ fid }}-hint">{{ hint }}</p>
@@ -549,4 +558,38 @@
   </li>
   {%- endfor %}
 </ol>
+{% endmacro %}
+
+{#- ===================================================== Phase B additions (8a)
+    td_meta(text, sub="", label="")
+      one-line "value + quiet sub" cell that never wraps (a version and its
+      date, a size and its unit note); the sub sits on the same line.
+    progress(value, label, tone="")
+      a native <progress> bar 0–100 (`value` is a number); `label` becomes its
+      accessible name. tone: "" (accent) | ok | warn | danger.
+    more_filters(label, count="")
+      a disclosure in a toolbar holding the less-used filters (a "Filters"
+      button that opens a panel under it); `count` shows how many of them
+      are set. Slot: search / filter_select / field_* controls.
+    tabs_segmented(items, label, hx_target="")
+      ds::segmented whose links swap `hx_target` in place (hx-boost: the
+      href is fetched, the same element is picked out of the response and
+      swapped, the URL is pushed), so a view switch inside a page keeps the
+      rest of it; without JS the links simply navigate.
+-#}
+{% macro td_meta(text, sub="", label="") %}<td class="ds-meta-cell"{% if !label.is_empty() %} data-label="{{ label }}"{% endif %}><span class="ds-meta">{{ text }}{% if !sub.is_empty() %}<span class="ds-cell-sub">{{ sub }}</span>{% endif %}</span></td>{% endmacro %}
+
+{% macro progress(value, label, tone="") %}<progress class="ds-progress{% if !tone.is_empty() %} ds-progress--{{ tone }}{% endif %}" max="100" value="{{ value }}" aria-label="{{ label }}">{{ value }}%</progress>{% endmacro %}
+
+{% macro more_filters(label, count="") %}
+<details class="ds-more"{% if !count.is_empty() %} open{% endif %}>
+  <summary class="btn btn--ghost ds-btn ds-more__toggle">{% call icon("sliders") %}{% endcall %}<span>{{ label }}</span>{% if !count.is_empty() %}<span class="ds-count">{{ count }}</span>{% endif %}</summary>
+  <div class="ds-more__body">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{% macro tabs_segmented(items, label, hx_target="") %}
+<div class="ds-segmented-wrap"{% if !hx_target.is_empty() %} hx-boost="true" hx-target="{{ hx_target }}" hx-select="{{ hx_target }}" hx-swap="outerHTML"{% endif %}>
+{%- call segmented(items, label) %}{% endcall -%}
+</div>
 {% endmacro %}
