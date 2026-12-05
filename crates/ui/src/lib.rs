@@ -615,6 +615,10 @@ pub(crate) struct Status {
     /// root base is used so the console's own preference reads do not fail
     /// on every page of a disabled endpoint (UIF: 503 /_user/settings).
     settings_base: String,
+    /// The server's own FHIR base path (`fhir_base` without any endpoint
+    /// prefix): where server-level APIs such as `/admin/packages` live. The
+    /// tenant they act on is sent as `X-Tenant-ID`.
+    server_base: String,
     /// The manager console's chrome (endpoint switcher, sectioned sidebar),
     /// when the manager is installed.
     manager: Option<manager::ManagerChrome>,
@@ -1073,6 +1077,11 @@ impl Status {
     /// Base of the per-user settings document (see `settings_base`).
     pub(crate) fn settings_base(&self) -> &str {
         &self.settings_base
+    }
+
+    /// The server's FHIR base path without the endpoint prefix.
+    pub(crate) fn server_base(&self) -> &str {
+        &self.server_base
     }
 
     /// The effective tenant's display label: its registry display name, or the
@@ -10948,6 +10957,7 @@ pub(crate) fn test_status(csrf: Option<&str>) -> Status {
         bearer_only_auth: false,
         fhir_base: String::new(),
         settings_base: String::new(),
+        server_base: String::new(),
         manager: None,
         csrf: csrf.map(str::to_string),
     }
@@ -10982,6 +10992,7 @@ pub(crate) fn current_status(
             tenant.scope.as_deref(),
             &fhir_base_path(&state.public_base_url),
         ),
+        server_base: fhir_base_path(&state.public_base_url),
         manager: state.manager.as_deref().map(|rt| {
             manager::ManagerChrome::new(rt, tenant.scope.as_deref(), tenant.role, &tenant.nav)
         }),
@@ -11141,6 +11152,7 @@ mod tests {
                 bearer_only_auth: false,
                 fhir_base: String::new(),
                 settings_base: String::new(),
+        server_base: String::new(),
                 manager: None,
                 csrf: None,
             },
@@ -11341,6 +11353,7 @@ mod tests {
                 bearer_only_auth: false,
                 fhir_base: String::new(),
                 settings_base: String::new(),
+        server_base: String::new(),
                 manager: None,
                 csrf: None,
             },
@@ -11553,6 +11566,7 @@ mod tests {
                 bearer_only_auth: false,
                 fhir_base: String::new(),
                 settings_base: String::new(),
+        server_base: String::new(),
                 manager: None,
                 csrf: None,
             },
@@ -12739,6 +12753,7 @@ mod user_summary_tests {
             bearer_only_auth: false,
             fhir_base: String::new(),
             settings_base: String::new(),
+        server_base: String::new(),
             manager: None,
             csrf: None,
         }
