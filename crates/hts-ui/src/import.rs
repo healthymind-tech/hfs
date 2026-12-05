@@ -88,6 +88,68 @@ struct ImportFormTemplate<'a> {
     target_url: String,
 }
 
+/// The Bundle card's Paste / Upload choice as `ds::radio_cards` options.
+fn bundle_source_opts(i18n: &crate::i18n::I18n) -> Vec<helios_ui_chrome::ds::Opt> {
+    vec![
+        helios_ui_chrome::ds::Opt::new("paste", i18n.t("hts-import-source-paste")).selected(true),
+        helios_ui_chrome::ds::Opt::new("file", i18n.t("hts-import-source-file")),
+    ]
+}
+
+impl ImportFormTemplate<'_> {
+    fn bundle_source_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        bundle_source_opts(&self.chrome.i18n)
+    }
+}
+
+impl ImportPageTemplate<'_> {
+    fn bundle_source_opts(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        bundle_source_opts(&self.chrome.i18n)
+    }
+
+    /// The archive sources the admin API offers, as `ds::radio_cards`.
+    fn archive_source_opts(&self, a: &crate::admin::ImportAdmin) -> Vec<helios_ui_chrome::ds::Opt> {
+        use helios_ui_chrome::ds::Opt;
+        let i18n = &self.chrome.i18n;
+        let mut out = vec![Opt::new("upload", i18n.t("hts-import-src-upload")).selected(true)];
+        if a.import_dir.is_some() {
+            out.push(Opt::new("import-dir", i18n.t("hts-import-src-dir")));
+        }
+        if a.registry.is_some() {
+            out.push(Opt::new("registry", i18n.t("hts-import-src-registry")));
+        }
+        out
+    }
+
+    fn format_opts(&self, a: &crate::admin::ImportAdmin) -> Vec<helios_ui_chrome::ds::Opt> {
+        use helios_ui_chrome::ds::Opt;
+        let mut out =
+            vec![Opt::new("auto", self.chrome.i18n.t("hts-import-format-auto")).selected(true)];
+        out.extend(a.formats.iter().map(|f| {
+            Opt::new(
+                f.id.clone(),
+                if f.user_supplied {
+                    format!("{} *", f.id)
+                } else {
+                    f.id.clone()
+                },
+            )
+        }));
+        out
+    }
+
+    fn dir_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        let i18n = &self.chrome.i18n;
+        vec![
+            Col::new(i18n.t("hts-dir-file")),
+            Col::num(i18n.t("hts-term-col-size")),
+            Col::new(i18n.t("hts-dir-modified")),
+            Col::new(i18n.t("hts-up-format")),
+        ]
+    }
+}
+
 #[derive(Template)]
 #[template(path = "partials/hts-import-status.html")]
 struct ImportStatusTemplate<'a> {

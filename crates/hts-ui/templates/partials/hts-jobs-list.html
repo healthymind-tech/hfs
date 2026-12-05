@@ -1,32 +1,42 @@
-{#- Jobs list fragment; polls itself while anything is active. -#}
+{#-
+  Jobs list fragment: one ds::table (Job · Status · Progress · Requested
+  by · Submitted · Duration, audit G4-35) with the progress bar only on
+  active jobs, 25 a page. Polls itself every 2 s while anything is active.
+-#}
+{%- import "ds/macros.html" as ds -%}
 <div id="hts-jobs-list"
-     {% if any_active %}hx-get="{{ crate::paths::ui() }}/jobs?fragment=1" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}
+     {% if any_active %}hx-get="{{ paging.poll_href() }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}
      aria-live="polite" data-active="{{ any_active }}">
   {% if let Some(u) = unavailable %}
     {% include "partials/hts-admin-unavailable.html" %}
   {% else if jobs.is_empty() %}
-  <section class="card"><p class="empty-state">{{ chrome.i18n.t("hts-jobs-empty") }}</p></section>
+  {% call ds::card() %}{% call ds::empty_state(chrome.i18n.t("hts-jobs-empty"), "", "info") %}{% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}{% endcall %}{% endcall %}
   {% else %}
-    {% for job in jobs %}
-    <article class="card job-card" id="job-{{ job.id }}" data-status="{{ job.status }}">
-      <div class="job-card__head">
-        <h2 class="job-card__name"><a href="{{ crate::paths::ui() }}/jobs/{{ job.id|urlencode_strict }}">{{ job.label }}</a></h2>
-        <div class="job-card__actions">
-          <span class="tag {{ job.tag_class }}">{{ chrome.i18n.t(job.status_key.as_str()) }}</span>
-        </div>
-      </div>
-      {% if job.active || job.status == "succeeded" %}
-      <div class="progress {{ job.progress_class }}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ job.percent }}" aria-label="{{ job.label }}">
-        <div class="progress__bar" style="width: {{ job.percent }}%"></div>
-      </div>
-      {% endif %}
-      <p class="job-card__meta">
-        {% if job.status == "queued" %}{% if let Some(p) = job.queue_position %}{{ chrome.i18n.t_arg("hts-job-queued-position", "n", *p) }} · {% endif %}{% endif %}
-        {% if job.active && !job.phase.is_empty() %}{{ chrome.i18n.t(job.phase_key.as_str()) }}{% if let Some(c) = job.counter %} · {{ c }}{% endif %}{% if let Some(c) = job.concepts %} · {{ chrome.i18n.t_arg("hts-job-concepts", "n", c.to_string()) }}{% endif %} · {{ job.percent }}% · {% endif %}
-        {{ chrome.i18n.t_arg("hts-job-created-by", "who", job.who.to_string()) }} · {{ job.created }}{% if let Some(d) = job.duration %} · {{ d }}{% endif %}
-      </p>
-      {% if let Some(e) = job.error %}<p class="notice notice--danger">{{ e }}</p>{% endif %}
-    </article>
-    {% endfor %}
+  {% call ds::card() %}
+    {% call ds::table(crate::admin::jobs_cols(chrome.i18n), chrome.i18n.t("hts-jobs-table"), false, true) %}
+      {% for job in jobs %}
+      <tr id="job-{{ job.id }}" data-status="{{ job.status }}">
+        {% call ds::td_link(format!("{}/jobs/{}", crate::paths::ui(), crate::ds_view::enc_path(job.id.as_str())), job.title, job.source, chrome.i18n.t("hts-jobs-col-job")) %}{% endcall %}
+        <td data-label="{{ chrome.i18n.t("hts-jobs-col-status") }}">{% call ds::badge(job.tone(), chrome.i18n.t(job.status_key.as_str())) %}{% endcall %}</td>
+        <td class="ds-clamp-cell" data-label="{{ chrome.i18n.t("hts-jobs-col-progress") }}">
+          {% if job.active %}
+          {% call ds::progress(job.percent, job.title) %}{% endcall %}
+          <span class="ds-cell-sub">{{ job.progress_text(chrome.i18n) }}</span>
+          {% else if let Some(e) = job.error %}
+          <span class="ds-cell-sub ds-clamp" title="{{ e }}">{{ e }}</span>
+          {% else %}&mdash;{% endif %}
+        </td>
+        <td data-label="{{ chrome.i18n.t("hts-jobs-col-requested") }}">{{ job.who }}</td>
+        <td class="ds-meta-cell" data-label="{{ chrome.i18n.t("hts-jobs-col-started") }}">{{ job.created }}</td>
+        {% call ds::td_num(job.duration.clone().unwrap_or("—".to_string()), chrome.i18n.t("hts-jobs-col-duration")) %}{% endcall %}
+      </tr>
+      {% endfor %}
+    {% endcall %}
+    {% if paging.needed() %}
+    {% call ds::card_foot() %}
+      {% call ds::pagination(paging.summary(chrome.i18n), chrome.i18n.t("hts-browser-pager"), paging.prev_href(), paging.next_href(), chrome.i18n.t("hts-browser-page-prev"), chrome.i18n.t("hts-browser-page-next")) %}{% endcall %}
+    {% endcall %}
+    {% endif %}
+  {% endcall %}
   {% endif %}
 </div>
