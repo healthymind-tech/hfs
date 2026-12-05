@@ -9,38 +9,38 @@
    the status allows. An in-progress card's overflow would otherwise hold
    nothing but that hidden Copy button, so its whole `<details>` starts
    hidden too (no empty menu behind "…" without JavaScript). #}
+{% import "ds/macros.html" as ds %}
 {% if card.status == "in-progress" %}
-<div id="job-{{ card.id }}" class="card job-card"
+<div id="job-{{ card.id }}" class="job-card"
      hx-get="/ui/sql/export/{{ card.id }}/card"
      hx-trigger="every 5s"
      hx-swap="outerHTML">
 {% else %}
-<div id="job-{{ card.id }}" class="card job-card">
+<div id="job-{{ card.id }}" class="job-card">
 {% endif %}
-  <div class="job-card__head">
-    <h2 class="job-card__name"><a href="/ui/sql/export/{{ card.id }}">{{ card.name }}</a></h2>
-    <div class="job-card__actions">
-      <span class="tag tag--{{ card.status }}">{{ card.status_label }}</span>
+{% call ds::card(dense=true) %}
+  {% call ds::card_head_link(card.name, card.href()) %}
+      {% call ds::badge(card.tone(), card.status_label) %}{% endcall %}
       {% if card.status == "in-progress" %}
       <form method="post" action="/ui/sql/export/{{ card.id }}/cancel">
-        <button type="submit" class="btn">{{ i18n.t("sql-export-cancel") }}</button>
+        {% call ds::button(i18n.t("sql-export-cancel"), "secondary", "submit") %}{% endcall %}
       </form>
       {% endif %}
       {% if card.status == "failed" %}
       <form method="post" action="/ui/sql/export/{{ card.id }}/retry">
-        <button type="submit" class="btn">{{ i18n.t("sql-export-retry") }}</button>
+        {% call ds::button(i18n.t("sql-export-retry"), "secondary", "submit") %}{% endcall %}
       </form>
       {% endif %}
       {% if card.status == "complete" %}
       <!-- #835: the job's own detail page, not the retired Files lookup —
            the record's persisted outputs are what this button always meant
            to reach. -->
-      <a class="btn btn--primary" href="/ui/sql/export/{{ card.id }}">{{ i18n.t("sql-export-view-files") }}</a>
+      {% call ds::link_button(i18n.t("sql-export-view-files"), card.href(), "secondary") %}{% endcall %}
       {% endif %}
       {% if card.status == "in-progress" %}
       {% if !card.job_id.is_empty() %}
       <details class="menu" hidden>
-        <summary class="btn btn--icon" aria-label="{{ i18n.t("sql-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
+        <summary class="btn btn--icon btn--ghost" aria-label="{{ i18n.t("sql-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
         <div class="menu__panel menu__panel--right menu__panel--compact">
           <button type="button" class="menu__option" hidden
                   data-copy-job-id="{{ card.job_id }}"
@@ -51,7 +51,7 @@
       {% endif %}
       {% else %}
       <details class="menu">
-        <summary class="btn btn--icon" aria-label="{{ i18n.t("sql-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
+        <summary class="btn btn--icon btn--ghost" aria-label="{{ i18n.t("sql-export-more-actions") }}">{% include "icons/dots-vertical.svg" %}</summary>
         <div class="menu__panel menu__panel--right menu__panel--compact">
           {% if card.status == "complete" || card.status == "cancelled" %}
           <form method="post" action="/ui/sql/export/{{ card.id }}/rerun">
@@ -70,14 +70,10 @@
         </div>
       </details>
       {% endif %}
-    </div>
-  </div>
-
-  <div class="progress progress--{{ card.status }}" role="progressbar"
-       aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ card.progress_pct }}"
-       aria-label="{{ card.status_label }}">
-    <div class="progress__bar" style="width: {{ card.progress_pct }}%"></div>
-  </div>
-
+  {% endcall %}
+  {% call ds::card_body(true) %}
+  {% call ds::progress(card.progress_pct, card.status_label, card.tone()) %}{% endcall %}
   <p class="job-card__meta">{{ card.meta }}</p>
+  {% endcall %}
+{% endcall %}
 </div>

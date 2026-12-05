@@ -547,7 +547,7 @@ test("every exercised detail field gets external spacing from its direct parent"
 
     await page.goto("/ui/compartments", { waitUntil: "networkidle" });
     await expectDetailFieldSpacing(page, "Compartments definition");
-    await page.locator(".cmp-tabs .segmented__item").last().click();
+    await page.locator(".ds-card__head .ds-segmented .segmented__item").last().click();
     const tester = page.locator("form.tester");
     await expect(tester).toBeVisible();
     await expect(tester.locator(":scope > .detail__field").first()).toBeVisible();
@@ -579,10 +579,11 @@ test("Capability cards share edge-to-edge headers and compact interaction spacin
 
   for (const selector of [".cap-operations-card", ".cap-resource-card"]) {
     const geometry = await page.locator(selector).evaluate((card) => {
-      const header = card.querySelector<HTMLElement>(":scope > .card-head")!;
-      const cardBox = card.getBoundingClientRect();
+      const surface = card.querySelector<HTMLElement>(":scope > section.ds-card")!;
+      const header = surface.querySelector<HTMLElement>(":scope > .card-head")!;
+      const cardBox = surface.getBoundingClientRect();
       const headerBox = header.getBoundingClientRect();
-      const heading = header.querySelector<HTMLElement>("h3")!;
+      const heading = header.querySelector<HTMLElement>("h2")!;
       return {
         leftInset: headerBox.left - cardBox.left,
         rightInset: cardBox.right - headerBox.right,
@@ -591,7 +592,7 @@ test("Capability cards share edge-to-edge headers and compact interaction spacin
     });
     expect(Math.abs(geometry.leftInset)).toBeLessThanOrEqual(1);
     expect(Math.abs(geometry.rightInset)).toBeLessThanOrEqual(1);
-    expect(geometry.headingFont).toBe("13px");
+    expect(geometry.headingFont).toBe("16px");
   }
 
   const interactions = page.locator(".cap-interaction-tags");
@@ -611,8 +612,8 @@ test("Capability cards share edge-to-edge headers and compact interaction spacin
 });
 
 for (const viewport of [
-  { width: 1440, height: 900, columns: 2 },
-  { width: 1240, height: 800, columns: 1 },
+  { width: 1440, height: 900, columns: 4 },
+  { width: 1024, height: 800, columns: 2 },
   { width: 390, height: 844, columns: 1 },
 ] as const) {
   test(`Capability Summary follows the shared metadata grid at ${viewport.width}px`, async ({
@@ -658,17 +659,20 @@ for (const viewport of [
       };
     });
 
+    // ds-facts (DESIGN.md § 5): 4 / 2 / 1 columns, 16 px rows, 24 px
+    // columns, 4 px label gap, the card body's 16 px inset; the two wide
+    // facts (description, URL) span two columns.
     expect(metrics.columns).toBe(viewport.columns);
-    expect(metrics.rowGap).toBe("14px");
-    expect(metrics.columnGap).toBe("18px");
+    expect(metrics.rowGap).toBe("16px");
+    expect(metrics.columnGap).toBe("24px");
     expect(metrics.marginBottom).toBe("0px");
-    expect(metrics.fieldGap).toBe("5px");
-    expect(Math.abs(metrics.bottomInset - 14)).toBeLessThanOrEqual(1);
+    expect(metrics.fieldGap).toBe("4px");
+    expect(Math.abs(metrics.bottomInset - 16)).toBeLessThanOrEqual(1);
     expect(metrics.documentOverflows).toBe(false);
-    expect(Math.abs(metrics.boxes[0].width - metrics.gridWidth)).toBeLessThanOrEqual(1);
-    expect(Math.abs(metrics.boxes[1].width - metrics.gridWidth)).toBeLessThanOrEqual(1);
+    const wide = viewport.columns === 4 ? (metrics.gridWidth - 24) / 2 : metrics.gridWidth;
+    expect(Math.abs(metrics.boxes[0].width - wide)).toBeLessThanOrEqual(1);
 
-    if (viewport.columns === 2) {
+    if (viewport.columns > 1) {
       expect(Math.abs(metrics.boxes[2].y - metrics.boxes[3].y)).toBeLessThanOrEqual(1);
       expect(metrics.boxes[3].x).toBeGreaterThan(metrics.boxes[2].x);
     } else {

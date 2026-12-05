@@ -962,6 +962,30 @@ struct JobCard {
     job_id: String,
 }
 
+impl JobCard {
+    fn tone(&self) -> &'static str {
+        crate::bulk_export::job_tone(&self.status)
+    }
+
+    /// The job's own page (the card title links there).
+    fn href(&self) -> String {
+        format!("/ui/sql/export/{}", self.id)
+    }
+}
+
+impl JobDetail {
+    fn tone(&self) -> &'static str {
+        crate::bulk_export::job_tone(&self.status)
+    }
+}
+
+impl JobDetailFragment {
+    /// A stored parameter value as its chip text, `:name = value` (#837).
+    fn param_chip(&self, name: &str, value: &str) -> String {
+        format!(":{name} = {value}")
+    }
+}
+
 fn status_label(i18n: &I18n, status: &str) -> String {
     match status {
         "complete" => i18n.t("sql-export-status-complete"),
@@ -1241,6 +1265,9 @@ struct SubjectRow {
     /// A missing status renders as an em dash, decided here rather than in
     /// the template so the fallback lives in exactly one place.
     status: String,
+    /// The publication status as a badge tone (G3-25): active = ok,
+    /// draft = info, anything else muted.
+    status_tone: &'static str,
     checked: bool,
     /// `param:{reference}` — the shared `partials/sql_parameter_fields.html`
     /// partial's `prefix` argument (#837). Empty (and unused by the
@@ -1274,11 +1301,21 @@ struct SubjectRow {
 }
 
 /// `status`, or an em dash when the resource carries none.
-fn status_display(status: &str) -> String {
-    if status.is_empty() {
-        "—".to_string()
-    } else {
-        status.to_string()
+fn status_display(i18n: &I18n, status: &str) -> String {
+    match status {
+        "" => "—".to_string(),
+        "active" | "draft" | "retired" | "unknown" => {
+            i18n.t(&format!("sql-export-subject-status-{status}"))
+        }
+        other => other.to_string(),
+    }
+}
+
+fn status_tone(status: &str) -> &'static str {
+    match status {
+        "active" => "ok",
+        "draft" => "info",
+        _ => "muted",
     }
 }
 
@@ -1388,7 +1425,8 @@ fn subject_rows(
                 name: s.name,
                 kind_label: s.kind_label,
                 kind_code: s.kind_code,
-                status: status_display(&s.status),
+                status: status_display(i18n, &s.status),
+                status_tone: status_tone(&s.status),
                 checked,
                 parameters,
                 param_chip,

@@ -193,6 +193,7 @@
       var on = tab.dataset.modalTab === name;
       tab.classList.toggle("modal__tab--on", on);
       tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
     });
     if (name === "history") loadHistory();
   }

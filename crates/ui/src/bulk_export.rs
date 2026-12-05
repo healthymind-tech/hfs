@@ -613,6 +613,35 @@ struct JobCard {
     window: String,
 }
 
+/// The design-system tone of a job status (the status badge and the
+/// progress bar): running = info, complete = ok, failed = danger,
+/// cancelled = muted. Shared with the SQL export pages.
+pub(crate) fn job_tone(status: &str) -> &'static str {
+    match status {
+        "complete" => "ok",
+        "failed" => "danger",
+        "cancelled" => "muted",
+        _ => "info",
+    }
+}
+
+impl JobCard {
+    fn tone(&self) -> &'static str {
+        job_tone(&self.status)
+    }
+
+    /// The job's own page (the card title links there).
+    fn href(&self) -> String {
+        format!("/ui/bulk-export/active/{}", self.id)
+    }
+}
+
+impl JobDetail {
+    fn tone(&self) -> &'static str {
+        job_tone(&self.status)
+    }
+}
+
 fn progress_pct(status: &str, progress: &str) -> String {
     if matches!(status, "complete" | "failed" | "cancelled") {
         return "100".to_string();

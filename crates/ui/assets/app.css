@@ -2610,31 +2610,8 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   margin-bottom: 16px;
 }
 
-.history__type,
-.history__id {
-  height: 36px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-strong, var(--surface-border));
-  border-radius: var(--r-sm);
-}
 
-.history__type:focus-visible,
-.history__id:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 1px;
-}
 
-.history__type {
-  width: 120px;
-  font-weight: 500;
-}
-/* Wide enough for a whole UUID (36 characters) — the review found ids cut at 27. */
-.history__id { width: 38ch; max-width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.history__slash { color: var(--muted); }
 
 /* Tabs — one definition for both tab designs (history's underline feed
    switcher and the compartment viewer's pill links); the blocks used to be
@@ -2670,18 +2647,7 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   border-bottom-color: var(--accent);
 }
 
-/* The Type Feed / System Feed panel (#1674). */
-.history__feed {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
-}
 
-.history__feed-more {
-  display: flex;
-  justify-content: center;
-}
 
 .history__split {
   display: grid;
@@ -4479,13 +4445,7 @@ tr:hover .result-id__copy,
   font-size: var(--fs-xs);
 }
 
-.subs-sort__chevron {
-  transition: transform 120ms ease;
-}
 
-.subs-sort[open] .subs-sort__chevron {
-  transform: rotate(180deg);
-}
 }
 
 @layer pages {
@@ -4557,12 +4517,6 @@ tr:hover .result-id__copy,
   }
 }
 
-.bulk-import-summary-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px 24px;
-  align-items: start;
-}
 
 .bulk-import-summary__actions {
   display: flex;
@@ -4630,10 +4584,7 @@ tr:hover .result-id__copy,
 }
 
 @media (max-width: 900px) {
-  .bulk-import-summary-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+  
   .bulk-import-summary__actions {
     justify-content: flex-start;
   }
@@ -5019,20 +4970,7 @@ tr:hover .result-id__copy,
   font-size: var(--fs-sm);
 }
 
-.member__name {
-  flex-shrink: 0;
-  width: 220px;
-  font-weight: 600;
-  color: var(--text-strong);
-}
 
-.member__params {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 5px;
-  align-items: center;
-}
 
 .tester {
   display: flex;
@@ -5056,14 +4994,7 @@ tr:hover .result-id__copy,
   border-radius: var(--r-md);
 }
 
-.tester-result__title {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-strong);
-}
 
-.tester-result__title--ok { color: var(--ok); }
-.tester-result__title--danger { color: var(--danger); }
 
 @media (max-width: 1250px) {
   .filter-layout {
@@ -5076,10 +5007,7 @@ tr:hover .result-id__copy,
     max-height: none;
   }
 
-  .member__name {
-    width: 150px;
-  }
-
+  
   .kv-grid {
     grid-template-columns: 1fr;
   }
@@ -7563,9 +7491,6 @@ details.card > summary.card-head::-webkit-details-marker {
   margin: 0 0 12px;
 }
 
-.batch-footer--end {
-  justify-content: flex-end;
-}
 
 .batch-badge {
   margin-left: auto;
@@ -7716,35 +7641,10 @@ button.batch-check__at {
   overflow-wrap: anywhere;
 }
 
-/* ---- $validate results (fhir-validate.js), Batch and Validate pages ---- */
 
-.batch-validate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 0 0 12px;
-}
 
-.batch-validate__option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-}
 
-.batch-validate__hint {
-  font-size: var(--fs-xs);
-}
 
-.validate-card {
-  margin-bottom: 14px;
-}
-
-.validate-card > .busy-status,
-.validate-card > .validate-results {
-  margin: 0 14px 12px;
-}
 
 .validate-results:empty {
   display: none;
@@ -7858,31 +7758,11 @@ button.batch-check__at {
   padding: 0 12px 10px;
 }
 
-/* ---- The Validate page (/ui/validate) ---- */
 
-.validate-form {
-  display: grid;
-  gap: 12px;
-}
 
-.validate-form__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.validate-form .field {
-  margin-bottom: 0;
-}
 
 @media (max-width: 640px) {
-  .batch-validate .btn,
-  .validate-form__row .btn {
-    flex: 1 1 100%;
-    justify-content: center;
-  }
-
+  
   .validate-entry-result__head .validate-badge {
     margin-left: 0;
   }
@@ -9432,8 +9312,7 @@ body.app-shell .pane {
   .query-results__sort { margin-left: 0; min-width: 0; }
   .query-results__sort select { min-width: 0; max-width: 100%; }
   .history__locate { flex-wrap: wrap; }
-  .history__id { flex: 1; min-width: 0; }
-  .history__split { grid-template-columns: minmax(0, 1fr); }
+    .history__split { grid-template-columns: minmax(0, 1fr); }
   .history__controls { flex-wrap: wrap; }
   .diff-change__was,
   .diff-change__value { overflow-wrap: anywhere; min-width: 0; }
@@ -9498,10 +9377,6 @@ body.app-shell .pane {
   overflow-wrap: anywhere;
 }
 
-.pkg-tabs {
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
 
 .pkg-subtitle {
   font-size: var(--fs-xs);
@@ -13590,14 +13465,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   margin-top: 20px;
 }
 
-/* ---------- Padding and spacing gaps found by the layout audit ---------- */
-
-/* The Validate page's input form sat directly in its card with no padding:
-   the toolbar buttons, the editor and "Profile (optional)" touched the
-   card's border. Same inset as the result card below it. */
-.card > .validate-form {
-  padding: 12px 14px 14px;
-}
 
 /* The IdP pages put the danger-zone title straight into the card
    (`<section class="card danger-zone"><h2 class="danger-zone__heading">`),
@@ -17924,41 +17791,12 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   margin-bottom: var(--space-4);
 }
 
-.vscan-run__head {
-  flex-wrap: wrap;
-}
 
-.vscan-run__head > h2 {
-  flex-wrap: wrap;
-}
 
-.vscan-run__when {
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
 
-.vscan-run__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 
-.vscan-run__actions > form {
-  margin: 0;
-}
 
-.vscan-summary__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
 
-.vscan-summary__body > .notice {
-  margin: 0;
-}
 
 .vscan-verdict {
   font-weight: 600;
@@ -17985,10 +17823,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   line-height: 1.2;
 }
 
-.vscan-failures__head .card-head__meta {
-  font-size: var(--fs-sm);
-  font-weight: 400;
-}
 
 @media (min-width: 900px) {
   .vscan-issues .vscan-path {
@@ -18052,21 +17886,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   border-top: 1px solid var(--border);
 }
 
-.vscan-group__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-1);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text);
-}
 
-.vscan-code {
-  white-space: nowrap;
-  font-weight: 500;
-}
 
 .vscan-path {
   font-family: var(--font-mono);
@@ -18074,74 +17894,26 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   overflow-wrap: anywhere;
 }
 
-.vscan-sample {
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-  min-width: 16em;
-}
 
-/* A long message: two lines, the rest one click away (native disclosure). */
-.vscan-clamp > summary {
-  list-style: none;
-  cursor: pointer;
-}
 
-.vscan-clamp > summary::-webkit-details-marker {
-  display: none;
-}
 
-.vscan-clamp:not([open]) .vscan-clamp__text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
 
-.vscan-clamp__more {
-  display: inline-block;
-  margin-top: 2px;
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  color: var(--accent-text);
-}
 
-.vscan-clamp[open] .vscan-clamp__more {
-  display: none;
-}
 
 .vscan-panel td > .tag:first-child,
 .vscan-group__title > .tag {
   margin-left: 0;
 }
 
-.vscan-row--clean > td {
-  color: var(--text-3);
-}
 
-.vscan-empty {
-  margin: 0;
-  text-align: center;
-}
 
 .vscan-note {
   margin: 0;
   border-top: 1px solid var(--border);
 }
 
-.vscan-history__current > td {
-  background: var(--accent-soft);
-}
 
-.vscan-failures__head > h2 {
-  flex-wrap: wrap;
-}
 
-.vscan-failures__downloads {
-  display: flex;
-  gap: var(--space-2);
-}
 
 .vscan-filter {
   flex-wrap: wrap;
@@ -18152,15 +17924,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   border-bottom: 1px solid var(--border);
 }
 
-.vscan-filter__field {
-  flex: 0 1 240px;
-  margin: 0;
-}
 
-.vscan-filter__actions {
-  display: flex;
-  gap: var(--space-2);
-}
 
 .vscan-list {
   list-style: none;
@@ -18252,9 +18016,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   text-align: center;
 }
 
-.vscan-pager {
-  border-top: 1px solid var(--border);
-}
 
 /* Endpoint validation settings: the last scan, shown while Enforce is
    the selected mode (no script: `:has()` on the mode grid). */
@@ -18268,10 +18029,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 }
 
 @media (max-width: 640px) {
-  .vscan-summary__body {
-    padding: var(--space-3);
-  }
-
+  
   .vscan-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -18283,10 +18041,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     height: auto;
   }
 
-  .vscan-filter__field {
-    flex: 1 1 100%;
-  }
-
+  
   .vscan-item__tags {
     margin-left: 0;
   }
@@ -19363,15 +19118,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     align-items: end;
   }
 
-  .cql-filter__actions {
-    display: flex;
-    gap: 8px;
-  }
-
-  .cql-filter__q {
-    min-width: 0;
-  }
-
+  
+  
   .cql-lib {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

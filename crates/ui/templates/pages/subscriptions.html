@@ -1,55 +1,37 @@
 {% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("subs-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ i18n.t("subs-title") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("subs-lede") }}</p>
-</section>
+{% block page_head %}
+{% call ds::page_head(i18n.t("subs-title"), lede=i18n.t("subs-lede")) %}{% endcall %}
+{% endblock %}
 
+{% block content %}
+{% call ds::sections() %}
 {% if !available %}
-<div class="card notice">
-  <p>{{ i18n.t("subs-unavailable") }}</p>
-  <p>{{ i18n.t("subs-unavailable-how") }} <code>HFS_SUBSCRIPTIONS_ENABLED=true</code>&nbsp;·&nbsp;<code>--features subscriptions</code></p>
-</div>
+{% call ds::alert("info", i18n.t("subs-unavailable"), "") %}
+  <p class="ds-alert__text">{{ i18n.t("subs-unavailable-how") }}</p>
+  <p class="ds-alert__text"><code class="ds-nowrap">HFS_SUBSCRIPTIONS_ENABLED=true</code></p>
+  <p class="ds-alert__text"><code class="ds-nowrap">--features subscriptions</code></p>
+{% endcall %}
 {% else %}
 
-<section class="stat-grid">
-  <article class="card stat">
-    <span class="stat__label"><span class="status-dot status-dot--ok" aria-hidden="true"></span>{{ i18n.t("subs-card-active") }}</span>
-    <span class="stat__value">{{ i18n.num(cards.active) }}</span>
-    <span class="stat__sub">{{ i18n.t("subs-card-active-sub") }}</span>
-  </article>
-  <article class="card stat">
-    <span class="stat__label"><span class="status-dot status-dot--danger" aria-hidden="true"></span>{{ i18n.t("subs-card-failing") }}</span>
-    <span class="stat__value">{{ i18n.num(cards.failing) }}</span>
-    <span class="stat__sub">{{ i18n.t("subs-card-failing-sub") }}</span>
-  </article>
-  <article class="card stat">
-    <span class="stat__label"><span class="status-dot status-dot--warn" aria-hidden="true"></span>{{ i18n.t("subs-card-idle") }}</span>
-    <span class="stat__value">{{ i18n.num(cards.idle) }}</span>
-    <span class="stat__sub">{{ i18n.t("subs-card-idle-sub") }}</span>
-  </article>
-  <article class="card stat">
-    <span class="stat__label">{{ i18n.t("subs-card-delivered") }}</span>
-    <span class="stat__value">{{ cards.delivered }}</span>
-    <span class="stat__sub">{% if let Some(rate) = cards.rate %}{{ i18n.t_arg("subs-card-delivered-sub", "rate", rate.to_string()) }}{% else %}{{ i18n.t("subs-card-delivered-none") }}{% endif %}</span>
-  </article>
-</section>
+{% call ds::kpi_row() %}
+  {% call ds::kpi(i18n.t("subs-card-active"), i18n.num(cards.active), i18n.t("subs-card-active-sub"), "", "ok") %}{% endcall %}
+  {% call ds::kpi(i18n.t("subs-card-failing"), i18n.num(cards.failing), i18n.t("subs-card-failing-sub"), "", self.failing_tone()) %}{% endcall %}
+  {% call ds::kpi(i18n.t("subs-card-idle"), i18n.num(cards.idle), i18n.t("subs-card-idle-sub"), "", self.idle_tone()) %}{% endcall %}
+  {% call ds::kpi(i18n.t("subs-card-delivered"), cards.delivered, self.delivered_sub()) %}{% endcall %}
+{% endcall %}
 
-<section class="card table-card">
-  <div class="toolbar">
-    <h2 class="toolbar__title">
-      {{ i18n.t("subs-table-heading") }}
-      <span class="toolbar__count">{{ i18n.num(rows.len()) }}</span>
-    </h2>
+{% call ds::card(flush=true) %}
+  {% call ds::card_head(i18n.t("subs-table-heading"), i18n.num(rows.len())) %}
     <!-- Sort is a plain-links menu, so it works without JavaScript. -->
     <details class="menu subs-sort">
-      <summary class="btn">
+      <summary class="btn btn--ghost ds-btn">
         <span class="subs-sort__label">{{ i18n.t("subs-sort") }}</span>
         <span>{% if sort == "sent" %}{{ i18n.t("subs-sort-sent") }}{% else if sort == "fails" %}{{ i18n.t("subs-sort-fails") }}{% else %}{{ i18n.t("subs-sort-status") }}{% endif %}</span>
-        <span class="icon subs-sort__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>
+        {% call ds::icon("chevron-down") %}{% endcall %}
       </summary>
       <div class="menu__panel menu__panel--right menu__panel--compact">
         <a class="menu__option" href="/ui/subscriptions?sort=status"{% if sort == "status" %} aria-current="true"{% endif %}>{{ i18n.t("subs-sort-status") }}</a>
@@ -57,66 +39,43 @@
         <a class="menu__option" href="/ui/subscriptions?sort=fails"{% if sort == "fails" %} aria-current="true"{% endif %}>{{ i18n.t("subs-sort-fails") }}</a>
       </div>
     </details>
-  </div>
-
-  <div class="table-wrap" tabindex="0">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ i18n.t("subs-col-subscription") }}</th>
-          <th>{{ i18n.t("subs-col-channel") }}</th>
-          <th>{{ i18n.t("subs-col-status") }}</th>
-          <th class="col-num">{{ i18n.t("subs-col-last24") }}</th>
-          <th class="col-num">{{ i18n.t("subs-col-sent") }}</th>
-          <th class="col-num">{{ i18n.t("subs-col-fails") }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-        <tr{% if row.state == "error" %} class="row--alert"{% endif %}>
-          <td>
-            <span class="code">{{ row.id }}</span>
-            <span class="url" title="{{ row.topic_url }}">{{ row.topic }}</span>
-          </td>
-          <td>
-            {{ row.channel }}
-            {% if !row.endpoint.is_empty() %}
-            <span class="url" title="{{ row.endpoint }}">{{ row.endpoint }}</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if row.state == "active" %}
-            <span class="status-dot status-dot--ok" aria-hidden="true"></span>{{ i18n.t("subs-state-active") }}
-            {% else if row.state == "error" %}
-            <span class="status-dot status-dot--danger" aria-hidden="true"></span>{{ i18n.t("subs-state-error") }}
-            {% else if row.state == "idle" %}
-            <span class="status-dot status-dot--warn" aria-hidden="true"></span>{{ i18n.t("subs-state-idle") }}
-            {% else if row.state == "requested" %}
-            <span class="status-dot status-dot--muted" aria-hidden="true"></span>{{ i18n.t("subs-state-requested") }}
-            {% else %}
-            <span class="status-dot status-dot--muted" aria-hidden="true"></span>{{ i18n.t("subs-state-off") }}
-            {% endif %}
-          </td>
-          <td class="col-num">
-            {% if !row.spark_points.is_empty() %}
-            <svg class="spark spark--{{ row.state }}" viewBox="0 0 120 24" role="img" aria-label="{{ row.last24 }}">
-              <title>{{ row.last24 }}</title>
-              <polyline class="spark__line" points="{{ row.spark_points }}"></polyline>
-            </svg>
-            {% else %}
-            {{ row.last24 }}
-            {% endif %}
-          </td>
-          <td class="col-num">{{ row.sent }}</td>
-          <td class="col-num">{{ row.streak }}</td>
-        </tr>
-        {% endfor %}
-        {% if rows.is_empty() %}
-        <tr class="data-table__empty"><td colspan="6">{{ i18n.t("subs-empty") }}</td></tr>
+  {% endcall %}
+  {% let subs_cols = [helios_ui_chrome::ds::Col::new(i18n.t("subs-col-subscription")), helios_ui_chrome::ds::Col::new(i18n.t("subs-col-channel")), helios_ui_chrome::ds::Col::new(i18n.t("subs-col-status")), helios_ui_chrome::ds::Col::num(i18n.t("subs-col-last24")), helios_ui_chrome::ds::Col::num(i18n.t("subs-col-sent")), helios_ui_chrome::ds::Col::num(i18n.t("subs-col-fails"))] %}
+  {% if rows.is_empty() %}
+  {% call ds::table(subs_cols, i18n.t("subs-table-heading"), false, true, true, i18n.t("subs-empty")) %}{% endcall %}
+  {% else %}
+  {% call ds::table(subs_cols, i18n.t("subs-table-heading"), false, true) %}
+    {% for row in rows %}
+    <tr{% if row.state == "error" %} class="row--alert"{% endif %}>
+      <td class="ds-primary-cell" data-label="{{ i18n.t("subs-col-subscription") }}"><a class="ds-row-link" href="{{ row.editor_href() }}"><span class="ds-trunc ds-mono" title="{{ row.id }}">{{ row.id }}</span></a><span class="ds-cell-sub ds-trunc" title="{{ row.topic_url }}">{{ row.topic }}</span></td>
+      <td class="ds-trunc-cell" data-label="{{ i18n.t("subs-col-channel") }}">
+        <span class="ds-trunc">{{ row.channel }}</span>
+        {% if !row.endpoint.is_empty() %}<span class="ds-cell-sub ds-trunc" title="{{ row.endpoint }}">{{ row.endpoint }}</span>{% endif %}
+      </td>
+      <td data-label="{{ i18n.t("subs-col-status") }}">
+        {% if row.state == "active" %}{% call ds::badge("ok", i18n.t("subs-state-active")) %}{% endcall %}
+        {% else if row.state == "error" %}{% call ds::badge("danger", i18n.t("subs-state-error")) %}{% endcall %}
+        {% else if row.state == "idle" %}{% call ds::badge("warn", i18n.t("subs-state-idle")) %}{% endcall %}
+        {% else if row.state == "requested" %}{% call ds::badge("info", i18n.t("subs-state-requested")) %}{% endcall %}
+        {% else %}{% call ds::badge("muted", i18n.t("subs-state-off")) %}{% endcall %}{% endif %}
+      </td>
+      <td class="num ds-num" data-label="{{ i18n.t("subs-col-last24") }}">
+        {% if !row.spark_points.is_empty() %}
+        <svg class="spark spark--{{ row.state }}" viewBox="0 0 120 24" role="img" aria-label="{{ row.last24 }}">
+          <title>{{ row.last24 }}</title>
+          <polyline class="spark__line" points="{{ row.spark_points }}"></polyline>
+        </svg>
+        {% else %}
+        {{ row.last24 }}
         {% endif %}
-      </tbody>
-    </table>
-  </div>
-</section>
+      </td>
+      <td class="num ds-num" data-label="{{ i18n.t("subs-col-sent") }}">{{ row.sent }}</td>
+      <td class="num ds-num" data-label="{{ i18n.t("subs-col-fails") }}">{{ row.streak }}</td>
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% endif %}
+{% endcall %}
 {% endif %}
+{% endcall %}
 {% endblock %}

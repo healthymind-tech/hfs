@@ -153,10 +153,11 @@ async fn the_page_goes_from_unavailable_to_the_live_dashboard() {
     let active_at = html.find("encounter-start").expect("active row");
     assert!(error_at < active_at, "errors sort first");
     assert!(html.contains(r#"class="row--alert""#), "failing row edge");
-    assert!(html.contains(r#"status-dot--danger"#));
-    assert!(html.contains(r#"status-dot--ok"#));
-    assert!(html.contains(r#"status-dot--warn"#));
-    assert!(!html.contains(r#"tag--error"#), "pills gave way to dots");
+    // Row states are design-system badges (ok / danger / warn carry icons).
+    assert!(html.contains(r#"ds-badge--danger"#));
+    assert!(html.contains(r#"ds-badge--ok"#));
+    assert!(html.contains(r#"ds-badge--warn"#));
+    assert!(!html.contains(r#"tag--error"#), "one badge vocabulary");
     assert!(html.contains("0 clients"));
     assert!(html.contains(">7<"), "fail streak renders");
     assert!(html.contains("4,182"));

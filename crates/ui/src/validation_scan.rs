@@ -264,14 +264,13 @@ fn settings_digest(i18n: &I18n, s: &Value) -> Vec<String> {
 }
 
 /// A scan state's pill tone and icon.
-fn look(state: ScanState) -> (&'static str, &'static str) {
+fn look(state: ScanState) -> &'static str {
     match state {
-        ScanState::Queued => ("muted", "history"),
-        ScanState::Running => ("info", "sync"),
-        ScanState::Paused => ("warn", "stop-circle"),
-        ScanState::Completed => ("ok", "check-circle"),
-        ScanState::Failed => ("danger", "alert"),
-        ScanState::Cancelled => ("muted", "x"),
+        ScanState::Queued | ScanState::Cancelled => "muted",
+        ScanState::Running => "info",
+        ScanState::Paused => "warn",
+        ScanState::Completed => "ok",
+        ScanState::Failed => "danger",
     }
 }
 
@@ -302,8 +301,6 @@ pub(crate) struct IssueRow {
     pub count: String,
     pub resources: String,
     pub sample: String,
-    /// The example message is long enough to clamp behind a disclosure.
-    pub long: bool,
     pub href: Option<String>,
 }
 
@@ -317,9 +314,18 @@ pub(crate) struct IssueGroup {
     pub rows: Vec<IssueRow>,
 }
 
+impl IssueGroup {
+    /// The group's severity as its rows show it (the badge text).
+    fn label(&self) -> String {
+        self.rows
+            .first()
+            .map(|r| r.severity.clone())
+            .unwrap_or_else(|| self.severity.clone())
+    }
+}
+
 /// One tab of the result tab strip.
 pub(crate) struct TabLink {
-    pub key: &'static str,
     pub label: String,
     pub count: Option<String>,
     pub href: String,
@@ -328,16 +334,12 @@ pub(crate) struct TabLink {
 
 /// One KPI tile of the summary.
 pub(crate) struct Kpi {
-    pub id: &'static str,
     pub label: String,
     pub value: String,
     pub sub: String,
     pub tone: &'static str,
     pub href: String,
 }
-
-/// Messages longer than this clamp to two lines with a "show all" toggle.
-const LONG_MESSAGE: usize = 140;
 
 /// The live part of a scan: state, progress, verdict, KPI tiles, the
 /// result tabs and — on the issue and type tabs — that tab's table.
@@ -349,7 +351,6 @@ pub(crate) struct StatusFragment {
     pub poll: Option<String>,
     pub state: String,
     pub tone: &'static str,
-    pub icon: &'static str,
     pub live: bool,
     pub pausing: bool,
     pub cancelling: bool,
@@ -357,7 +358,6 @@ pub(crate) struct StatusFragment {
     pub progress_label: String,
     pub verdict: String,
     pub verdict_tone: &'static str,
-    pub verdict_icon: &'static str,
     pub error: String,
     pub started: String,
     pub finished: String,
@@ -390,25 +390,58 @@ pub(crate) struct StatusFragment {
 }
 
 impl StatusFragment {
+    /// The run card's title: "started → finished" (just "started" while live).
+    fn run_title(&self) -> String {
+        if self.finished.is_empty() {
+            self.started.clone()
+        } else {
+            format!("{} → {}", self.started, self.finished)
+        }
+    }
+
+    /// The by-type table's columns (a Skipped column when package
+    /// resources were skipped).
+    fn type_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        let mut cols = vec![
+            Col::new(self.i18n.t("vscan-col-type")),
+            Col::num(self.i18n.t("vscan-col-invalid")),
+            Col::num(self.i18n.t("vscan-col-warnings")),
+            Col::num(self.i18n.t("vscan-col-scanned")),
+        ];
+        if self.show_skipped {
+            cols.push(Col::num(self.i18n.t("vscan-col-skipped")));
+        }
+        cols
+    }
+
+    /// The by-type table's empty row: still planning, or nothing to report.
+    fn types_empty_text(&self) -> String {
+        if self.live {
+            self.i18n.t("vscan-progress-planning")
+        } else {
+            self.i18n.t("vscan-types-all-clean")
+        }
+    }
+
     fn new(i18n: I18n, rt: &RequestTenant, s: &ScanRecord, q: &ViewQuery, can_run: bool) -> Self {
         let filter = q.filter();
         let tab = q.tab();
         let all_types = q.all_types();
         let c = &s.counters;
-        let (tone, icon) = look(s.state);
+        let tone = look(s.state);
         let base = data_href(rt, "/validation-scan");
         let live = s.state.is_live();
         let num = |n: u64| i18n.num(n);
         let verdict_args =
             |key: &str| i18n.t_arg2(key, "invalid", num(c.invalid), "total", num(c.scanned));
-        let (verdict, verdict_tone, verdict_icon) = match s.state {
+        let (verdict, verdict_tone) = match s.state {
             ScanState::Completed if c.invalid == 0 => (
                 i18n.t_arg("vscan-verdict-safe", "total", num(c.scanned)),
                 "ok",
-                "check-circle",
             ),
-            ScanState::Completed => (verdict_args("vscan-verdict-unsafe"), "danger", "alert"),
-            _ => (verdict_args("vscan-verdict-partial"), "warn", "info"),
+            ScanState::Completed => (verdict_args("vscan-verdict-unsafe"), "danger"),
+            _ => (verdict_args("vscan-verdict-partial"), "warn"),
         };
         let progress_label = if c.planned > 0 {
             i18n.t_arg2(
@@ -496,7 +529,6 @@ impl StatusFragment {
                 count: num(i.count),
                 resources: num(i.resources),
                 sample: i.sample.clone(),
-                long: i.sample.chars().count() > LONG_MESSAGE,
                 // Only errors make a resource fail; a warning's code
                 // would filter the list to nothing useful.
                 href: error.then(|| {
@@ -532,28 +564,24 @@ impl StatusFragment {
 
         let tabs = vec![
             TabLink {
-                key: "issues",
                 label: i18n.t("vscan-by-issue"),
                 count: Some(num(sorted.len() as u64)),
                 href: link(Tab::Issues, &none),
                 current: tab == Tab::Issues,
             },
             TabLink {
-                key: "types",
                 label: i18n.t("vscan-by-type"),
                 count: Some(num(with_findings)),
                 href: link(Tab::Types, &none),
                 current: tab == Tab::Types,
             },
             TabLink {
-                key: "failures",
                 label: i18n.t("vscan-failures"),
                 count: Some(num(c.invalid)),
                 href: link(Tab::Failures, &filter),
                 current: tab == Tab::Failures,
             },
             TabLink {
-                key: "history",
                 label: i18n.t("vscan-history-tab"),
                 count: None,
                 href: link(Tab::History, &none),
@@ -563,7 +591,6 @@ impl StatusFragment {
         let skipped_n = c.skipped_package + c.skipped_audit_events;
         let kpis = vec![
             Kpi {
-                id: "scanned",
                 label: i18n.t("vscan-col-scanned"),
                 value: num(c.scanned),
                 sub: if c.planned > 0 {
@@ -579,7 +606,6 @@ impl StatusFragment {
                 },
             },
             Kpi {
-                id: "invalid",
                 label: i18n.t("vscan-col-invalid"),
                 value: num(c.invalid),
                 sub: i18n.t("vscan-kpi-invalid-sub"),
@@ -587,7 +613,6 @@ impl StatusFragment {
                 href: link(Tab::Failures, &none),
             },
             Kpi {
-                id: "warnings",
                 label: i18n.t("vscan-col-warnings"),
                 value: num(c.warnings_only),
                 sub: i18n.t("vscan-kpi-warnings-sub"),
@@ -595,7 +620,6 @@ impl StatusFragment {
                 href: link(Tab::Issues, &none),
             },
             Kpi {
-                id: "skipped",
                 label: i18n.t("vscan-kpi-skipped"),
                 value: num(skipped_n),
                 sub: i18n.t("vscan-kpi-skipped-sub"),
@@ -621,7 +645,6 @@ impl StatusFragment {
             }),
             state: i18n.t(&format!("vscan-state-{}", s.state.as_str())),
             tone,
-            icon,
             live,
             pausing: s.requested == Some(helios_validation_scan::ScanRequest::Pause),
             cancelling: s.requested == Some(helios_validation_scan::ScanRequest::Cancel),
@@ -629,7 +652,6 @@ impl StatusFragment {
             progress_label,
             verdict,
             verdict_tone,
-            verdict_icon,
             error: s.error.clone().unwrap_or_default(),
             started: when(s.started_at.or(Some(s.created_at))),
             finished: when(s.finished_at),
@@ -737,8 +759,6 @@ pub(crate) struct FailureIssue {
     pub code: String,
     pub path: String,
     pub message: String,
-    /// Long enough to clamp behind a disclosure.
-    pub long: bool,
 }
 
 /// One failing resource.
@@ -773,6 +793,13 @@ pub(crate) struct FailuresFragment {
     pub csv: String,
     pub ndjson: String,
     pub clear: Option<String>,
+}
+
+impl FailuresFragment {
+    /// The filter form's action: back to this page, scrolled to the list.
+    fn filter_action(&self) -> String {
+        format!("{}#vscan-failures", self.base)
+    }
 }
 
 async fn failures_view(
@@ -827,7 +854,6 @@ async fn failures_view(
                         code: i.code.clone(),
                         path: i.path.clone(),
                         message: i.message.clone(),
-                        long: i.message.chars().count() > LONG_MESSAGE,
                     })
                     .collect(),
             }
@@ -912,7 +938,6 @@ pub(crate) struct HistoryRow {
     pub when: String,
     pub state: String,
     pub tone: &'static str,
-    pub icon: &'static str,
     pub verdict: String,
     pub current: bool,
 }
@@ -936,6 +961,9 @@ struct ScanPage {
     start_action: String,
     settings: Vec<SettingRow>,
     defaults: String,
+    /// The server defaults as the speed-limit inputs' placeholders (G3-05).
+    default_concurrency: String,
+    default_rate: String,
     type_options: Vec<TypeOption>,
     types_total: String,
     types_unavailable: bool,
@@ -980,6 +1008,8 @@ async fn page(
         start_action: "/ui/validation-scan/start".into(),
         settings: Vec::new(),
         defaults: String::new(),
+        default_concurrency: String::new(),
+        default_rate: String::new(),
         type_options: Vec::new(),
         types_total: String::new(),
         types_unavailable: false,
@@ -1003,6 +1033,8 @@ async fn page(
     page.settings = settings_rows(&i18n, &preview);
     page.settings_digest = settings_digest(&i18n, &preview);
     let d = svc.config().defaults;
+    page.default_concurrency = d.concurrency.to_string();
+    page.default_rate = d.max_per_second.to_string();
     page.defaults = i18n.t_args(
         "vscan-limits",
         &BTreeMap::from([
@@ -1042,13 +1074,12 @@ async fn page(
     page.history = scans
         .iter()
         .map(|s| {
-            let (tone, icon) = look(s.state);
+            let tone = look(s.state);
             HistoryRow {
                 href: format!("{base}?scan={}", enc(&s.id)),
                 when: when(Some(s.created_at)),
                 state: i18n.t(&format!("vscan-state-{}", s.state.as_str())),
                 tone,
-                icon,
                 verdict: i18n.t_arg2(
                     "vscan-history-verdict",
                     "invalid",
@@ -1311,6 +1342,17 @@ pub(crate) async fn enforce_hint(i18n: &I18n, name: &str) -> Option<EnforceHint>
 struct HintFragment {
     i18n: I18n,
     hint: EnforceHint,
+}
+
+impl HintFragment {
+    /// The alert tone: ok / danger as the verdict says, info otherwise.
+    fn tone(&self) -> &'static str {
+        match self.hint.tone {
+            "ok" => "ok",
+            "danger" => "danger",
+            _ => "info",
+        }
+    }
 }
 
 /// `GET /ui/validation-scan/hint`: the endpoint validation page's enforce

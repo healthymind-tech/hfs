@@ -1,2 +1,2 @@
-{% import "partials/components.html" as ui %}
-<div class="notice notice--{% if hint.tone == "ok" %}ok{% else if hint.tone == "danger" %}danger{% else %}info{% endif %} vscan-enforce-hint" id="vscan-enforce-hint" role="status">{% call ui::icon("activity") %}{% endcall %}<span>{{ hint.text }} <a href="{{ hint.href }}">{{ i18n.t("vscan-hint-open") }}</a></span></div>
+{% import "ds/macros.html" as ds %}
+<div class="vscan-enforce-hint" id="vscan-enforce-hint">{% call ds::alert(self.tone(), "", "") %}<p class="ds-alert__text">{{ hint.text }} <a href="{{ hint.href }}">{{ i18n.t("vscan-hint-open") }}</a></p>{% endcall %}</div>

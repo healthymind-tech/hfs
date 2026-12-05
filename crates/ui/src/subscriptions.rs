@@ -45,6 +45,33 @@ pub struct SubscriptionRowView {
     pub streak: String,
 }
 
+impl SubscriptionRowView {
+    /// The Subscription in the resource editor (the row's link).
+    pub fn editor_href(&self) -> String {
+        format!("/ui/editor?type=Subscription&id={}", self.id)
+    }
+}
+
+impl SubscriptionsPage {
+    fn failing_tone(&self) -> &'static str {
+        if self.cards.failing > 0 { "danger" } else { "" }
+    }
+
+    fn idle_tone(&self) -> &'static str {
+        if self.cards.idle > 0 { "warn" } else { "" }
+    }
+
+    /// The delivered tile's sub line: the first-try rate, or "none yet".
+    fn delivered_sub(&self) -> String {
+        match &self.cards.rate {
+            Some(rate) => self
+                .i18n
+                .t_arg("subs-card-delivered-sub", "rate", rate.to_string()),
+            None => self.i18n.t("subs-card-delivered-none"),
+        }
+    }
+}
+
 /// The sparkline's viewBox, shared by the point scaling and the template.
 pub const SPARK_WIDTH: f64 = 120.0;
 pub const SPARK_HEIGHT: f64 = 24.0;

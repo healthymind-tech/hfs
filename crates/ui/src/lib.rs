@@ -1780,6 +1780,13 @@ struct PackageDetailPage {
     version: String,
 }
 
+impl PackageDetailPage {
+    /// `name#version`, the page's <h1>.
+    fn heading(&self) -> String {
+        format!("{}#{}", self.name, self.version)
+    }
+}
+
 /// The shared highlighted JSON fragment used by Editor, Resources, and Batch.
 #[derive(Template)]
 #[template(path = "partials/json-view.html")]
@@ -1802,6 +1809,32 @@ struct CompartmentsPage {
 }
 
 impl CompartmentsPage {
+    /// Definition / Members / Tester as the content card's segmented links.
+    fn tab_links(&self) -> Vec<helios_ui_chrome::ds::Tab> {
+        self.view
+            .tabs
+            .iter()
+            .map(|t| {
+                let key = match t.key {
+                    "definition" => "cmp-tab-definition",
+                    "members" => "cmp-tab-members",
+                    _ => "cmp-tab-tester",
+                };
+                helios_ui_chrome::ds::Tab::new(t.href.clone(), self.i18n.t(key)).current(t.current)
+            })
+            .collect()
+    }
+
+    /// The members table's columns.
+    fn member_cols(&self) -> Vec<helios_ui_chrome::ds::Col> {
+        use helios_ui_chrome::ds::Col;
+        vec![
+            Col::new(self.i18n.t("cmp-col-type")),
+            Col::new(self.i18n.t("cmp-col-membership")),
+            Col::new(self.i18n.t("cmp-col-params")),
+        ]
+    }
+
     fn editor_href(&self, id: &str) -> String {
         conformance_editor_href("CompartmentDefinition", id, &self.editor_return_to)
     }
@@ -5736,6 +5769,17 @@ fn export_href(kind: &LibraryKind, id: &str) -> Option<String> {
 /// four `.tag--*` classes `app.css` already defines — for anything else,
 /// including an absent status. The chip's own text is always `status`
 /// verbatim (possibly empty), never replaced by this class.
+/// The design-system badge tone for a [`status_tag_class`] value (templates
+/// call it as `crate::status_tone(…)`): active = ok, draft = info, the rest
+/// muted.
+pub(crate) fn status_tone(class: &str) -> &'static str {
+    match class {
+        "active" => "ok",
+        "draft" => "info",
+        _ => "muted",
+    }
+}
+
 fn status_tag_class(status: &str) -> &'static str {
     match status {
         "active" => "active",
@@ -9378,8 +9422,10 @@ impl RenderedCapabilityCards {
         raw_url: &str,
         expand_url: &str,
         initial_outline: Option<&capability_json::Outline>,
+        pager: Option<&helios_ui_chrome::capability::ResourcePager>,
     ) -> Result<Self, askama::Error> {
         let cards = helios_ui_chrome::capability::CapabilityCards::new(i18n, view)
+            .pager(pager)
             .transaction_note_href(Some(ROLE_MATRIX_URL))
             .show_include_columns(true)
             .filter(Some(helios_ui_chrome::capability::ResourceFilter {
@@ -9427,9 +9473,69 @@ struct CapabilityPage {
 struct CapabilityQuery {
     filter: Option<String>,
     version: Option<String>,
+    /// 1-based page of the per-resource table (25 rows a page, G3-13).
+    page: Option<usize>,
     /// A string flag because the public query spelling is `raw=1`, not a Serde
     /// boolean literal such as `raw=true`.
     raw: Option<String>,
+}
+
+/// Rows per page of the CapabilityStatement per-resource table.
+const CAPABILITY_PAGE_SIZE: usize = 25;
+
+/// Slices `view.resources` to the requested page and returns its footer
+/// (none when everything fits on one page).
+fn capability_pager(
+    i18n: &I18n,
+    view: &mut helios_ui_chrome::capability::CapabilityView,
+    filter: &str,
+    version: helios_fhir::FhirVersion,
+    page: Option<usize>,
+) -> Option<helios_ui_chrome::capability::ResourcePager> {
+    let total = view.resources.len();
+    if total <= CAPABILITY_PAGE_SIZE {
+        return None;
+    }
+    let pages = total.div_ceil(CAPABILITY_PAGE_SIZE);
+    let page = page.unwrap_or(1).clamp(1, pages);
+    let start = (page - 1) * CAPABILITY_PAGE_SIZE;
+    let end = (start + CAPABILITY_PAGE_SIZE).min(total);
+    view.resources = view.resources.drain(start..end).collect();
+    let href = |p: usize| {
+        let mut query = form_urlencoded::Serializer::new(String::new());
+        query.append_pair("version", version.as_str());
+        if !filter.is_empty() {
+            query.append_pair("filter", filter);
+        }
+        query.append_pair("page", &p.to_string());
+        format!(
+            "/ui/capability-statement?{}#cap-resource-table",
+            query.finish()
+        )
+    };
+    Some(helios_ui_chrome::capability::ResourcePager {
+        summary: i18n.t_args(
+            "cap-page-summary",
+            &std::collections::BTreeMap::from([
+                ("from".to_string(), i18n.num(start + 1)),
+                ("to".to_string(), i18n.num(end)),
+                ("total".to_string(), i18n.num(total)),
+            ]),
+        ),
+        label: i18n.t("cap-resources-heading"),
+        prev_href: if page > 1 {
+            href(page - 1)
+        } else {
+            String::new()
+        },
+        next_href: if page < pages {
+            href(page + 1)
+        } else {
+            String::new()
+        },
+        prev_label: i18n.t("cap-page-prev"),
+        next_label: i18n.t("cap-page-next"),
+    })
 }
 
 fn capability_raw_url(filter: &str, version: helios_fhir::FhirVersion) -> String {
@@ -9621,6 +9727,7 @@ async fn capability_page(
                 view.resources
                     .retain(|r| r.resource_type.to_lowercase().contains(&needle));
             }
+            let pager = capability_pager(&i18n, &mut view, &filter, version, query.page);
             let raw_text = if raw_requested {
                 serde_json::to_string_pretty(&statement).unwrap_or_default()
             } else {
@@ -9650,6 +9757,7 @@ async fn capability_page(
                 &raw_url,
                 &expand_url,
                 initial_outline.as_ref(),
+                pager.as_ref(),
             ) {
                 Ok(cards) => Some(cards),
                 Err(error) => {
