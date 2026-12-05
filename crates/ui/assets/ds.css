@@ -1339,3 +1339,572 @@
   .ds-gallery__space--s6 { width: var(--s6); }
   .ds-gallery__space--s7 { width: var(--s7); }
 }
+
+/* ===================================================== admin area additions
+ * Phase B (admin pages): card_head_link, kpi_unknown, metrics, status_item,
+ * progress, bar_list, search_live, wizard_steps, save_bar, copy_value, and
+ * cards in a grid that line their figures and actions up (audit G1-09).
+ * DESIGN.md § 5, gallery /ui/_design#admin.
+ */
+@layer ds {
+  /* Cards in a grid: the body grows, so metrics and the foot sit on one line
+     across a row whatever the description length. */
+  .ds-grid > .ds-card > .ds-card__body {
+    flex: 1 1 auto;
+  }
+
+  .ds-card__body > .ds-metrics:last-child {
+    margin-top: auto;
+  }
+
+  .ds-card__link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ds-card__link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-kpi__value--unknown {
+    color: var(--text-3);
+  }
+
+  /* ------------------------------------------------------------- metrics */
+  .ds-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s3);
+    margin: 0;
+    padding-top: var(--s3);
+    border-top: var(--ds-border) solid var(--divider);
+  }
+
+  @media (max-width: 480px) {
+    .ds-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .ds-metric {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-gap-2xs);
+    min-width: 0;
+  }
+
+  .ds-metric__label {
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .ds-metric__value {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* --------------------------------------------------------- status item */
+  .ds-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+
+  .ds-status svg {
+    flex: none;
+    width: var(--ds-icon);
+    height: var(--ds-icon);
+  }
+
+  .ds-status__dot {
+    flex: none;
+    width: var(--s2);
+    height: var(--s2);
+    border-radius: var(--r-full);
+    background: var(--text-3);
+  }
+
+  .ds-status--info .ds-status__dot,
+  .ds-status--accent .ds-status__dot { background: var(--accent); }
+  .ds-status--ok svg { color: var(--ok-text); }
+  .ds-status--warn svg { color: var(--warn-text); }
+  .ds-status--danger svg { color: var(--danger-text); }
+
+  .ds-status__value {
+    color: var(--text-strong);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------ progress */
+  .ds-progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  .ds-progress__line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s1) var(--s3);
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+  }
+
+  .ds-progress__value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ds-progress__bar,
+  .ds-bars__bar {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: var(--s2);
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+    color: var(--accent-strong);
+    overflow: hidden;
+  }
+
+  .ds-progress__bar::-webkit-progress-bar,
+  .ds-bars__bar::-webkit-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--surface-2);
+  }
+
+  .ds-progress__bar::-webkit-progress-value,
+  .ds-bars__bar::-webkit-progress-value {
+    border-radius: var(--r-full);
+    background: var(--accent-strong);
+  }
+
+  .ds-progress__bar::-moz-progress-bar,
+  .ds-bars__bar::-moz-progress-bar {
+    border-radius: var(--r-full);
+    background: var(--accent-strong);
+  }
+
+  .ds-progress__bar--busy:indeterminate {
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--accent-soft) 50%, var(--surface-2) 100%);
+    background-size: 200% 100%;
+    animation: ds-progress-busy 1.4s linear infinite;
+  }
+
+  .ds-progress__bar--busy:indeterminate::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  @keyframes ds-progress-busy {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ds-progress__bar--busy:indeterminate { animation: none; }
+  }
+
+  /* ------------------------------------------------------------ bar list */
+  .ds-bars {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ds-bars__row {
+    display: grid;
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s3);
+    min-height: var(--s6);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-bars__name {
+    overflow: hidden;
+    color: var(--text);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ds-bars__name:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-bars__value {
+    color: var(--text-strong);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  /* ------------------------------------------------------- wizard steps */
+  .ds-steps--nav {
+    gap: var(--s2);
+  }
+
+  .ds-steps--nav[hidden] {
+    display: none;
+  }
+
+  .ds-steps__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--ds-control-h);
+    padding: 0 var(--s3) 0 var(--s1);
+    border: var(--ds-border) solid transparent;
+    border-radius: var(--r-full);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ds-steps__btn:hover {
+    background: var(--surface-2);
+  }
+
+  .ds-steps__btn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ds-steps__btn .ds-steps__marker svg,
+  .ds-steps__step--done .ds-steps__num {
+    display: none;
+  }
+
+  .ds-steps__step--done .ds-steps__btn .ds-steps__marker svg {
+    display: block;
+  }
+
+  /* Phone: numbers only, but the current step keeps its name. */
+  @media (max-width: 640px) {
+    .ds-steps--nav .ds-steps__step:not(.ds-steps__step--current) .ds-steps__label {
+      position: absolute;
+      width: var(--ds-border);
+      height: var(--ds-border);
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+
+  /* ------------------------------------------------------------ save bar */
+  .ds-save-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+  }
+
+  /* The floating bar's room is reserved only while it shows (audit G2-17). */
+  .ds-save-form:has(.tag--unsaved:not([hidden])),
+  .ds-save-form:has(.save-bar__preview:not(:empty)) {
+    padding-bottom: var(--s7);
+  }
+
+  /* ---------------------------------------------------------- copy value */
+  .ds-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ds-copy__value {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ds-copy__btn svg {
+    width: var(--s4);
+    height: var(--s4);
+  }
+
+  /* ------------------------------------------------- inherit switch */
+  .ds-inherit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .ds-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  .ds-switch__input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: var(--s6);
+    height: calc(var(--s4) + var(--s1));
+    margin: 0;
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: background-color var(--dur-2) var(--ease-std);
+  }
+
+  .ds-switch__input::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--s1) / 2);
+    inset-inline-start: calc(var(--s1) / 2);
+    width: var(--s4);
+    height: var(--s4);
+    border-radius: var(--r-full);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+
+  .ds-switch__input:checked {
+    background: var(--accent-strong);
+  }
+
+  .ds-switch__input:checked::after {
+    transform: translateX(calc(var(--s6) - var(--s4) - var(--s1)));
+  }
+
+  .ds-switch__input:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ds-switch__input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .ds-switch__label {
+    color: var(--text);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  .ds-inherit__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-inherit__summary svg {
+    flex: none;
+    width: var(--s4);
+    height: var(--s4);
+    color: var(--text-3);
+  }
+
+  /* Own settings: the server value is only a quiet caption. */
+  .ds-inherit:has(.ds-switch__input:not(:checked)) .ds-inherit__summary {
+    padding: 0;
+    background: none;
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+  }
+
+  /* Where the full inherited values are listed below, the one-line summary steps aside. */
+  .ds-inherit:has(~ [data-inherit-shows]:not([hidden])) .ds-inherit__summary {
+    display: none;
+  }
+
+  /* ------------------------------------------------------- secret field */
+  .ds-secret__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  /* ------------------------------------------------------- verify panel */
+  .ds-verify {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+  }
+
+  .ds-verify__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+  }
+
+  .ds-verify__intro {
+    flex: 1 1 240px;
+    margin: 0;
+  }
+
+  .ds-verify__token > summary {
+    width: fit-content;
+    color: var(--accent-text);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+  }
+
+  .ds-verify__token[open] > summary {
+    margin-bottom: var(--s2);
+  }
+
+  /* ------------------------------------------------ fieldsets, disclosure */
+  .ds-fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-section-gap-dense);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ds-fieldset > legend.ds-field__label {
+    margin-bottom: var(--s2);
+    padding: 0;
+  }
+
+  .ds-fieldset--sections {
+    gap: var(--ds-section-gap);
+  }
+
+  .ds-disclosure {
+    border-top: var(--ds-border) solid var(--divider);
+    padding-top: var(--s3);
+  }
+
+  .ds-disclosure > summary {
+    width: fit-content;
+    color: var(--text-strong);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ds-disclosure[open] > summary {
+    margin-bottom: var(--s3);
+  }
+
+  .ds-disclosure[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-section-gap-dense);
+  }
+
+  .ds-alert__list {
+    margin: var(--s1) 0 0;
+    padding-inline-start: var(--s4);
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+
+  /* ---------------------------------------------------------- danger rows */
+  .ds-danger-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3) var(--s5);
+  }
+
+  .ds-danger-row + .ds-danger-row {
+    padding-top: var(--ds-section-gap-dense);
+    border-top: var(--ds-border) solid var(--divider);
+  }
+
+  .ds-danger-row__text {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  .ds-danger-row__title {
+    margin: 0 0 var(--s1);
+    color: var(--text-strong);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .ds-danger-row__text .ds-field__hint {
+    margin: 0;
+  }
+
+  .ds-metrics--counters {
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* In a laid-out row the gap spaces badges, not the legacy .tag margin. */
+  .ds-cluster > .ds-badge,
+  .ds-card__actions > .ds-badge,
+  .ds-secret__head > .ds-badge {
+    margin-left: 0;
+  }
+
+  .ds-table td > .ds-cell-sub {
+    display: block;
+  }
+
+  .ds-dl .ds-badge {
+    margin-left: 0;
+  }
+
+  /* An inherited section's own fields are hidden, not greyed out. */
+  .ds-fieldset.inherit-target:disabled {
+    display: none;
+  }
+
+  /* A small form inside a row menu (edit role / status). */
+  .ds-menu-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  .ds-card__foot > .ds-fieldset {
+    flex: 1 1 100%;
+  }
+
+  .ds-table td > .ds-badge:first-child {
+    margin-left: 0;
+  }
+
+  /* Timestamps in tables never wrap mid-date. */
+  .ds-table time {
+    white-space: nowrap;
+  }
+}

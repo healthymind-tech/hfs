@@ -124,6 +124,28 @@ macro in the file. All take already-localized strings.
 | Wizard progress | `steps(items: [Step], label)` |
 | Icons | `icon(name)` — `helios_ui_chrome::ds::ICONS` |
 
+**Admin-area additions** (appended for the console admin pages; gallery
+`/ui/_design#admin`):
+
+| Need | Macro |
+|---|---|
+| An entity in a grid of cards (endpoint, job) | `card_head_link(title, href, sub, id, level)` — card_head whose title is a link; cards in a `grid` line their body, metrics and foot up across a row |
+| A figure that is not known yet | `kpi_unknown(label, sub, unknown_label, href)` — an em dash named for assistive tech, never a made-up zero |
+| Compact figures inside a card | `metrics(label)` + `metric(label, value)` — 4 / 2 columns, pinned to the bottom of a grid card |
+| One fact of a health strip | `status_item(tone, label, value)` in a `cluster` (wraps; ok / warn / danger carry their icon) |
+| Progress of a job | `progress(label, percent, known, value_text)` — a native `<progress>`, indeterminate when not known; no inline widths |
+| A ranked list with bars (top types) | `bar_list(label)` + `bar_row(name, href, value, percent)` |
+| A search that filters as you type | `search_live(name, label, value, placeholder, id, get, target, swap, select, sync, push_url)` — `search` plus its htmx wiring |
+| A JS stepper | `wizard_steps(items, label)` — `steps` whose steps are `data-wizard-go` buttons |
+| A form's save bar | `save_bar(label)` (the endpoint settings float it until something changed; the form carries `ds-save-form` so its room is reserved only then) |
+| A value to copy (base URL, password) | `copy_value(value, label)` |
+
+The console's own `partials/components.html` macros emit the same markup:
+`form_section` is the `settings_section` layout (label column left, fields
+right), `inherit_toggle` a `ds-switch` with its inherited-value inset,
+`secret_field`, `job_progress`, `copy_field` and `verify_panel` the matching
+ds pieces.
+
 Tones: `ok | warn | danger | info | accent | muted` (`helios_ui_chrome::ds::TONES`). Buttons: at most one
 primary per view; danger only for destructive actions (and those confirm via
 `HfsConfirm`); ghost for row and toolbar actions; icon-only buttons always get

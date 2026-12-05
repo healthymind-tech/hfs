@@ -313,6 +313,84 @@
 {% endcall %}
 </div>
 
+{# ----------------------------------------------------- Admin additions #}
+<div class="ds-gallery__section" id="admin" data-ds-section="admin">
+{% call ds::stack("lg") %}
+{% call ds::card("Admin additions", "Appended for the console admin pages: card_head_link, kpi_unknown, metrics / metric, status_item, progress, bar_list / bar_row, wizard_steps, save_bar, copy_value.", "admin-card") %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">ds::kpi_row with kpi + kpi_unknown (a figure not known yet is an em dash, never a zero)</p>
+    {% call ds::kpi_row() %}
+      {% call ds::kpi("Resources", "99,501", "66 resource types", "#admin") %}{% endcall %}
+      {% call ds::kpi_unknown("Stored resources", "Counting…", "Not known yet") %}{% endcall %}
+      {% call ds::kpi("Export jobs", "0", "queued or running") %}{% endcall %}
+      {% call ds::kpi("Sync", "2", "jobs touching this endpoint") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::status_item in a ds::cluster — a health strip that wraps</p>
+    {% call ds::cluster("lg") %}
+      {% call ds::status_item("ok", "Database", "Healthy 3 ms") %}{% endcall %}
+      {% call ds::status_item("warn", "Secret key ring", "Not set") %}{% endcall %}
+      {% call ds::status_item("danger", "Terminology", "Down") %}{% endcall %}
+      {% call ds::status_item("muted", "Instances", "Not reported") %}{% endcall %}
+      {% call ds::status_item("info", "Console sign-in", "Built-in accounts") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::progress — known / busy</p>
+    {% call ds::grid(2) %}
+      {% call ds::progress("Copying resources", 42, true, "42%") %}{% endcall %}
+      {% call ds::progress("Queued", 0, false) %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::wizard_steps (shown here without the script that unhides it: see the New endpoint wizard)</p>
+    {% call ds::steps(steps, "Wizard progress") %}{% endcall %}
+    <p class="ds-gallery__label">ds::save_bar — a form's save bar (the endpoint settings float it until something changed)</p>
+    {% call ds::save_bar("Save changes") %}
+      <span class="ds-mono">r12</span>
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::button("Review changes") %}{% endcall %}
+      {% call ds::button("Save", "primary", "button", "check") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+<p class="ds-gallery__label">cards in a ds::grid: card_head_link, copy_value, metrics at the bottom so a row lines up</p>
+    {% call ds::grid(3) %}
+      {% call ds::card() %}
+        {% call ds::card_head_link("Default", "#admin", "Default endpoint (root path)") %}{% call ds::badge("ok", "Enabled") %}{% endcall %}{% endcall %}
+        {% call ds::card_body() %}
+          {% call ds::copy_value("https://fhir.example.org/fhir", "Copy base URL") %}{% endcall %}
+          {% call ds::metrics() %}
+            {% call ds::metric("Resources", "99,501") %}{% endcall %}
+            {% call ds::metric("Types", "66") %}{% endcall %}
+            {% call ds::metric("Req/min", "31.4") %}{% endcall %}
+            {% call ds::metric("Last write", "28 s") %}{% endcall %}
+          {% endcall %}
+        {% endcall %}
+        {% call ds::card_foot() %}{% call ds::link_button("Open", "#admin") %}{% endcall %}{% endcall %}
+      {% endcall %}
+      {% call ds::card() %}
+        {% call ds::card_head_link("TW Core sandbox", "#admin", "/twcore") %}{% call ds::badge("muted", "Disabled") %}{% endcall %}{% endcall %}
+        {% call ds::card_body() %}
+          <p class="ds-card__sub">A longer description pushes nothing: the figures below stay on the same line as their neighbours.</p>
+          {% call ds::copy_value("https://fhir.example.org/fhir/twcore", "Copy base URL") %}{% endcall %}
+          {% call ds::metrics() %}
+            {% call ds::metric("Resources", "—") %}{% endcall %}
+            {% call ds::metric("Types", "—") %}{% endcall %}
+            {% call ds::metric("Req/min", "—") %}{% endcall %}
+            {% call ds::metric("Last write", "—") %}{% endcall %}
+          {% endcall %}
+        {% endcall %}
+        {% call ds::card_foot() %}{% call ds::link_button("Open", "#admin") %}{% endcall %}{% endcall %}
+      {% endcall %}
+      {% call ds::card("Top resource types", "ds::bar_list / bar_row") %}
+        {% call ds::card_body() %}
+          {% call ds::bar_list("Top resource types") %}
+            {% call ds::bar_row("AuditEvent", "#admin", "91,578", 100) %}{% endcall %}
+            {% call ds::bar_row("Patient", "#admin", "4,210", 5) %}{% endcall %}
+            {% call ds::bar_row("Observation", "#admin", "2,904", 3) %}{% endcall %}
+          {% endcall %}
+        {% endcall %}
+      {% endcall %}
+    {% endcall %}
+{% endcall %}
+</div>
+
 {# --------------------------------------------------------------- Locales #}
 <div class="ds-gallery__section" id="locales" data-ds-section="locales">
 {% call ds::grid(4) %}
