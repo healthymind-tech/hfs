@@ -1131,7 +1131,7 @@ html.theme-fade *::after {
   align-items: center;
   justify-content: flex-start;
   min-height: 34px;
-  gap: 10px;
+  gap: var(--s2);
   width: 100%;
   margin: var(--s1) 0 0;
   padding: 0 var(--s2);
@@ -14554,7 +14554,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
   .user-menu__link {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--s2);
     min-height: 34px;
     padding: 0 8px;
     border-radius: 5px;

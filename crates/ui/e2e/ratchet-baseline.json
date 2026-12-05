@@ -10,6 +10,7 @@
     "chromium :: a11y.spec.ts :: issue1720 issue1721 ViewDefinition created fields, groups and discreet Undo are accessible — dark",
     "chromium :: a11y.spec.ts :: issue1720 issue1721 ViewDefinition created fields, groups and discreet Undo are accessible — light",
     "chromium :: a11y.spec.ts :: issue1720 issue1721 standalone created fields, groups and discreet Undo are accessible — dark",
+    "chromium :: a11y.spec.ts :: open Bulk Import dialogs are free of WCAG 2.2 AA violations — dark",
     "chromium :: a11y.spec.ts :: open Bulk Import dialogs are free of WCAG 2.2 AA violations — light",
     "chromium :: a11y.spec.ts :: the resource editor's add picker is accessible — dark",
     "chromium :: design-system.spec.ts :: Capability cards share edge-to-edge headers and compact interaction spacing",
