@@ -267,7 +267,7 @@ test("emphasis variants cannot declare geometry and the retired accent variant s
       for (const selector of rule.selectors) {
         const target = selector.trim();
         if (!/\.btn(?:--[\w-]+)?(?:\[[^\]]+\]|:[\w()-]+)*$/.test(target)) continue;
-        if (target === ".btn" || target === ".btn--icon" || target === ".addbox--modal[open] > summary.btn") continue;
+        if (target === ".btn" || target === ".btn--icon") continue;
         contextual.push(`${target}: ${decl.prop}: ${decl.value}`);
       }
     });

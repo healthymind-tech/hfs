@@ -44,10 +44,10 @@
 .idp-verify__fix { font-size: 13px; margin-top: 2px !important; }
 .idp-verify__meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted-text); margin-top: 2px !important; }
 .idp-verify__url { overflow-wrap: anywhere; }
-@media (max-width: 767px) {
+@media (max-width: 640px) {
   .idp-verify__checks { padding-left: 12px; }
 }
-@media (max-width: 767px) { .idp-actions .btn { flex: 1 1 100%; justify-content: center; } }
+@media (max-width: 640px) { .idp-actions .btn { flex: 1 1 100%; justify-content: center; } }
 
 /* ---------------------------------------------------------------------------
    Resource access of a user (crate::idp::access, idp-access.js): one card —
@@ -68,7 +68,7 @@
 .access__menu .menu__option { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; }
 .access__menu-label { margin: 6px 8px 2px; font-size: var(--fs-xs); color: var(--text-3); }
 .access__menu-label:first-child { margin-top: 2px; }
-.access__menu-eg { font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace; font-size: 11.5px; color: var(--text-3); }
+.access__menu-eg { font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace; font-size: var(--fs-xs); color: var(--text-3); }
 .access__filters[hidden] { display: none; }
 .access__filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 24px 12px; }
 .access__search { flex: 1 1 240px; max-width: 420px; }
@@ -105,6 +105,10 @@
 .access-t__ep { white-space: nowrap; font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12.5px; color: var(--text-2); }
 .access-t__kind { color: var(--text-2); font-size: var(--fs-sm); }
 .access-t tbody tr.is-selected > td { background: var(--accent-soft); }
+/* Tablet: the row menu stays on screen while the table scrolls (RWD-13). */
+@media (min-width: 641px) and (max-width: 1100px) {
+  .access-t td.col-actions, .access-t th.col-actions { position: sticky; right: 0; z-index: 1; background: var(--surface); }
+}
 .access-foot { padding: 10px 16px 10px 24px; border-top: 1px solid var(--border); }
 .access-foot__range { font-variant-numeric: tabular-nums; }
 .access-foot__size { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; }
@@ -163,7 +167,7 @@
 .access-pick__main { display: grid; min-width: 0; flex: 1 1 auto; }
 .access-pick__name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .access-pick__sub { font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.access-pick__sub code { font-size: 11.5px; }
+.access-pick__sub code { font-size: var(--fs-xs); }
 .access-pick__msg, .access-pick__more { margin: 0; padding: 16px; font-size: var(--fs-sm); color: var(--text-2); }
 .access-pick__more { padding: 6px 14px 10px; font-size: var(--fs-xs); color: var(--text-3); }
 .access-pick__keys { margin: -6px 0 0; font-size: var(--fs-xs); color: var(--text-3); }
@@ -228,7 +232,7 @@
 .scopeb__actions .btn svg { width: 16px; height: 16px; }
 .scopeb__menu { width: 260px; padding: 6px; }
 .scopeb__menu .menu__option { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; }
-.scopeb__menu-eg { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-3); }
+.scopeb__menu-eg { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-3); }
 .scopeb__ui { display: grid; gap: 20px; min-width: 0; }
 .scopeb__sec { min-width: 0; }
 .scopeb__h { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
@@ -242,7 +246,7 @@
 .scopeb-preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .scopeb-preset__name { font-size: var(--fs-sm); font-weight: 600; }
 .scopeb-preset__desc { font-size: var(--fs-xs); color: var(--text-2); }
-.scopeb-preset__scopes { font-size: 11.5px !important; color: var(--text-3); overflow-wrap: anywhere; }
+.scopeb-preset__scopes { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
 
 /* Sign-in & launch toggles */
 .scopeb__toggles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 4px 16px; }
@@ -341,7 +345,7 @@
 .scopeb-finding--info > svg { color: var(--text-3); }
 .scopeb-finding--ok .scopeb-finding__icon { background: var(--ok); }
 .scopeb-finding__text { flex: 1 1 auto; min-width: 0; }
-.scopeb-finding__fix { flex: none; }
+.scopeb-finding__fix { flex: none; max-width: 100%; white-space: normal; }
 .scopeb__v1 { margin: 0; }
 .scopeb__raw > .disclosure__summary { display: flex; gap: 8px; align-items: center; }
 .scopeb__raw > .disclosure__summary svg { width: 16px; height: 16px; }
@@ -374,9 +378,10 @@
 .scope-chips__gtitle { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
 .scope-chips__ghint { margin: 2px 0 8px; font-size: var(--fs-xs); color: var(--text-3); }
 .scope-chips__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.scope-chip { display: inline-grid; gap: 0; padding: 4px 9px; border-radius: 5px; background: var(--surface-2); max-width: 100%; }
-.scope-chip__label { font-size: var(--fs-xs); font-weight: 500; color: var(--text); }
-.scope-chip__code { font-size: 11.5px !important; color: var(--text-3); overflow-wrap: anywhere; }
+.scope-chip { display: inline-grid; gap: 0; padding: 4px 9px; border-radius: 5px; background: var(--surface-2); max-width: 100%; min-width: 0; }
+.scope-chips__list > li { min-width: 0; max-width: 100%; }
+.scope-chip__label { font-size: var(--fs-xs); font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.scope-chip__code { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
 .scope-chip--off .scope-chip__label, .scope-chip--off .scope-chip__code { text-decoration: line-through; color: var(--text-3); }
 
 @media (max-width: 1100px) {
@@ -387,7 +392,7 @@
   .scopeb-perm-h::first-letter { font-size: var(--fs-xs); }
   .scopeb__legend { display: block; }
 }
-@media (max-width: 767px) {
+@media (max-width: 640px) {
   .scopeb-row--head { display: none; }
   .scopeb-group { top: 0; }
   .scopeb-row { grid-template-columns: 1fr; gap: 4px; padding: 8px 12px; }
@@ -408,4 +413,14 @@
 @media (prefers-reduced-motion: reduce) {
   .scopeb-preset, .scopeb-perm, .scopeb-toggle__box, .scopeb-group__chev { transition: none; }
   .scopeb-preset:active { transform: none; }
+}
+
+/* Touch (DESIGN.md § 4a): this sheet is unlayered, so the ds-touch layer
+   cannot reach it. Row-selection checkboxes get a 40 px label around them;
+   form text is 16 px (iOS zooms below it). */
+.access-t__hit { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+@media (pointer: coarse) {
+  .access-t__hit { min-width: var(--ds-touch-target); min-height: var(--ds-touch-target); margin: calc((var(--ds-icon) - var(--ds-touch-target)) / 2); }
+  .access-t__check input, .access-t thead input { width: var(--s5); height: var(--s5); }
+  .scopeb__text, .access__select, .access-foot__size select { font-size: var(--fs-lg); }
 }

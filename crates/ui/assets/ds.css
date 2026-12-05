@@ -38,6 +38,14 @@
     --ds-icon: 16px;
     --ds-border: 1px;
     --ds-gap-2xs: 2px;
+    /* Composite geometry (DESIGN.md § 3): a segmented track is its items
+       plus its padding — 28 + 2 × 2 = the 32 px track. Never a fixed track
+       height. */
+    --ds-track-pad: var(--ds-gap-2xs);
+    --ds-segment-h: calc(var(--ds-control-h-compact) + 2 * var(--ds-border) - 2 * var(--ds-track-pad));
+    /* Touch (DESIGN.md § 4a): the least hit area on a coarse pointer. */
+    --ds-touch-target: 40px;
+    --ds-touch-target-lg: 44px;
   }
 }
 
@@ -312,7 +320,9 @@
 
   .ds-page-meta > * {
     position: relative;
+    min-width: 0;
     margin-inline-start: var(--s4);
+    overflow-wrap: anywhere;
   }
 
   .ds-page-meta > *::before {
@@ -347,11 +357,31 @@
     flex: none;
   }
 
-  /* Phone: the strip scrolls; a fade says there is more (audit X6). */
-  @media (max-width: 640px) {
-    .ds-route-tabs {
-      mask-image: linear-gradient(to right, var(--text) 85%, transparent);
-    }
+  /* One row that scrolls sideways at every width (DESIGN § 4a); ds.js
+     scrolls the current tab into view and names the edges that continue in
+     `data-ds-overflow`, so only those fade (audit X6, RWD-06). */
+  .ds-route-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ds-route-tabs[data-ds-overflow~="end"],
+  .ds-segmented[data-ds-overflow~="end"],
+  .ds-scroll-x[data-ds-overflow~="end"] {
+    mask-image: linear-gradient(to right, var(--text) calc(100% - var(--s6)), transparent);
+  }
+
+  .ds-route-tabs[data-ds-overflow~="start"],
+  .ds-segmented[data-ds-overflow~="start"],
+  .ds-scroll-x[data-ds-overflow~="start"] {
+    mask-image: linear-gradient(to left, var(--text) calc(100% - var(--s6)), transparent);
+  }
+
+  .ds-route-tabs[data-ds-overflow="start end"],
+  .ds-segmented[data-ds-overflow="start end"],
+  .ds-scroll-x[data-ds-overflow="start end"] {
+    mask-image: linear-gradient(to right, transparent, var(--text) var(--s6), var(--text) calc(100% - var(--s6)), transparent);
   }
 
   /* ------------------------------------------------- in-page switch (X6) */
@@ -373,7 +403,7 @@
     flex: 1 0 auto;
     justify-content: center;
     min-width: calc(var(--s7) + var(--s5));
-    min-height: var(--ds-control-h-compact);
+    min-height: var(--ds-segment-h);
     padding-top: var(--s1);
     padding-bottom: var(--s1);
     text-align: center;
@@ -458,9 +488,9 @@
     gap: var(--s3);
   }
 
-  .ds-card--flush .ds-card__body {
-    padding: 0;
-  }
+  /* `flush` only lets a table or list run edge to edge; a card_body inside
+     a flush card (chip rows, alerts, empty states) keeps its 16 px inset
+     (RWD-12). */
 
   .ds-card__foot {
     display: flex;
@@ -498,7 +528,9 @@
     flex: 1 1 240px;
     max-width: 420px;
     min-width: 0;
-    height: var(--ds-control-h);
+    /* A box around an icon and an input: its height is the control height
+       as a floor, never a clip (geometry rule, DESIGN.md § 3). */
+    min-height: var(--ds-control-h);
     padding: 0 var(--s3);
     border: var(--ds-border) solid var(--border-strong);
     border-radius: var(--r-sm);
@@ -524,7 +556,7 @@
     flex: 1;
     min-width: 0;
     width: 100%;
-    height: 100%;
+    align-self: stretch;
     padding: 0;
     border: 0;
     outline: none;
@@ -554,7 +586,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--s1);
-    height: var(--ds-control-h-compact);
+    min-height: var(--ds-control-h-compact);
     padding: 0 var(--s3);
     border: var(--ds-border) solid var(--border-strong);
     border-radius: var(--r-full);
@@ -583,7 +615,11 @@
   }
 
   /* ---------------------------------------------------------------- table */
+  /* position: relative keeps absolutely positioned children (visually
+     hidden labels, menus) inside the scroller instead of widening the page
+     (RWD-13). */
   .ds-table-wrap {
+    position: relative;
     max-width: 100%;
     overflow-x: auto;
   }
@@ -695,6 +731,24 @@
     gap: var(--s1);
   }
 
+  /* Tablets: several row actions wrap inside a column that shrinks to its
+     widest button, so the identifying column keeps the free width instead
+     of a 75 px stub next to 200 px of action space (RWD-10). */
+  @media (max-width: 1100px) {
+    .ds-actions-cell {
+      white-space: normal;
+    }
+
+    .ds-row-actions {
+      flex-wrap: wrap;
+    }
+
+    .ds-trunc-cell,
+    .ds-primary-cell {
+      min-width: 16ch;
+    }
+  }
+
   .ds-sort {
     display: inline-flex;
     align-items: center;
@@ -708,20 +762,53 @@
     color: var(--text);
   }
 
+  /* Stacked tables (`table(stack=true)`, DESIGN § 4a, audit X7): below
+     640 px each row is a card and each labelled cell a 35 % label / 65 %
+     value grid. This is the only stacking rule set — the older app.css
+     blocks are gone — so a desktop column width (a 14ch figure, a 1 % actions
+     column) can no longer squeeze a cell under its label (RWD-01). Values
+     wrap instead of ellipsizing (touch has no tooltip, RWD-08); empty cells
+     print no dangling label (RWD-18). */
   @media (max-width: 640px) {
-    .ds-table.data-table--stack td,
-    .ds-table.data-table--stack td:first-child,
-    .ds-table.data-table--stack td:last-child {
-      height: auto;
-      padding: var(--s1) 0;
+    .ds-table.data-table--stack,
+    .ds-table.data-table--stack tbody,
+    .ds-table.data-table--stack tr {
+      display: block;
+      width: 100%;
+    }
+
+    /* The header row still names the columns for assistive tech. */
+    .ds-table.data-table--stack thead {
+      position: absolute;
+      width: var(--ds-border);
+      height: var(--ds-border);
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .ds-table.data-table--stack tbody tr {
+      padding: var(--s3) var(--ds-card-pad);
+      border-bottom: var(--ds-border) solid var(--surface-border);
+    }
+
+    .ds-table.data-table--stack tbody tr:last-child {
       border-bottom: 0;
     }
 
-    .ds-table.data-table--stack .ds-trunc-cell,
-    .ds-table.data-table--stack .ds-primary-cell,
-    .ds-table.data-table--stack .ds-actions-cell {
-      max-width: none;
+    .ds-table.data-table--stack td,
+    .ds-table.data-table--stack td:first-child,
+    .ds-table.data-table--stack td:last-child {
+      display: block;
       width: auto;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      padding: var(--s1) 0;
+      border-bottom: 0;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .ds-table.data-table--stack td[data-label] {
@@ -729,7 +816,6 @@
       grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
       gap: var(--s3);
       align-items: baseline;
-      overflow-wrap: break-word;
     }
 
     .ds-table.data-table--stack td[data-label]::before {
@@ -737,6 +823,29 @@
       color: var(--text-3);
       font-size: var(--fs-xs);
       font-weight: 600;
+      overflow-wrap: break-word;
+      hyphens: auto;
+    }
+
+    /* Everything a labelled cell holds lines up in the value column, from
+       its start (a badge or a button never stretches across it). */
+    .ds-table.data-table--stack td[data-label] > * {
+      grid-column: 2;
+      justify-self: start;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    /* Shortened values show in full: a phone has no tooltip. */
+    .ds-table.data-table--stack .ds-trunc,
+    .ds-table.data-table--stack .ds-clamp {
+      display: block;
+      overflow: visible;
+      white-space: normal;
+      text-overflow: clip;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      overflow-wrap: anywhere;
     }
 
     .ds-table.data-table--stack .ds-num {
@@ -745,7 +854,6 @@
 
     .ds-table.data-table--stack td > .ds-badge,
     .ds-table.data-table--stack td > .ds-row-actions {
-      grid-column: 2;
       justify-self: start;
       width: fit-content;
     }
@@ -756,7 +864,44 @@
     }
 
     .ds-table.data-table--stack .ds-row-actions {
+      flex-wrap: wrap;
       justify-content: flex-start;
+    }
+
+    /* A cell with nothing to show prints no label of its own. */
+    .ds-table.data-table--stack td:empty,
+    .ds-table.data-table--stack td[data-ds-empty],
+    .ds-table.data-table--stack td:has(> .ds-row-actions:empty) {
+      display: none;
+    }
+
+    /* The name cell (Tenants) is the card's title: full width, no label. */
+    .ds-table.data-table--stack td.col-tenant,
+    .ds-table.data-table--stack td.col-name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--s2);
+      padding-bottom: var(--s2);
+      font-weight: 500;
+    }
+
+    .ds-table.data-table--stack td.col-tenant::before,
+    .ds-table.data-table--stack td.col-name::before {
+      content: none;
+    }
+
+    .ds-table.data-table--stack .data-table__empty td {
+      display: block;
+      text-align: center;
+    }
+
+    .ds-table.data-table--stack .data-table__empty td::before {
+      content: none;
+    }
+
+    .ds-table.data-table--stack tbody tr:not(.data-table__empty):hover td {
+      background: none;
     }
   }
 
@@ -947,8 +1092,11 @@
     .ds-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
+  /* Phones keep two tiles per row with a tighter inset: four single-column
+     tiles took ~450 px before any content (RWD-19). */
   @media (max-width: 480px) {
-    .ds-kpi-row { grid-template-columns: minmax(0, 1fr); }
+    .ds-kpi-row { gap: var(--s2); }
+    .ds-kpi-row > .ds-kpi { padding: var(--s3); }
   }
 
   .ds-kpi {
@@ -1703,6 +1851,14 @@
     overflow-x: auto;
   }
 
+  /* …unless its script re-laid it out to fit the width (the CQL graph runs
+     top to bottom on a phone): then it grows with the page, no inner
+     scroll box (RWD-14). */
+  .ds-scroll-x.ds-scroll-x--fit {
+    max-height: none;
+    overflow: visible;
+  }
+
   /* A table whose columns keep fixed widths across several groups. */
   .ds-table--fixed {
     table-layout: fixed;
@@ -1881,7 +2037,9 @@
     border-top: var(--ds-border) solid var(--divider);
   }
 
-  @media (max-width: 480px) {
+  /* Two columns wherever the cards are narrow (tablets: 4 × 73 px broke
+     "Letzter Schreibvorg/ang", RWD-17). */
+  @media (max-width: 1100px) {
     .ds-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
@@ -2420,5 +2578,518 @@
   /* Muted keeps the row's ink; only its dot is neutral (see .ds-status__dot). */
   .ds-status--muted {
     color: inherit;
+  }
+}
+
+/* ======================================================= mobile & touch
+ * DESIGN.md § 4a, the 2026-12 mobile audit (RWD-01…24). Gallery:
+ * /ui/_design#mobile. Guard: crates/ui/e2e/tests/mobile-guard.spec.ts.
+ */
+@layer ds {
+  /* ------------------------------------------------------------ dialogs
+     ds::dialog (DESIGN.md § 5, § 4a): a native modal <dialog> in the top
+     layer; the ::backdrop is the scrim, the trigger stays where it was.
+     Never taller than the screen: the head (title + ×) and the action row
+     stay put while only the body scrolls; below 480 px a full-screen sheet
+     (RWD-09, RWD-24). A short fade + 6 px rise in and a fade out (ds.js sets
+     data-closing); none with reduced motion. */
+  .ds-dialog {
+    width: min(calc(var(--s7) * 10), calc(100vw - var(--s6)));
+    max-width: none;
+    max-height: calc(100dvh - var(--s6));
+    margin: auto;
+    padding: 0;
+    border: var(--ds-border) solid var(--surface-border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--popover-shadow);
+    overflow: hidden;
+  }
+
+  .ds-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    animation: ds-dialog-in var(--dur-2) var(--ease-out);
+  }
+
+  .ds-dialog::backdrop {
+    background: var(--scrim);
+    animation: ds-dialog-fade var(--dur-2) var(--ease-out);
+  }
+
+  .ds-dialog[data-closing] {
+    animation: ds-dialog-out var(--dur-1) var(--ease-std) forwards;
+  }
+
+  .ds-dialog[data-closing]::backdrop {
+    animation: ds-dialog-fade var(--dur-1) var(--ease-std) reverse forwards;
+  }
+
+  @keyframes ds-dialog-in {
+    from { opacity: 0; transform: translateY(var(--s2)) scale(0.98); }
+  }
+
+  @keyframes ds-dialog-out {
+    to { opacity: 0; transform: translateY(var(--s1)) scale(0.99); }
+  }
+
+  @keyframes ds-dialog-fade {
+    from { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ds-dialog[open],
+    .ds-dialog::backdrop,
+    .ds-dialog[data-closing],
+    .ds-dialog[data-closing]::backdrop {
+      animation: none;
+    }
+  }
+
+  .ds-dialog--wide {
+    width: min(calc(var(--s7) * 15), calc(100vw - var(--s6)));
+  }
+
+  .ds-dialog__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    padding: var(--s3) var(--s3) var(--s2) var(--ds-card-pad-roomy);
+  }
+
+  .ds-dialog__title {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .ds-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 var(--ds-card-pad-roomy);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .ds-dialog__body > :last-child:not(form) {
+    margin-bottom: var(--ds-card-pad-roomy);
+  }
+
+  .ds-dialog .addbox__actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    flex-wrap: wrap;
+    margin-top: var(--s4);
+    padding: var(--s3) 0 var(--ds-card-pad-roomy);
+    border-top: var(--ds-border) solid var(--surface-border);
+    background: var(--surface);
+  }
+
+  /* Without JavaScript the trigger links to #id: the dialog shows by
+     :target (or when the server rendered it open), fixed over a scrim
+     drawn by its own shadow. With JavaScript it is a real modal. */
+  .ds-dialog:target,
+  .ds-dialog[open]:not(:modal) {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dialog-panel);
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--popover-shadow), 0 0 0 100vmax var(--scrim);
+  }
+
+  /* The Resources editor: its own head and panes fill the dialog. */
+  .ds-dialog--editor {
+    width: min(calc(var(--s7) * 25), calc(100vw - var(--s6)));
+    height: calc(100dvh - var(--s7) - var(--s6));
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .ds-dialog--editor[open] {
+    display: block;
+  }
+
+  @media (max-width: 480px) {
+    .ds-dialog,
+    .ds-dialog--wide,
+    .ds-dialog--editor {
+      width: 100%;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .ds-dialog--editor .modal__box {
+      border: 0;
+      border-radius: 0;
+    }
+  }
+
+  /* A list that scrolls inside a scrolling dialog is a trap on touch: in a
+     narrow dialog it simply grows (RWD-09). */
+  @media (max-width: 640px) {
+    .ds-dialog .ds-dialog__flat {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
+  /* --------------------------------------------- type rail on phones
+     The resource-type rail stops being a 290 px scroll box inside the
+     scrolling page: on phones its list is one row that scrolls sideways
+     with the current type in view, like the route tabs (RWD-11). */
+  @media (max-width: 640px) {
+    .ds-rail {
+      min-width: 0;
+      max-width: 100%;
+      max-height: none;
+      overflow: visible;
+    }
+
+    .ds-rail .filter-rail__list {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      min-width: 0;
+      max-width: 100%;
+      gap: var(--s2);
+      max-height: none;
+      padding-bottom: var(--s1);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+
+    .ds-rail .filter-rail__item {
+      flex: none;
+      gap: var(--s2);
+      width: auto;
+      border: var(--ds-border) solid var(--border-strong);
+      border-radius: var(--r-full);
+    }
+
+    .ds-rail .filter-rail__item[aria-current="true"] {
+      border-color: var(--accent);
+    }
+
+    .ds-rail .filter-rail__list[data-ds-overflow~="end"] {
+      mask-image: linear-gradient(to right, var(--text) calc(100% - var(--s6)), transparent);
+    }
+
+    .ds-rail .filter-rail__list[data-ds-overflow~="start"] {
+      mask-image: linear-gradient(to left, var(--text) calc(100% - var(--s6)), transparent);
+    }
+
+    .ds-rail .filter-rail__list[data-ds-overflow="start end"] {
+      mask-image: linear-gradient(to right, transparent, var(--text) var(--s6), var(--text) calc(100% - var(--s6)), transparent);
+    }
+  }
+
+  /* --------------------------------------------- touch-only wording
+     A drop zone says "tap to choose" on touch screens, "drop here" with a
+     mouse (RWD-23). */
+  .ds-touch-only {
+    display: none;
+  }
+
+  /* More filters: labelled fields, never a placeholder-only box (RWD-23). */
+  .ds-more__body > .ds-field {
+    flex: 1 1 calc(var(--s7) * 4);
+    min-width: 0;
+  }
+
+  .ds-more__body:has(> .ds-field) {
+    align-items: flex-end;
+  }
+
+  /* The editor's box takes focus when it opens; it is not a control. */
+  .ds-dialog--editor .modal__box:focus {
+    outline: none;
+  }
+
+  /* ------------------------------------------------- breadcrumbs, phone
+     A trail collapses to its parent crumb with a back chevron, so it never
+     wraps with an orphan separator; next to a back link it is dropped
+     altogether — one way back, not two (RWD-23, DESIGN § 4a). */
+  @media (max-width: 640px) {
+    .ds-crumbs__item {
+      display: none;
+    }
+
+    .ds-crumbs__item:last-child:has(> a),
+    .ds-crumbs__item:has(+ .ds-crumbs__item:last-child > [aria-current]) {
+      display: flex;
+      align-items: center;
+    }
+
+    .ds-crumbs__item:last-child:has(> a)::before,
+    .ds-crumbs__item:has(+ .ds-crumbs__item:last-child > [aria-current])::before {
+      content: "‹";
+      margin-right: var(--s2);
+      color: var(--text-3);
+    }
+
+    .ds-back ~ .breadcrumb,
+    .ds-back ~ .ds-crumbs {
+      display: none;
+    }
+  }
+
+  /* A table a script fills shows no lone header row while its body is
+     empty; the page's status line speaks instead (RWD-23). */
+  .ds-table-wrap:has(> .ds-table.data-table--stack > tbody:empty) {
+    display: none;
+  }
+
+  /* ---------------------------------------------------------- text */
+  /* Narrow label columns hyphenate instead of breaking mid-word
+     ("Letzter Schreibvorg/ang", RWD-17); the page sets lang per locale. */
+  .ds-metric__label,
+  .ds-dl__row > dt,
+  .ds-check__label,
+  .ds-kpi__label,
+  .ds-radio-card .radio-card__title,
+  .ds-status__label,
+  .ds-field__label {
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+
+  /* CJK words never break inside a pill or a button (RWD-16). */
+  .ds-badge,
+  .ds-chip,
+  .ds-btn,
+  .ds-segmented .segmented__item {
+    word-break: keep-all;
+  }
+
+  /* Long ids and URLs in facts, chips and summaries break anywhere rather
+     than widen the page (RWD-02, RWD-03). */
+  .ds-dl__row > dd,
+  .ds-copy,
+  .ds-chip,
+  .ds-alert__text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* =========================================================== touch layer
+ * One block for coarse pointers (phones, tablets): every control at least
+ * --ds-touch-target tall and 8 px from its neighbour, icon buttons a 40 × 40
+ * hit area, 16 px form text so iOS never zooms, and no value hidden behind
+ * a hover tooltip. Desktop density is untouched. Its own cascade layer
+ * (`ds-touch`, after `ds`), so it wins over every component rule whatever
+ * their specificity (a `.ds-segmented .segmented__item` min-height used to
+ * beat it). The lint lets this block name base elements and the shared
+ * control classes, and only inside `@media (pointer: coarse)` (ds_lint.py,
+ * "touch layer"): it sizes every control, not one page.
+ * (RWD-04, RWD-05, RWD-15, RWD-20.)
+ */
+@layer ds-touch {
+  @media (pointer: coarse) {
+    /* Form text: 16 px stops iOS Safari zooming on focus; the 36 px
+       control height stays. */
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]),
+    select,
+    textarea,
+    .ds-field__control,
+    .ds-search__input,
+    .ds-filter__select {
+      font-size: var(--fs-lg);
+    }
+
+    /* Controls: at least 40 px tall. */
+    .btn,
+    .ds-btn,
+    .icon-button,
+    button,
+    summary,
+    [role="tab"],
+    [role="button"],
+    select,
+    .segmented__item,
+    .ds-chip,
+    .seg__btn,
+    .ds-steps__btn,
+    .combobox__trigger,
+    .menu__item,
+    .menu a,
+    .menu__option,
+    .window-picker__option,
+    .chart-legend__item,
+    .filter-rail__item,
+    .tx-row,
+    .ds-switch,
+    .user-menu a,
+    .user-menu button {
+      min-height: var(--ds-touch-target);
+    }
+
+    .route-tab {
+      height: var(--ds-touch-target-lg);
+    }
+
+    .btn,
+    .ds-btn {
+      height: auto;
+    }
+
+    /* Icon-only buttons get a square 40 px hit area. */
+    .btn--icon,
+    .icon-button,
+    .addbox__x,
+    .modal__x,
+    .copy__btn,
+    .result-id__copy,
+    .builder-row__remove,
+    .scopeb-chip__x,
+    .scopeb-quick,
+    .theme-toggle,
+    .nav-toggle,
+    .gsearch__open,
+    .gsearch__close,
+    .topbar__avatar,
+    .query-builder__copy {
+      min-width: var(--ds-touch-target);
+      min-height: var(--ds-touch-target);
+      width: auto;
+      height: auto;
+    }
+
+    /* The avatar's initial stays readable at the larger size (RWD-20). */
+    .topbar__avatar {
+      font-size: var(--fs-xs);
+    }
+
+    /* Neighbours keep 8 px between them. */
+    .ds-segmented,
+    .segmented,
+    .topbar__tools,
+    .ds-row-actions,
+    .ds-page-head__actions,
+    .ds-card__actions,
+    .ds-pagination__links,
+    .addbox__actions,
+    .modal__actions,
+    .result-id-group {
+      gap: var(--s2);
+    }
+
+    /* Links that navigate (breadcrumbs, back, footer, table rows, facts):
+       the hit area grows to 40 px without moving the text (vertical padding
+       pulled back by the same negative margin). */
+    .ds-crumbs a,
+    .breadcrumb__item a,
+    .ds-back,
+    .site-footer a,
+    .ds-row-link,
+    .row-link,
+    .ds-table td a:not(.btn, .ds-badge, .ds-row-link, .row-link),
+    .data-table td a:not(.btn, .ds-badge, .ds-row-link, .row-link),
+    .ds-page-meta > a,
+    .ds-dl__row > dd > a,
+    .ds-bars__name,
+    .vscan-item__ref,
+    .topbar__brand,
+    .ds-card__title-link,
+    .counts-status__refresh,
+    .ds-alert__text a,
+    .ds-steps__link,
+    .ds-sort,
+    .access-t__sort,
+    .auth-logo__link,
+    .result-id,
+    a.ds-badge {
+      padding-block: calc((var(--ds-touch-target) - 1lh) / 2);
+      margin-block: calc((1lh - var(--ds-touch-target)) / 2);
+    }
+
+    /* Plain inline links become boxes so the padding counts. */
+    .ds-crumbs a,
+    .breadcrumb__item a,
+    .site-footer a,
+    .ds-table td a:not(.btn, .ds-badge, .ds-row-link, .row-link),
+    .data-table td a:not(.btn, .ds-badge, .ds-row-link, .row-link),
+    .ds-page-meta > a,
+    .ds-dl__row > dd > a,
+    .vscan-item__ref,
+    .counts-status__refresh,
+    .ds-alert__text a {
+      display: inline-block;
+      max-width: 100%;
+      vertical-align: middle;
+    }
+
+    /* Checkbox and radio rows: the label is the 40 px target. */
+    .mcheck,
+    .ds-check {
+      align-items: center;
+      min-height: var(--ds-touch-target);
+    }
+
+    .mcheck__label,
+    .ds-check__label,
+    label:not(.radio-card, .choice-card):has(> input[type="checkbox"]),
+    label:not(.radio-card, .choice-card):has(> input[type="radio"]) {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--ds-touch-target);
+    }
+
+    /* Radio cards keep their own layout (a card, or a segmented grid whose
+       labels are display: contents); their visible title is the target. */
+    .radio-card__title {
+      min-height: var(--ds-touch-target);
+    }
+
+    input[type="checkbox"],
+    input[type="radio"] {
+      width: var(--s5);
+      height: var(--s5);
+    }
+
+    /* No tooltip on touch: shortened values show in full — table cells,
+       resource result cells, global-search hit paths (RWD-08). */
+    .ds-table .ds-trunc,
+    .result-cell,
+    .gs-hit__path {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .ds-touch-only {
+      display: block;
+    }
+
+    .ds-hover-only {
+      display: none;
+    }
+
+    /* The query builder's add buttons share a line box: 8 px around each
+       (RWD-15). */
+    .builder-add {
+      margin-block: var(--s1);
+      margin-inline-end: var(--s2);
+    }
+
+    /* Copy buttons sit 8 px from the value they copy. */
+    .result-id__copy,
+    .copy__btn {
+      margin-inline-start: var(--s2);
+    }
   }
 }

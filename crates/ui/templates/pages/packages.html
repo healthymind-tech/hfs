@@ -150,8 +150,9 @@
         {% call ds::card_head(i18n.t("packages-tab-upload")) %}{% endcall %}
         {% call ds::card_body() %}
         <button type="button" class="batch-drop" id="pkg-drop">
-          <strong>{{ i18n.t("packages-upload-drop") }}</strong>
-          <span>{{ i18n.t("packages-upload-browse") }}</span>
+          <strong class="ds-touch-only">{{ i18n.t("ui-drop-tap") }}</strong>
+          <strong class="ds-hover-only">{{ i18n.t("packages-upload-drop") }}</strong>
+          <span class="ds-hover-only">{{ i18n.t("packages-upload-browse") }}</span>
         </button>
         <input type="file" id="pkg-file" accept=".tgz,.tar.gz,application/gzip,application/x-gzip" hidden>
         <p class="muted pkg-upload__hint">{{ i18n.t("packages-upload-hint") }}</p>
@@ -229,7 +230,7 @@
         <div class="progress-track" role="progressbar" aria-labelledby="pkg-progress-resources-label" id="pkg-progress-resources"><div class="progress-fill" style="width:0%"></div></div>
       </div>
       <div class="table-wrap" tabindex="0">
-        <table class="data-table data-table--stack pkg-counts">
+        <table class="data-table ds-table data-table--stack pkg-counts">
           <thead><tr>
             <th scope="col">{{ i18n.t("packages-col-package") }}</th>
             <th scope="col">{{ i18n.t("packages-col-type") }}</th>
@@ -255,7 +256,7 @@
       <div class="pkg-errors" id="pkg-errors" hidden>
         <h4>{{ i18n.t("packages-errors-heading") }}</h4>
         <div class="table-wrap" tabindex="0">
-          <table class="data-table data-table--stack">
+          <table class="data-table ds-table data-table--stack">
             <thead><tr>
               <th scope="col">{{ i18n.t("packages-col-package") }}</th>
               <th scope="col">{{ i18n.t("packages-col-resource") }}</th>

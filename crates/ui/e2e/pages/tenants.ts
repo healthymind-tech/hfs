@@ -42,7 +42,7 @@ export class TenantsPage {
     return this.page.locator(".toolbar__search input[name=q]");
   }
   get addToggle(): Locator {
-    return this.page.locator("details.addbox > summary");
+    return this.page.locator('a.ds-dialog-trigger[data-ds-dialog-open="tenants-add-dialog"]');
   }
   get addForm(): Locator {
     return this.page.locator("form[hx-post='/ui/tenants']");

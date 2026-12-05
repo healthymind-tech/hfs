@@ -150,17 +150,14 @@ HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
   by "Create new" for a fresh resource. It embeds the schema-driven editor body
   and offers Save / Delete / History with the version diff, over the FHIR API.
 
-  #681: this does not use the shared partials/dialog.html macro. That macro's
-  <details>/<summary> disclosure is the no-JS mechanism the addbox--modal
-  dialogs need; this modal is opened/closed by resources.js toggling `hidden`
-  on an always-present element (so resources.js can address #resource-modal,
-  its tabs, and its Edit/History panes directly) and has its own header
-  layout (subject line, tab switcher, Save/Delete actions) that the shared
-  head slot does not model. It still consumes the same tokens: var(--scrim)
-  and the var(--z-dialog-backdrop) band (app.css), and the same ARIA pattern
-  (role="dialog" aria-modal="true" aria-labelledby) as the shared macro.
+  The same native <dialog> surface as ds::dialog (`ds-dialog`, DESIGN.md
+  § 4a): resources.js opens it with showModal(), so the page behind is
+  inert, the ::backdrop is the scrim, focus moves in, stays in, and returns
+  to what opened it. It keeps its own head (subject line, tab switcher,
+  Save/Delete) because the macro's head slot does not model those, and it
+  is a full-screen sheet below 480 px.
 -->
-<div class="modal" id="resource-modal" hidden
+<dialog class="ds-dialog ds-dialog--editor" id="resource-modal" aria-labelledby="resource-modal-title"
      data-msg-confirm-delete="{{ i18n.t("editor-confirm-delete") }}"
      data-msg-saved="{{ i18n.t("editor-saved") }}"
      data-msg-save-target="{{ i18n.t_arg("editor-save-target", "target", "{target}".to_string()) }}"
@@ -169,8 +166,7 @@ HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
      data-msg-load-error="{{ i18n.t("editor-load-error") }}"
      data-msg-save-blocked="{{ i18n.t("resources-save-blocked") }}"
      data-msg-save-invalid="{{ i18n.t("resources-save-invalid") }}">
-  <div class="modal__backdrop" data-modal-close></div>
-  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="resource-modal-title">
+  <div class="modal__box" tabindex="-1">
     <header class="modal__head">
       <div class="modal__title">
         <h2 id="resource-modal-title">{{ i18n.t("resources-edit-title") }}</h2>
@@ -228,7 +224,7 @@ HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
       </div>
     </div>
   </div>
-</div>
+</dialog>
 
 <script src="/ui/assets/fhir-search-value.js" defer></script>
 <script src="/ui/assets/typeahead.js" defer></script>

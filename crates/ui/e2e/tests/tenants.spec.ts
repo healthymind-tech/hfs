@@ -69,7 +69,7 @@ test.describe("tenants", () => {
     await tenants.addForm.locator("input[name=id]").fill(id);
     await tenants.addForm.locator("button[type=submit]").click();
     await expect(tenants.addForm.locator("#tenant-add-error")).toContainText("already exists");
-    await tenants.addForm.locator("[data-addbox-close]").first().click();
+    await tenants.addForm.locator("[data-ds-dialog-close]").first().click();
     await expect(tenants.search).toHaveValue(id);
     await expect(tenants.row(id)).toBeVisible();
     await expect(page.locator("#tenant-rows tbody tr")).toHaveCount(1);

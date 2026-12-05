@@ -9,7 +9,8 @@
 {% block page_head %}
 {% call ds::page_head(i18n.t("mgr-nav-group-console"), lede=i18n.t("tenants-lede")) %}
   {% if available %}
-    {% call dialog::modal(i18n.t("tenants-add"), "tenants-add-dialog-title", i18n.t("tenants-add-title")) %}
+    {% call ds::dialog_trigger(i18n.t("tenants-add"), "tenants-add-dialog") %}{% endcall %}
+    {% call ds::dialog("tenants-add-dialog", i18n.t("tenants-add-title"), i18n.t("ui-close")) %}
         <form
           hx-post="/ui/tenants"
           hx-target="#tenant-rows"
@@ -35,7 +36,7 @@
                above the action row so the buttons stay the panel's last row. -->
           <div id="tenant-add-error"></div>
           <div class="addbox__actions">
-            <button type="button" class="btn btn--ghost ds-btn" data-addbox-close>{{ i18n.t("ui-cancel") }}</button>
+            <button type="button" class="btn btn--ghost ds-btn" data-ds-dialog-close>{{ i18n.t("ui-cancel") }}</button>
             <button type="submit" class="btn btn--primary ds-btn">{{ i18n.t("tenants-add-submit") }}</button>
           </div>
         </form>

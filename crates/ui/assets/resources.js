@@ -118,7 +118,7 @@
    * user can no longer act on — `closeModal()` resets the baseline to this
    * same "" for exactly that reason. */
   function readWithPending() {
-    if (modal.hidden) return "";
+    if (!modal.open) return "";
     var pending = pendingEdits(editorBody);
     return currentDocText() + (pending ? "\n--pending--\n" + pending : "");
   }
@@ -136,19 +136,49 @@
 
   /* ---- open / close ---------------------------------------------------- */
 
+  /* The shared dialog behaviour (ds.js HfsDialog, DESIGN.md § 4a): focus
+   * moves into the dialog and Tab stays there until it closes, then returns
+   * to whatever opened it (RWD-24). */
+  var modalBox = modal.querySelector(".modal__box");
+  var opener = null;
+  var releaseTrap = null;
+
+  function syncDelete() {
+    // An unsaved resource has nothing to delete (RWD-24).
+    var del = document.getElementById("resource-delete");
+    if (del) del.hidden = !current.id;
+  }
+
+  /* Once the editor has rendered, the first field takes focus — unless the
+   * user already moved it somewhere inside the dialog. */
+  function focusFirstField() {
+    if (!modal.open || document.activeElement !== modalBox) return;
+    var field = editorBody.querySelector("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])");
+    if (field) field.focus();
+  }
+
   function openModal() {
-    modal.hidden = false;
+    if (!modal.open) {
+      opener = document.activeElement;
+      modal.showModal();
+    }
     document.body.style.overflow = "hidden";
     showTab("edit");
+    syncDelete();
     status.textContent = "";
     status.className = "modal__status";
+    if (window.HfsDialog && !releaseTrap) releaseTrap = window.HfsDialog.trap(modalBox);
+    modalBox.focus();
     // The clicked result id keeps focus and hover behind the modal; let the
     // shared tooltip (resource-filter.js) hide its full-id bubble (#1770).
     document.dispatchEvent(new CustomEvent("hfs:modal-open"));
   }
   function closeModal() {
-    modal.hidden = true;
+    if (modal.open) modal.close();
     document.body.style.overflow = "";
+    if (releaseTrap) { releaseTrap(); releaseTrap = null; }
+    if (opener && document.contains(opener) && typeof opener.focus === "function") opener.focus();
+    opener = null;
     // A hidden modal is never dirty (#1240): reset (not markClean) so the
     // baseline itself becomes "" — readWithPending() already reads "" while
     // hidden, so a check() already queued (or the late round trip of a blur
@@ -165,17 +195,24 @@
   function closeAskingFirst() {
     var asked = window.HfsUnsaved ? window.HfsUnsaved.confirmDiscard(modal) : Promise.resolve(true);
     asked.then(function (discard) {
-      if (discard && !modal.hidden) closeModal();
+      if (discard && modal.open) closeModal();
     });
   }
 
+  // Esc on a native modal dialog closes it outright; route it through the
+  // keydown handler below instead, which asks before discarding edits.
+  modal.addEventListener("cancel", function (event) {
+    event.preventDefault();
+  });
   modal.addEventListener("click", function (event) {
+    // A click on the ::backdrop lands on the <dialog> element itself.
+    if (event.target === modal) { closeAskingFirst(); return; }
     if (event.target.closest("[data-modal-close]")) closeAskingFirst();
     var tab = event.target.closest("[data-modal-tab]");
     if (tab) showTab(tab.dataset.modalTab);
   });
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !modal.hidden) {
+    if (event.key === "Escape" && modal.open) {
       // preventDefault: a confirmation opened inside this keydown would
       // otherwise be dismissed by the very same Escape (the browser's own
       // <dialog> close handling runs after the listeners), answering "cancel"
@@ -270,6 +307,7 @@
       .then(function (ok) {
         if (ok === false) say(messages.msgLoadError, "error");
         if (unsaved) unsaved.reset();
+        focusFirstField();
       })
       .catch(function () { say(messages.msgLoadError, "error"); });
   }
@@ -285,7 +323,7 @@
     openModal();
     if (window.HfsCombobox) window.HfsCombobox.destroy(editorBody);
     editorBody.innerHTML = "";
-    renderEditor({ resourceType: type }).then(function () { if (unsaved) unsaved.reset(); });
+    renderEditor({ resourceType: type }).then(function () { if (unsaved) unsaved.reset(); focusFirstField(); });
   }
 
   /* Clicking a result row opens it. The href remains the server-provided
@@ -405,6 +443,7 @@
                 if (!res.ok) { say(outcomeText(res.body), "error"); return; }
                 current.id = res.body.id || current.id;
                 setSubject(current.type + "/" + current.id);
+                syncDelete();
                 say("");
                 announce(messages.msgSaved);
                 // The results table behind the modal is now stale — let it catch up.

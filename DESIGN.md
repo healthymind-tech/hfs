@@ -82,6 +82,19 @@ Use tokens by name; never copy their values. Source of truth in the table above.
 | Chip / segmented item | 30 px (segmented track 32 px) | `--ds-control-h-compact` |
 | Button | 32 px, 13 px / 500 text, 6 px radius (`--r-sm`), 12 px side padding; icon-only 32 × 32. One size — the design-system guard enforces exactly these values | — |
 
+**Geometry: no fixed heights on text containers; a composite is the sum of
+its parts.** Heights live only on leaf controls (buttons, inputs, segments,
+badges, the bare progress bar), from the tokens above. Anything that holds
+text or other controls — a segmented track, a toolbar, a meter (label line
++ bar), a button group, a KPI tile — has no `height` of its own: it is its
+children plus its padding (`--ds-segment-h` = `--ds-control-h-compact` +
+2 × `--ds-border` − 2 × `--ds-track-pad`, so the track is 32 px and its items
+sit centred). Never `overflow: hidden` on a box whose text could exceed it,
+except a deliberate one-line ellipsis (`white-space: nowrap` +
+`text-overflow: ellipsis`, with the full value reachable). The geometry
+guard (`e2e/tests/geometry-guard.spec.ts`) checks clipping, centring and
+containment on every route at 1440 and 390.
+
 ## 4. Layout
 
 The shell (sidebar 248 px, topbar 52 px) is fixed; pages own only the content
@@ -93,10 +106,85 @@ column (24 / 32 px gutters from `.content`).
 | 834 (tablet) | Drawer nav, full-width content. | KPI 2 · grids 2 · split stacks (below 1100) · settings sections stack (below 900) |
 | 390 (phone) | 16 px gutters, no horizontal page scroll. Tables scroll inside their wrapper or become stacked cards (`stack=true`). | everything 1 column |
 
+Breakpoints are exactly **480 / 640 / 900 / 1100** (plus the shell's 1024 rail switch,
+the 1250 rail cap and the wide-desktop 1400 density step); § 4a says what each one does. Any
+other `max-width` in a stylesheet is drift.
+
 Layout macros: `ds::sections()` (the page body, once), `ds::stack(gap)`,
 `ds::cluster(gap, justify)`, `ds::grid(cols, gap)`, `ds::split(aside)`.
 Askama cannot call a macro inside its own slot, so stack-in-stack is not
 possible — use `sections` at page level and `stack` inside sections.
+
+## 4a. Mobile & touch
+
+Derived from the 2026-12 mobile audit (RWD-01…24, 156 pages × 6 devices).
+The gallery shows each rule at `/ui/_design#mobile`; the Playwright guard
+`tests/mobile-guard.spec.ts` holds every console route to the measurable ones
+at 360 × 780 with touch emulation.
+
+**Breakpoints.**
+
+| Width | What changes |
+|---|---|
+| ≤ 480 | Dialogs become full-screen sheets; KPI tiles and `ds-metrics` keep 2 columns with tighter padding; `dl` terms stack over values. |
+| ≤ 640 (phone) | One column, 16 px gutters, `stack=true` tables become cards, `steps` show numbers + the current label, breadcrumbs collapse to the parent crumb, the type rail becomes one scrolling row. |
+| ≤ 900 | The shell switches to the drawer (sidebar off-canvas, topbar menu button); settings sections stack (label above fields); wide technical tables keep a 600 px minimum inside their scroller. |
+| 901–1024 (tablet landscape) | The shell shows the collapsed icon rail instead of the 248 px sidebar, and the topbar search field stays inline. |
+| ≤ 1100 | `split` stacks; 4- and 3-column grids and the KPI row drop to 2 columns. |
+| > 1100 | Desktop. |
+
+**Touch layer** (`@media (pointer: coarse)`, the one block at the end of
+`ds.css`; desktop density is unchanged):
+
+- every interactive control is ≥ 40 px tall (buttons, segments, route tabs,
+  chips, menu links, breadcrumbs, back link, pagination, table row links,
+  footer links) and ≥ 8 px from its neighbour;
+- icon-only buttons (copy, ×, ⋮, avatar, theme toggle) get a 40 × 40 hit area;
+- checkboxes and radios sit in a ≥ 40 px label row;
+- inputs, selects and textareas use 16 px text (iOS zooms into anything
+  smaller and never zooms back); the 36 px control height is kept;
+- nothing relies on hover or a `title` tooltip: truncated values wrap in
+  stacked rows, and anything else that shortens a value has a visible way to
+  read it in full.
+
+**Navigation.** `route_tabs` are one row that scrolls sideways; the current
+tab is scrolled into view on load and the edge fade shows only while there
+is more to scroll (`ds.js`, `data-ds-overflow`). A detail page uses a back
+link **or** breadcrumbs, never both; on phones breadcrumbs collapse to the
+parent crumb.
+
+**Page head.** Title; actions wrap below it; lede. Every `page_meta` item may
+shrink (`min-width: 0`) and long values (URLs, ids, canonicals) break
+anywhere — the page never scrolls sideways because of a fact row.
+
+**Tables.** `table(stack=true)` for any list with ≥ 4 columns. Stacked: 35 %
+label / 65 % value, badges and actions start in the value column, empty
+cells are hidden, values wrap (no ellipsis — `td_trunc`/`td_link` show the
+whole value). A technical table that keeps scrolling shows an edge shadow,
+gives its identifying column ≥ ~40 % and never pushes its actions off-screen
+(scrollers are `position: relative`).
+
+**Segmented.** Never breaks inside a word (CJK keeps whole words too); a track
+that overflows fades at the edge and scrolls the selected segment into view;
+with more than 4 options on a phone prefer a `field_select`.
+
+**Forms.** Label above, full width; no free-text field narrower than about
+half the row; placeholder-only fields only for a single search box.
+
+**Dialogs** (`ds::dialog`, the Resources editor, `HfsConfirm`): below 480 px a full-screen sheet, otherwise at most
+`100dvh − 32px` tall; the head (title + ×) and the action row stay fixed and
+only the body scrolls; scrim, Esc closes, focus moves into the dialog and is
+trapped there, and returns to the trigger. Popovers are capped to the
+viewport and scroll inside. Reference: the IdP user "Add resources" dialog.
+
+**Charts and graphs.** Fit the width, or scroll inside a card with a visible
+cue (edge fade + "scroll" hint); prefer a vertical layout on phones.
+
+**Text.** Nothing under 12 px; `hyphens: auto` in narrow label columns (terms,
+metric labels, checkbox labels — the `lang` attribute is set per locale);
+`word-break: keep-all` for CJK in pills, segments and buttons;
+`overflow-wrap: anywhere` for URLs and ids. The sticky topbar is accounted for
+by `scroll-padding-top`, so focused fields and `#anchors` never land under it.
 
 ## 5. Component catalogue
 
@@ -150,7 +238,22 @@ across several tables), `ds-rail` (the resource-type rail as a card; capped
 and scrolling below 1250 px so the content comes first), `ds-form` (a form
 that embeds a shared combobox: its `.field__input` controls take the one
 outlined 36 px look), `ds-hint-disclosure` (a one-line collapsed operator
-note inside a card, no box of its own).
+note inside a card, no box of its own), `ds-dialog` (the one dialog
+surface, emitted by `dialog`; `ds-dialog--editor` sizes the Resources
+editor; head and action row fixed, body scrolls, full-screen sheet below
+480 px; § 4a),
+`ds-dialog__flat` (a list inside a dialog that must not become a second
+scroll box on phones), `ds-scroll-x--fit` (set by a drawing's script when it
+re-laid itself out to fit the width — the CQL graph on phones),
+`ds-touch-only` / `ds-hover-only` (wording that differs between touch and
+mouse, e.g. "Tap to choose a file" vs "Drop a file here").
+
+**Behaviours** (`assets/ds.js`, loaded by both consoles): scrolling strips
+(`route_tabs`, `segmented`, `ds-scroll-x`, the phone type rail) scroll the
+current item into view and set `data-ds-overflow` so only a continuing edge
+fades; `HfsDialog.trap(panel)` / `HfsDialog.focusFirst(panel)` give any
+dialog focus-in and a Tab trap (automatic for `dialog`); `HfsDialog.open/close`; empty
+stacked-table cells get `data-ds-empty`.
 
 **Admin-area additions** (appended for the console admin pages; gallery
 `/ui/_design#admin`):
@@ -167,6 +270,7 @@ note inside a card, no box of its own).
 | A JS stepper | `wizard_steps(items, label)` — `steps` whose steps are `data-wizard-go` buttons |
 | A form's save bar | `save_bar(label)` (the endpoint settings float it until something changed; the form carries `ds-save-form` so its room is reserved only then) |
 | A value to copy (base URL, password) | `copy_value(value, label)` |
+| A modal dialog (add, edit, confirm with a typed id) | `dialog_trigger(label, id, variant, icon_name, icon_only, trigger_id)` + `dialog(id, title, close_label, open, marker, wide)` — slot: one form ending in an `addbox__actions` row. A native `<dialog>` opened with `showModal()` (top layer, `::backdrop` scrim, page inert, Esc, focus moved in and trapped, back to the trigger on close, ask-before-discard for tracked forms); the trigger is a normal button that stays in place. Without JS the trigger links to `#id` and the dialog shows by `:target`; `open` renders it open (failed submit). Below 480 px a full-screen sheet with head and actions fixed. Never a `<details>` summary as the backdrop |
 
 The console's own `partials/components.html` macros emit the same markup:
 `form_section` is the `settings_section` layout (label column left, fields
@@ -226,9 +330,9 @@ component each; a page that uses the component cannot reproduce the defect.
 | X3 double-gutter table cards | `table` inside `card` runs flush; first/last cell carry the card inset |
 | X4 4–6 badge styles | `badge` (one style; `.status-pill` and coloured text retire in Phase B) |
 | X5 two input styles | `field_*` and `toolbar` controls: one outlined 36 px style |
-| X6 tab / segmented variants | `route_tabs` (pages, fades on phone) and `segmented` (views; label-sized segments over a shared minimum, scroll inside the track when too long) — nothing else |
+| X6 tab / segmented variants | `route_tabs` (pages; one scrolling row, fades only an edge that continues) and `segmented` (views; label-sized segments over a shared minimum, scroll inside the track when too long) — nothing else |
 | X7 phone stacked tables | `table(stack=true)` + `label` on cells: 35 % label / 65 % value grid, badges start-aligned |
-| X8 dialog without scrim | not a macro: the shared `.addbox--modal` / `HfsConfirm` dialog fix (Phase B) |
+| X8 dialog without scrim | `dialog` + `dialog_trigger` (native `<dialog>`, `::backdrop`); the Resources editor uses the same surface (`ds-dialog--editor`) |
 | X9 page-head drift | `page_head` in `{% block page_head %}`: back link / breadcrumb, title + actions on one row, lede / `page_meta`, then the shell's route tabs (§ 6) |
 | X10 wasted space | `settings_section` (label left), `grid(2)` field rows, `field_input(short=true)`, `kpi` ≤ 96 px, `summary` 32 % term column |
 | X11 five empty states | `empty_state` (and `table(empty=true)` inside tables) |

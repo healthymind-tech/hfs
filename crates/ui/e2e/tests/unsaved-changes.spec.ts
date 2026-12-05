@@ -527,11 +527,11 @@ test("the bulk import New Submission dialog closes with typed values without ask
   expect(dialogsSeen(page)).toEqual([]);
   await expect(confirmDialog(page)).toHaveCount(0);
 
-  // The backdrop (the addbox--modal's own <summary>) closes without asking too.
+  // The ::backdrop (a click outside the native dialog) closes without asking too.
   await bulkImport.newSubmission.click();
   await expect(nameInput).toHaveValue("");
   await nameInput.fill("Backdrop Submission");
-  await bulkImport.newSubmission.click({ position: { x: 4, y: 4 }, force: true });
+  await page.mouse.click(4, 4);
   await expect(bulkImport.createDialog).toBeHidden();
   expect(dialogsSeen(page)).toEqual([]);
   await expect(confirmDialog(page)).toHaveCount(0);
@@ -542,11 +542,11 @@ test("the bulk import Edit dialog asks before discarding typed values", async ({
   request,
   bulkImport,
 }) => {
-  // Editing a stored submission is still tracked: the addbox--modal's
-  // backdrop click is a native <details> toggle routed through close().
+  // Editing a stored submission is still tracked: a click on the dialog's
+  // ::backdrop is routed through the same ask-before-discard close.
   await bulkImport.seedAndGoto(request, `e2e-unsaved-edit-${Date.now().toString(36)}`);
-  const toggle = page.locator("details.addbox--modal > summary");
-  const dialog = page.locator("details.addbox--modal [role='dialog']");
+  const toggle = page.locator('a.ds-dialog-trigger[data-ds-dialog-open="bulk-import-edit-dialog"]');
+  const dialog = page.locator("dialog#bulk-import-edit-dialog");
   await toggle.click();
   await expect(dialog).toBeVisible();
 
@@ -556,12 +556,12 @@ test("the bulk import Edit dialog asks before discarding typed values", async ({
   await nameInput.fill("Edited Submission");
   await expect(cue).toBeVisible();
 
-  await toggle.click({ position: { x: 4, y: 4 }, force: true });
+  await page.mouse.click(4, 4);
   await dismissConfirm(page, DISCARD_MESSAGE);
   await expect(dialog).toBeVisible();
   await expect(nameInput).toHaveValue("Edited Submission");
 
-  await toggle.click({ position: { x: 4, y: 4 }, force: true });
+  await page.mouse.click(4, 4);
   await acceptConfirm(page, DISCARD_MESSAGE);
   await expect(dialog).toBeHidden();
 });
@@ -573,8 +573,8 @@ test("Escape on the dirty bulk import Edit dialog asks, and cancelling keeps the
   bulkImport,
 }) => {
   await bulkImport.seedAndGoto(request, `e2e-unsaved-esc-${Date.now().toString(36)}`);
-  const toggle = page.locator("details.addbox--modal > summary");
-  const dialog = page.locator("details.addbox--modal [role='dialog']");
+  const toggle = page.locator('a.ds-dialog-trigger[data-ds-dialog-open="bulk-import-edit-dialog"]');
+  const dialog = page.locator("dialog#bulk-import-edit-dialog");
   await toggle.click();
   await expect(dialog).toBeVisible();
 

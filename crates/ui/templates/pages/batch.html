@@ -53,8 +53,9 @@
     {% endcall %}
     <div class="batch-pane" id="batch-pane-file" role="tabpanel" aria-labelledby="batch-mode-file">
       <button type="button" class="batch-drop" id="batch-drop">
-        <strong>{{ i18n.t("batch-drop-hint") }}</strong>
-        <span>{{ i18n.t("batch-drop-browse") }}</span>
+        <strong class="ds-touch-only">{{ i18n.t("ui-drop-tap") }}</strong>
+        <strong class="ds-hover-only">{{ i18n.t("batch-drop-hint") }}</strong>
+        <span class="ds-hover-only">{{ i18n.t("batch-drop-browse") }}</span>
       </button>
       <input type="file" id="batch-file" accept=".json,application/json,application/fhir+json" hidden>
     </div>

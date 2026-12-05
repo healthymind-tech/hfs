@@ -111,7 +111,7 @@
       </div>
       {% endcall %}
       <div class="table-wrap ds-table-wrap" tabindex="0">
-        <table class="data-table ds-table sp-table" data-row-navigation aria-label="{{ i18n.t("sp-heading") }}">
+        <table class="data-table ds-table data-table--stack sp-table" data-row-navigation aria-label="{{ i18n.t("sp-heading") }}">
           <thead>
             <tr>
               <th>{{ i18n.t("sp-col-code") }}</th>
@@ -124,16 +124,16 @@
           <tbody>
             {% for row in view.rows %}
             <tr{% if row.selected %} aria-selected="true"{% endif %}>
-              <td class="ds-primary-cell">
+              <td class="ds-primary-cell" data-label="{{ i18n.t("sp-col-code") }}">
                 <a class="row-link ds-row-link" href="{{ row.href }}" title="{{ row.url }}">
                   <span class="code ds-trunc">{{ row.code }}</span>
                 </a>
                 <span class="ds-cell-sub ds-trunc ds-mono" title="{{ row.url }}">{{ row.url }}</span>
               </td>
-              <td class="md-col-type">{% call ds::badge("muted", row.type_label) %}{% endcall %}</td>
-              <td class="md-col-base ds-trunc-cell"><span class="ds-trunc" title="{{ row.bases }}">{{ row.bases }}</span></td>
-              <td class="md-col-expr ds-clamp-cell"><code class="ds-clamp ds-mono" title="{{ row.expression }}">{{ row.expression }}</code></td>
-              <td>
+              <td class="md-col-type" data-label="{{ i18n.t("sp-col-type") }}">{% call ds::badge("muted", row.type_label) %}{% endcall %}</td>
+              <td class="md-col-base ds-trunc-cell" data-label="{{ i18n.t("sp-col-base") }}"><span class="ds-trunc" title="{{ row.bases }}">{{ row.bases }}</span></td>
+              <td class="md-col-expr ds-clamp-cell" data-label="{{ i18n.t("sp-col-expression") }}"><code class="ds-clamp ds-mono" title="{{ row.expression }}">{{ row.expression }}</code></td>
+              <td data-label="{{ i18n.t("sp-col-source") }}">
                 <span class="ds-cluster ds-gap-xs">
                 {% call ds::badge(row.source_tone(), i18n.t(row.source_key)) %}{% endcall %}
                 {% for chip in row.chips %}

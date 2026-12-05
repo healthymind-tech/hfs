@@ -13,6 +13,10 @@ Rules
   css-page-selector    a selector in the `pages` layer or outside any layer:
                        page-specific CSS; new ones are not allowed
   ds-css-scope         ds.css `@layer ds` selectors must target a .ds-* class
+                       (exception: the touch layer — `@layer ds-touch`, whose
+                       rules must sit inside `@media (pointer: coarse)`; they
+                       size every control, so they may name base elements and
+                       the shared control classes)
   tpl-table            hand-written <table> outside the ds macros
   tpl-card             hand-written card markup (class token `card`)
   tpl-tabs             hand-written tab markup (role="tablist" or a *tabs class)
@@ -176,6 +180,9 @@ def scan_css(rel: str, text: str, out: list):
             if in_keyframes:
                 continue
             if rel in ZERO_BASELINE_CSS:
+                touch_layer = any("pointer: coarse" in p for p in ctx)
+                if layer == "ds-touch" and not touch_layer:
+                    out.append((rel, "ds-css-scope", f"ds-touch outside @media (pointer: coarse) :: {item}", line))
                 if layer == "ds":
                     for sel in item.split(","):
                         if ".ds-" not in sel:

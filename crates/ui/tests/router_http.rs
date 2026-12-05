@@ -2025,7 +2025,7 @@ async fn search_parameters_page_serves_the_registry_view() {
     assert!(html.contains("<title>Search Parameters — MedWeave</title>"));
     assert!(html.contains(r#"<h1 class="page-head__title ds-page-head__title">Conformance</h1>"#));
     assert!(html.contains(
-        r#"<table class="data-table ds-table sp-table" data-row-navigation aria-label="Search Parameters">"#
+        r#"<table class="data-table ds-table data-table--stack sp-table" data-row-navigation aria-label="Search Parameters">"#
     ));
     assert!(
         html.contains(

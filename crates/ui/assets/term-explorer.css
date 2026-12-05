@@ -576,7 +576,7 @@
   border-radius: 999px;
   background: var(--muted-soft);
   color: var(--muted-text);
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -590,7 +590,7 @@
   gap: 2px 14px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .tx-tree--bilingual .tx-row__text { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -654,7 +654,7 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: .05em;
   text-transform: uppercase;
@@ -693,7 +693,7 @@
 
 .tx-gnode__label {
   display: block;
-  font-size: 9.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -715,7 +715,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -750,7 +750,7 @@
 }
 
 .tx-attrgroup__title {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: .05em;
   text-transform: uppercase;
@@ -805,7 +805,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--c, var(--muted)) 14%, transparent);
   color: color-mix(in srgb, var(--c, var(--muted)) 85%, var(--text));
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -841,7 +841,7 @@
   justify-content: center;
   gap: 6px 14px;
   margin-top: 18px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -931,7 +931,7 @@
 
 .tx-chap__no {
   display: block;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -967,7 +967,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -1144,7 +1144,7 @@
 .tx-cluster__name[data-break] { overflow-wrap: anywhere; }
 
 .tx-cluster__n {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -1225,7 +1225,7 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--c) 12%, transparent);
   color: color-mix(in srgb, var(--c) 80%, var(--text));
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1497,7 +1497,7 @@
 
 .tx-sec__title {
   margin: 0 0 6px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 750;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -1529,7 +1529,7 @@
   font: 600 10.5px var(--tx-mono);
 }
 
-.tx-dlist__use { display: block; font-size: 11px; color: var(--muted); }
+.tx-dlist__use { display: block; font-size: var(--fs-xs); color: var(--muted); }
 
 .tx-props { display: flex; flex-wrap: wrap; gap: 5px; }
 
@@ -1580,9 +1580,9 @@
 }
 
 .tx-map[data-dir="reverse"] { border-left-color: var(--tx-c8); }
-.tx-map__sys { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.tx-map__sys { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
 .tx-map__code { font: 650 12.5px var(--tx-mono); }
-.tx-map__rel { font-size: 11px; color: var(--muted); }
+.tx-map__rel { font-size: var(--fs-xs); color: var(--muted); }
 
 .tx-toast {
   position: fixed;
@@ -1665,4 +1665,12 @@
   .tx-edge { stroke-dashoffset: 0; }
   .tx-edge-flow,
   .tx-pulse::after { display: none; }
+}
+
+/* Touch (DESIGN.md § 4a): this sheet is unlayered, so the ds-touch layer
+   cannot reach it — the same 16 px form text here (iOS zooms below it). */
+@media (pointer: coarse) {
+  .tx-search__input {
+    font-size: var(--fs-lg);
+  }
 }

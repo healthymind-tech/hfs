@@ -6,7 +6,8 @@
 {% block breadcrumb %}{% endblock %}
 {% block page_head %}
 {% call ds::page_head(name, lede=i18n.t("bulk-import-detail-lede"), back_href="/ui/bulk-import", back_label=i18n.t("bulk-import-all")) %}
-    {% call dialog::modal(i18n.t("bulk-import-edit"), "bulk-import-edit-title", i18n.t("bulk-import-edit-title"), icon="pencil", primary=false, open=edit_open) %}
+    {% call ds::dialog_trigger(i18n.t("bulk-import-edit"), "bulk-import-edit-dialog", "secondary", "") %}{% endcall %}
+    {% call ds::dialog("bulk-import-edit-dialog", i18n.t("bulk-import-edit-title"), i18n.t("ui-close"), edit_open) %}
         {% match error %}{% when Some(message) %}<div class="alert" role="alert">{{ message }}</div>{% when None %}{% endmatch %}
         <form method="post" action="/ui/bulk-import/{{ self.id }}/edit">
           {# `value=name` would resolve to the macro's own `name` parameter
@@ -19,7 +20,7 @@
           {% let test_auth_result_id = "edit-test-auth-result" %}
           {% include "partials/bulk_import_auth_fieldset.html" %}
           <div class="addbox__actions">
-            <button type="button" class="btn" data-addbox-close>{{ i18n.t("ui-cancel") }}</button>
+            <button type="button" class="btn" data-ds-dialog-close>{{ i18n.t("ui-cancel") }}</button>
             <button type="submit" class="btn btn--primary">{{ i18n.t("bulk-import-edit-submit") }}</button>
           </div>
         </form>

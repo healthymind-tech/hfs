@@ -429,6 +429,22 @@ async fn disabling_and_deleting_with_typed_confirmation() {
 }
 
 #[tokio::test]
+async fn a_typed_status_address_lands_on_the_endpoint_home() {
+    // The status switch is a form post; opening its address directly (a
+    // bookmark, a pasted link) redirects instead of answering a bare 405.
+    let f = fixture().await;
+    let (status, headers, _) = send(
+        &f.app,
+        Request::get("/ui/e/default/status")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(headers[header::LOCATION], "/ui/e/default");
+}
+
+#[tokio::test]
 async fn viewers_see_no_admin_actions_and_are_refused() {
     let f = fixture_as(Some(ConsoleRole::Viewer)).await;
     let (_, overview) = get(&f.app, "/ui").await;
