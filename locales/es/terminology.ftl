@@ -694,7 +694,7 @@ tx-searching = Buscando…
 # Console redesign: sidebar blocks and route tabs (REDESIGN.md §5)
 hts-nav-overview = Resumen
 hts-nav-group-browse = Explorar
-hts-nav-group-loaded = Cargadas e importaciones
+hts-nav-group-loaded = Contenido e importaciones
 
 # Console redesign: grouped versions, row menu, Maintenance tab
 hts-term-tab-loaded = Cargadas
