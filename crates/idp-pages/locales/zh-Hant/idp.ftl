@@ -230,3 +230,6 @@ idp-wa-label-hint = 例如 YubiKey、筆電
 idp-wa-register-button = 註冊金鑰
 idp-acc-webauthn-add = 新增安全金鑰
 idp-acc-done-webauthn = 已新增安全金鑰。
+
+# Phase B step 5 (IdP admin + auth pages)
+idp-error-account = 前往您的帳號

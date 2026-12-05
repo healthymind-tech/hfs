@@ -168,3 +168,7 @@ console-settings-register-title = Register these addresses in the identity provi
 console-settings-redirect-uri = Redirect URI
 console-settings-post-logout-uri = Post-logout redirect URI
 console-settings-pinned-explain = Set by the environment variable { $var }. Change it in the deployment (docker-compose / .env) and restart the server.
+
+# Phase B step 5 (IdP admin + auth pages)
+auth-continue-to = Sign in to continue to { $page }.
+console-forbidden-direct = You do not have access to that page.

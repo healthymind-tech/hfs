@@ -168,3 +168,7 @@ console-settings-register-title = Registrieren Sie diese Adressen im Client des 
 console-settings-redirect-uri = Weiterleitungs-URI
 console-settings-post-logout-uri = Weiterleitungs-URI nach Abmeldung
 console-settings-pinned-explain = Festgelegt durch die Umgebungsvariable { $var }. Ändern Sie sie in der Bereitstellung (docker-compose / .env) und starten Sie den Server neu.
+
+# Phase B step 5 (IdP admin + auth pages)
+auth-continue-to = Melden Sie sich an, um zu { $page } weiterzugehen.
+console-forbidden-direct = Sie haben keinen Zugriff auf diese Seite.
