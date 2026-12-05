@@ -134,7 +134,8 @@ async fn detail_routes_with_their_own_path_parameters_work() {
 #[tokio::test]
 async fn links_point_at_the_terminology_section() {
     let (_, _, html) = get("/ui/terminology/code-systems", &[]).await;
-    assert!(html.contains(r#"action="/ui/terminology/code-systems/rows""#));
+    assert!(html.contains(r#"hx-get="/ui/terminology/code-systems/rows""#));
+    assert!(html.contains(r#"action="/ui/terminology/code-systems""#));
     assert!(!html.contains(r#"href="/ui/hts"#));
 }
 

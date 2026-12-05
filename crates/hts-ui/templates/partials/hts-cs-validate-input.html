@@ -1,92 +1,34 @@
 {#-
-  CodeSystem `$validate-code` input form (design doc §7.3, ui-design-map §3).
-
-  Two modes: bare `code` and structured `Coding`. `CodeableConcept` is
-  deferred to Slice E's standalone workbench (design doc §7.6) — the
-  detail-page surface stays terse. The mode selector is still a real
-  radio pair (now chip-shaped) so the nojs path submits a mode.
-
-  V3 layout: the form IS the card. `.card-head` + `.panel` for the shared
-  heading and mode radios, then one `.validate-mode-panel` per mode so the
-  CSS-only `:has()` reveal (app.css, #804) can show only the active half —
-  mirroring the Bulk Export scope reveal. `mode` (`ValidateInputMode`,
-  context-provided by cs-detail.html's `{% let mode = self.mode() %}`)
-  drives which radio is `checked`, so a no-JS re-render keeps the
-  submitted mode selected and the CSS reveal in sync without a page
-  reload. Browsers without `:has()` show both halves — today's (buggy)
-  fallback behavior, same as Bulk Export.
+  CodeSystem `$validate-code` input form (#804), inside the workbench card's
+  body. The mode (code vs Coding) is a radio pair; app.css's
+  `#hts-workbench-input:has(input[name="mode"][value="coding"]:checked)`
+  shows the matching half (`.validate-mode-panel--code|--coding`), and
+  both halves stay posted so the server picks by `mode`.
 -#}
 <form id="hts-workbench-input"
-      class="card"
-      style="margin-bottom:16px"
       method="post"
-      action="{{ crate::paths::ui() }}/code-systems/{{ id }}/validate"
-      hx-post="{{ crate::paths::ui() }}/code-systems/{{ id }}/validate"
+      action="{{ crate::paths::ui() }}/code-systems/{{ self.id }}/validate"
+      hx-post="{{ crate::paths::ui() }}/code-systems/{{ self.id }}/validate"
       hx-target="#hts-workbench-result"
       hx-swap="outerHTML show:#hts-workbench-result:top"
       hx-disabled-elt="find button[type=submit]"
       aria-labelledby="hts-workbench-input-heading">
-  <div class="card-head">
-    <h2 id="hts-workbench-input-heading">{{ chrome.i18n.t("hts-cs-validate-heading") }}</h2>
+{% call ds::stack() %}
+  {% call ds::radio_cards("mode", chrome.i18n.t("hts-cs-validate-mode-legend"), self.validate_mode_opts(chrome.i18n, mode)) %}{% endcall %}
+  <div class="validate-mode-panel validate-mode-panel--code" role="group" aria-label="{{ chrome.i18n.t("hts-cs-validate-code-legend") }}">
+  {% call ds::grid(3) %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-validate-code"), "code", "", "text", "", "", false, "", false, true, "validate-code") %}{% endcall %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-validate-display"), "display", "", "text", "", "", false, "", false, false, "validate-display") %}{% endcall %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-lookup-display-language"), "displayLanguage", "", "text", "", "", false, chrome.i18n.t("hts-cs-lookup-display-language-placeholder"), false, false, "validate-display-language") %}{% endcall %}
+  {% endcall %}
   </div>
-
-  <div class="panel">
-    <div class="field" role="group" aria-labelledby="validate-mode-label">
-      <span class="field__label" id="validate-mode-label">{{ chrome.i18n.t("hts-cs-validate-mode-legend") }}</span>
-      <div class="seg-radios">
-        <label><input type="radio" name="mode" value="code"{% if mode == ValidateInputMode::Code %} checked{% endif %}> {{ chrome.i18n.t("hts-cs-validate-mode-code") }}</label>
-        <label><input type="radio" name="mode" value="coding"{% if mode == ValidateInputMode::Coding %} checked{% endif %}> {{ chrome.i18n.t("hts-cs-validate-mode-coding") }}</label>
-      </div>
-    </div>
+  <div class="validate-mode-panel validate-mode-panel--coding" role="group" aria-label="{{ chrome.i18n.t("hts-cs-validate-coding-legend") }}">
+  {% call ds::grid(3) %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-validate-coding-system"), "coding.system", self.cs_url(), "text", "", "", false, "", false, true, "validate-coding-system") %}{% endcall %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-validate-coding-code"), "coding.code", "", "text", "", "", false, "", false, true, "validate-coding-code") %}{% endcall %}
+    {% call ds::field_input(chrome.i18n.t("hts-cs-validate-coding-display"), "coding.display", "", "text", "", "", false, "", false, false, "validate-coding-display") %}{% endcall %}
+  {% endcall %}
   </div>
-
-  <div class="validate-mode-panel validate-mode-panel--code">
-    <div class="panel">
-      <h3 class="form-section__title form-subhead">{{ chrome.i18n.t("hts-cs-validate-code-legend") }}</h3>
-      <div class="builder-grid">
-        <div class="field">
-          <label class="field__label" for="validate-code">{{ chrome.i18n.t("hts-cs-validate-code") }}</label>
-          <input class="field__input" id="validate-code" name="code" type="text" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="field">
-          <label class="field__label" for="validate-display">{{ chrome.i18n.t("hts-cs-validate-display") }}</label>
-          <input class="field__input" id="validate-display" name="display" type="text" autocomplete="off" spellcheck="false">
-        </div>
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="validate-display-language">{{ chrome.i18n.t("hts-cs-lookup-display-language") }}</label>
-        <input class="field__input" id="validate-display-language" name="displayLanguage" type="text" autocomplete="off" spellcheck="false"
-               placeholder="{{ chrome.i18n.t("hts-cs-lookup-display-language-placeholder") }}">
-      </div>
-    </div>
-  </div>
-
-  <div class="validate-mode-panel validate-mode-panel--coding">
-    <div class="panel">
-      <h3 class="form-section__title form-subhead">{{ chrome.i18n.t("hts-cs-validate-coding-legend") }}</h3>
-      <div class="builder-grid">
-        <div class="field">
-          <label class="field__label" for="validate-coding-system">{{ chrome.i18n.t("hts-cs-validate-coding-system") }}</label>
-          <input class="field__input" id="validate-coding-system" name="coding.system" type="text" autocomplete="off" spellcheck="false"
-                 value="{% if let Some(s) = summary %}{{ s.url }}{% endif %}">
-        </div>
-        <div class="field">
-          <label class="field__label" for="validate-coding-code">{{ chrome.i18n.t("hts-cs-validate-coding-code") }}</label>
-          <input class="field__input" id="validate-coding-code" name="coding.code" type="text" autocomplete="off" spellcheck="false">
-        </div>
-      </div>
-
-      <div class="field">
-        <label class="field__label" for="validate-coding-display">{{ chrome.i18n.t("hts-cs-validate-coding-display") }}</label>
-        <input class="field__input" id="validate-coding-display" name="coding.display" type="text" autocomplete="off" spellcheck="false">
-      </div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="form-actions">
-      <button type="submit" class="btn btn--primary">{{ chrome.i18n.t("hts-workbench-run") }}</button>
-    </div>
-  </div>
+  {% call ds::cluster("sm", "end") %}{% call ds::button(chrome.i18n.t("hts-workbench-run"), "primary", "submit", "arrow-right") %}{% endcall %}{% endcall %}
+{% endcall %}
 </form>
