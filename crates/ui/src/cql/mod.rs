@@ -208,6 +208,38 @@ pub(crate) struct MapPage {
     engine: bool,
 }
 
+impl MapPage {
+    /// The type filter's options for the list toolbar: all types, then
+    /// each type with its count.
+    fn type_options(&self) -> Vec<helios_ui_chrome::ds::Opt> {
+        let mut v = vec![
+            helios_ui_chrome::ds::Opt::new(
+                "",
+                self.i18n
+                    .t_arg("cql-filter-type-all", "count", self.i18n.num(self.total)),
+            )
+            .selected(self.type_filter.is_empty()),
+        ];
+        v.extend(self.counts.iter().map(|c| {
+            helios_ui_chrome::ds::Opt::new(
+                c.name,
+                format!("{} ({})", c.name, self.i18n.num(c.count)),
+            )
+            .selected(self.type_filter == c.name)
+        }));
+        v
+    }
+
+    /// "1" when the package filter is set (opens "Filters" with a count).
+    fn more_count(&self) -> String {
+        if self.package.is_empty() {
+            String::new()
+        } else {
+            "1".to_string()
+        }
+    }
+}
+
 async fn map_page(
     State(state): State<WebState>,
     locale: RequestLocale,

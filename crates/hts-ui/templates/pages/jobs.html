@@ -2,20 +2,16 @@
   Jobs (plan F "工作"): active and past imports, deletes and maintenance.
   The list fragment polls itself every 2 s while any job is queued or running.
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-nav-jobs") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(chrome.section_title("hts-nav-group-loaded", "hts-nav-jobs"), lede=chrome.i18n.t("hts-jobs-lede"), title_id="hts-jobs-heading") %}
-  {% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}
-{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/hts-context.html" %}{% endblock %}
+{% block head_title %}{{ chrome.section_title("hts-nav-group-loaded", "hts-nav-jobs") }}{% endblock %}
+{% block head_actions %}{% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}{% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-jobs-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
-{% if let Some(e) = flash.error %}{% call ds::alert("danger", chrome.i18n.t("hts-admin-request-failed"), e) %}{% endcall %}{% endif %}
-{% include "partials/hts-jobs-list.html" %}
-{% endcall %}
-{% endblock %}
+{% block notices %}{% if let Some(e) = flash.error %}{% call ds::alert("danger", chrome.i18n.t("hts-admin-request-failed"), e) %}{% endcall %}{% endif %}{% endblock %}
+
+{% block table %}{% include "partials/hts-jobs-list.html" %}{% endblock %}

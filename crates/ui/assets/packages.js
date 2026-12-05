@@ -647,7 +647,10 @@
 
   function makeWizard(hooks) {
     var root = document.getElementById("pkg-wizard");
+    // The views live in the List page template's card (with its toolbar
+    // of view tabs): the wizard takes that card's place.
     var views = document.getElementById("pkg-views");
+    views = (views && views.closest(".ds-pg-list__card")) || views;
     var title = document.getElementById("pkg-wizard-title");
     var steps = ["tree", "options", "progress", "result"];
     var state = { name: null, version: null, plan: null, job: null, skip: {}, stop: null, report: null };

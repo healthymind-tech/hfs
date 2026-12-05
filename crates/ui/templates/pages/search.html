@@ -1,20 +1,18 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/type_rail.html" as rail %}
 {% import "partials/rail_recent.html" as recent %}
 
 {% block title %}{{ i18n.t("search-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block body_class %}app-shell{% endblock %}
-{% block content_class %} content--app{% endblock %}
+{#- Search on the List page template (DESIGN.md § 6): the type rail in the
+    rail slot (as on Resources), the query as the list card's toolbar band,
+    the results as its table. -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("search-heading") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("search-lede") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("search-heading"), i18n.t("search-lede")) %}{% endcall %}
-{% endblock %}
-
-{% block content %}
-
-<div class="queries-layout search-page" data-mode="{% if nl.configured %}nl{% else %}builder{% endif %}">
+{% block rail %}
   <!--
     Same flat rail as Resources (#603 follow-up): the "RESOURCE TYPES"
     heading, rounded filter input, and item rows are `.nav-panel`/`.filter-rail`
@@ -41,9 +39,10 @@
       {% call rail::rail_items(rail_entries, rail_counts_approximate) %}{% endcall %}
     </div>
   </aside>
+{% endblock %}
 
-  <div class="queries-main">
-    <section class="card query-form-card">
+{% block toolbar %}
+    <div class="search-page query-form-card ds-pg-band" data-mode="{% if nl.configured %}nl{% else %}builder{% endif %}">
       {% if nl.configured %}
       <!--
         Two modes over one query (Figma "Search V1.0"): describe it, or build
@@ -118,12 +117,15 @@ HFS_NL_SEARCH_MODEL={{ nl.model }}</code></pre>
       {% endif %}
 
       {% include "partials/search-builder.html" %}
-    </section>
+    </div>
+{% endblock %}
 
+{% block table %}
     {% include "partials/search-results.html" %}
     {% include "partials/search-messages.html" %}
-  </div>
-</div>
+{% endblock %}
+
+{% block after %}
 
 <script src="/ui/assets/fhir-search-value.js" defer></script>
 <script src="/ui/assets/typeahead.js" defer></script>

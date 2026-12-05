@@ -62,10 +62,12 @@ async fn editor_names_the_resource_and_trails_back_to_resources() {
         html.contains(r#"<h1 class="page-head__title ds-page-head__title">Patient/abc</h1>"#),
         "h1 names the resource"
     );
-    assert!(html.contains(r#"<nav class="breadcrumb" aria-label="Breadcrumb">"#));
+    // Page templates: the context line names the parents (Resources ›
+    // Patient); the resource itself is the <h1>, not a crumb.
+    assert!(html.contains(r#"<nav class="crumbs ds-crumbs" aria-label="Breadcrumb">"#));
     assert!(html.contains(r#"<a href="/ui/resources">Resources</a>"#));
     assert!(html.contains(r#"<a href="/ui/resources?type=Patient">Patient</a>"#));
-    assert!(html.contains(r#"<span aria-current="page">abc</span>"#));
+    assert!(!html.contains(r#"<span aria-current="page">abc</span>"#));
     // The editor lives inside the Resources workspace: its nav entry stays lit.
     assert!(html.contains(r#"href="/ui/resources" aria-current="true""#));
 }
@@ -76,7 +78,7 @@ async fn editor_without_an_id_is_titled_as_a_new_resource() {
     assert!(
         html.contains(r#"<h1 class="page-head__title ds-page-head__title">New Observation</h1>"#)
     );
-    assert!(html.contains(r#"<span aria-current="page">New</span>"#));
+    assert!(html.contains(r#"<a href="/ui/resources?type=Observation">Observation</a>"#));
     assert!(title(&html).starts_with("New Observation — "));
 }
 
@@ -100,7 +102,9 @@ async fn history_deep_link_names_the_instance_and_links_its_editor() {
             || html.contains(r#"<a href="/ui/editor?type=Patient&amp;id=abc">abc</a>"#),
         "{html}"
     );
-    assert!(html.contains(r#"<span aria-current="page">History</span>"#));
+    // The history page's parents end at the instance's editor; "History"
+    // is the <h1>, not a crumb.
+    assert!(!html.contains(r#"<span aria-current="page">History</span>"#));
     // A plain GET form, so loading another instance lands on its own URL.
     assert!(html.contains(
         r#"<form class="history__locate" id="history-locate" method="get" action="/ui/history">"#
@@ -116,7 +120,9 @@ async fn history_deep_link_names_the_instance_and_links_its_editor() {
             "<h1 class=\"page-head__title ds-page-head__title\">History &amp; Versions</h1>"
         ) || html.contains("<h1 class=\"page-head__title\">History & Versions</h1>")
     );
-    assert!(html.contains(r#"<span aria-current="page">History</span>"#));
+    // The history page's parents end at the instance's editor; "History"
+    // is the <h1>, not a crumb.
+    assert!(!html.contains(r#"<span aria-current="page">History</span>"#));
     assert!(!html.contains(r#"href="/ui/resources?type="#));
 }
 

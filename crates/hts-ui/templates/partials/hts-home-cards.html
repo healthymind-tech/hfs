@@ -14,7 +14,7 @@
   Every value degrades on its own to an em-dash (§7 fail-open contract).
 -#}
 {% import "ds/macros.html" as ds %}
-<div id="hts-home-cards"
+<div id="hts-home-cards" class="ds-pg-span"
      hx-get="{{ cards.refresh_href() }}"
      hx-trigger="every 15s"
      hx-swap="outerHTML"

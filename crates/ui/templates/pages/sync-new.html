@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 {#- Create a sync job (P6). Credentials go to the server's sealing path and
@@ -8,21 +8,23 @@
     default (G1-21). -#}
 {% block title %}{{ i18n.t("sync-new") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("sync-new"), i18n.t("sync-new-lede"), "/ui/sync", i18n.t("sync-title")) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("sync-title"), "/ui/sync") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("sync-new") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("sync-new-lede") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
-{% if !available %}
-{% call ds::card() %}{% call ds::empty_state(i18n.t("sync-title"), i18n.t("sync-unavailable"), "info") %}{% endcall %}{% endcall %}
-{% else %}
+{% block notices %}
 {% if !errors.is_empty() %}
 {% call ds::alert("danger") %}
   <ul class="ds-alert__list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
 {% endcall %}
 {% endif %}
+{% endblock %}
+
+{% block form %}
+{% if !available %}
+{% call ds::card_body() %}{% call ds::empty_state(i18n.t("sync-title"), i18n.t("sync-unavailable"), "info") %}{% endcall %}{% endcall %}
+{% else %}
 <form method="post" action="/ui/sync/new" autocomplete="off" class="ds-fieldset ds-fieldset--sections" data-unsaved-form>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
   {% call ui::form_section("sync-basics", i18n.t("sync-step-basics")) %}
@@ -92,11 +94,10 @@
     {% endcall %}
   {% endcall %}
 
-  {% call ds::cluster("sm", "end") %}
+  {% call ds::card_foot() %}
     {% call ds::link_button(i18n.t("sync-cancel-form"), "/ui/sync", variant="ghost") %}{% endcall %}
     {% call ds::button(i18n.t("sync-create"), "primary", "submit", "check") %}{% endcall %}
   {% endcall %}
 </form>
 {% endif %}
-{% endcall %}
 {% endblock %}

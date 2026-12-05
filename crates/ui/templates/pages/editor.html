@@ -1,19 +1,20 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ self.heading() }} — {{ i18n.t("editor-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{#- One navigation row (G6-28): the back link and the breadcrumb share it. -#}
-<div class="ds-cluster ds-gap-md">
-  <a class="back-link ds-back" href="{{ return_to }}" hx-boost="false" id="editor-back">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("action-back") }}</span></a>
-  {{ self.breadcrumb()?|safe }}
-</div>
-{% call ds::page_head(self.heading(), i18n.t("editor-lede")) %}{% endcall %}
+{#- Detail page template (DESIGN.md § 6). One context line (G6-28): the
+    back link to wherever the editor was opened from, then the resource's
+    parents (Resources › Patient). -#}
+{% block head_context %}
+<a class="back-link ds-back" href="{{ return_to }}" hx-boost="false" id="editor-back">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("action-back") }}</span></a>
+{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% for c in self.parent_crumbs() %}<li class="ds-crumbs__item">{% if let Some(href) = c.href %}<a href="{{ href }}">{{ c.label }}</a>{% else %}<span>{{ c.label }}</span>{% endif %}</li>{% endfor %}{% endcall %}
 {% endblock %}
+{% block head_title %}{{ self.heading() }}{% endblock %}
+{% block head_sub %}{{ i18n.t("editor-lede") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block main %}
 <!--
   Resource editor (#264), following the Figma "Resources - Edit" frame: the
   Guided form / JSON toggle, the version rail, Save & Delete. The shell is

@@ -2366,3 +2366,7 @@ cql-define-pick-placeholder = 選擇 define…
 cql-decl-col-name = 名稱
 cql-decl-col-value = 值
 cql-decl-col-detail = 詳細資料
+
+# ---- Phase C page templates ----
+hts-detail-description = 說明
+cql-filter-more = 篩選

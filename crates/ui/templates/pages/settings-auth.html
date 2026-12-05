@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/settings.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 
@@ -14,18 +14,18 @@
 
 {% block title %}{{ i18n.t("console-settings-auth-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-console") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("console-settings-auth-lede") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-console"), lede=i18n.t("console-settings-auth-lede")) %}{% endcall %}
-{% endblock %}
-
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if let Some(message) = notice %}<div id="settings-notice">{% call ds::alert("ok", "", message.clone()) %}{% endcall %}</div>{% endif %}
 {% if let Some(message) = error %}<div id="settings-error">{% call ds::alert("danger", "", message.clone()) %}{% endcall %}</div>{% endif %}
 {% if !persistent %}{% call ds::alert("warn", "", i18n.t("console-settings-not-persistent")) %}{% endcall %}{% endif %}
 {% if !break_glass_available %}{% call ds::alert("warn", "", i18n.t("console-settings-no-break-glass")) %}{% endcall %}{% endif %}
+{% endblock %}
+
+{% block sections %}
 
 <form method="post" action="/ui/settings/auth" class="ds-fieldset ds-fieldset--sections" id="settings-auth-form" data-unsaved-form>
   {{ csrf_html|safe }}
@@ -38,17 +38,17 @@
     {% call ds::radio_cards("mode", i18n.t("console-settings-mode"), self.mode_options()) %}{% endcall %}
     {% call ds::grid(2) %}
       <div class="mfield ds-field">
-        <label class="mfield__label ds-field__label" for="cs-anonymousRole">{{ i18n.t("mgr-cs-anonymous-role") }}</label>
-        <select class="mfield__input ds-field__control ds-field__select" id="cs-anonymousRole" name="anonymousRole" aria-describedby="cs-anonymousRole-hint"{% if self.pinned("anonymousRole") || form.mode != "none" %} disabled{% endif %}>
+        <label class="ds-field__label" for="cs-anonymousRole">{{ i18n.t("mgr-cs-anonymous-role") }}</label>
+        <select class="ds-field__control ds-field__select" id="cs-anonymousRole" name="anonymousRole" aria-describedby="cs-anonymousRole-hint"{% if self.pinned("anonymousRole") || form.mode != "none" %} disabled{% endif %}>
           {% for o in self.anonymous_roles() %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
         </select>
-        <p class="mfield__hint ds-field__hint" id="cs-anonymousRole-hint">{% if self.pinned("anonymousRole") %}{{ i18n.t("console-settings-pinned") }} HFS_CONSOLE_ANONYMOUS_ROLE{% else %}{{ i18n.t("mgr-cs-anonymous-role-hint") }}{% endif %}</p>
+        <p class="ds-field__hint" id="cs-anonymousRole-hint">{% if self.pinned("anonymousRole") %}{{ i18n.t("console-settings-pinned") }} HFS_CONSOLE_ANONYMOUS_ROLE{% else %}{{ i18n.t("mgr-cs-anonymous-role-hint") }}{% endif %}</p>
       </div>
       {% if form.mode != "none" && !self.pinned("anonymousRole") %}<input type="hidden" name="anonymousRole" value="{{ form.anonymous_role }}">{% endif %}
     {% endcall %}
     <div class="mcheck ds-check">
-      <input class="mcheck__input ds-check__input" type="checkbox" id="cs-breakGlass" name="breakGlass" value="true"{% if form.break_glass %} checked{% endif %}{% if self.pinned("breakGlass") %} disabled{% endif %}>
-      <label class="mcheck__label ds-check__label" for="cs-breakGlass">{{ i18n.t("console-settings-break-glass") }}</label>
+      <input class="ds-check__input" type="checkbox" id="cs-breakGlass" name="breakGlass" value="true"{% if form.break_glass %} checked{% endif %}{% if self.pinned("breakGlass") %} disabled{% endif %}>
+      <label class="ds-check__label" for="cs-breakGlass">{{ i18n.t("console-settings-break-glass") }}</label>
       {% if self.pinned("breakGlass") %}<p class="mcheck__hint ds-check__hint">{{ i18n.t("console-settings-pinned") }} HFS_CONSOLE_BREAK_GLASS</p>{% endif %}
     </div>
   {% endcall %}
@@ -67,28 +67,28 @@
       {% call ds::grid(2) %}
         {% for (name, label, var, value, hint) in oidc_fields %}
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="cs-{{ name }}">{{ i18n.t(label) }}</label>
-          <input class="mfield__input ds-field__control ds-mono" type="text" id="cs-{{ name }}" name="{{ name }}" value="{{ value }}"{% if self.pinned(name) %} disabled{% endif %} autocomplete="off" spellcheck="false"{% if !self.hint(name, var, hint).is_empty() %} aria-describedby="cs-{{ name }}-hint"{% endif %}>
-          {% if !self.hint(name, var, hint).is_empty() %}<p class="mfield__hint ds-field__hint" id="cs-{{ name }}-hint">{{ self.hint(name, var, hint) }}</p>{% endif %}
+          <label class="ds-field__label" for="cs-{{ name }}">{{ i18n.t(label) }}</label>
+          <input class="ds-field__control ds-mono" type="text" id="cs-{{ name }}" name="{{ name }}" value="{{ value }}"{% if self.pinned(name) %} disabled{% endif %} autocomplete="off" spellcheck="false"{% if !self.hint(name, var, hint).is_empty() %} aria-describedby="cs-{{ name }}-hint"{% endif %}>
+          {% if !self.hint(name, var, hint).is_empty() %}<p class="ds-field__hint" id="cs-{{ name }}-hint">{{ self.hint(name, var, hint) }}</p>{% endif %}
         </div>
         {% endfor %}
         <div class="mfield ds-field ds-secret">
           <div class="ds-secret__head">
-            <label class="mfield__label ds-field__label" for="cs-oidc.clientSecret">{{ i18n.t("mgr-cs-secret") }}</label>
+            <label class="ds-field__label" for="cs-oidc.clientSecret">{{ i18n.t("mgr-cs-secret") }}</label>
             {% if secret_set %}{% call ds::badge("ok", i18n.t("console-settings-secret-set")) %}{% endcall %}{% else %}{% call ds::badge("muted", i18n.t("console-settings-secret-unset")) %}{% endcall %}{% endif %}
           </div>
-          <input class="mfield__input ds-field__control ds-mono" type="password" id="cs-oidc.clientSecret" name="oidc.clientSecret" value="" autocomplete="new-password" aria-describedby="cs-oidc.clientSecret-hint"{% if self.pinned("oidc.clientSecret") || !key_ring %} disabled{% endif %}>
-          <p class="mfield__hint ds-field__hint" id="cs-oidc.clientSecret-hint">{% if !key_ring %}{{ i18n.t("console-settings-secret-no-keyring") }}{% else %}{{ self.hint("oidc.clientSecret", "HFS_CONSOLE_OIDC_CLIENT_SECRET", "mgr-cs-secret-hint") }}{% endif %}</p>
+          <input class="ds-field__control ds-mono" type="password" id="cs-oidc.clientSecret" name="oidc.clientSecret" value="" autocomplete="new-password" aria-describedby="cs-oidc.clientSecret-hint"{% if self.pinned("oidc.clientSecret") || !key_ring %} disabled{% endif %}>
+          <p class="ds-field__hint" id="cs-oidc.clientSecret-hint">{% if !key_ring %}{{ i18n.t("console-settings-secret-no-keyring") }}{% else %}{{ self.hint("oidc.clientSecret", "HFS_CONSOLE_OIDC_CLIENT_SECRET", "mgr-cs-secret-hint") }}{% endif %}</p>
           {% if secret_set && !self.pinned("oidc.clientSecret") %}
-          <div class="mcheck ds-check"><input class="mcheck__input ds-check__input" type="checkbox" id="cs-oidc.clientSecret.clear" name="oidc.clientSecret.clear" value="true"><label class="mcheck__label ds-check__label" for="cs-oidc.clientSecret.clear">{{ i18n.t("console-settings-secret-clear") }}</label></div>
+          <div class="mcheck ds-check"><input class="ds-check__input" type="checkbox" id="cs-oidc.clientSecret.clear" name="oidc.clientSecret.clear" value="true"><label class="ds-check__label" for="cs-oidc.clientSecret.clear">{{ i18n.t("console-settings-secret-clear") }}</label></div>
           {% endif %}
         </div>
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="cs-oidc.defaultRole">{{ i18n.t("console-settings-oidc-default-role") }}</label>
-          <select class="mfield__input ds-field__control ds-field__select" id="cs-oidc.defaultRole" name="oidc.defaultRole"{% if self.pinned("oidc.defaultRole") %} disabled{% endif %}>
+          <label class="ds-field__label" for="cs-oidc.defaultRole">{{ i18n.t("console-settings-oidc-default-role") }}</label>
+          <select class="ds-field__control ds-field__select" id="cs-oidc.defaultRole" name="oidc.defaultRole"{% if self.pinned("oidc.defaultRole") %} disabled{% endif %}>
             {% for o in self.default_roles() %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
           </select>
-          {% if self.pinned("oidc.defaultRole") %}<p class="mfield__hint ds-field__hint">{{ i18n.t("console-settings-pinned") }} HFS_CONSOLE_OIDC_DEFAULT_ROLE</p>{% endif %}
+          {% if self.pinned("oidc.defaultRole") %}<p class="ds-field__hint">{{ i18n.t("console-settings-pinned") }} HFS_CONSOLE_OIDC_DEFAULT_ROLE</p>{% endif %}
         </div>
       {% endcall %}
     </details>
@@ -98,16 +98,16 @@
     {% call ds::grid(2) %}
       {% for (name, label, var, value) in number_fields %}
       <div class="mfield ds-field">
-        <label class="mfield__label ds-field__label" for="cs-{{ name }}">{{ i18n.t(label) }}</label>
-        <input class="mfield__input ds-field__control ds-field__control--short" type="number" min="1" id="cs-{{ name }}" name="{{ name }}" value="{{ value }}"{% if self.pinned(name) %} disabled{% endif %}>
-        {% if self.pinned(name) %}<p class="mfield__hint ds-field__hint">{{ i18n.t("console-settings-pinned") }} {{ var }}</p>{% endif %}
+        <label class="ds-field__label" for="cs-{{ name }}">{{ i18n.t(label) }}</label>
+        <input class="ds-field__control ds-field__control--short" type="number" min="1" id="cs-{{ name }}" name="{{ name }}" value="{{ value }}"{% if self.pinned(name) %} disabled{% endif %}>
+        {% if self.pinned(name) %}<p class="ds-field__hint">{{ i18n.t("console-settings-pinned") }} {{ var }}</p>{% endif %}
       </div>
       {% endfor %}
     {% endcall %}
     <div class="mfield ds-field">
-      <label class="mfield__label ds-field__label" for="cs-allowedOrigins">{{ i18n.t("mgr-cs-origins") }}</label>
-      <input class="mfield__input ds-field__control ds-mono" type="text" id="cs-allowedOrigins" name="allowedOrigins" value="{{ form.allowed_origins }}"{% if self.pinned("allowedOrigins") %} disabled{% endif %} spellcheck="false" aria-describedby="cs-allowedOrigins-hint">
-      <p class="mfield__hint ds-field__hint" id="cs-allowedOrigins-hint">{{ self.hint("allowedOrigins", "HFS_CONSOLE_ALLOWED_ORIGINS", "mgr-cs-origins-hint") }}</p>
+      <label class="ds-field__label" for="cs-allowedOrigins">{{ i18n.t("mgr-cs-origins") }}</label>
+      <input class="ds-field__control ds-mono" type="text" id="cs-allowedOrigins" name="allowedOrigins" value="{{ form.allowed_origins }}"{% if self.pinned("allowedOrigins") %} disabled{% endif %} spellcheck="false" aria-describedby="cs-allowedOrigins-hint">
+      <p class="ds-field__hint" id="cs-allowedOrigins-hint">{{ self.hint("allowedOrigins", "HFS_CONSOLE_ALLOWED_ORIGINS", "mgr-cs-origins-hint") }}</p>
     </div>
   {% endcall %}
 
@@ -133,5 +133,4 @@
   </form>
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

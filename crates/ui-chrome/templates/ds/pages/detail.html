@@ -1,0 +1,21 @@
+{#- ==================================================== Page template: Detail
+    One thing (a job, a client, a code system, a resource).
+      head        crumbs to the parent list in head_context; status badge and
+                  key facts in head_sub (ds::page_meta); actions
+      [notices]   alerts
+      [summary]   the one summary panel (emitted here, a card without a
+                  head): key facts as ds::summary / ds-facts, optionally a
+                  disclosure with the raw definition — always first, full
+                  width
+      [views]     optional ds::segmented / tabs_segmented switching the
+                  workbench's views
+      main        the workbench: a stack of cards (tables, editors, JSON)
+-#}
+{% extends "ds/pages/page.html" %}
+{% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--detail" data-page-type="detail{% endblock %}
+{% block body %}
+{% block notices %}{% endblock %}
+<section class="card ds-card ds-pg-card ds-pg-summary" id="page-summary"><div class="card__body ds-card__body">{% block summary %}{% endblock %}</div></section>
+<div class="ds-pg-views">{% block views %}{% endblock %}</div>
+<div class="ds-pg-main">{% block main %}{% endblock %}</div>
+{% endblock %}

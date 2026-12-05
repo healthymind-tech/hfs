@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#
@@ -8,23 +8,23 @@
 
 {% block title %}{{ view.header.name }} — {{ i18n.t("cql-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(self.heading(), i18n.t("cql-measure-lede"), "/ui/cql?type=Measure", i18n.t("cql-back")) %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("cql-title"), "/ui/cql?type=Measure") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ self.heading() }}{% endblock %}
+{% block head_actions %}
   <a class="btn ds-btn" href="{{ editor_href }}"><span class="icon">{% include "icons/pencil.svg" %}</span> {{ i18n.t("cql-open-editor") }}</a>
-{% endcall %}
-{% if let Some(v) = view.header.version %}{% call ds::page_meta() %}<span class="ds-mono">{{ v }}</span>{% endcall %}{% endif %}
 {% endblock %}
+{% block head_sub %}{% if let Some(v) = view.header.version %}{% call ds::page_meta() %}<span class="ds-mono">{{ v }}</span><span>{{ i18n.t("cql-measure-lede") }}</span>{% endcall %}{% else %}{{ i18n.t("cql-measure-lede") }}{% endif %}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+
 
 {% if let Some(error) = degraded %}
 {% call ds::alert("warn", i18n.t("cql-degraded"), error) %}{% endcall %}
 {% endif %}
+{% endblock %}
 
-{% call ds::card() %}
-  {% call ds::card_body() %}
+{% block summary %}
   <dl class="ds-facts">
     {% if let Some(u) = view.header.url %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-url") }}</dt><dd class="ds-mono">{{ u }}</dd></div>{% endif %}
     {% if !view.header.status.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-col-status") }}</dt><dd>{% call ds::badge(crate::status_tone(status_class), view.header.status) %}{% endcall %}</dd></div>{% endif %}
@@ -39,9 +39,9 @@
     </dd></div>
     {% if let Some(d) = view.header.description %}<div class="detail__field detail__field--wide"><dt>{{ i18n.t("cql-field-description") }}</dt><dd>{{ d }}</dd></div>{% endif %}
   </dl>
-  {% endcall %}
-{% endcall %}
+{% endblock %}
 
+{% block main %}
 {% for g in view.groups %}
 {% call ds::card(flush=true) %}
   {% if let Some(sc) = g.scoring %}
@@ -84,5 +84,4 @@
   {% endcall %}
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

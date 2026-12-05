@@ -22,14 +22,14 @@
           <form method="post" action="/ui/admin/login" class="auth-form" data-auth-form>
             <input type="hidden" name="next" value="{{ next }}">
             <div class="mfield ds-field">
-              <label class="mfield__label ds-field__label" for="admin-username">{{ i18n.t("admin-login-user") }}</label>
-              <input class="mfield__input ds-field__control" id="admin-username" type="text" name="username" value="{{ user }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required aria-describedby="admin-username-msg" data-msg-required="{{ i18n.t("auth-required-username") }}">
+              <label class="ds-field__label" for="admin-username">{{ i18n.t("admin-login-user") }}</label>
+              <input class="ds-field__control" id="admin-username" type="text" name="username" value="{{ user }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required aria-describedby="admin-username-msg" data-msg-required="{{ i18n.t("auth-required-username") }}">
               <p class="auth-msg" id="admin-username-msg" aria-live="polite"></p>
             </div>
             <div class="mfield ds-field">
-              <label class="mfield__label ds-field__label" for="admin-password">{{ i18n.t("admin-login-password") }}</label>
+              <label class="ds-field__label" for="admin-password">{{ i18n.t("admin-login-password") }}</label>
               <div class="auth-input-wrap">
-                <input class="mfield__input ds-field__control" id="admin-password" type="password" name="password" autocomplete="current-password" required autofocus aria-describedby="admin-password-msg"{% if error.is_some() %} aria-invalid="true"{% endif %} data-msg-required="{{ i18n.t("auth-required-password") }}" data-caps="{{ i18n.t("auth-caps-lock") }}">
+                <input class="ds-field__control" id="admin-password" type="password" name="password" autocomplete="current-password" required autofocus aria-describedby="admin-password-msg"{% if error.is_some() %} aria-invalid="true"{% endif %} data-msg-required="{{ i18n.t("auth-required-password") }}" data-caps="{{ i18n.t("auth-caps-lock") }}">
                 {{ auth.reveal(i18n)?|safe }}
               </div>
               <p class="auth-msg" id="admin-password-msg" aria-live="polite"></p>

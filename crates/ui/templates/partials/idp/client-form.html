@@ -21,10 +21,10 @@
 <div class="ds-stack ds-gap-md" data-idp-for-kind="public secret key">
   {% call ds::field_textarea(i18n.t("idpc-client-redirects"), "redirect_uris", self.v("redirect_uris"), rows=2, hint=i18n.t("idpc-client-redirects-hint"), error=self.err("redirect_uris"), placeholder="https://app.example.org/callback", mono=true) %}{% endcall %}
   <fieldset class="checks{% if !self.err("launch").is_empty() %} checks--error{% endif %}" id="f-launch">
-    <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
+    <legend class="ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
     {% call ds::cluster("lg") %}
-    <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-standalone" name="launch" value="standalone" checked><label class="mcheck__label ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
-    <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-ehr" name="launch" value="ehr"><label class="mcheck__label ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
+    <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-standalone" name="launch" value="standalone" checked><label class="ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
+    <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-ehr" name="launch" value="ehr"><label class="ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
     {% endcall %}
     {% if !self.err("launch").is_empty() %}<p class="mfield__error ds-field__error">{% call ds::icon("alert") %}{% endcall %}<span>{{ self.err("launch") }}</span></p>{% endif %}
   </fieldset>

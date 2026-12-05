@@ -803,3 +803,37 @@ async fn the_manager_sidebar_carries_its_collapse_toggle_in_both_languages() {
         assert!(html.contains("/sidebar-collapse.js"), "[{lang}] script");
     }
 }
+
+/// Phase C: every manager console page declares its page type (DESIGN.md
+/// § 6) — the layout puts `data-page-type` on `<main>`, which the
+/// page-template guard reads to know which geometry to assert.
+#[tokio::test]
+async fn every_manager_page_declares_its_page_type() {
+    let f = fixture().await;
+    for (path, kind) in [
+        ("/ui", "dashboard"),
+        ("/ui/e/twcore", "dashboard"),
+        ("/ui/e/twcore/config", "settings"),
+        ("/ui/e/twcore/security", "settings"),
+        ("/ui/e/twcore/validation", "settings"),
+        ("/ui/e/twcore/terminology", "settings"),
+        ("/ui/e/twcore/sync", "list"),
+        ("/ui/e/twcore/audit", "list"),
+        ("/ui/e/twcore/history", "list"),
+        ("/ui/e/twcore/duplicate", "wizard"),
+        ("/ui/e/lab/delete", "wizard"),
+        ("/ui/endpoints/new", "wizard"),
+        ("/ui/about", "detail"),
+        ("/ui/e/nope", "message"),
+    ] {
+        let (status, html) = get(&f.app, path).await;
+        assert!(
+            status.is_success() || status == StatusCode::NOT_FOUND,
+            "{path}: {status}"
+        );
+        assert!(
+            html.contains(&format!(r#"data-page-type="{kind}""#)),
+            "{path} must render the {kind} page template"
+        );
+    }
+}

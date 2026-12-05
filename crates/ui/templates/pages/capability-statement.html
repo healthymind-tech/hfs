@@ -16,17 +16,20 @@
   against its own upstream fetch — but the card shell, the fragment
   templates and the JSON-rendering engine behind both are the same code.
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("cap-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("cap-lede")) %}{% endcall %}
-{% endblock %}
+{#- Detail page template (DESIGN.md § 6): the shared capability cards (the
+    summary card first) are the workbench. -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-conformance") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("cap-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}{% if cards.is_none() %}{% call ds::alert("warn", "", i18n.t("cap-unavailable")) %}{% endcall %}{% endif %}{% endblock %}
+
+{% block main %}
 {% if let Some(cards) = cards %}
 {{ cards.summary|safe }}
 
@@ -37,9 +40,6 @@
 {{ cards.resources|safe }}
 
 {{ cards.raw|safe }}
-{% else %}
-{% call ds::alert("warn", "", i18n.t("cap-unavailable")) %}{% endcall %}
 {% endif %}
-{% endcall %}
 <script src="/ui/assets/capability-json.js" defer></script>
 {% endblock %}

@@ -1,13 +1,15 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("validate-page-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-data-tools"), lede=i18n.t("validate-page-lede"), title_id="validate-title") %}{% endcall %}
-{% endblock %}
+{#- Wizard page template (DESIGN.md § 6): input and result in the one
+    wizard card (their cards render as flat bands inside it). -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-data-tools") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("validate-page-lede") }}{% endblock %}
 
-{% block content %}
+{% block form %}
 <!--
   Validate without importing: the resource (or Bundle) in the editor goes to
   this server's own `POST [base]/[type]/$validate` (crates/rest
@@ -46,17 +48,17 @@
       </div>
 
       <div class="mfield ds-field">
-        <label class="mfield__label ds-field__label" for="validate-profile">{{ i18n.t("validate-profile") }}</label>
-        <input class="mfield__input ds-field__control" type="text" id="validate-profile" name="profile" list="validate-profiles"
+        <label class="ds-field__label" for="validate-profile">{{ i18n.t("validate-profile") }}</label>
+        <input class="ds-field__control" type="text" id="validate-profile" name="profile" list="validate-profiles"
                inputmode="url" autocomplete="off" spellcheck="false"
                placeholder="{{ i18n.t("validate-profile-placeholder") }}" aria-describedby="validate-profile-hint">
-        <p class="mfield__hint ds-field__hint" id="validate-profile-hint">{{ i18n.t("validate-profile-hint") }}</p>
+        <p class="ds-field__hint" id="validate-profile-hint">{{ i18n.t("validate-profile-hint") }}</p>
       </div>
       <datalist id="validate-profiles"></datalist>
 
       <div class="mcheck ds-check" id="validate-per-entry-option" hidden>
-        <input type="checkbox" class="mcheck__input ds-check__input" id="validate-per-entry" aria-describedby="validate-per-entry-hint">
-        <label class="mcheck__label ds-check__label" for="validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
+        <input type="checkbox" class="ds-check__input" id="validate-per-entry" aria-describedby="validate-per-entry-hint">
+        <label class="ds-check__label" for="validate-per-entry">{{ i18n.t("validate-per-entry") }}</label>
         <p class="mcheck__hint ds-check__hint" id="validate-per-entry-hint" hidden>{{ i18n.t("validate-per-entry-hint") }}</p>
       </div>
       <div class="ds-cluster ds-gap-sm ds-justify-end">
@@ -80,7 +82,9 @@
 {% include "partials/bundle-check-messages.html" %}
 {% include "partials/validate-messages.html" %}
 </div>
+{% endblock %}
 
+{% block after %}
 <script src="/ui/assets/vendor/codemirror.bundle.js" defer></script>
 <script src="/ui/assets/code-editor.js" defer></script>
 <script src="/ui/assets/bundle-check.js" defer></script>

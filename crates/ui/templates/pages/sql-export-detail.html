@@ -1,25 +1,27 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
-  A single $sql-export job's permalink (#835): the record's own header,
-  failure notice, progress bar, and its Job/Output files cards. Everything
-  that varies with status is nested as `fragment` (partials/
-  sql_export_detail.html`, `#job-detail`) — written once and shared verbatim
-  with `GET /ui/sql/export/{id}/detail`, the htmx endpoint this same element
-  polls every 5s while the job stays in-progress, persisting each poll's
-  transition the same way the list's own card polling does.
-
-  This page reads the notebook's own record (module docs, #833) rather than
-  re-querying the server: outputs survive the reaper and a server restart,
-  same as the list.
+  A single $sql-export job's permalink (#835), Detail page template: crumbs
+  to the SQL exports, the name, status chip + actions, the lede; the Job
+  facts as the summary panel; notices, progress and Output files as the
+  workbench, which polls `GET /ui/sql/export/{id}/detail` every 5 s while in
+  progress (refreshing the head's actions and lede and the facts out of
+  band). Reads the notebook's own record (module docs, #833).
 #}
 
 {% block title %}{{ fragment.detail.name }} — {{ i18n.t("sql-export-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("sql-export-active-title"), "/ui/sql/export") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ fragment.detail.name }}{% endblock %}
+{% block head_actions %}{% let detail = self.detail() %}<div id="job-head-actions" class="ds-cluster ds-gap-sm">{% include "partials/sql_export_detail_actions.html" %}</div>{% endblock %}
+{% block head_sub %}<span id="job-head-sub">{{ fragment.detail.lede }}</span>{% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
-{{ fragment.render()?|safe }}
+
+{% block summary %}{% let detail = self.detail() %}<div id="job-facts">{% include "partials/sql_export_detail_facts.html" %}</div>{% endblock %}
+
+{% block main %}
+{% let detail = self.detail() %}
+{% include "partials/sql_export_detail_region.html" %}
 <script src="/ui/assets/sql-export.js" defer></script>
 {% endblock %}

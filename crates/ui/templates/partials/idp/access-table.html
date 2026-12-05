@@ -57,7 +57,7 @@
     <span class="access-foot__range">{{ i18n.t_arg3("idpa-range", "from", from.to_string(), "to", to.to_string(), "count", matching.to_string()) }}{% if filtered() %}&nbsp;·&nbsp;{{ i18n.t_arg("idpa-filtered-from", "total", total.to_string()) }}{% endif %}</span>
     <nav class="table-foot__pager" aria-label="{{ i18n.t("idpa-pager") }}">
       <label class="access-foot__size"><span>{{ i18n.t("idpa-per-page") }}</span>
-        <select class="mfield__input" name="size" data-access-size>
+        <select class="ds-field__control" name="size" data-access-size>
           {% for (n, sel) in sizes() %}<option value="{{ n }}"{{ sel }}>{{ n }}</option>{% endfor %}
         </select></label>
       {% if page > 1 %}<a class="btn" href="{{ href(page - 1) }}#access" rel="prev" data-access-nav>{{ i18n.t("idpa-prev") }}</a>{% else %}<span class="btn" aria-disabled="true">{{ i18n.t("idpa-prev") }}</span>{% endif %}

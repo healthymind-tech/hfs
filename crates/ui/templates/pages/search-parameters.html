@@ -1,16 +1,21 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/rail_recent.html" as recent %}
 
 {% block title %}{{ i18n.t("sp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block body_class %}app-shell{% endblock %}
-{% block content_class %} content--app{% endblock %}
-
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("sp-lede"), id="sp-head") %}
+{#- Search Parameters on the List page template (DESIGN.md § 6): the type
+    rail in the rail slot (as on Resources and Search), the one list card —
+    the type / source facets as its toolbar, the table, the pager foot — with
+    the selected parameter's detail beside the table inside the card. The
+    master-detail container (`data-md`, shell.js `mdSwap`) is the rail+card
+    row (list_attrs). -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-conformance") }}{% endblock %}
+{% block head_actions %}
   <a class="btn btn--primary ds-btn" id="sp-new" data-md-sync href="{{ self.editor_href("") }}" data-editor-link>{% call ds::icon("plus") %}{% endcall %}<span>{{ i18n.t("sp-new") }}</span></a>
-{% endcall %}
+{% endblock %}
+{% block head_sub %}
 {% if view.versions.len() > 1 %}
 {% call ds::page_meta() %}
   <nav class="version-switch" id="sp-versions" data-md-sync aria-label="{{ i18n.t("sp-version-label") }}">
@@ -19,20 +24,20 @@
     {% endfor %}
   </nav>
 {% endcall %}
-{% endif %}
+{% else %}{{ i18n.t("sp-lede") }}{% endif %}
 {% endblock %}
 
-{% block content %}
+{% block notices %}
 {% if !view.spec_loaded %}
 {% if view.listing_unsupported %}{% call ds::alert("warn", "", i18n.t("sp-degraded-unsupported")) %}{% endcall %}{% else %}{% call ds::alert("warn", "", i18n.t("sp-degraded")) %}{% endcall %}{% endif %}
 {% else if view.listing_empty %}
 <div id="sp-empty">{% call ds::alert("warn", "", i18n.t("sp-empty")) %}{% endcall %}</div>
 {% endif %}
+{% endblock %}
 
-{#- The detail column exists only while a parameter is selected
-    (`data-md-open`): with nothing selected the list takes the whole width;
-    shell.js `mdSwap` slides the panel in and out around a selection. -#}
-<div class="filter-layout" hx-boost="true" data-md="search-parameters"{% if view.detail.is_some() %} data-md-open{% endif %}>
+{% block list_attrs %} hx-boost="true" data-md="search-parameters"{% if view.detail.is_some() %} data-md-open{% endif %}{% endblock %}
+
+{% block rail %}
   <!--
     Resource Filter rail: a search box over resource types, an "All types"
     row, a server-rendered Recently-used group, and a live count next
@@ -84,14 +89,11 @@
       {% endfor %}
     </div>
   </aside>
+{% endblock %}
 
-  <div class="filter-center" data-md-list>
-    {% call ds::card(flush=true) %}
-      {#- One card head over the table: the count, then the type and source
-          facets as one chip row (G3-08). -#}
-      {% call ds::card_head(i18n.t("sp-heading"), i18n.t_arg("sp-total", "count", view.total)) %}{% endcall %}
-      {% call ds::card_body(true) %}
-      <div class="ds-cluster ds-gap-md">
+{% block toolbar %}
+  <div class="ds-toolbar" role="group" aria-label="{{ i18n.t("sp-heading") }}">
+    <div class="ds-cluster ds-gap-md">
         <div class="ds-cluster ds-gap-xs" role="group" aria-label="{{ i18n.t("sp-facet-type-label") }}">
           <span class="ds-field__hint">{{ i18n.t("sp-facet-type") }}</span>
           {% for f in view.facets_type %}
@@ -109,7 +111,12 @@
           {% endfor %}
         </div>
       </div>
-      {% endcall %}
+  </div>
+{% endblock %}
+
+{% block table %}
+<div class="ds-pg-md">
+  <div class="ds-pg-md__list" data-md-list>
       <div class="table-wrap ds-table-wrap" tabindex="0">
         <table class="data-table ds-table sp-table" data-row-navigation aria-label="{{ i18n.t("sp-heading") }}">
           <thead>
@@ -146,27 +153,9 @@
           </tbody>
         </table>
       </div>
-      {% call ds::card_foot() %}
-        <span class="ds-pagination__summary">{{ i18n.t_arg("sp-total", "count", view.total) }}</span>
-        {% if view.page_count > 1 %}
-        <nav class="pagination ds-pagination__links" aria-label="{{ i18n.t("sp-pagination-label") }}">
-          {% if let Some(href) = view.prev_href %}
-          <a class="btn" href="{{ href }}">{{ i18n.t("sp-page-prev") }}</a>
-          {% endif %}
-          {% for p in view.pages %}
-          <a class="btn{% if p.current %} btn--current{% endif %}" href="{{ p.href }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.label }}</a>
-          {% endfor %}
-          {% if let Some(href) = view.next_href %}
-          <a class="btn" href="{{ href }}">{{ i18n.t("sp-page-next") }}</a>
-          {% endif %}
-        </nav>
-        {% endif %}
-      {% endcall %}
-    {% endcall %}
   </div>
-
   {% if let Some(d) = view.detail %}
-  <aside class="card detail" id="sp-detail" aria-label="{{ i18n.t("sp-detail-label") }}" data-md-detail>
+  <aside class="detail ds-pg-md__detail" id="sp-detail" aria-label="{{ i18n.t("sp-detail-label") }}" data-md-detail>
     <div class="detail__head">
       <h2 class="detail__title">{{ d.code }}
         {% call ds::badge(d.source_tone(), i18n.t(d.source_key)) %}{% endcall %}
@@ -238,7 +227,26 @@
   </aside>
   {% endif %}
 </div>
+{% endblock %}
 
+{% block foot %}
+        <span class="ds-pagination__summary">{{ i18n.t_arg("sp-total", "count", view.total) }}</span>
+        {% if view.page_count > 1 %}
+        <nav class="pagination ds-pagination__links" aria-label="{{ i18n.t("sp-pagination-label") }}">
+          {% if let Some(href) = view.prev_href %}
+          <a class="btn" href="{{ href }}">{{ i18n.t("sp-page-prev") }}</a>
+          {% endif %}
+          {% for p in view.pages %}
+          <a class="btn{% if p.current %} btn--current{% endif %}" href="{{ p.href }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.label }}</a>
+          {% endfor %}
+          {% if let Some(href) = view.next_href %}
+          <a class="btn" href="{{ href }}">{{ i18n.t("sp-page-next") }}</a>
+          {% endif %}
+        </nav>
+        {% endif %}
+{% endblock %}
+
+{% block after %}
 <script src="/ui/assets/resource-filter.js" defer data-swap-safe></script>
 <script src="/ui/assets/row-navigation.js" defer data-swap-safe></script>
 <script src="/ui/assets/conformance-crud.js" defer data-swap-safe></script>

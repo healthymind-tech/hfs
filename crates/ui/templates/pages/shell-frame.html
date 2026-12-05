@@ -1,4 +1,8 @@
 {% extends "layouts/base.html" %}
+{#- Not a page: the host frame of the embedded terminology console — its
+    pages extend their own page-type layouts (ds/pages/*) inside these slots,
+    so this file is exempt from the page-template rule.
+-#}
 {#-
   The console shell with five slot markers instead of a page: the embedded
   terminology console (crates/hts-ui) writes its title, body class, main

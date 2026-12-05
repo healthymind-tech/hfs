@@ -1,21 +1,27 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/settings.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {#- Realm settings: settings sections (label left, fields right, G5-13),
     each form's Save closes its last section (G5-10). -#}
 {% block title %}{{ i18n.t("idpc-tab-settings") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
+
+{% block sections %}
 <form method="post" action="{{ head.href("/settings") }}" novalidate data-idp-track class="ds-sections">
   <input type="hidden" name="revision" value="{{ revision }}">
   {% call ds::settings_section("general", i18n.t("idpc-step-basics"), i18n.t("idpc-settings-general-desc")) %}
     {% call ds::grid(2) %}
       {% call ds::field_input(i18n.t("idpc-field-display-name"), "display_name", display_name, error=self.err("display_name"), required=true) %}{% endcall %}
-      <div class="mfield ds-field"><span class="mfield__label ds-field__label">{{ i18n.t("idpc-field-name") }}</span><code class="ds-mono">{{ head.name }}</code><p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-name-immutable") }}</p></div>
+      <div class="mfield ds-field"><span class="ds-field__label">{{ i18n.t("idpc-field-name") }}</span><code class="ds-mono">{{ head.name }}</code><p class="ds-field__hint">{{ i18n.t("idpc-name-immutable") }}</p></div>
     {% endcall %}
   {% endcall %}
   {% call ds::settings_section("capabilities", i18n.t("idpc-step-capabilities"), i18n.t("idpc-settings-capabilities-desc")) %}
@@ -49,11 +55,11 @@
         <form method="post" action="{{ head.href("/settings/bind") }}" class="menu__panel menu__panel--right ds-stack ds-gap-sm">
           <input type="hidden" name="endpoint" value="{{ e.name }}">
           <fieldset class="checks">
-            <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-bind-mode") }}</legend>
+            <legend class="ds-field__label">{{ i18n.t("idpc-bind-mode") }}</legend>
             {% for (val, key) in [("keep", "idpc-bind-mode-keep"), ("write-protect", "idpc-bind-mode-write-protect"), ("full", "idpc-bind-mode-full")] %}
-            <div class="mcheck ds-check"><input type="radio" class="mcheck__input ds-check__input" id="bind-{{ e.name }}-{{ val }}" name="bind_mode" value="{{ val }}"{% if loop.first %} checked{% endif %}><label class="mcheck__label ds-check__label" for="bind-{{ e.name }}-{{ val }}">{{ i18n.t(key) }}</label></div>
+            <div class="mcheck ds-check"><input type="radio" class="ds-check__input" id="bind-{{ e.name }}-{{ val }}" name="bind_mode" value="{{ val }}"{% if loop.first %} checked{% endif %}><label class="ds-check__label" for="bind-{{ e.name }}-{{ val }}">{{ i18n.t(key) }}</label></div>
             {% endfor %}
-            <p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-bind-mode-hint") }}</p>
+            <p class="ds-field__hint">{{ i18n.t("idpc-bind-mode-hint") }}</p>
           </fieldset>
           <button type="submit" class="btn btn--primary ds-btn" data-confirm="{{ i18n.t_arg("idpc-bind-confirm", "endpoint", e.name.clone()) }}">{{ i18n.t("idpc-bind") }}</button>
         </form>
@@ -74,6 +80,5 @@
       <button type="submit" class="btn btn--danger ds-btn" data-typed-confirm-submit>{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-delete-realm") }}</span></button>
     </form>
   {% endcall %}
-{% endcall %}
 {% endcall %}
 {% endblock %}

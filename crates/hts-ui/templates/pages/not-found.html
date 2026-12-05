@@ -1,14 +1,16 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/message.html" %}
 {% import "ds/macros.html" as ds %}
 {#
   The "not found" page: every terminology path no route answers renders this
   inside the full shell — sidebar, topbar, language — with a way back to Home,
   instead of a bare 404. The catalog keys are HFS's own (`not-found-*`), so the
-  two consoles say the same thing.
+  two consoles say the same thing. Message page template (DESIGN.md § 6).
 #}
 {% block title %}{{ chrome.i18n.t("not-found-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
-{% block page_head %}
-{% call ds::page_head(chrome.i18n.t("not-found-title"), chrome.i18n.t("not-found-text"), "", "", "404") %}
+{% block head_context %}<span class="ds-mono">404</span>{% endblock %}
+{% block head_title %}{{ chrome.i18n.t("not-found-title") }}{% endblock %}
+{% block message %}
+{% call ds::empty_state(chrome.i18n.t("not-found-text"), "", "alert") %}
   {% call ds::link_button(chrome.i18n.t("hts-nav-home"), crate::paths::ui(), "primary") %}{% endcall %}
 {% endcall %}
 {% endblock %}

@@ -342,10 +342,11 @@ async fn browser_renders_v2_top_strip_shell() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
-    // Phase B: one ds::card — toolbar (search, sort, "Filters", the
-    // status as ds::segmented) → table → pagination foot.
+    // Phase C: the List page template's one card — toolbar (search, sort,
+    // "Filters", the status as ds::segmented) → table → pagination foot.
     for hook in [
-        r#"class="card ds-card""#,
+        r#"data-page-type="list""#,
+        r#"class="card ds-card ds-card--flush ds-pg-card ds-pg-list__card""#,
         r#"class="ds-toolbar""#,
         r#"class="ds-search__input""#,
         r#"name="sort""#,
@@ -682,16 +683,17 @@ fn cs_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/cs-detail.html");
     let body = strip_template_comments(PAGE);
 
-    // Phase B: ds::page_head (back link) + page_meta in the page_head
-    // block, then the workbench region and one facts card.
+    // Phase C: the Detail page template — crumbs to the browser, facts
+    // row (page_meta) in head_sub, the facts as the summary panel, then
+    // the workbench region.
     for hook in [
-        r#"{% block page_head %}"#,
-        r#"ds::page_head("#,
+        r#"{% extends "ds/pages/detail.html" %}"#,
+        r#"{% block head_context %}"#,
         r#"ds::page_meta()"#,
+        r#"{% block summary %}"#,
+        r#"class="ds-facts""#,
         r#"id="hts-cs-detail-region""#,
-        r#"ds::dl(true)"#,
         r#"ds::card_head("#,
-        r#"ds::split()"#,
         r#"ds::tabs_segmented("#,
     ] {
         assert!(body.contains(hook), "the detail page must render `{hook}`");

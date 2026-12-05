@@ -1,26 +1,36 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {#- One app (client) of a realm: a detail page — breadcrumb to the Apps list,
     the app as the h1, its status and client id in the facts row; sections
     as settings sections (label left, fields right, G5-12). -#}
 {% block title %}{{ client_id }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}
-<link rel="stylesheet" href="/ui/assets/idp.css">
-<script src="/ui/assets/idp.js" defer></script>
-{% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-clients", "/clients"), i18n.t("breadcrumb-label")) %}{% endcall %}
-{% call ds::page_head(self.title(), eyebrow=i18n.t(kind_key)) %}{% endcall %}
+{% block head_context %}{% call ds::breadcrumbs(head.crumbs(i18n, "idpc-tab-clients", "/clients"), i18n.t("breadcrumb-label")) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ self.title() }}{% endblock %}
+{% block head_sub %}
 {% call ds::page_meta() %}
   {%- if self.v("disabled") == "on" %}{% call ds::badge("muted", i18n.t("idpc-status-disabled")) %}{% endcall %}{% else %}{% call ds::badge("ok", i18n.t("idpc-status-enabled")) %}{% endcall %}{% endif %}
   <span class="copy" title="{{ client_id }}"><span class="ds-page-meta__muted">{{ i18n.t("idpc-client-id") }}&nbsp;</span><code class="copy__value">{{ client_id }}</code><button type="button" class="copy__btn" data-copy="{{ client_id }}" aria-label="{{ i18n.t("idpc-copy") }}" title="{{ i18n.t("idpc-copy") }}">{% call ui::icon("copy") %}{% endcall %}</button></span>
+  <span>{{ i18n.t(kind_key) }}</span>
 {% endcall %}
 {% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% if let Some(secret) = new_secret %}{% let cid = client_id.clone() %}{% include "partials/idp/secret-once.html" %}{% endif %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
+
+{% block summary %}
+  {% call ds::dl(true) %}
+    {% call ds::dl_row(i18n.t("idpc-client-kind")) %}{{ i18n.t(kind_key) }}{% endcall %}
+    {% call ds::dl_row(i18n.t("idpc-col-status")) %}{% if self.v("disabled") == "on" %}{{ i18n.t("idpc-status-disabled") }}{% else %}{{ i18n.t("idpc-status-enabled") }}{% endif %}{% endcall %}
+    {% call ds::dl_row(i18n.t("idpc-client-redirects"), true) %}{% if self.v("redirectUris").is_empty() %}—{% else %}{{ self.v("redirectUris") }}{% endif %}{% endcall %}
+  {% endcall %}
+{% endblock %}
+
+{% block main %}
 {% call ds::card(id="scope-chips") %}
   {% call ds::card_head(i18n.t("idps-effective"), i18n.t("idps-effective-desc"), "scope-chips-title") %}<a class="btn btn--ghost ds-btn" href="#smart-how" data-smart-how>{{ i18n.t("idps-how-link") }}</a>{% endcall %}
   {% call ds::card_body(dense=true) %}
@@ -49,10 +59,10 @@
       {% call ds::field_textarea(i18n.t("idpc-client-redirects"), "redirectUris", self.v("redirectUris"), rows=2, hint=i18n.t("idpc-client-redirects-hint"), error=self.err("redirectUris"), placeholder="https://app.example.org/callback", mono=true) %}{% endcall %}
     {% endcall %}
     <fieldset id="f-launchTypes">
-      <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
+      <legend class="ds-field__label">{{ i18n.t("idpc-client-launch") }}</legend>
       {% call ds::cluster("lg") %}
-      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="mcheck__label ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
-      <div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="mcheck__label ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
+      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-standalone" name="launch" value="standalone"{% if launch_standalone %} checked{% endif %}><label class="ds-check__label" for="f-launch-standalone">{{ i18n.t("idpc-client-launch-standalone") }}</label></div>
+      <div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="f-launch-ehr" name="launch" value="ehr"{% if launch_ehr %} checked{% endif %}><label class="ds-check__label" for="f-launch-ehr">{{ i18n.t("idpc-client-launch-ehr") }}</label></div>
       {% endcall %}
     </fieldset>
     {% if uses_key %}
@@ -88,6 +98,5 @@
   {% call ds::action_row(i18n.t("idpc-client-delete"), i18n.t("idpc-client-delete-detail")) %}
     <form method="post" action="{{ head.href(self.client_path()) }}/delete"><button type="submit" class="btn btn--danger ds-btn" data-confirm="{{ i18n.t_arg("idpc-client-delete-confirm", "client", client_id.clone()) }}">{% call ds::icon("trash") %}{% endcall %}<span>{{ i18n.t("idpc-client-delete") }}</span></button></form>
   {% endcall %}
-{% endcall %}
 {% endcall %}
 {% endblock %}

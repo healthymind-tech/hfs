@@ -1,15 +1,19 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("cmp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-conformance"), lede=i18n.t("cmp-lede")) %}{% endcall %}
-{% endblock %}
+{#- The definitions self-fetch failed or returned nothing (an outage, or an
+    auth-enabled server whose outbound service token is missing, #320). The
+    failed fetch is not cached, so the next request tries again. List page
+    template: the section's route tabs stay; the list card says why it is
+    empty. -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-conformance") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("cmp-lede") }}{% endblock %}
 
-{% block content %}
-<!-- The definitions self-fetch failed or returned nothing (an outage, or an
-     auth-enabled server whose outbound service token is missing, #320). The
-     failed fetch is not cached, so the next request tries again. -->
+{% block notices %}
 {% if unsupported %}{% call ds::alert("warn", "", i18n.t("cmp-degraded-unsupported")) %}{% endcall %}{% else if empty %}{% call ds::alert("warn", "", i18n.t("cmp-empty")) %}{% endcall %}{% else %}{% call ds::alert("warn", "", i18n.t("cmp-degraded")) %}{% endcall %}{% endif %}
 {% endblock %}
+
+{% block table %}{% call ds::empty_state(i18n.t("cmp-heading"), "", "alert") %}{% endcall %}{% endblock %}

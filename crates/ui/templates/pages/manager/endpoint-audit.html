@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 {#- AuditEvents of this endpoint (its tenant's /AuditEvent), newest first:
@@ -6,12 +6,11 @@
     localized event labels and the action as a word (G2-34), request paths
     relative to the server, compact stacked rows on phones (G2-12). -#}
 {% block title %}{{ i18n.t("mgr-nav-audit") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, false, false) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% let cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-time")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-event")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-entity")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-agent")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-outcome"))] %}
-{% call ds::card(flush=true) %}
+{% block head_context %}{% call ui::ep_context(head) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-activity") }}{% endblock %}
+{% block head_sub %}{% call ui::ep_meta(head) %}{% endcall %}{% endblock %}
+
+{% block toolbar %}
   {% call ds::card_head(i18n.t_arg("mgr-audit-latest", "count", count.clone())) %}
     {% call ds::link_button(i18n.t("mgr-audit-search"), format!("/ui/e/{}/data/resources?type=AuditEvent", self.head.name), variant="ghost", icon_name="search") %}{% endcall %}
   {% endcall %}
@@ -24,11 +23,15 @@
     {% call ds::chip(i18n.t("mgr-audit-show-console"), console_href.clone(), false) %}{% endcall %}
     {% endif %}
   {% endcall %}
+{% endblock %}
+
+{% block table %}
   {% if !error.is_empty() %}
   {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-audit-unavailable"), error.clone(), "alert") %}{% endcall %}{% endcall %}
   {% else if rows.is_empty() %}
   {% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-audit-empty"), i18n.t("mgr-audit-empty-text"), "info") %}{% endcall %}{% endcall %}
   {% else %}
+  {% let cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-time")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-event")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-entity")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-agent")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-audit-col-outcome"))] %}
   {% call ds::table(cols, i18n.t("mgr-nav-audit"), true, true) %}
     {% for a in rows %}
     <tr>
@@ -41,6 +44,6 @@
     {% endfor %}
   {% endcall %}
   {% endif %}
-  {% if has_more %}{% call ds::card_foot() %}<span></span>{% call ds::link_button(i18n.t("mgr-load-more"), more_href) %}{% endcall %}{% endcall %}{% endif %}
-{% endcall %}
 {% endblock %}
+
+{% block foot %}{% if has_more %}<span></span>{% call ds::link_button(i18n.t("mgr-load-more"), more_href) %}{% endcall %}{% endif %}{% endblock %}

@@ -1,44 +1,49 @@
 {#-
   Terminology explorer (MedWeave fork) — one visual explorer per kind of
-  code system (src/explore.rs). The server renders the head (back link,
-  title, the CodeSystem page as the action, and one facts row) and an
+  code system (src/explore.rs). Detail page template: crumb to Code systems,
+  title, the CodeSystem page as the action, the kind + lede as the facts
+  row, the code system's facts as the summary panel and an
   empty, skeleton-filled stage; `term-explorer.js` builds the explorer from
   the JSON config below and reads `explore/data` + `explore/concept`.
   The explorer's own styles live in `crates/ui/assets/term-explorer.css`
   (`.tx-ex*`). The `<script src>` in the content makes the persistent shell
   load this page as a full document (shell.js), so the script starts fresh.
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t_arg("tx-explore-title", "name", title.to_string()) }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(title, chrome.i18n.t(format!("tx-explore-lede-{}", self.kind).as_str()), crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title"), chrome.i18n.t("tx-explore-eyebrow"), "", "tx-explore-heading") %}
-  {% if !cs_id.is_empty() %}
-  {% call ds::link_button(chrome.i18n.t("tx-explore-open-cs"), self.cs_href()) %}{% endcall %}
-  {% endif %}
-{% endcall %}
-{% call ds::page_meta() %}
+{% block head_context %}{% call ds::crumbs(chrome.i18n.t("breadcrumb-label")) %}{% call ds::crumb(chrome.i18n.t("hts-cs-browser-title"), crate::paths::fixed("/ui/hts/code-systems")) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ title }}{% endblock %}
+{% block head_actions %}{% if !cs_id.is_empty() %}{% call ds::link_button(chrome.i18n.t("tx-explore-open-cs"), self.cs_href()) %}{% endcall %}{% endif %}{% endblock %}
+{% block head_sub %}{% call ds::page_meta() %}
   <span class="tx-ex-kind" data-kind="{{ kind }}">{% call ds::badge("accent", chrome.i18n.t(self.kind_label_key().as_str())) %}{% endcall %}</span>
-  {% if !version.is_empty() %}<span>{{ chrome.i18n.t("hts-detail-version-label") }} <code>{{ version }}</code></span>{% endif %}
-  {% if let Some(n) = concepts %}<span>{{ chrome.i18n.t("tx-explore-concepts") }} {{ chrome.i18n.num(*n) }}</span>{% endif %}
-  {% if !hierarchy_meaning.is_empty() %}<span>hierarchyMeaning <code>{{ hierarchy_meaning }}</code></span>{% endif %}
-  {% if !content.is_empty() && content != "complete" %}<span>{{ chrome.i18n.t("hts-cs-detail-content-mode") }} <code>{{ content }}</code></span>{% endif %}
-  <span class="ds-mono" title="{{ chrome.i18n.t("hts-detail-canonical-url") }}">{{ system }}</span>
-{% endcall %}
-{% endblock %}
+  <span>{{ chrome.i18n.t(format!("tx-explore-lede-{}", self.kind).as_str()) }}</span>
+{% endcall %}{% endblock %}
 
-{% block content %}
+{% block notices %}
 <link rel="stylesheet" href="{{ crate::paths::assets() }}/term-explorer.css">
-<section id="tx-explore" aria-labelledby="tx-explore-heading">
-{% call ds::sections() %}
   {% if let Some(reason) = degraded %}
   {% call ds::alert("warn", chrome.i18n.t("hts-degraded-title"), chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}<p class="ds-alert__text">{{ chrome.i18n.t("hts-degraded-body") }}</p>{% endcall %}
   {% endif %}
   {% if let Some(outcome) = outcome %}
     {% include "partials/hts-outcome.html" %}
   {% endif %}
+{% endblock %}
+
+{% block summary %}
+  <dl class="ds-facts" aria-label="{{ chrome.i18n.t("tx-explore-eyebrow") }}">
+    <div class="detail__field--wide"><dt>{{ chrome.i18n.t("hts-detail-canonical-url") }}</dt><dd class="ds-mono">{{ system }}</dd></div>
+    {% if !version.is_empty() %}<div><dt>{{ chrome.i18n.t("hts-detail-version-label") }}</dt><dd class="ds-mono">{{ version }}</dd></div>{% endif %}
+    {% if let Some(n) = concepts %}<div><dt>{{ chrome.i18n.t("tx-explore-concepts") }}</dt><dd>{{ chrome.i18n.num(*n) }}</dd></div>{% endif %}
+    {% if !hierarchy_meaning.is_empty() %}<div><dt>hierarchyMeaning</dt><dd class="ds-mono">{{ hierarchy_meaning }}</dd></div>{% endif %}
+    {% if !content.is_empty() && content != "complete" %}<div><dt>{{ chrome.i18n.t("hts-cs-detail-content-mode") }}</dt><dd class="ds-mono">{{ content }}</dd></div>{% endif %}
+  </dl>
+{% endblock %}
+
+{% block main %}
+<section id="tx-explore">
   {% if !config_json.is_empty() %}
   <div class="tx-ex" id="tx-explorer" data-kind="{{ kind }}" aria-busy="true">
     <div class="tx-ex__boot" aria-hidden="true">
@@ -51,6 +56,5 @@
   <script type="application/json" id="tx-explorer-config">{{ config_json|safe }}</script>
   <script src="{{ crate::paths::assets() }}/term-explorer.js" defer></script>
   {% endif %}
-{% endcall %}
 </section>
 {% endblock %}

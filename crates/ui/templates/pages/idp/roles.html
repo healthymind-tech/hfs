@@ -1,16 +1,23 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-roles") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
 {% include "partials/idp/flash.html" %}
 {% include "partials/idp/errors.html" %}
+{% endblock %}
 
-{% call ds::card(id="roles", flush=true) %}
-  {% call ds::card_head(i18n.t("idpc-roles-title"), i18n.t("idpc-roles-desc")) %}{% endcall %}
+{% block toolbar %}
+<div id="roles">{% call ds::card_head(i18n.t("idpc-roles-title"), i18n.t("idpc-roles-desc")) %}{% endcall %}</div>
+{% endblock %}
+
+{% block table %}
   {% if roles.is_empty() %}
   <div id="idp-roles-empty">{% call ds::empty_state(i18n.t("idpc-roles-empty"), "", "info", true) %}{% endcall %}</div>
   {% else %}
@@ -28,7 +35,9 @@
   {% endcall %}
   </div>
   {% endif %}
-{% endcall %}
+{% endblock %}
+
+{% block after %}
 <form method="post" action="{{ head.href("/roles") }}" novalidate data-idp-track id="role-form">
   <input type="hidden" name="kind" value="role">
   <input type="hidden" name="revision" value="{{ revision }}">
@@ -85,9 +94,9 @@
         {% call ds::field_input(i18n.t("idpc-role-description"), "group_description", self.gv("group_description"), error=self.err("group_description")) %}{% endcall %}
       {% endcall %}
       <fieldset class="checks" id="f-group_realm_roles">
-        <legend class="mfield__label ds-field__label">{{ i18n.t("idpc-group-realm-roles") }}</legend>
-        {% if group_roles.is_empty() %}<p class="mfield__hint ds-field__hint">{{ i18n.t("idpc-roles-empty") }}</p>{% endif %}
-        {% call ds::cluster("lg") %}{% for r in group_roles %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-group-role-{{ r.value }}" name="group_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-group-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
+        <legend class="ds-field__label">{{ i18n.t("idpc-group-realm-roles") }}</legend>
+        {% if group_roles.is_empty() %}<p class="ds-field__hint">{{ i18n.t("idpc-roles-empty") }}</p>{% endif %}
+        {% call ds::cluster("lg") %}{% for r in group_roles %}<div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="idp-group-role-{{ r.value }}" name="group_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="ds-check__label" for="idp-group-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
       </fieldset>
       {% call ds::field_input(i18n.t("idpc-group-client-roles"), "group_client_roles", self.gv("group_client_roles"), hint=i18n.t("idpc-group-client-roles-hint"), error=self.err("group_client_roles"), placeholder="grafana:Viewer", mono=true) %}{% endcall %}
     {% endcall %}
@@ -143,7 +152,7 @@
         {% call ds::field_checkbox(i18n.t("idpc-mapper-full-path"), "mapper_full_path", self.mv("mapper_full_path") == "on") %}{% endcall %}
         {% call ds::field_checkbox(i18n.t("idpc-mapper-multivalued"), "mapper_multivalued", self.mv("mapper_multivalued") == "on") %}{% endcall %}
       {% endcall %}
-      <fieldset class="checks"><legend class="mfield__label ds-field__label">{{ i18n.t("idpc-mapper-targets") }}</legend>
+      <fieldset class="checks"><legend class="ds-field__label">{{ i18n.t("idpc-mapper-targets") }}</legend>
         {% call ds::cluster("lg") %}
         {% call ds::field_checkbox(i18n.t("idpc-mapper-at"), "mapper_at", self.mv("mapper_at") == "on") %}{% endcall %}
         {% call ds::field_checkbox(i18n.t("idpc-mapper-id"), "mapper_id", self.mv("mapper_id") == "on") %}{% endcall %}
@@ -157,5 +166,4 @@
     {% endcall %}
   {% endcall %}
 </form>
-{% endcall %}
 {% endblock %}

@@ -694,6 +694,11 @@ async fn render_detail_with_tab<'a>(
         Some(s) => Ok(s),
         None => state.upstream.read_code_system(&id).await,
     };
+    // An id the server does not know is the Message page (DESIGN.md § 6),
+    // not an empty detail page around an outcome.
+    if crate::is_not_found(&detail) {
+        return crate::not_found_with(chrome);
+    }
     let versions = match &detail {
         Ok(d) if !d.url.is_empty() => state
             .upstream

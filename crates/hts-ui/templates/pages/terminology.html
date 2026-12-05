@@ -7,36 +7,33 @@
   until the counts arrive). Actions are plain forms (303 back here, or to
   the job they queue), so the page works without JavaScript.
 
-  Layout (DESIGN.md § 6 list page): KPI row → one card: the Loaded /
-  Maintenance switch (ds::segmented links, `?tab=maint`), the live-filter
-  toolbar, the table (25 code systems a page, older versions folded under
+  Layout (DESIGN.md § 6, List page template): KPI row → the list card:
+  the live-filter toolbar ending in the Loaded / Maintenance switch
+  (ds::segmented links, `?tab=maint`), the table (25 code systems a page, older versions folded under
   "+N older") and the pagination foot (audit G4-40). The import provenance
   lives in the row's job link (title: when and from which file).
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-term-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(chrome.section_title("hts-nav-group-loaded", "hts-term-title"), lede=chrome.i18n.t("hts-term-lede"), title_id="hts-term-heading") %}
-  {% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}
-{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/hts-context.html" %}{% endblock %}
+{% block head_title %}{{ chrome.section_title("hts-nav-group-loaded", "hts-term-title") }}{% endblock %}
+{% block head_actions %}{% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}{% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-term-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if let Some(n) = notice %}
 <div data-flash="notice">{% call ds::alert("ok", "", chrome.i18n.t(format!("hts-term-notice-{}", n).as_str())) %}{% endcall %}</div>
 {% endif %}
 {% if let Some(e) = error %}
 <div data-flash="error">{% call ds::alert("danger", chrome.i18n.t("hts-admin-request-failed"), e) %}{% endcall %}</div>
 {% endif %}
-{% if let Some(u) = unavailable %}
-  {% include "partials/hts-admin-unavailable.html" %}
-{% else %}
-{% call ds::segmented(self.tab_items(), chrome.i18n.t("hts-term-title")) %}{% endcall %}
-{% if tab != "maint" %}
+{% endblock %}
+
+{% block kpis %}
+{% if unavailable.is_none() && tab != "maint" %}
 <div id="hts-term-body" class="ds-stack ds-gap-lg"
      {% if stats_pending || counts_pending %}hx-get="{{ refresh_url }}" hx-trigger="load delay:3s" hx-select="#hts-term-body" hx-swap="outerHTML"{% endif %}>
   <h2 class="ds-visually-hidden">{{ chrome.i18n.t("hts-term-summary") }}</h2>
@@ -53,13 +50,34 @@
   {% else if stats_pending %}
   <div data-stats="sizes-pending">{% call ds::alert("info", "", chrome.i18n.t("hts-term-sizes-pending")) %}{% endcall %}</div>
   {% endif %}
-  {% call ds::card() %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block toolbar %}
+{% if unavailable.is_none() %}
+{% if tab != "maint" %}
     {% call ds::toolbar(chrome.i18n.t("hts-term-filter"), crate::paths::manage(), "get", "hts-term-filters", crate::paths::manage(), "#hts-term-rows") %}
       {% call ds::search("q", chrome.i18n.t("hts-term-filter"), q, chrome.i18n.t("hts-term-filter-placeholder"), "hts-term-q") %}{% endcall %}
       {% call ds::filter_select("sort", chrome.i18n.t("hts-browser-sort"), self.sort_items(), "hts-term-sort") %}{% endcall %}
       {% call ds::field_checkbox(chrome.i18n.t("hts-term-show-all"), "all", show_all, "", false, "hts-term-all", "1") %}{% endcall %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::segmented(self.tab_items(), chrome.i18n.t("hts-term-title")) %}{% endcall %}
     {% endcall %}
-    <div id="hts-term-rows">
+{% else %}
+    {% call ds::toolbar(chrome.i18n.t("hts-term-title"), crate::paths::manage(), "get", "hts-term-switch") %}
+      {% call ds::toolbar_spacer() %}{% endcall %}
+      {% call ds::segmented(self.tab_items(), chrome.i18n.t("hts-term-title")) %}{% endcall %}
+    {% endcall %}
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block table %}
+{% if let Some(u) = unavailable %}
+  {% include "partials/hts-admin-unavailable.html" %}
+{% else if tab != "maint" %}
+    <div id="hts-term-rows"{% if stats_pending || counts_pending %} hx-get="{{ refresh_url }}" hx-trigger="load delay:3s" hx-select="#hts-term-rows" hx-swap="outerHTML"{% endif %}>
     {% call ds::table(self.cols(), chrome.i18n.t("hts-term-table-caption"), false, true, rows.is_empty(), chrome.i18n.t("hts-term-empty")) %}
       {% for r in rows %}
       {#- Versions grouped under their code system: the first row is the
@@ -114,10 +132,11 @@
     {% endcall %}
     {% endif %}
     </div>
-  {% endcall %}
-</div>
 {% else %}
-{% call ds::settings_section("hts-term-other", chrome.i18n.t("hts-term-other-heading"), chrome.i18n.t("hts-term-other-help")) %}
+{% call ds::card_body() %}
+<section class="ds-stack ds-gap-md" id="hts-term-other" aria-labelledby="hts-term-other-title">
+  <h2 class="ds-subhead" id="hts-term-other-title">{{ chrome.i18n.t("hts-term-other-heading") }}</h2>
+  <p class="ds-card__sub">{{ chrome.i18n.t("hts-term-other-help") }}</p>
   <form method="post" action="{{ crate::paths::manage() }}/delete-resource" class="ds-stack ds-gap-md">
     {% call ds::grid(3) %}
       {% call ds::field_select(chrome.i18n.t("hts-term-other-type"), "type", self.type_opts(), "", "", false, false, "hts-term-other-type") %}{% endcall %}
@@ -126,14 +145,15 @@
     {% endcall %}
     {% call ds::cluster("sm", "end") %}{% call ds::button(chrome.i18n.t("hts-term-other-delete"), "danger", "submit", "trash") %}{% endcall %}{% endcall %}
   </form>
-{% endcall %}
-{% call ds::settings_section("hts-term-maint", chrome.i18n.t("hts-term-maint-heading"), self.reclaimable_sub()) %}
+</section>
+<section class="ds-stack ds-gap-md" id="hts-term-maint" aria-labelledby="hts-term-maint-title">
+  <h2 class="ds-subhead" id="hts-term-maint-title">{{ chrome.i18n.t("hts-term-maint-heading") }}</h2>
+  <p class="ds-card__sub">{{ self.reclaimable_sub() }}</p>
   <form method="post" action="{{ crate::paths::manage() }}/compact" class="ds-stack ds-gap-md">
     {% call ds::alert("warn", "", self.compact_warning()) %}{% endcall %}
     {% call ds::cluster("sm", "end") %}{% call ds::button(chrome.i18n.t("hts-term-compact"), "secondary", "submit") %}{% endcall %}{% endcall %}
   </form>
+</section>
 {% endcall %}
 {% endif %}
-{% endif %}
-{% endcall %}
 {% endblock %}

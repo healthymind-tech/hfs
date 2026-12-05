@@ -861,6 +861,20 @@ impl Status {
         self.nav_groups().iter().any(|g| g.block.is_endpoint())
     }
 
+    /// The context line of a top-level page outside an endpoint (page
+    /// templates, DESIGN.md § 6): the Fluent key of the sidebar section the
+    /// page `active` belongs to ("Manager", "Settings", "Authorization
+    /// servers" …). `None` without the manager or for an unknown page.
+    pub(crate) fn context_section(&self, active: &str) -> Option<&'static str> {
+        if !self.manager_on() || active.is_empty() {
+            return None;
+        }
+        manager::nav::all_items()
+            .into_iter()
+            .find(|i| i.id == active)
+            .map(|i| i.section.label_key())
+    }
+
     /// The route tabs of the page `active` (console redesign §5.1): its
     /// sibling pages, when the requester can open more than one.
     pub(crate) fn route_tabs(&self, active: &str) -> &[manager::nav::NavLink] {
@@ -1940,22 +1954,23 @@ impl HistoryPage {
         }
     }
 
-    /// Resources › Patient › a12 › History (UI/UX review §4.2).
-    fn breadcrumb(&self) -> Result<String, askama::Error> {
+    /// The page head's context line (page templates): Resources › Patient ›
+    /// a12 (UI/UX review §4.2) — the parents of this History page, never
+    /// the page itself (the `<h1>` names it).
+    fn parent_crumbs(&self) -> Vec<helios_ui_chrome::Crumb> {
         let (resource_type, resource_id) = if self.resource_id.is_empty() {
             ("", "")
         } else {
             (self.resource_type.as_str(), self.resource_id.as_str())
         };
-        helios_ui_chrome::breadcrumb(
+        let mut crumbs = editor::resource_crumbs(
             &self.i18n,
-            &editor::resource_crumbs(
-                &self.i18n,
-                resource_type,
-                resource_id,
-                Some(self.i18n.t("history-crumb")),
-            ),
-        )
+            resource_type,
+            resource_id,
+            Some(self.i18n.t("history-crumb")),
+        );
+        crumbs.pop();
+        crumbs
     }
 
     /// The locate form's type field: the deep link's type, else `Patient`.
@@ -2450,6 +2465,19 @@ pub fn mount_with_conformance_source_and_runtime(
         // Deliberately drops the legacy `?job=`: the list works with
         // locally-generated ids, which that query string never carried
         // (#835).
+        // The SQL on FHIR section itself (the sidebar group, and
+        // `/ui/e/{ep}/data/sql` typed by hand) answered 404: send it to
+        // its first page. A relative Location, so the manager's endpoint
+        // prefix survives (`/ui/e/{ep}/data/sql` → `…/data/sql/view-definitions`).
+        .route(
+            "/ui/sql",
+            get(|| async {
+                (
+                    StatusCode::FOUND,
+                    [(axum::http::header::LOCATION, "sql/view-definitions")],
+                )
+            }),
+        )
         .route(
             "/ui/sql/files",
             get(|| async {

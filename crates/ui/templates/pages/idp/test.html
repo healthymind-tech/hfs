@@ -1,13 +1,19 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 {% block title %}{{ i18n.t("idpc-tab-test") }} · {{ head.display_name }} — {{ i18n.t("idpc-title") }}{% endblock %}
-{% block page_head %}{% include "partials/idp/head.html" %}{% endblock %}
+{% block head_context %}{% include "partials/idp/context.html" %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% include "partials/idp/actions.html" %}{% endblock %}
+{% block head_sub %}{% include "partials/idp/meta.html" %}{% endblock %}
 {% block route_tabs %}{% include "partials/idp/tabs.html" %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
+{% include "partials/idp/assets.html" %}
+{% endblock %}
+
+{% block form %}
+<div id="test">
 <form method="post" action="{{ head.href("/test") }}" hx-post="{{ head.href("/test") }}" hx-target="#idp-verify" hx-swap="outerHTML" hx-indicator="#idp-running" data-idp-test>
-{% call ds::card(id="test") %}
   {% call ds::card_head(i18n.t("idpc-test-title"), i18n.t("idpc-test-lede"), "test-title") %}{% endcall %}
   {% call ds::card_body() %}
     <details class="disclosure idp-options"{% if !self.v("app_client").is_empty() || !self.v("patient").is_empty() %} open{% endif %}>
@@ -15,12 +21,12 @@
       <div class="disclosure__body">
         {% call ds::grid(3) %}
           <div class="mfield ds-field">
-            <label class="mfield__label ds-field__label" for="f-app_client">{{ i18n.t("idpc-test-app") }}</label>
-            <select class="mfield__input ds-field__control ds-field__select" id="f-app_client" name="app_client" data-idp-app-select aria-describedby="f-app_client-hint">
+            <label class="ds-field__label" for="f-app_client">{{ i18n.t("idpc-test-app") }}</label>
+            <select class="ds-field__control ds-field__select" id="f-app_client" name="app_client" data-idp-app-select aria-describedby="f-app_client-hint">
               <option value="">{{ i18n.t("idpc-test-app-none") }}</option>
               {% for (cid, ru) in clients %}<option value="{{ cid }}" data-redirect="{{ ru }}"{% if self.v("app_client") == cid.as_str() %} selected{% endif %}>{{ cid }}</option>{% endfor %}
             </select>
-            <p class="mfield__hint ds-field__hint" id="f-app_client-hint">{{ i18n.t("idpc-test-app-hint") }}</p>
+            <p class="ds-field__hint" id="f-app_client-hint">{{ i18n.t("idpc-test-app-hint") }}</p>
           </div>
           {% call ds::field_input(i18n.t("idpc-test-app-redirect"), "app_redirect", self.v("app_redirect"), kind="url", hint=i18n.t("idpc-test-app-redirect-hint"), placeholder="https://app.example.org/callback", mono=true) %}{% endcall %}
           {% call ds::field_input(i18n.t("idpc-test-patient"), "patient", self.v("patient"), hint=i18n.t("idpc-test-patient-hint"), placeholder="example", mono=true) %}{% endcall %}
@@ -35,8 +41,11 @@
       {% call ds::button(i18n.t("idpc-test-run"), "primary", "submit") %}{% endcall %}
     {% endcall %}
   {% endcall %}
-{% endcall %}
 </form>
+</div>
+{% endblock %}
+
+{% block after %}
 {% call ds::card(dense=true) %}
   {% call ds::card_body() %}
   {% if verify.is_none() %}<p class="ds-page-meta__muted">{{ i18n.t("idpc-never-tested") }}</p>{% endif %}
@@ -55,5 +64,4 @@
   {% endcall %}
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

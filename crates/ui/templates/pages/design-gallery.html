@@ -13,6 +13,10 @@
 #}
 
 {% block title %}Design system — {{ i18n.t("app-title") }}{% endblock %}
+{#- Page-template exemption (DESIGN.md § 6): the gallery shows every head and
+    body component as a specimen, so it declares its own type and keeps its
+    free composition. -#}
+{% block content_class %}" data-page-type="gallery{% endblock %}
 
 {% block content %}
 {% call ds::breadcrumbs(crumbs, "Breadcrumb") %}{% endcall %}

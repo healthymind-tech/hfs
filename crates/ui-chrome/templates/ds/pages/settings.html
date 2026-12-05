@@ -1,0 +1,15 @@
+{#- ================================================== Page template: Settings
+    Configuration of one thing, in the narrow reading column.
+      [notices]   alerts (inherited-value notices, save results)
+      sections    a stack of ds::settings_section — label column and field
+                  column at the same x on every settings page; dangerous
+                  actions last (ds::action_row in a section)
+      [after]     a ds::save_bar, hidden forms
+-#}
+{% extends "ds/pages/page.html" %}
+{% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--settings" data-page-type="settings{% endblock %}
+{% block body %}
+{% block notices %}{% endblock %}
+<div class="ds-pg-sections">{% block sections %}{% endblock %}</div>
+{% block after %}{% endblock %}
+{% endblock %}

@@ -1,32 +1,25 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{# Every sync job of the server (P6). Job pages: /ui/sync/{id}; runs: /ui/sync/runs/{run}. #}
+{# Every sync job of the server (P6). Job pages: /ui/sync/{id}; runs: /ui/sync/runs/{run}. List page template. #}
 {% block title %}{{ i18n.t("sync-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("sync-title"), lede=i18n.t("sync-lede")) %}
-  {% if available %}{% call ds::link_button(i18n.t("sync-new"), "/ui/sync/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
-{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("sync-title") }}{% endblock %}
+{% block head_actions %}{% if available %}{% call ds::link_button(i18n.t("sync-new"), "/ui/sync/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}{% endblock %}
+{% block head_sub %}{{ i18n.t("sync-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}{% if let Some(e) = error %}{% call ds::alert("danger", "", e) %}{% endcall %}{% endif %}{% endblock %}
+
+{% block table %}
 {% if !available %}
-{% call ds::card() %}
   {% call ds::empty_state(i18n.t("sync-title"), i18n.t("sync-unavailable"), "info") %}{% endcall %}
-{% endcall %}
-{% else %}
-{% if let Some(e) = error %}{% call ds::alert("danger", "", e) %}{% endcall %}{% endif %}
-{% if rows.is_empty() %}
-{% call ds::card() %}
+{% else if rows.is_empty() %}
   {% call ds::empty_state(i18n.t("sync-empty"), i18n.t("sync-new-lede"), "info") %}
     {% call ds::link_button(i18n.t("sync-new"), "/ui/sync/new", variant="primary", icon_name="plus") %}{% endcall %}
   {% endcall %}
-{% endcall %}
 {% else %}
 {% let cols = [helios_ui_chrome::ds::Col::new(i18n.t("sync-col-name")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-route")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-trigger")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-last-run")), helios_ui_chrome::ds::Col::new(i18n.t("sync-col-next-run"))] %}
-{% call ds::card(flush=true) %}
   {% call ds::table(cols, i18n.t("sync-title"), false, true) %}
     {% for r in rows %}
     <tr>
@@ -43,8 +36,5 @@
     </tr>
     {% endfor %}
   {% endcall %}
-{% endcall %}
 {% endif %}
-{% endif %}
-{% endcall %}
 {% endblock %}

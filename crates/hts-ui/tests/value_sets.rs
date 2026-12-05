@@ -581,7 +581,7 @@ async fn detail_base_url_redirects_to_expand() {
 }
 
 #[tokio::test]
-async fn detail_unknown_id_renders_outcome_inside_shell() {
+async fn detail_unknown_id_renders_the_not_found_message_page() {
     // §7.4.1 invariant #5: HTS returns 404 for both truly-missing and
     // soft-deleted resources; the UI cannot tell them apart at the HTTP
     // layer. The detail handler renders an OperationOutcome inside the
@@ -604,14 +604,13 @@ async fn detail_unknown_id_renders_outcome_inside_shell() {
         .unwrap();
     assert_eq!(
         response.status(),
-        StatusCode::OK,
-        "detail page must never surface a page 404; the outcome partial \
-         is the operator-visible signal",
+        StatusCode::NOT_FOUND,
+        "an unknown id is the Message page (DESIGN.md § 6), status 404",
     );
     let html = body_text(response).await;
     assert!(
-        html.contains(r#"data-severity="error""#),
-        "unknown VS id must render the outcome partial in error severity",
+        html.contains(r#"data-page-type="message""#),
+        "unknown VS id must render the not-found Message page inside the shell",
     );
 }
 
@@ -1094,7 +1093,8 @@ async fn browser_renders_v2_top_strip_shell() {
     let html = body_text(response).await;
 
     for hook in [
-        r#"class="card ds-card""#,
+        r#"data-page-type="list""#,
+        r#"class="card ds-card ds-card--flush ds-pg-card ds-pg-list__card""#,
         r#"class="ds-toolbar""#,
         r#"class="ds-search__input""#,
         r#"class="segmented ds-segmented""#,
@@ -1300,12 +1300,14 @@ fn vs_detail_page_uses_the_console_detail_shape() {
     const PAGE: &str = include_str!("../templates/pages/vs-detail.html");
     let body = strip_template_comments(PAGE);
 
-    // Phase B: ds::page_head (back link) + page_meta in the page_head
-    // block, then the workbench region and one facts card.
+    // Phase C: the Detail page template — crumbs to the browser, facts
+    // row (page_meta) in head_sub, the facts as the summary panel, then
+    // the workbench region.
     for hook in [
-        r#"{% block page_head %}"#,
-        r#"ds::page_head("#,
+        r#"{% extends "ds/pages/detail.html" %}"#,
+        r#"{% block head_context %}"#,
         r#"ds::page_meta()"#,
+        r#"{% block summary %}"#,
         r#"id="hts-vs-detail-region""#,
         r#"ds::dl(true)"#,
         r#"ds::card_head("#,
@@ -1356,14 +1358,14 @@ async fn vs_detail_renders_the_console_detail_head_from_a_live_summary() {
     assert_eq!(response.status(), StatusCode::OK);
     let html = body_text(response).await;
 
-    // Phase B: ds::page_head (back link, eyebrow) + page_meta (status,
-    // version, URL once each), the full-width Expand workbench, then the
-    // facts card.
+    // Phase C: the Detail page template — crumbs to the browser, the facts
+    // row (status, version, URL once each), the summary panel of facts,
+    // then the full-width Expand workbench.
     for hook in [
-        r#"<a class="back-link ds-back" href="/ui/hts/value-sets">"#,
+        r#"<li class="ds-crumbs__item"><a href="/ui/hts/value-sets">"#,
         "<code>1.0.0</code>",
         "http://example.org/vs/example",
-        r#"id="hts-vs-facts""#,
+        r#"id="page-summary""#,
         r#"<dl class="summary-list ds-dl ds-dl--dense">"#,
     ] {
         assert!(
@@ -1372,13 +1374,13 @@ async fn vs_detail_renders_the_console_detail_head_from_a_live_summary() {
         );
     }
     let head = html
-        .find(r#"class="page-head ds-page-head""#)
+        .find(r#"class="page-head ds-page-head ds-pg-head""#)
         .expect("page head present");
     let workbench = html
         .find(r#"id="hts-workbench-input""#)
         .expect("workbench form present");
     let facts = html
-        .find(r#"id="hts-vs-facts""#)
-        .expect("facts card present");
-    assert!(head < workbench && workbench < facts);
+        .find(r#"id="page-summary""#)
+        .expect("summary panel present");
+    assert!(head < facts && facts < workbench);
 }

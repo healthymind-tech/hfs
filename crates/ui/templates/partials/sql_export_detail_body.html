@@ -1,0 +1,19 @@
+{#- A $sql-export job's notices (failure warning, progress). Needs `detail`, `i18n`. -#}
+{% import "ds/macros.html" as ds %}
+  {% if let Some(notice) = detail.warning %}
+  {% call ds::alert("warn", "", "") %}
+    <p class="ds-alert__text">
+      {% match notice %}
+      {% when FailureNotice::Subject(subject_name, rest) %}
+      {{ i18n.t("sql-export-failure-subject") }} <strong>{{ subject_name }}</strong>: {{ rest }}.
+      {% when FailureNotice::Generic(message) %}
+      {{ i18n.t("sql-export-failure-generic") }} {{ message }}
+      {% endmatch %}
+    </p>
+  {% endcall %}
+  {% endif %}
+
+  {% if detail.status == "in-progress" %}
+  {% call ds::progress(detail.progress_pct, detail.status_label, detail.tone()) %}{% endcall %}
+  {% endif %}
+

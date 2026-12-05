@@ -1,0 +1,17 @@
+{#- ================================================= Page template: Dashboard
+    An overview of an area.
+      [notices]   alerts / health strip
+      kpis        one ds::kpi_row (≤ 4 tiles at 1440)
+      cards       the grid: cards two per row (charts, short tables ≤ 10
+                  rows with "View all" in the card head); a card spanning the
+                  row takes ds-pg-span
+      [after]     full-width cards below the grid
+-#}
+{% extends "ds/pages/page.html" %}
+{% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--dashboard" data-page-type="dashboard{% endblock %}
+{% block body %}
+{% block notices %}{% endblock %}
+<div class="ds-pg-kpis">{% block kpis %}{% endblock %}</div>
+<div class="ds-pg-grid">{% block cards %}{% endblock %}</div>
+<div class="ds-pg-after">{% block after %}{% endblock %}</div>
+{% endblock %}

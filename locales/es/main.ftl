@@ -2295,3 +2295,7 @@ cql-define-pick-placeholder = Elija un define…
 cql-decl-col-name = Nombre
 cql-decl-col-value = Valor
 cql-decl-col-detail = Detalle
+
+# ---- Phase C page templates ----
+hts-detail-description = Descripción
+cql-filter-more = Filtros

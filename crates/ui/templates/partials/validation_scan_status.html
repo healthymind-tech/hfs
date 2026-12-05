@@ -35,10 +35,10 @@
         <summary class="disclosure__summary"><span class="icon disclosure__chevron" aria-hidden="true">{% include "icons/chevron-down.svg" %}</span>{{ i18n.t("vscan-run-settings") }}</summary>
         <dl class="summary-list ds-dl ds-dl--dense">
           {% for r in settings %}
-          <div class="summary-list__row ds-dl__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="ds-mono vscan-pre"{% else %} class="vscan-pre"{% endif %}>{{ r.value }}</dd></div>
+          <div class="ds-dl__row"><dt>{{ r.label }}</dt><dd{% if r.mono %} class="ds-mono vscan-pre"{% else %} class="vscan-pre"{% endif %}>{{ r.value }}</dd></div>
           {% endfor %}
-          <div class="summary-list__row ds-dl__row"><dt>{{ i18n.t("vscan-limits-label") }}</dt><dd>{{ limits }}</dd></div>
-          {% if !created_by.is_empty() %}<div class="summary-list__row ds-dl__row"><dt>{{ i18n.t("vscan-started-by") }}</dt><dd>{{ created_by }}</dd></div>{% endif %}
+          <div class="ds-dl__row"><dt>{{ i18n.t("vscan-limits-label") }}</dt><dd>{{ limits }}</dd></div>
+          {% if !created_by.is_empty() %}<div class="ds-dl__row"><dt>{{ i18n.t("vscan-started-by") }}</dt><dd>{{ created_by }}</dd></div>{% endif %}
         </dl>
       </details>
     {% endcall %}

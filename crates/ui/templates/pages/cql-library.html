@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#
@@ -10,23 +10,23 @@
 
 {% block title %}{{ name }} — {{ i18n.t("cql-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(name, self.lede(), "/ui/cql", i18n.t("cql-back")) %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("cql-title"), "/ui/cql") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ name }}{% endblock %}
+{% block head_actions %}
   <a class="btn ds-btn" href="{{ editor_href }}"><span class="icon">{% include "icons/pencil.svg" %}</span> {{ i18n.t("cql-open-editor") }}</a>
-{% endcall %}
-{% if let Some(v) = version %}{% call ds::page_meta() %}<span class="ds-mono">{{ v }}</span>{% endcall %}{% endif %}
 {% endblock %}
+{% block head_sub %}{% if let Some(v) = version %}{% call ds::page_meta() %}<span class="ds-mono">{{ v }}</span><span>{{ self.lede() }}</span>{% endcall %}{% else %}{{ self.lede() }}{% endif %}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block notices %}
 {% include "partials/cql-messages.html" %}
-{% call ds::sections() %}
+
 {% if let Some(error) = degraded %}
 {% call ds::alert("warn", i18n.t("cql-degraded"), error) %}{% endcall %}
 {% endif %}
+{% endblock %}
 
-{% call ds::card() %}
-  {% call ds::card_body() %}
+{% block summary %}
   <dl class="ds-facts">
     {% if !lib_status.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-col-status") }}</dt><dd>{% call ds::badge(crate::status_tone(status_class), lib_status) %}{% endcall %}</dd></div>{% endif %}
     {% if !usings.is_empty() %}<div class="detail__field"><dt>{{ i18n.t("cql-field-using") }}</dt><dd>{{ usings.join(", ") }}</dd></div>{% endif %}
@@ -45,9 +45,9 @@
     </dd></div>
     {% endif %}
   </dl>
-  {% endcall %}
-{% endcall %}
+{% endblock %}
 
+{% block main %}
 {% if elm_mode == "none" && !has_cql %}
 {#- An empty library (G7-06): one empty state instead of empty source and
     declarations cards. -#}
@@ -70,8 +70,8 @@
   {% call ds::card_body() %}
   <div class="ds-cluster ds-gap-md ds-align-end cql-graph-tools">
     <div class="mfield ds-field">
-      <label class="mfield__label ds-field__label" for="cql-define-select">{{ i18n.t("cql-define-pick") }}</label>
-      <select class="mfield__input ds-field__control ds-field__select" id="cql-define-select" disabled><option value="">{{ i18n.t("cql-define-pick-placeholder") }}</option></select>
+      <label class="ds-field__label" for="cql-define-select">{{ i18n.t("cql-define-pick") }}</label>
+      <select class="ds-field__control ds-field__select" id="cql-define-select" disabled><option value="">{{ i18n.t("cql-define-pick-placeholder") }}</option></select>
     </div>
     <ul class="cql-legend" aria-label="{{ i18n.t("cql-legend") }}">
       <li><span class="cql-swatch cql-swatch--define" aria-hidden="true"></span>{{ i18n.t("cql-js-kind-define") }}</li>
@@ -205,6 +205,5 @@
 
 </div>
 {% endif %}
-{% endcall %}
 <script src="/ui/assets/cql-viz.js" defer></script>
 {% endblock %}

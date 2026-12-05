@@ -1,16 +1,15 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 {#- The global search without JavaScript: the topbar form submits here.
-    One toolbar (the outlined 36 px search and its button on one line,
-    G1-41), the hits in a card without a leading divider. -#}
+    List page template: the toolbar (the outlined 36 px search and its
+    button on one line, G1-41), then the hits. -#}
 {% block title %}{{ i18n.t("gs-page-title") }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ds::page_head(i18n.t("gs-page-title"), i18n.t("gs-page-lede")) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::sections() %}
-{% call ds::card(flush=true) %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("gs-page-title") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("gs-page-lede") }}{% endblock %}
+
+{% block toolbar %}
   {% call ds::toolbar(i18n.t("gs-label"), "/ui/find") %}
     <label class="ds-search" for="gs-page-q">
       <span class="ds-visually-hidden">{{ i18n.t("gs-label") }}</span>
@@ -19,16 +18,22 @@
     </label>
     {% call ds::button(i18n.t("gs-open"), "primary", "submit") %}{% endcall %}
   {% endcall %}
+{% endblock %}
+
+{% block table %}
   {% call ds::card_body() %}
-  {% if !query.is_empty() %}
-  <p class="ds-field__hint" role="status">{% if self.count() == 0 %}{{ i18n.t_arg("gs-no-results", "query", query.clone()) }}{% else if self.count() == 1 %}{{ i18n.t("gs-count-one") }}{% else %}{{ i18n.t_arg("gs-count-other", "count", self.count().to_string()) }}{% endif %}</p>
-  {% endif %}
   {% if self.count() > 0 %}
   {% include "partials/global-search-results.html" %}
   {% else if query.is_empty() %}
   {% call ds::empty_state(i18n.t("gs-page-empty"), "", "search", true) %}{% endcall %}
+  {% else %}
+  <div role="status">{% call ds::empty_state(i18n.t_arg("gs-no-results", "query", query.clone()), "", "search", true) %}{% endcall %}</div>
   {% endif %}
   {% endcall %}
-{% endcall %}
-{% endcall %}
+{% endblock %}
+
+{% block foot %}
+  {% if !query.is_empty() && self.count() > 0 %}
+  <p class="ds-field__hint" role="status">{% if self.count() == 1 %}{{ i18n.t("gs-count-one") }}{% else %}{{ i18n.t_arg("gs-count-other", "count", self.count().to_string()) }}{% endif %}</p>
+  {% endif %}
 {% endblock %}

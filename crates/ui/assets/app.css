@@ -1358,12 +1358,6 @@ html.theme-fade *::after {
 
 /* Stat tiles share the endpoint-home KPI tile's geometry (.kpi-grid / .kpi):
    one tile size, one gap across Home, Dashboard, Subscriptions, Tenants. */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 20px;
-}
 
 .stat {
   display: flex;
@@ -1871,34 +1865,6 @@ html.js .needs-js {
   font-variant-numeric: tabular-nums;
 }
 
-.toolbar__search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 160px;
-  min-width: 0;
-  height: 42px;
-  padding: 0 14px;
-  background: var(--input-bg, var(--surface));
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-md);
-  color: var(--muted);
-}
-
-.toolbar__search input {
-  flex: 1;
-  /* An input's intrinsic width (~200px) must not hold its label open past
-     the card: with four filters in a row at 768px the last one ran 8px off
-     the page. */
-  min-width: 0;
-  width: 100%;
-  border: 0;
-  background: none;
-  outline: none;
-  font-size: var(--fs-md);
-  color: var(--text);
-}
-
 /* Add-tenant disclosure */
 .addbox {
   position: relative;
@@ -2204,21 +2170,6 @@ form.is-requesting .toolbar__search:has(> svg)::before {
   width: 24px;
   height: 24px;
   border-width: 3px;
-}
-
-form.is-requesting .toolbar__search:has(> svg) {
-  position: relative;
-}
-
-form.is-requesting .toolbar__search:has(> svg) > svg {
-  visibility: hidden;
-}
-
-form.is-requesting .toolbar__search:has(> svg)::before {
-  top: calc(50% - 8px);
-  left: 14px;
-  width: 16px;
-  height: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2529,23 +2480,6 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 
 /* ---------- Narrow screens: stack the shell ---------- */
 
-@media (max-width: 900px) {
-  .stat-grid {
-    /* minmax(0, …): a `1fr` track never shrinks below its content, so two
-       tiles with long figures ran 14px past a 375px screen. */
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stat-grid > * {
-    min-width: 0;
-  }
-}
-
-@media (max-width: 520px) {
-  .stat-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 }
 
 @layer pages {
@@ -2732,21 +2666,8 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
   justify-self: start;
 }
 
-.page-head--back-link > .page-head__action {
-  grid-area: action;
-  min-width: 0;
-  align-self: start;
-}
-
 /* #835: the job detail header's status row (status chip, contextual
    action, overflow) — a peer of .job-card__actions, right-aligned like it. */
-.page-head__action {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
 
 /* #835: the job detail's own vertical rhythm for the notice/progress/cards
    region. That content lives inside #job-detail, a descendant of .content
@@ -4412,20 +4333,6 @@ tr:hover .result-id__copy,
   }
 }
 
-.bulk-import-summary__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-
-.bulk-import-summary__actions > form,
-.bulk-import-summary__actions > details {
-  margin: 0;
-}
-
 /* Advanced-options fold in the create dialog: a native disclosure whose
    chevron flips while open, matching the sort menus' affordance. */
 .disclosure {
@@ -4470,13 +4377,6 @@ tr:hover .result-id__copy,
 
 .disclosure__body {
   padding-top: 8px;
-}
-
-@media (max-width: 900px) {
-  
-  .bulk-import-summary__actions {
-    justify-content: flex-start;
-  }
 }
 
 /* Detail panel (right rail on the SearchParameter viewer) */
@@ -5112,27 +5012,7 @@ tr:hover .result-id__copy,
 
 /* Shared Search/Resources layout: resource picker rail and main column. */
 
-.queries-layout {
-  display: grid;
-  /* Same rail width as .nav-panel and .filter-layout (#603 follow-up): one
-     rail width across Resources, Search, and Search
-     Parameters. */
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.queries-main {
-  min-width: 0;
-}
-
 /* The picker rail reuses .filter-rail with real `<a>` items (#541). */
-
-@media (max-width: 1100px) {
-  .queries-layout {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* ---------------------------------------------------------------------------
    Search page (#255, Figma "Search V1.0"): a segmented mode switch over one
@@ -6467,11 +6347,6 @@ details.card > summary.card-head::-webkit-details-marker {
    The label names the selected type ("Create new Patient") and can grow long
    (#605) — the button caps its width and truncates the label rather than
    pushing the header row wider than the page. */
-.resources-create-wrap {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 320px;
-}
 
 .resources-create {
   width: 100%;
@@ -8306,8 +8181,7 @@ body.app-shell .pane {
   max-width: none;
 }
 
-.content--app .filter-layout,
-.content--app .queries-layout {
+.content--app .filter-layout {
   flex: 1;
   min-height: 0;
   align-items: stretch;
@@ -8327,8 +8201,7 @@ body.app-shell .pane {
   min-height: 0;
 }
 
-.content--app .filter-center,
-.content--app .queries-main {
+.content--app .filter-center {
   min-height: 0;
   overflow-y: auto;
   /* The column scrolls itself: without this the scrollbar rides flush
@@ -8357,8 +8230,7 @@ body.app-shell .pane {
     overflow: visible;
   }
 
-  .content--app .filter-center,
-  .content--app .queries-main {
+  .content--app .filter-center {
     overflow: visible;
   }
 
@@ -9508,10 +9380,6 @@ body.app-shell .pane {
 }
 
 /* Detail */
-.page-head__back {
-  margin: 0 0 6px;
-  font-size: var(--fs-sm);
-}
 
 .pkg-meta {
   padding: 14px;
@@ -9613,10 +9481,7 @@ body.app-shell .pane {
     gap: 8px;
   }
 
-  .pkg-pane .toolbar__search {
-    flex: 1 1 100%;
-  }
-
+  
   .pkg-pane .table-card {
     padding: 12px;
   }
@@ -9721,17 +9586,6 @@ body.app-shell .pane {
   height: 14px;
 }
 
-.btn--danger-outline {
-  color: var(--danger-text);
-  border-color: var(--danger);
-  background: transparent;
-}
-
-.btn--danger-outline:hover {
-  background: var(--danger-soft);
-  border-color: var(--danger);
-}
-
 .notice:has(> svg) {
   display: flex;
   align-items: flex-start;
@@ -9791,7 +9645,6 @@ body.app-shell .pane {
 }
 
 .mfield__input:focus-visible,
-.mcheck__input:focus-visible,
 .radio-card input:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
@@ -9813,13 +9666,6 @@ body.app-shell .pane {
   font-size: var(--fs-sm);
 }
 
-.mfield__area {
-  min-height: 72px;
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.mfield__hint,
 .mcheck__hint {
   margin: 0;
   font-size: 12.5px;
@@ -9856,19 +9702,6 @@ body.app-shell .pane {
   column-gap: 10px;
   align-items: start;
   margin-bottom: 10px;
-}
-
-.mcheck__input {
-  width: 18px;
-  height: 18px;
-  margin: 1px 0 0;
-  accent-color: var(--accent-strong);
-}
-
-.mcheck__label {
-  font-size: var(--fs-md);
-  line-height: 1.4;
-  cursor: pointer;
 }
 
 .mcheck__hint {
@@ -10483,14 +10316,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   margin-bottom: 20px;
 }
 
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
 .filter-bar__search {
   position: relative;
   flex: 1 1 260px;
@@ -10559,23 +10384,12 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   outline-offset: 2px;
 }
 
-.kpi__label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--muted);
-}
-
 .kpi__value {
   font-size: var(--fs-2xl);
   font-weight: 600;
   letter-spacing: -0.5px;
   color: var(--text-strong);
   font-variant-numeric: tabular-nums;
-}
-
-.kpi__sub {
-  font-size: 12.5px;
-  color: var(--muted);
 }
 
 .table-card .card-head h2 {
@@ -10587,19 +10401,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 .summary-list {
   margin: 0;
   padding: 4px 18px 14px;
-}
-
-.summary-list__row {
-  display: grid;
-  grid-template-columns: minmax(120px, 38%) 1fr;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--divider);
-  font-size: var(--fs-sm);
-}
-
-.summary-list__row:last-child {
-  border-bottom: 0;
 }
 
 .summary-list dt {
@@ -10713,17 +10514,6 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
   padding: 32px 0;
 }
 
-.error-page__code {
-  margin: 0;
-  font-size: 64px;
-  font-weight: 600;
-  line-height: 1;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .error-page__text {
   margin: 0;
   font-size: var(--fs-md);
@@ -10740,11 +10530,7 @@ form:has(.save-bar) .verify:has(.verify__result:not(:empty)) {
 @media (max-width: 767px) {
   
   
-  .summary-list__row {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
+  
   .page-head__actions .btn {
     flex: 1 1 auto;
     justify-content: center;
@@ -11428,7 +11214,6 @@ body.auth-page {
 /* Descriptions and ledes: no one-character orphan on the last line (zh-Hant
    wrapped "…FHIR 版 / 本。"). */
 .page-head__lede,
-.mfield__hint,
 .notice,
 .empty-state p {
   text-wrap: pretty;
@@ -11497,11 +11282,7 @@ body.auth-page {
     flex-wrap: wrap;
   }
 
-  .toolbar__search {
-    flex: 1 1 100%;
-    min-width: 0;
   }
-}
 
 /* One-line empty states inside cards read as quiet notes, not body copy. */
 .card__body > p.muted:only-child {
@@ -11590,10 +11371,6 @@ fieldset.mfield--group > legend {
   cursor: not-allowed;
 }
 
-.mcheck .mcheck__label svg {
-  display: inline-block;
-}
-
 /* "Set by ENV_VAR": an inline chip next to the label, not a stray line. */
 
 /* Compact controls inside tables and inline rows. */
@@ -11624,20 +11401,9 @@ fieldset.mfield--group > legend {
   }
 
   /* Data dashboard figures: two per row (five full-width cards before). */
-  .stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px;
-  }
-
-  .stat-grid > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-
-  .stat-grid > .stat {
-    min-height: 0;
-    padding: 14px 16px;
-  }
-
+  
+  
+  
   /* Footer: one item per line, no separator dangling at a line end. */
   .site-footer {
     flex-direction: column;
@@ -13510,12 +13276,7 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     border-bottom: 0;
   }
 
-  .verify-effective > .mfield__hint {
-    margin: var(--s3) 0 0;
-    font-size: var(--fs-xs);
-    color: var(--text-3);
-  }
-
+  
   /* While inheriting, the form is hidden, not greyed out (its inputs stay
      in the DOM: disabled, so they do not post — as before). */
   .inherit-target:disabled {
@@ -13770,30 +13531,6 @@ details.card[open] > summary.card-head > .disclosure__chevron {
 
 /* IdP realm pages: the realm tabs look like every other tab strip; the
    counts are one stat strip. */
-@layer pages {
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  .idp-head .page-head__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .idp-head .page-head__title .status {
-    font-size: var(--fs-sm);
-  }
-}
 
 /* Type rails: types with data first; the empty ones behind a toggle. */
 @layer pages {
@@ -15712,10 +15449,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   gap: var(--space-2);
 }
 
-.vscan-group-field > .mfield__hint {
-  margin: 0;
-}
-
 .vscan-types__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -15783,11 +15516,6 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   justify-content: flex-end;
   gap: var(--space-3);
   margin: 0;
-}
-
-.vscan-start__actions > .mfield__hint {
-  margin: 0;
-  margin-right: auto;
 }
 
 /* Key/value lists inside a padded body or dialog: the shared summary list
@@ -17578,19 +17306,8 @@ html[data-nav-dir]::view-transition-old(hm-main) {
     margin: 0;
   }
 
-  .filter-form__actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px 16px;
-    min-height: 40px;
-  }
-
-  .filter-form__actions > .mcheck {
-    align-items: center;
-    margin: 0;
-  }
-
+  
+  
   .filter-form + .table-wrap {
     margin-top: 16px;
   }
@@ -17708,11 +17425,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   
   /* History: Instance / Type feed / System feed, the same segmented strip
      (role=tab buttons, history.js) as IG Packages. */
-  .history-tabs {
-    display: flex;
-    width: max-content;
   }
-}
 
 /* ==========================================================================
    [hm/ui-consistency] Status tags keep their status colour. The console

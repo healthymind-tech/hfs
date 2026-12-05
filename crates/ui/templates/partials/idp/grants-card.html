@@ -1,0 +1,24 @@
+{#- App authorizations (grants) with revoke, behind an Active / All filter
+    (G5-03). Needs `lists: SessionLists`, `head`, `self.back()`. -#}
+{% call ds::card(id="grants", flush=true) %}
+  {% call ds::card_head(i18n.t("idpc-grants"), i18n.t("idpc-grants-hint")) %}
+    {%- if lists.grants_expired > 0 %}{% call ds::segmented(lists.grant_filter(i18n), i18n.t("idpc-grants")) %}{% endcall %}{% endif %}
+  {% endcall %}
+  {% if lists.grants.is_empty() %}
+  {% call ds::empty_state(i18n.t("idpc-grants-none"), "", "info", true) %}{% endcall %}
+  {% else %}
+  {% call ds::table(crate::idp::cols(i18n, "idpc-col-app idpc-col-user idpc-col-scopes idpc-col-granted idpc-col-expires !idpc-col-actions"), i18n.t("idpc-grants"), stack=true) %}
+  {% for g in lists.grants %}<tr>
+    {% call ds::td_trunc(g.client.clone(), i18n.t("idpc-col-app"), true) %}{% endcall %}
+    {% call ds::td_trunc(g.user.clone(), i18n.t("idpc-col-user")) %}{% endcall %}
+    {% call ds::td_trunc(g.scopes.clone(), i18n.t("idpc-col-scopes"), true) %}{% endcall %}
+    <td data-label="{{ i18n.t("idpc-col-granted") }}">{{ g.created }}</td>
+    <td data-label="{{ i18n.t("idpc-col-expires") }}"><span class="ds-cluster ds-gap-xs">{{ g.expires }}{% if !g.active %}{% call ds::badge("muted", i18n.t("idpc-grant-expired")) %}{% endcall %}{% endif %}</span></td>
+    {% call ds::td_actions(i18n.t("idpc-col-actions")) %}<form method="post" action="{{ head.href("/sessions/grant/") }}{{ g.id }}/revoke"><input type="hidden" name="back" value="{{ self.back() }}"><button type="submit" class="btn btn--ghost ds-btn" data-confirm="{{ i18n.t_arg("idpc-grant-revoke-confirm", "client", g.client.clone()) }}">{{ i18n.t("idpc-revoke") }}</button></form>{% endcall %}
+  </tr>{% endfor %}
+  {% endcall %}
+  {% if lists.grants_paged() %}
+  {% call ds::card_foot() %}{% call ds::pagination(lists.grants_range(i18n), i18n.t("idpc-grants"), lists.grants_prev(), lists.grants_next(), i18n.t("idpa-prev"), i18n.t("idpa-next")) %}{% endcall %}{% endcall %}
+  {% endif %}
+  {% endif %}
+{% endcall %}

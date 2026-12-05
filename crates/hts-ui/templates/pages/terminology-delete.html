@@ -2,24 +2,27 @@
   Delete confirmation for one CodeSystem version (plan F.6): what will be
   removed, which resources depend on it, which version answers version-less
   requests afterwards. The operator types the canonical URL to confirm; the
-  POST queues a delete job and redirects to it. A detail page: back link,
-  no route tabs; facts card, dependents table, then the danger form.
+  POST queues a delete job and redirects to it. Wizard page template: crumb to Loaded
+  terminologies, no route tabs; the wizard card holds the facts, the
+  dependents table and the danger form.
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-del-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(chrome.i18n.t("hts-del-title"), "", crate::paths::manage(), chrome.i18n.t("hts-term-title"), "", "", "hts-del-heading") %}{% endcall %}
-{% call ds::page_meta() %}<span class="ds-mono">{{ url }}</span><span>{{ chrome.i18n.t("hts-term-col-version") }} <code>{{ version_label }}</code></span>{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(chrome.i18n.t("breadcrumb-label")) %}{% call ds::crumb(chrome.i18n.t("hts-term-title"), crate::paths::manage()) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ chrome.i18n.t("hts-del-title") }}{% endblock %}
+{% block head_sub %}{% call ds::page_meta() %}<span>{{ chrome.i18n.t("hts-term-col-version") }} <code>{{ version_label }}</code></span><span class="ds-mono">{{ url }}</span>{% endcall %}{% endblock %}
+{% block route_tabs %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if error.is_some() %}
 <div data-flash="error">{% call ds::alert("danger", "", self.error_text()) %}{% endcall %}</div>
 {% endif %}
+{% endblock %}
+
+{% block form %}
 {% if let Some(u) = unavailable %}
   {% include "partials/hts-admin-unavailable.html" %}
 {% else %}
@@ -68,5 +71,4 @@
   </form>
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

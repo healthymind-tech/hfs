@@ -1,23 +1,26 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
-{#- Configuration revisions of this endpoint, newest first: one card per
-    revision with its field diff (leaf paths, values in the settings' own
-    words — G2-08, G2-23); a revision without field changes says so. -#}
+{#- Configuration revisions of this endpoint, newest first (List page
+    template): in the one list card, one block per revision — its head
+    (revision, who/when, change kind) and its field diff (leaf paths,
+    values in the settings' own words — G2-08, G2-23); a revision without
+    field changes says so. -#}
 {% block title %}{{ i18n.t("mgr-nav-history") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-group-activity"), false, false, false) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block head_context %}{% call ui::ep_context(head) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-activity") }}{% endblock %}
+{% block head_sub %}{% call ui::ep_meta(head) %}{% endcall %}{% endblock %}
+
+{% block notices %}{% if !error.is_empty() %}{% call ds::alert("danger", "", error.clone()) %}{% endcall %}{% endif %}{% endblock %}
+
+{% block table %}
 {% if !error.is_empty() %}
-{% call ds::alert("danger", "", error.clone()) %}{% endcall %}
+{% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-history-empty"), error.clone(), "alert") %}{% endcall %}{% endcall %}
 {% else if rows.is_empty() %}
-{% call ds::card() %}{% call ds::empty_state(i18n.t("mgr-history-empty"), i18n.t("mgr-history-empty-text"), "info") %}{% endcall %}{% endcall %}
+{% call ds::card_body() %}{% call ds::empty_state(i18n.t("mgr-history-empty"), i18n.t("mgr-history-empty-text"), "info") %}{% endcall %}{% endcall %}
 {% else %}
 {% let diff_cols = [helios_ui_chrome::ds::Col::new(i18n.t("mgr-diff-field")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-diff-before")), helios_ui_chrome::ds::Col::new(i18n.t("mgr-diff-after"))] %}
 {% for r in rows %}
-{% call ds::card(flush=true) %}
   {% call ds::card_head(format!("r{}", r.revision), self.byline(r), "", 3) %}
     {% call ds::badge("info", i18n.t(r.change_key)) %}{% endcall %}
   {% endcall %}
@@ -34,8 +37,6 @@
     {% endfor %}
   {% endcall %}
   {% endif %}
-{% endcall %}
 {% endfor %}
 {% endif %}
-{% endcall %}
 {% endblock %}

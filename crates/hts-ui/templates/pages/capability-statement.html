@@ -15,9 +15,8 @@
   `crates/ui-chrome/templates/partials/capability-*.html`, where they land on
   both products at once.
 
-  Cards land as *direct* children of `<main class="content">`: the shared
-  rule `.content > .card ~ .card { margin-top: 20px }` is a direct-child
-  selector, so any wrapper element here would collapse the vertical rhythm.
+  Detail page template: the cards stack in the workbench slot (the shared
+  summary card is a card of its own, so the summary panel stays empty).
 
   Card order — HFS's five, then the one only a terminology server has:
     1. Server Summary            (shared)
@@ -36,16 +35,16 @@
   The terminology card is composed from the ds macros (a dense definition
   list in one card).
 -#}
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("cap-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(chrome.section_title("hts-nav-group-browse", "cap-title"), lede=chrome.i18n.t("hts-capability-lede"), title_id="hts-cap-heading") %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/hts-context.html" %}{% endblock %}
+{% block head_title %}{{ chrome.section_title("hts-nav-group-browse", "cap-title") }}{% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-capability-lede") }}{% endblock %}
 
-{% block content %}
+{% block main %}
 {{ view.summary_card|safe }}
 
 {% if let Some(card) = view.interactions_card %}

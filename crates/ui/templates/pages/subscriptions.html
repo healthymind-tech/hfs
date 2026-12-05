@@ -1,29 +1,37 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/dashboard.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ i18n.t("subs-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("subs-title"), lede=i18n.t("subs-lede")) %}{% endcall %}
-{% endblock %}
+{#- The subscriptions operator page, Dashboard page template: the KPI row,
+    then the subscriptions table full width. -#}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("subs-title") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("subs-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if !available %}
 {% call ds::alert("info", i18n.t("subs-unavailable"), "") %}
   <p class="ds-alert__text">{{ i18n.t("subs-unavailable-how") }}</p>
   <p class="ds-alert__text"><code class="ds-nowrap">HFS_SUBSCRIPTIONS_ENABLED=true</code></p>
   <p class="ds-alert__text"><code class="ds-nowrap">--features subscriptions</code></p>
 {% endcall %}
-{% else %}
+{% endif %}
+{% endblock %}
 
+{% block kpis %}
+{% if available %}
 {% call ds::kpi_row() %}
   {% call ds::kpi(i18n.t("subs-card-active"), i18n.num(cards.active), i18n.t("subs-card-active-sub"), "", "ok") %}{% endcall %}
   {% call ds::kpi(i18n.t("subs-card-failing"), i18n.num(cards.failing), i18n.t("subs-card-failing-sub"), "", self.failing_tone()) %}{% endcall %}
   {% call ds::kpi(i18n.t("subs-card-idle"), i18n.num(cards.idle), i18n.t("subs-card-idle-sub"), "", self.idle_tone()) %}{% endcall %}
   {% call ds::kpi(i18n.t("subs-card-delivered"), cards.delivered, self.delivered_sub()) %}{% endcall %}
 {% endcall %}
+{% endif %}
+{% endblock %}
 
+{% block after %}
+{% if available %}
 {% call ds::card(flush=true) %}
   {% call ds::card_head(i18n.t("subs-table-heading"), i18n.num(rows.len())) %}
     <!-- Sort is a plain-links menu, so it works without JavaScript. -->
@@ -77,5 +85,4 @@
   {% endif %}
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

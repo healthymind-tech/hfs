@@ -1,0 +1,21 @@
+{#- A $sql-export job's facts: the detail page's summary panel (and its refresh). Needs `detail`, `i18n`, `self.param_chip`. -#}
+{% import "ds/macros.html" as ds %}
+    {% call ds::dl(true) %}
+      {% call ds::dl_row(i18n.t("sql-export-detail-field-job-id"), true) %}{% if detail.job_id.is_empty() %}—{% else %}{{ detail.job_id }}{% endif %}{% endcall %}
+      {% call ds::dl_row(i18n.t("sql-export-detail-field-format")) %}{{ detail.format_label }}{% endcall %}
+      {% call ds::dl_row(i18n.t("sql-export-detail-field-started")) %}{{ detail.started_label }}{% endcall %}
+      {% call ds::dl_row(i18n.t("sql-export-detail-field-duration")) %}{{ detail.duration_label }}{% endcall %}
+      {% if !detail.tracking_id.is_empty() %}
+      {% call ds::dl_row(i18n.t("sql-export-field-tracking-id"), true) %}{{ detail.tracking_id }}{% endcall %}
+      {% endif %}
+      {% if !detail.since_label.is_empty() %}
+      {% call ds::dl_row(i18n.t("sql-export-field-since"), true) %}{{ detail.since_label }}{% endcall %}
+      {% endif %}
+      {% if !detail.patients.is_empty() %}
+      {% call ds::dl_row(i18n.t("sql-export-field-patients")) %}<span class="ds-cluster ds-gap-xs">{% for reference in detail.patients %}{% call ds::badge("muted", reference) %}{% endcall %}{% endfor %}</span>{% endcall %}
+      {% endif %}
+      {% if !detail.groups.is_empty() %}
+      {% call ds::dl_row(i18n.t("sql-export-field-groups")) %}<span class="ds-cluster ds-gap-xs">{% for reference in detail.groups %}{% call ds::badge("muted", reference) %}{% endcall %}{% endfor %}</span>{% endcall %}
+      {% endif %}
+      {% call ds::dl_row(i18n.t("sql-export-detail-field-subjects")) %}<span class="ds-stack ds-gap-xs job-detail__subjects">{% for tag in detail.subjects %}<span class="ds-cluster ds-gap-xs">{% call ds::badge("muted", tag.kind_label) %}{% endcall %}<span>{{ tag.name }}</span>{% for pair in tag.parameters %}{% call ds::badge("accent", self.param_chip(pair.0.as_str(), pair.1.as_str())) %}{% endcall %}{% endfor %}</span>{% endfor %}</span>{% endcall %}
+    {% endcall %}

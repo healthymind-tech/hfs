@@ -1,0 +1,11 @@
+{#- =================================================== Page template: Message
+    Not found, no access, an error, a feature that is off: the head names
+    the situation, one card says what happened and offers the way on.
+      message     a ds::empty_state (its slot: the one action)
+-#}
+{% extends "ds/pages/page.html" %}
+{% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--message" data-page-type="message{% endblock %}
+{% block route_tabs %}{% endblock %}
+{% block body %}
+<section class="card ds-card ds-pg-card ds-pg-message" id="page-card">{% block message %}{% endblock %}</section>
+{% endblock %}

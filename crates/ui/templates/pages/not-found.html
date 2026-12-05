@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/message.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#
@@ -6,19 +6,17 @@
   cannot see — an unknown id, or one belonging to another user/tenant —
   renders this instead of a bare status code, so the sidebar and shell stay
   intact and the visitor gets a way back. Deliberately reveals nothing about
-  which of "unknown" or "not yours" applies, nor the id itself. The standard
-  page head (code as eyebrow) like the manager error page.
+  which of "unknown" or "not yours" applies, nor the id itself. Message page
+  template (DESIGN.md § 6): the status code on the context line.
 #}
 
 {% block title %}{{ i18n.t("not-found-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-{% block route_tabs %}{% endblock %}
+{% block head_context %}<span class="ds-mono">404</span>{% endblock %}
+{% block head_title %}{{ i18n.t("not-found-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("not-found-title"), i18n.t("not-found-text"), "", "", "404", "error-page") %}
+{% block message %}<div id="error-page">
+{% call ds::empty_state(i18n.t("not-found-text"), "", "alert") %}
   {% call ds::link_button(self.back_label.clone(), self.back_href.clone(), variant="primary") %}{% endcall %}
 {% endcall %}
-{% endblock %}
-
-{% block content %}{% endblock %}
+</div>{% endblock %}

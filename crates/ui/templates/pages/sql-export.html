@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#
@@ -12,21 +12,16 @@
 
 {% block title %}{{ i18n.t("sql-export-active-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-sql")) %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-sql") }}{% endblock %}
+{% block head_actions %}
   {% if available %}
   {% call ds::link_button(i18n.t("sql-export-new"), "/ui/sql/export/new", variant="primary", icon_name="plus") %}{% endcall %}
   {% endif %}
-{% endcall %}
-{% if available %}
-{% call ds::page_meta() %}{% include "partials/sql_export_summary.html" %}{% endcall %}
-{% endif %}
 {% endblock %}
+{% block head_sub %}{% if available %}{% include "partials/sql_export_summary.html" %}{% endif %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if let Some(job_id) = store_error %}
 {% call ds::alert("warn", "", "") %}
   <p class="ds-alert__text">{{ i18n.t("sql-export-store-error") }} <code>{{ job_id }}</code></p>
@@ -42,24 +37,23 @@
           data-copied-label="{{ i18n.t("sql-export-copied") }}">{{ i18n.t("sql-export-copy-job-id") }}</button>
 {% endcall %}
 {% endif %}
+{% endblock %}
 
+{% block table %}
 {% if !available %}
-{% call ds::alert("info", "", i18n.t("sql-export-unavailable")) %}{% endcall %}
+  {% call ds::empty_state(i18n.t("sql-export-unavailable"), "", "info") %}{% endcall %}
 {% else %}
 {% if cards.is_empty() %}
-{% call ds::card() %}
   {% call ds::empty_state(i18n.t("sql-export-empty-title"), i18n.t("sql-export-empty-text"), "info", true) %}{% endcall %}
-{% endcall %}
 {% endif %}
 
 {# Keep a single request slot across card replacements so an older summary
    cannot overtake a newer terminal response. Each dropped tick retries. #}
-<div id="sql-export-jobs" class="export-jobs ds-stack ds-gap-md" hx-sync="#sql-export-jobs:drop">
+<div id="sql-export-jobs" class="export-jobs ds-stack ds-pg-rows" hx-sync="#sql-export-jobs:drop">
 {% for card in cards %}
 {% include "partials/sql_export_card.html" %}
 {% endfor %}
 </div>
 {% endif %}
-{% endcall %}
 <script src="/ui/assets/sql-export.js" defer></script>
 {% endblock %}

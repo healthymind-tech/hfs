@@ -1,9 +1,9 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/dashboard.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 
 {#
-  Overview of every FHIR endpoint (design §10.3): server health as one
+  Overview of every FHIR endpoint (design §10.3), Dashboard page template: server health as one
   wrapping line of facts, the filter bar, a grid of endpoint cards (3 / 2 / 1
   columns) whose figures and actions line up across a row (G1-09), empty
   state.
@@ -11,14 +11,12 @@
 
 {% block title %}{{ i18n.t("mgr-overview-title") }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-overview-title"), i18n.t("mgr-overview-lede")) %}
-  {% if can_admin %}{% call ds::link_button(i18n.t("mgr-action-new-endpoint"), "/ui/endpoints/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}
-{% endcall %}
-{% endblock %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-overview-title") }}{% endblock %}
+{% block head_actions %}{% if can_admin %}{% call ds::link_button(i18n.t("mgr-action-new-endpoint"), "/ui/endpoints/new", variant="primary", icon_name="plus") %}{% endcall %}{% endif %}{% endblock %}
+{% block head_sub %}{{ i18n.t("mgr-overview-lede") }}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if !flash_key.is_empty() %}
 {% call ds::alert("ok", "", i18n.t_arg3(flash_key, "endpoint", flash_arg.clone(), "tenant", flash_tenant.clone(), "count", flash_count.clone())) %}{% endcall %}
 {% endif %}
@@ -50,6 +48,9 @@
 </div>
 {% endif %}
 
+{% endblock %}
+
+{% block kpis %}
 {#- Server health as one quiet line that wraps (G1-11): icon/dot, label,
     value; a problem turns its icon amber or red. -#}
 {% call ds::card(id="health-strip", dense=true) %}
@@ -62,7 +63,9 @@
     {% endcall %}
   {% endcall %}
 {% endcall %}
+{% endblock %}
 
+{% block after %}
 {% call ds::card(flush=true) %}
 {% call ds::toolbar(i18n.t("mgr-filter-label"), "/ui") %}
   {% call ds::search_live("q", i18n.t("mgr-filter-search"), q, i18n.t("mgr-filter-search"), "ov-q", "/ui", "#endpoint-grid", "outerHTML", "#endpoint-grid", "", true) %}{% endcall %}
@@ -146,5 +149,4 @@
   {% endcall %}
   {% endif %}
 </div>
-{% endcall %}
 {% endblock %}

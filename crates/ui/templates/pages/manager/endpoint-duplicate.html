@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 {#- Duplicate an endpoint (design §9.3): a create form — a back link to the
@@ -7,12 +7,12 @@
     options under their own label (G6-26); authentication is not copied
     unless asked (G2-21). -#}
 {% block title %}{{ i18n.t("mgr-action-duplicate") }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block page_head %}
-{% call ds::page_head(i18n.t_arg("mgr-dup-title", "endpoint", head.display_name.clone()), i18n.t("mgr-dup-target-desc"), format!("/ui/e/{}", self.head.name), head.display_name.clone()) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(i18n.t("mgr-breadcrumb")) %}{% call ds::crumb(i18n.t("mgr-all-endpoints"), "/ui") %}{% endcall %}{% call ds::crumb(head.display_name.clone(), format!("/ui/e/{}", self.head.name)) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t_arg("mgr-dup-title", "endpoint", head.display_name.clone()) }}{% endblock %}
+{% block head_sub %}{{ i18n.t("mgr-dup-target-desc") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+
+{% block notices %}
 {% if let Some(l) = leftover %}
 <div class="dup-leftover" tabindex="-1" data-autofocus data-leftover-tenant="{{ l.tenant }}">
 {% call ds::alert("warn", "", self.leftover_text(l)) %}
@@ -32,8 +32,11 @@
 {% call ds::alert("danger", i18n.t_arg("mgr-form-errors", "count", errors.len()), self.err("")) %}{% endcall %}
 </div>
 {% endif %}
+{% endblock %}
+
+{% block form %}
 {% if !can_admin %}
-{% call ds::alert("info", "", i18n.t("mgr-locked-role")) %}{% endcall %}
+{% call ds::card_body() %}{% call ds::alert("info", "", i18n.t("mgr-locked-role")) %}{% endcall %}{% endcall %}
 {% else %}
 <form method="post" action="/ui/e/{{ head.name }}/duplicate" class="config-form ds-fieldset ds-fieldset--sections" id="dup-form" novalidate data-unsaved-form data-busy-submit>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
@@ -54,11 +57,10 @@
   {% endcall %}
   {#- A create form, never "dirty": its actions are a static row, not the
       settings pages' floating save bar. -#}
-  {% call ds::cluster("sm", "end") %}
+  {% call ds::card_foot() %}
     {% call ds::link_button(i18n.t("action-cancel"), format!("/ui/e/{}", self.head.name), variant="ghost") %}{% endcall %}
     <button type="submit" class="btn btn--primary ds-btn">{% call ui::icon("duplicate") %}{% endcall %}<span>{{ i18n.t("mgr-action-duplicate") }}</span></button>
   {% endcall %}
 </form>
 {% endif %}
-{% endcall %}
 {% endblock %}

@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#-
@@ -17,25 +17,25 @@
 {%- endif %} · {{ chrome.i18n.t("hts-app-title") }}
 {% endblock %}
 
-{% block page_head %}
+{% block head_context %}{% call ds::crumbs(chrome.i18n.t("breadcrumb-label")) %}{% call ds::crumb(chrome.i18n.t("hts-cm-browser-title"), crate::paths::fixed("/ui/hts/concept-maps")) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{% if let Some(summary) = self.summary() %}{{ summary.heading() }}{% else %}{{ chrome.i18n.t("hts-cm-detail-title-fallback") }}{% endif %}{% endblock %}
+{% block head_actions %}
 {% if let Some(summary) = self.summary() %}
-{% call ds::page_head(summary.heading(), self.lede(), crate::paths::fixed("/ui/hts/concept-maps"), chrome.i18n.t("hts-cm-browser-title"), "ConceptMap", "", "hts-cm-detail-heading") %}
   {%- let kind = crate::versions::Kind::ConceptMap %}
   {% include "partials/hts-version-switch.html" %}
-{% endcall %}
+{% endif %}
+{% endblock %}
+{% block head_sub %}
+{% if let Some(summary) = self.summary() %}
 {% call ds::page_meta() %}
   {% if !summary.status.is_empty() %}<span>{% call ds::badge(crate::ds_view::status_tone(summary.status.as_str()), chrome.i18n.t(format!("hts-cm-status-{}", summary.status).as_str())) %}{% endcall %}</span>{% endif %}
   {% if !summary.version.is_empty() %}<span>{{ chrome.i18n.t("hts-detail-version-label") }} <code>{{ summary.version }}</code></span>{% endif %}
   {% if !summary.url.is_empty() %}<span class="ds-mono" title="{{ chrome.i18n.t("hts-detail-canonical-url") }}">{{ summary.url }}</span>{% endif %}
 {% endcall %}
-{% else %}
-{% call ds::page_head(chrome.i18n.t("hts-cm-detail-title-fallback"), "", crate::paths::fixed("/ui/hts/concept-maps"), chrome.i18n.t("hts-cm-browser-title"), "", "", "hts-cm-detail-heading") %}{% endcall %}
 {% endif %}
 {% endblock %}
 
-{% block content %}
-<section id="hts-cm-detail" aria-labelledby="hts-cm-detail-heading">
-{% call ds::sections() %}
+{% block notices %}
   {% if let Some(reason) = self.degraded_reason() %}
   {% call ds::alert("warn", chrome.i18n.t("hts-degraded-title"), chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}<p class="ds-alert__text">{{ chrome.i18n.t("hts-degraded-body") }}</p>{% endcall %}
   {% endif %}
@@ -43,9 +43,25 @@
   {% if let Some(outcome) = self.outcome() %}
     {% include "partials/hts-outcome.html" %}
   {% endif %}
+{% endblock %}
 
-  {% if let Some(summary) = self.summary() %}
-  {% call ds::split() %}
+{% block summary %}
+{% if let Some(summary) = self.summary() %}
+  {% call ds::dl(true) %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-name"), true) %}{% if summary.name.is_empty() %}&mdash;{% else %}{{ summary.name }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-source"), true) %}{% if summary.source_uri.is_empty() %}{% if summary.source_canonical.is_empty() %}&mdash;{% else %}{{ summary.source_canonical }}{% endif %}{% else %}{{ summary.source_uri }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-target"), true) %}{% if summary.target_uri.is_empty() %}{% if summary.target_canonical.is_empty() %}&mdash;{% else %}{{ summary.target_canonical }}{% endif %}{% else %}{{ summary.target_uri }}{% endif %}{% endcall %}
+        {% call ds::dl_row(chrome.i18n.t("hts-cm-detail-publisher")) %}{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}{% endcall %}
+        {% if let Some(n) = summary.group_count %}{% call ds::dl_row(chrome.i18n.t("hts-cm-detail-group-count")) %}{{ chrome.i18n.num(*n) }}{% endcall %}{% endif %}
+        {% if !summary.purpose.is_empty() %}{% call ds::dl_row(chrome.i18n.t("hts-cm-detail-purpose")) %}{{ summary.purpose }}{% endcall %}{% endif %}
+      {% if !self.lede().is_empty() %}<div class="ds-dl__row detail__field--wide"><dt>{{ chrome.i18n.t("hts-detail-description") }}</dt><dd>{{ self.lede() }}</dd></div>{% endif %}
+  {% endcall %}
+{% endif %}
+{% endblock %}
+
+{% block main %}
+<section id="hts-cm-detail">
+{% if let Some(summary) = self.summary() %}
     <div id="hts-cm-detail-region" class="ds-stack ds-gap-md">
       {% call ds::card() %}
         {% call ds::card_head(chrome.i18n.t("hts-cm-translate-heading"), "", "hts-workbench-input-heading") %}{% endcall %}
@@ -67,21 +83,6 @@
         </div>
       {% endif %}
     </div>
-
-    {% call ds::card(chrome.i18n.t("hts-cm-detail-facts-summary"), "", "hts-cm-facts", true) %}
-      {% call ds::card_body(true) %}
-      {% call ds::dl(true) %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-name"), true) %}{% if summary.name.is_empty() %}&mdash;{% else %}{{ summary.name }}{% endif %}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-source"), true) %}{% if summary.source_uri.is_empty() %}{% if summary.source_canonical.is_empty() %}&mdash;{% else %}{{ summary.source_canonical }}{% endif %}{% else %}{{ summary.source_uri }}{% endif %}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cm-browser-column-target"), true) %}{% if summary.target_uri.is_empty() %}{% if summary.target_canonical.is_empty() %}&mdash;{% else %}{{ summary.target_canonical }}{% endif %}{% else %}{{ summary.target_uri }}{% endif %}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cm-detail-publisher")) %}{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}{% endcall %}
-        {% if let Some(n) = summary.group_count %}{% call ds::dl_row(chrome.i18n.t("hts-cm-detail-group-count")) %}{{ chrome.i18n.num(*n) }}{% endcall %}{% endif %}
-        {% if !summary.purpose.is_empty() %}{% call ds::dl_row(chrome.i18n.t("hts-cm-detail-purpose")) %}{{ summary.purpose }}{% endcall %}{% endif %}
-      {% endcall %}
-      {% endcall %}
-    {% endcall %}
-  {% endcall %}
-  {% endif %}
-{% endcall %}
+{% endif %}
 </section>
 {% endblock %}

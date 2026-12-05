@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/settings.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 
@@ -14,11 +14,12 @@
 
 {% block title %}{{ i18n.t(title_key) }} — {{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
-{% block page_head %}
-{% call ui::ep_head(head, i18n.t("mgr-nav-group-settings"), false, can_edit) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::sections() %}
+{% block head_context %}{% call ui::ep_context(head) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-settings") }}{% endblock %}
+{% block head_actions %}{% call ui::ep_actions(head, can_edit) %}{% endcall %}{% endblock %}
+{% block head_sub %}{% call ui::ep_meta(head) %}{% endcall %}{% endblock %}
+
+{% block sections %}
 {% if saved %}
 {% call ds::alert("ok", "", i18n.t("mgr-saved")) %}{% endcall %}
 {% endif %}
@@ -98,5 +99,4 @@
 {% if section == "config" && can_edit && !head.is_default %}
 {% include "partials/manager/danger-zone.html" %}
 {% endif %}
-{% endcall %}
 {% endblock %}

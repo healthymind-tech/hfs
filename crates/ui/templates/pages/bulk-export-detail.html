@@ -1,19 +1,29 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
+{% import "ds/macros.html" as ds %}
 
 {#
-  A single bulk export's permalink (#1758): the record's own header, failure
-  notice, progress bar, its Job card and the Output files table. Everything
-  that varies with status is nested as `fragment` (partials/
-  bulk_export_detail.html, `#job-detail`) — written once and shared verbatim
-  with `GET /ui/bulk-export/active/{id}/detail`, the htmx endpoint this same
-  element polls every 5s while the job stays in-progress.
+  A single bulk export's permalink (#1758), Detail page template: crumbs
+  to Exports, the name, the status chip + actions, the lede; the Job facts
+  as the summary panel; the failure notice, progress and Output files as
+  the workbench. While the job is in progress the workbench polls
+  `GET /ui/bulk-export/active/{id}/detail` every 5 s, which also refreshes
+  the head's actions and lede and the facts out of band; a terminal render
+  carries no poller, which stops it. The
+  shared pieces live in partials/bulk_export_detail_*.html, also used by
+  `GET /ui/bulk-export/active/{id}/detail` (partials/bulk_export_detail.html).
 #}
 
 {% block title %}{{ fragment.detail.name }} — {{ i18n.t("bulk-export-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("bulk-export-active-title"), "/ui/bulk-export") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ fragment.detail.name }}{% endblock %}
+{% block head_actions %}{% let detail = self.detail() %}<div id="job-head-actions" class="ds-cluster ds-gap-sm">{% include "partials/bulk_export_detail_actions.html" %}</div>{% endblock %}
+{% block head_sub %}<span id="job-head-sub">{{ fragment.detail.lede }}</span>{% endblock %}
 {% block route_tabs %}{% endblock %}
-{% block content %}
-{{ fragment.render()?|safe }}
+
+{% block summary %}{% let detail = self.detail() %}<div id="job-facts">{% include "partials/bulk_export_detail_facts.html" %}</div>{% endblock %}
+
+{% block main %}
+{% let detail = self.detail() %}
+{% include "partials/bulk_export_detail_region.html" %}
 {% endblock %}

@@ -1,25 +1,17 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/combobox.html" as combobox %}
 
 {% block title %}{{ i18n.t("bulk-export-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
-
-{% block page_head %}
-<header class="page-head ds-page-head">
-  <a class="back-link ds-back" href="/ui/bulk-export">{% call ds::icon("chevron-left") %}{% endcall %}<span>{{ i18n.t("bulk-export-active-title") }}</span></a>
-  <div class="ds-page-head__row">
-    <h1 class="page-head__title ds-page-head__title" data-bulk-export-name-heading>{{ i18n.t("bulk-export-title") }}</h1>
-  </div>
-  <p class="page-head__lede ds-page-head__lede">{{ i18n.t("bulk-export-lede") }}</p>
-</header>
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("bulk-export-active-title"), "/ui/bulk-export") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}<span data-bulk-export-name-heading>{{ i18n.t("bulk-export-title") }}</span>{% endblock %}
+{% block head_sub %}{{ i18n.t("bulk-export-lede") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
+{% block form %}
 {% if !available %}
-{% call ds::alert("info", "", i18n.t("bulk-export-unavailable")) %}{% endcall %}
+{% call ds::card_body() %}{% call ds::empty_state(i18n.t("bulk-export-unavailable"), "", "info") %}{% endcall %}{% endcall %}
 {% else %}
 
 <!-- #735, Figma Export frame, on the design system: Basics (name + scope),
@@ -34,8 +26,8 @@
     {% call ds::card_head(i18n.t("bulk-export-basics")) %}{% endcall %}
     {% call ds::card_body() %}
     <div class="mfield ds-field bulk-export-form__name">
-      <label class="mfield__label ds-field__label" for="bulk-export-name">{{ i18n.t("bulk-export-field-name") }} <span class="mfield__req" aria-hidden="true">*</span></label>
-      <input class="mfield__input ds-field__control" id="bulk-export-name" type="text" name="name" required autocomplete="off"
+      <label class="ds-field__label" for="bulk-export-name">{{ i18n.t("bulk-export-field-name") }} <span class="mfield__req" aria-hidden="true">*</span></label>
+      <input class="ds-field__control" id="bulk-export-name" type="text" name="name" required autocomplete="off"
              value="{{ form.name }}"
              {% if name_error.is_some() %}autofocus aria-invalid="true" aria-describedby="bulk-export-name-error"{% endif %}
              placeholder="{{ i18n.t("bulk-export-field-name-placeholder") }}">
@@ -47,10 +39,10 @@
 
     <div class="field--group-id">
     <div class="mfield ds-field">
-      <label class="mfield__label ds-field__label" for="bulk-export-group-id">{{ i18n.t("bulk-export-field-group-id") }}</label>
-      <input class="mfield__input ds-field__control ds-mono" id="bulk-export-group-id" type="text" name="group_id" autocomplete="off"
+      <label class="ds-field__label" for="bulk-export-group-id">{{ i18n.t("bulk-export-field-group-id") }}</label>
+      <input class="ds-field__control ds-mono" id="bulk-export-group-id" type="text" name="group_id" autocomplete="off"
              value="{{ form.group_id }}" aria-describedby="bulk-export-group-id-hint">
-      <p class="mfield__hint ds-field__hint" id="bulk-export-group-id-hint">{{ i18n.t("bulk-export-field-group-id-hint") }}</p>
+      <p class="ds-field__hint" id="bulk-export-group-id-hint">{{ i18n.t("bulk-export-field-group-id-hint") }}</p>
     </div>
     </div>
 
@@ -83,8 +75,8 @@
            no-JavaScript client can uncheck All Resources and narrow the export.
            With JavaScript the grid folds away while All Resources is on (G3-23). -->
       <div class="mcheck ds-check">
-        <input type="checkbox" class="mcheck__input ds-check__input" id="bulk-export-all-types" name="all_types"{% if form.all_types %} checked{% endif %} aria-describedby="bulk-export-all-types-hint">
-        <label class="mcheck__label ds-check__label" for="bulk-export-all-types">{{ i18n.t("bulk-export-all-resources") }}</label>
+        <input type="checkbox" class="ds-check__input" id="bulk-export-all-types" name="all_types"{% if form.all_types %} checked{% endif %} aria-describedby="bulk-export-all-types-hint">
+        <label class="ds-check__label" for="bulk-export-all-types">{{ i18n.t("bulk-export-all-resources") }}</label>
         <p class="mcheck__hint ds-check__hint" id="bulk-export-all-types-hint">{{ i18n.t_arg("bulk-export-all-types-hint", "count", resource_types.len()) }}</p>
       </div>
       <div class="typegrid">
@@ -103,13 +95,13 @@
     {% call ds::card_body() %}
       {% call ds::grid(2) %}
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="bulk-export-elements">{{ i18n.t("bulk-export-field-elements") }}</label>
-          <input class="mfield__input ds-field__control ds-mono" id="bulk-export-elements" type="text" name="elements" autocomplete="off"
+          <label class="ds-field__label" for="bulk-export-elements">{{ i18n.t("bulk-export-field-elements") }}</label>
+          <input class="ds-field__control ds-mono" id="bulk-export-elements" type="text" name="elements" autocomplete="off"
                  value="{{ form.elements }}" placeholder="id,meta,name">
         </div>
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="bulk-export-type-filter">{{ i18n.t("bulk-export-field-type-filter") }}</label>
-          <input class="mfield__input ds-field__control ds-mono" id="bulk-export-type-filter" type="text" name="type_filter" autocomplete="off"
+          <label class="ds-field__label" for="bulk-export-type-filter">{{ i18n.t("bulk-export-field-type-filter") }}</label>
+          <input class="ds-field__control ds-mono" id="bulk-export-type-filter" type="text" name="type_filter" autocomplete="off"
                  value="{{ form.type_filter }}" placeholder="Patient?active=true">
         </div>
         {% call combobox::fixed_select(
@@ -118,8 +110,8 @@
           [i18n.t("bulk-export-since-all"), i18n.t("bulk-export-since-day"), i18n.t("bulk-export-since-week"), i18n.t("bulk-export-since-month"), i18n.t("bulk-export-since-custom")]
         ) %}{% endcall %}
         <div class="mfield ds-field" data-since-custom-field>
-          <label class="mfield__label ds-field__label" for="bulk-export-since-custom">{{ i18n.t("bulk-export-field-since-custom") }}</label>
-          <input class="mfield__input ds-field__control ds-mono" id="bulk-export-since-custom" type="text" name="since_custom" autocomplete="off"
+          <label class="ds-field__label" for="bulk-export-since-custom">{{ i18n.t("bulk-export-field-since-custom") }}</label>
+          <input class="ds-field__control ds-mono" id="bulk-export-since-custom" type="text" name="since_custom" autocomplete="off"
                  value="{{ form.since_custom }}"
                  data-pattern="([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?(Z|[+\-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))"
                  {% if since_custom_error.is_some() %}{% if name_error.is_none() %}autofocus {% endif %}aria-invalid="true" aria-describedby="bulk-export-since-custom-error"{% endif %}
@@ -130,25 +122,25 @@
              single instant input. Left empty it is simply not sent, which keeps
              today's open-ended behaviour. -->
         <div class="mfield ds-field">
-          <label class="mfield__label ds-field__label" for="bulk-export-until">{{ i18n.t("bulk-export-field-until") }}</label>
-          <input class="mfield__input ds-field__control ds-mono" id="bulk-export-until" type="text" name="until" autocomplete="off"
+          <label class="ds-field__label" for="bulk-export-until">{{ i18n.t("bulk-export-field-until") }}</label>
+          <input class="ds-field__control ds-mono" id="bulk-export-until" type="text" name="until" autocomplete="off"
                  value="{{ form.until }}"
                  data-pattern="([0-9]([0-9]([0-9][1-9]|[1-9]0)|[1-9]00)|[1-9]000)-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?(Z|[+\-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))"
                  {% if until_error.is_some() %}{% if name_error.is_none() && since_custom_error.is_none() %}autofocus {% endif %}aria-invalid="true" aria-describedby="bulk-export-until-hint bulk-export-until-error"{% else %}aria-describedby="bulk-export-until-hint"{% endif %}
                  placeholder="2026-08-01T00:00:00Z">
-          <p id="bulk-export-until-hint" class="mfield__hint ds-field__hint">{{ i18n.t("bulk-export-field-until-hint") }}</p>
+          <p id="bulk-export-until-hint" class="ds-field__hint">{{ i18n.t("bulk-export-field-until-hint") }}</p>
           <span data-invalid-message="{{ i18n.t("bulk-export-since-invalid") }}" data-order-message="{{ i18n.t("bulk-export-until-before-since") }}" id="bulk-export-until-error" class="field__hint field__hint--error" role="alert"{% if until_error.is_none() %} hidden{% endif %}>{% match until_error %}{% when Some(message) %}{{ message }}{% when None %}{{ i18n.t("bulk-export-since-invalid") }}{% endmatch %}</span>
         </div>
       {% endcall %}
     {% endcall %}
   {% endcall %}
 
-  <div class="ds-cluster ds-gap-sm ds-justify-end">
+  {% call ds::card_foot() %}
     <button type="submit" class="btn btn--primary btn--busy-slot ds-btn">
       <span class="icon">{% include "icons/export.svg" %}</span>
       {{ i18n.t("bulk-export-start") }}
     </button>
-  </div>
+  {% endcall %}
 </form>
 {% endif %}
 <script src="/ui/assets/resource-filter.js" defer></script>

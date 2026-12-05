@@ -280,12 +280,15 @@ impl EditorPage {
         }
     }
 
-    /// Resources › Patient › 123.
-    pub fn breadcrumb(&self) -> Result<String, askama::Error> {
-        helios_ui_chrome::breadcrumb(
-            &self.i18n,
-            &resource_crumbs(&self.i18n, &self.resource_type, &self.resource_id, None),
-        )
+    /// The page head's context line (page templates): the parents of this
+    /// resource — Resources › Patient — never the resource itself (the
+    /// `<h1>` names it).
+    pub fn parent_crumbs(&self) -> Vec<helios_ui_chrome::Crumb> {
+        let mut crumbs = resource_crumbs(&self.i18n, &self.resource_type, &self.resource_id, None);
+        if crumbs.len() > 1 {
+            crumbs.pop();
+        }
+        crumbs
     }
 }
 

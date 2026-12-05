@@ -1,0 +1,30 @@
+{#- ====================================================== Page template: List
+    A collection of things (endpoints' jobs, users, code systems …).
+      [notices]   alerts above everything (ds::alert)
+      [kpis]      optional ds::kpi_row of headline figures
+      [rail]      optional type rail (ds-rail card) left of the list
+      THE LIST CARD (emitted here, one per page):
+        toolbar   one ds::toolbar row (search, 1–3 filters, segmented,
+                  "more filters" for the rest); hidden when empty
+        table     ds::table / table_live / the rows partial, or an
+                  empty_state; flush to the card edges
+        foot      ds::pagination or a count line; hidden when empty
+      [after]     secondary cards below (a create form, recent jobs)
+    list_attrs / card_attrs: attributes only (a master-detail container's
+    data-md hooks, htmx boost) on the rail+card row / the list card.
+-#}
+{% extends "ds/pages/page.html" %}
+{% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--list" data-page-type="list{% endblock %}
+{% block body %}
+{% block notices %}{% endblock %}
+<div class="ds-pg-kpis">{% block kpis %}{% endblock %}</div>
+<div class="ds-pg-list"{% block list_attrs %}{% endblock %}>
+  <div class="ds-pg-list__rail">{% block rail %}{% endblock %}</div>
+  <section class="card ds-card ds-card--flush ds-pg-card ds-pg-list__card" id="page-card"{% block card_attrs %}{% endblock %}>
+    <div class="ds-pg-toolbar">{% block toolbar %}{% endblock %}</div>
+    <div class="ds-pg-table">{% block table %}{% endblock %}</div>
+    <div class="ds-pg-foot">{% block foot %}{% endblock %}</div>
+  </section>
+</div>
+<div class="ds-pg-after">{% block after %}{% endblock %}</div>
+{% endblock %}

@@ -1,24 +1,24 @@
 {#- P1 sections of the user page: roles, groups, attributes; second factors. Needs `p1: UserExtras`. -#}
 <form method="post" action="{{ self.back() }}/roles" novalidate data-idp-track id="roles">
   {% call ds::settings_section("user-roles", i18n.t("idpc-user-roles-title"), i18n.t("idpc-user-roles-desc")) %}
-    {% if !p1.any_roles %}<p class="mfield__hint ds-field__hint" id="idp-user-roles-none">{{ i18n.t("idpc-user-roles-none") }} <a href="{{ head.href("/roles") }}">{{ i18n.t("idpc-tab-roles") }}</a></p>{% endif %}
+    {% if !p1.any_roles %}<p class="ds-field__hint" id="idp-user-roles-none">{{ i18n.t("idpc-user-roles-none") }} <a href="{{ head.href("/roles") }}">{{ i18n.t("idpc-tab-roles") }}</a></p>{% endif %}
     {% if !p1.realm_roles.is_empty() %}
-    <fieldset class="checks" id="f-user_realm_roles"><legend class="mfield__label ds-field__label">{{ i18n.t("idpc-user-realm-roles") }}</legend>
-      {% call ds::cluster("lg") %}{% for r in p1.realm_roles %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-user-role-{{ r.value }}" name="user_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-user-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
+    <fieldset class="checks" id="f-user_realm_roles"><legend class="ds-field__label">{{ i18n.t("idpc-user-realm-roles") }}</legend>
+      {% call ds::cluster("lg") %}{% for r in p1.realm_roles %}<div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="idp-user-role-{{ r.value }}" name="user_realm_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="ds-check__label" for="idp-user-role-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
     </fieldset>
     {% endif %}
     {% for (cid, roles) in p1.client_roles %}
-    <fieldset class="checks"><legend class="mfield__label ds-field__label">{{ i18n.t_arg("idpc-user-client-roles", "client", cid.clone()) }}</legend>
-      {% call ds::cluster("lg") %}{% for r in roles %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-user-crole-{{ r.value }}" name="user_client_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-user-crole-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
+    <fieldset class="checks"><legend class="ds-field__label">{{ i18n.t_arg("idpc-user-client-roles", "client", cid.clone()) }}</legend>
+      {% call ds::cluster("lg") %}{% for r in roles %}<div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="idp-user-crole-{{ r.value }}" name="user_client_role" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="ds-check__label" for="idp-user-crole-{{ r.value }}">{{ r.label }}</label></div>{% endfor %}{% endcall %}
     </fieldset>
     {% endfor %}
     {% if !p1.groups.is_empty() %}
-    <fieldset class="checks" id="f-user_groups"><legend class="mfield__label ds-field__label">{{ i18n.t("idpc-user-groups") }}</legend>
-      {% call ds::cluster("lg") %}{% for g in p1.groups %}<div class="mcheck ds-check"><input type="checkbox" class="mcheck__input ds-check__input" id="idp-user-group-{{ g.value }}" name="user_group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}><label class="mcheck__label ds-check__label" for="idp-user-group-{{ g.value }}">{{ g.label }}</label></div>{% endfor %}{% endcall %}
+    <fieldset class="checks" id="f-user_groups"><legend class="ds-field__label">{{ i18n.t("idpc-user-groups") }}</legend>
+      {% call ds::cluster("lg") %}{% for g in p1.groups %}<div class="mcheck ds-check"><input type="checkbox" class="ds-check__input" id="idp-user-group-{{ g.value }}" name="user_group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}><label class="ds-check__label" for="idp-user-group-{{ g.value }}">{{ g.label }}</label></div>{% endfor %}{% endcall %}
     </fieldset>
     {% endif %}
     {% call ds::field_textarea(i18n.t("idpc-user-attributes"), "user_attributes", p1.attributes, rows=3, hint=i18n.t("idpc-user-attributes-hint"), error=self.err("user_attributes"), placeholder="department = icu, er", mono=true) %}{% endcall %}
-    <p class="mfield__hint ds-field__hint" id="idp-user-effective">{{ i18n.t("idpc-user-effective") }}: {% if p1.effective.is_empty() %}—{% else %}<code class="ds-mono">{{ p1.effective }}</code>{% endif %}</p>
+    <p class="ds-field__hint" id="idp-user-effective">{{ i18n.t("idpc-user-effective") }}: {% if p1.effective.is_empty() %}—{% else %}<code class="ds-mono">{{ p1.effective }}</code>{% endif %}</p>
     {% call ds::cluster("sm", "end") %}{% call ds::button(i18n.t("idpc-save"), "secondary", "submit", id="idp-user-roles-save") %}{% endcall %}{% endcall %}
   {% endcall %}
 </form>
