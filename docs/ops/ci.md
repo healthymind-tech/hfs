@@ -72,6 +72,68 @@ cargo llvm-cov --locked -p helios-auth --lcov --output-path lcov.info
 python3 .github/scripts/hm-coverage-summary.py merged.info coverage.md lcov.info
 ```
 
+## UI design checks (`hm-ui.yml`)
+
+"HealthyMind UI" runs on GitHub-hosted runners for pull requests to `main` /
+`hm/main` (and pushes to `hm/main`) that touch the consoles, `locales/`,
+`scripts/ui-lint/` or `DESIGN.md`, and on `workflow_dispatch`. It replaces
+the self-hosted `ui-tests.yml` gate for this fork (that file stays disabled,
+see below). The rules it enforces are in `DESIGN.md`.
+
+| Job | What | Fails on |
+|---|---|---|
+| design lint | `scripts/ui-lint/ds_lint.py`: raw colours, raw px spacing, `!important`, new page-layer selectors in the stylesheets; hand-written `<table>` / card / tab markup and inline styles in templates | findings not in `scripts/ui-lint/baseline.json` (anything in `ds.css` / the ds macros) |
+| build hfs | `cargo build --locked -p helios-hfs --features subscriptions` (debug, cached), uploaded as `hfs-ui-binary` | build errors |
+| browser checks | in `mcr.microsoft.com/playwright:v1.49.1-noble`: boots that binary on SQLite with `crates/ui/e2e/boot.mjs`, then (1) `tests/design-gallery.spec.ts` — `/ui/_design` structure and visual regression, (2) `design-system.spec.ts` + `a11y.spec.ts` with a JSON report checked by `scripts/ui-lint/pw_ratchet.py` against `crates/ui/e2e/ratchet-baseline.json`, (3) with the `full_suite` input, the whole Playwright suite (informational, `continue-on-error`) | (1) any failure, including a screenshot diff; (2) a failing test or finding not in the baseline |
+
+Both ratchets print a notice when baselined entries are fixed; then shrink
+the baseline (commands below) in the same PR. Do not grow a baseline to make
+a PR pass without review.
+
+### Run the checks locally
+
+```bash
+# lint (Python 3, stdlib only)
+python3 scripts/ui-lint/ds_lint.py            # check
+python3 scripts/ui-lint/ds_lint.py --summary  # counts per rule
+python3 scripts/ui-lint/ds_lint.py --update   # rewrite baseline.json after fixing violations
+
+# browser checks: build hfs, then use the CI image so screenshots match
+cargo build -p helios-hfs --features subscriptions
+docker run --rm -it --shm-size=2g -v "$PWD:/work" -w /work/crates/ui/e2e \
+  mcr.microsoft.com/playwright:v1.49.1-noble bash -c '
+    npm ci
+    (HFS_E2E_PORT=8080 node boot.mjs > /tmp/hfs.log 2>&1 &)
+    until node -e "fetch(\"http://127.0.0.1:8080/ui\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; do sleep 1; done
+    export HFS_E2E_BASE_URL=http://127.0.0.1:8080
+    npx playwright test tests/design-gallery.spec.ts --project=chromium
+    PLAYWRIGHT_JSON_OUTPUT_NAME=/work/ratchet-report.json npx playwright test \
+      tests/design-system.spec.ts tests/a11y.spec.ts --project=chromium --retries=1 --reporter=json,list || true'
+python3 scripts/ui-lint/pw_ratchet.py ratchet-report.json            # check
+python3 scripts/ui-lint/pw_ratchet.py ratchet-report.json --update   # rewrite ratchet-baseline.json
+```
+
+The binary must run in the container (glibc of Ubuntu 24.04 or older).
+
+### Update the gallery's visual baselines
+
+The baselines live in `crates/ui/e2e/tests/design-gallery.spec.ts-snapshots/`
+and must be rendered in the CI image, never on a workstation:
+
+```bash
+gh workflow run hm-ui.yml -R healthymind-tech/medweave --ref <branch> -f update_snapshots=true
+gh run download -R healthymind-tech/medweave <run-id> -n gallery-snapshots \
+  -D crates/ui/e2e/tests/design-gallery.spec.ts-snapshots
+git add crates/ui/e2e/tests/design-gallery.spec.ts-snapshots && git commit
+```
+
+(Or add `--update-snapshots` to the gallery command in the container above.)
+A run that meets a missing baseline writes it and fails; its
+`gallery-snapshots` artifact holds the new file, so the first run of a new
+gallery section also yields its baseline. `workflow_dispatch` needs the
+workflow on the default branch; until `hm-ui.yml` is on `main`, a push to
+`hm/main` or `hm/design-system` runs it.
+
 ## Upstream workflows disabled in this repository
 
 Disabled with `gh workflow disable` (a repository Actions setting; the files
@@ -93,7 +155,7 @@ cancelled every day.
 | keycloak-smoke.yml | Keycloak smoke (UI self-call) | schedule | 2026-11-20 |
 | release-build.yml | Release build | pull_request (self-hosted build legs) | 2026-11-20 |
 | ui-tests-matrix.yml | UI Tests (backend matrix) | push, schedule | 2026-11-20 |
-| ui-tests.yml | UI Tests | pull_request | 2026-11-20 |
+| ui-tests.yml | UI Tests | pull_request | 2026-11-20 (replaced by `hm-ui.yml`) |
 | validator-conformance.yml | Validator Conformance | pull_request, schedule | 2026-11-20 |
 
 Re-enable one (e.g. after registering a self-hosted runner with the labels

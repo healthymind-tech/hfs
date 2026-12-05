@@ -118,6 +118,10 @@ pub mod auth;
 /// MedWeave design tokens and their WCAG contrast guarantees (design §10.2).
 pub mod tokens;
 
+/// View models for the design-system component macros
+/// (`templates/ds/macros.html`, symlinked into both consoles; DESIGN.md).
+pub mod ds;
+
 pub use auth::{
     AuthBrand, LangLink, auth_brand, auth_footer, auth_toolbar, lang_links, password_toggle,
     theme_attributes,

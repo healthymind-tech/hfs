@@ -27,6 +27,8 @@ use std::path::Path;
 
 fn main() {
     println!("cargo:rerun-if-changed=templates");
+    // `templates/ds` is a symlink to the shared design-system macros.
+    println!("cargo:rerun-if-changed=../ui-chrome/templates/ds");
     println!("cargo:rerun-if-changed=locales");
     println!("cargo:rerun-if-changed=ui-assets");
 

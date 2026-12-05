@@ -243,9 +243,9 @@ impl I18n {
         *self.locale == EN
     }
 
-    /// Test-only constructor from a raw tag, for rendering templates in a
-    /// specific locale without building a request.
-    #[cfg(test)]
+    /// Constructor from a raw tag, for rendering templates in a specific
+    /// locale without building a request (tests, and the design gallery's
+    /// side-by-side locale section).
     pub(crate) fn from_tag(tag: &str) -> Option<Self> {
         match_supported(tag).map(|locale| I18n { locale })
     }

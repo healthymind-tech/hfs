@@ -224,6 +224,20 @@ Enforced by review, and three of them by `e2e/tests/no-cdn.spec.ts`:
 To update htmx, replace `assets/htmx.min.js` with the new pinned release and note
 the version bump in the commit message.
 
+### Design system first (DESIGN.md)
+
+Read `DESIGN.md` (repo root) before touching a page. New and migrated pages
+are composed from the shared macros in `crates/ui-chrome/templates/ds/macros.html`
+(symlinked into both consoles as `templates/ds`; view models in
+`helios_ui_chrome::ds`), styled only by `assets/ds.css` (`@layer ds`, tokens
+only). `/ui/_design` is the living gallery of every macro and state. Hard
+bans: raw colours, raw px spacing, `!important`, new selectors in the `pages`
+layer, hand-written `<table>`/card/tab markup, inline `style=`. Checks:
+`python3 scripts/ui-lint/ds_lint.py` (ratcheted against
+`scripts/ui-lint/baseline.json`), `tests/design-gallery.spec.ts` (visual
+baselines, Linux, generated in CI), and `design-system.spec.ts` + `a11y.spec.ts`
+ratcheted by `scripts/ui-lint/pw_ratchet.py` — all in `.github/workflows/hm-ui.yml`.
+
 ### CSS: one vocabulary, four layers
 
 `assets/app.css` is layered — `@layer tokens, base, components, pages`. Shared
@@ -331,8 +345,10 @@ The axe gate is strict: **every WCAG 2.2 AA rule, including `color-contrast`, in
 both light and dark, is a hard failure.** The `nojs` project asserts the UI still
 works with JavaScript disabled.
 
-CI: `ui-tests.yml` per PR (SQLite, fast); `ui-tests-matrix.yml` manual + nightly
-across every storage backend.
+CI on this fork: `hm-ui.yml` (GitHub-hosted: design lint, gallery visual
+regression, ratcheted design-system/a11y guards; full suite on demand). The
+upstream `ui-tests.yml` / `ui-tests-matrix.yml` need a self-hosted runner and
+are disabled here (docs/ops/ci.md).
 
 ## Gotchas
 

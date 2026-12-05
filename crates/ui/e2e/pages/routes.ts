@@ -38,6 +38,9 @@ export const ROUTES = [
   // The CQL logic content map; with no knowledge artifacts seeded it shows
   // its empty table and graph notice.
   "/ui/cql",
+  // The design-system gallery (DESIGN.md): every ds macro in every state,
+  // so the guards hold the component library itself to the rules.
+  "/ui/_design",
 ];
 
 // The bulk-import detail page only exists with a submission behind it. Seed

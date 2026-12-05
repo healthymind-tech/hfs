@@ -19,6 +19,8 @@ use std::path::Path;
 fn main() {
     println!("cargo:rerun-if-changed=assets");
     println!("cargo:rerun-if-changed=templates");
+    // `templates/ds` is a symlink to the shared design-system macros.
+    println!("cargo:rerun-if-changed=../ui-chrome/templates/ds");
     println!("cargo:rerun-if-changed=locales");
 
     println!("cargo:rustc-check-cfg=cfg(helios_workspace_locales)");
