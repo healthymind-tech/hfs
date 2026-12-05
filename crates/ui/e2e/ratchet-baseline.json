@@ -1,0 +1,5 @@
+{
+ "_comment": "Known failures of the gated Playwright design guards (scripts/ui-lint/pw_ratchet.py). CI fails on anything not listed. Shrink it as pages are fixed; never grow it without review.",
+ "tests": [],
+ "findings": []
+}

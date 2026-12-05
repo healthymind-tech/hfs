@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { axeSummary } from "../pages/axe";
 import { ROUTES, seedBulkImportDetail } from "../pages/routes";
+import { recordFindings } from "../pages/ratchet";
 import { VdEditor } from "../pages/vd-editor";
 import { addFromRoot, EDITOR_SCENARIOS, openEditorScenario } from "../pages/editor-scenarios";
 
@@ -73,6 +74,7 @@ for (const theme of THEMES) {
               .join("\n    ")}`,
         )
         .join("\n");
+      recordFindings(violations.map((v) => `${route} (${theme}): ${v.id}`));
       expect(
         violations,
         `axe found ${violations.length} violation(s) on ${route} (${theme}):\n${summary}`,

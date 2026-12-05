@@ -1,0 +1,338 @@
+{% extends "layouts/base.html" %}
+{% import "ds/macros.html" as ds %}
+
+{#
+  /ui/_design — the living design-system gallery (src/design_gallery.rs,
+  DESIGN.md). Every macro of ds/macros.html in every variant and state.
+  It is also the visual-regression baseline (e2e/tests/design-gallery.spec.ts
+  screenshots each `[data-ds-section]`), so keep the sample data static.
+
+  This page composes ONLY ds macros — no page-specific CSS, no hand-written
+  tables/cards/tabs. If you need something the macros cannot express, add a
+  macro (and its states here) instead.
+#}
+
+{% block title %}Design system — {{ i18n.t("app-title") }}{% endblock %}
+
+{% block content %}
+{% call ds::breadcrumbs(crumbs, "Breadcrumb") %}{% endcall %}
+{% call ds::page_head("Design system", "The components every console page is composed from. Each section shows every variant and state; switch the theme in the top bar and the language in the account menu to check both.", "/ui", "Back to the console", "Reference · /ui/_design") %}
+  {% call ds::link_button("DESIGN.md", "https://github.com/healthymind-tech/medweave/blob/main/DESIGN.md", "secondary", "", false, true) %}{% endcall %}
+  {% call ds::button("Primary action", "primary", "button", "plus") %}{% endcall %}
+{% endcall %}
+{% call ds::route_tabs(section_tabs, "Design system sections") %}{% endcall %}
+
+{% call ds::sections() %}
+
+{# ------------------------------------------------------------ Foundations #}
+<div class="ds-gallery__section" id="foundations" data-ds-section="foundations">
+{% call ds::card("Foundations", "Colour roles, type scale and spacing scale. Values live in app.css (tokens layer) and ds.css (density tokens); see DESIGN.md § Tokens.", "foundations-card") %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">colour roles</p>
+    {% call ds::grid(4, "sm") %}
+      {% for role in colour_roles %}
+      <div class="ds-gallery__swatch"><span class="ds-gallery__chip ds-gallery__chip--{{ role }}"></span><code>--{{ role }}</code></div>
+      {% endfor %}
+    {% endcall %}
+    <p class="ds-gallery__label">type scale (--fs-*)</p>
+    {% call ds::stack("xs") %}
+      <p class="ds-gallery__type--2xl">2xl 28 — KPI values</p>
+      <p class="ds-gallery__type--xl">xl 22 — page title</p>
+      <p class="ds-gallery__type--lg">lg 16 — empty-state title, emphasis</p>
+      <p class="ds-gallery__type--md">md 14 — body, card titles, form controls</p>
+      <p class="ds-gallery__type--sm">sm 13 — tables, secondary text, labels</p>
+      <p class="ds-gallery__type--xs">xs 12 — table headers, hints, badges, buttons</p>
+    {% endcall %}
+    <p class="ds-gallery__label">spacing scale (--s1 … --s7: 4 8 12 16 24 32 48)</p>
+    {% call ds::stack("xs") %}
+      <span class="ds-gallery__space ds-gallery__space--s1"></span>
+      <span class="ds-gallery__space ds-gallery__space--s2"></span>
+      <span class="ds-gallery__space ds-gallery__space--s3"></span>
+      <span class="ds-gallery__space ds-gallery__space--s4"></span>
+      <span class="ds-gallery__space ds-gallery__space--s5"></span>
+      <span class="ds-gallery__space ds-gallery__space--s6"></span>
+      <span class="ds-gallery__space ds-gallery__space--s7"></span>
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ---------------------------------------------------------------- Buttons #}
+<div class="ds-gallery__section" id="buttons" data-ds-section="buttons">
+{% call ds::card("Buttons", "One size (30px). Variants by emphasis: at most one primary per view; danger only for destructive actions; ghost for row and toolbar actions.", "buttons-card") %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">ds::button — primary / secondary / ghost / danger</p>
+    {% call ds::cluster() %}
+      {% call ds::button("Save changes", "primary") %}{% endcall %}
+      {% call ds::button("Cancel") %}{% endcall %}
+      {% call ds::button("Export", "ghost", "button", "arrow-right") %}{% endcall %}
+      {% call ds::button("Delete endpoint", "danger", "button", "trash") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">disabled</p>
+    {% call ds::cluster() %}
+      {% call ds::button("Save changes", "primary", "button", "", false, true) %}{% endcall %}
+      {% call ds::button("Cancel", "secondary", "button", "", false, true) %}{% endcall %}
+      {% call ds::button("Export", "ghost", "button", "", false, true) %}{% endcall %}
+      {% call ds::button("Delete", "danger", "button", "", false, true) %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">icon only (label becomes aria-label) · ds::link_button</p>
+    {% call ds::cluster() %}
+      {% call ds::button("Add", "secondary", "button", "plus", true) %}{% endcall %}
+      {% call ds::button("Filters", "ghost", "button", "sliders", true) %}{% endcall %}
+      {% call ds::button("Remove", "danger", "button", "trash", true) %}{% endcall %}
+      {% call ds::link_button("Open resources", "#buttons", "secondary", "arrow-right") %}{% endcall %}
+      {% call ds::link_button("HL7 specification", "https://hl7.org/fhir/R4/", "ghost", "", false, true) %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ------------------------------------------------------- Badges & alerts #}
+<div class="ds-gallery__section" id="badges" data-ds-section="badges">
+{% call ds::card("Badges and alerts", "ds::badge is the one badge: status (ok / warn / danger always carry an icon), kind, version or count. ds::alert is an inline banner.", "badges-card") %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">ds::badge — status: ok / warn / danger / info / accent / muted</p>
+    {% call ds::cluster() %}
+      {% call ds::badge("ok", "Healthy") %}{% endcall %}
+      {% call ds::badge("warn", "Degraded") %}{% endcall %}
+      {% call ds::badge("danger", "Unreachable") %}{% endcall %}
+      {% call ds::badge("info", "Read only", "info") %}{% endcall %}
+      {% call ds::badge("accent", "Default", "check") %}{% endcall %}
+      {% call ds::badge("muted", "Disabled", "x") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::badge — labels (kind, version, count): info / accent / muted, no icon</p>
+    {% call ds::cluster("xs") %}
+      {% call ds::badge("accent", "R4") %}{% endcall %}
+      {% call ds::badge("info", "6.1.0") %}{% endcall %}
+      {% call ds::badge("accent", "supplement") %}{% endcall %}
+      {% call ds::badge("muted", "draft") %}{% endcall %}
+      {% call ds::badge("muted", "1,204") %}{% endcall %}
+    {% endcall %}
+    <p class="ds-gallery__label">ds::alert — info / ok / warn / danger</p>
+    {% call ds::stack("sm") %}
+      {% call ds::alert("info", "", "Validation runs in log mode on this endpoint. Writes are accepted and issues are recorded.") %}{% endcall %}
+      {% call ds::alert("ok", "Package installed", "hl7.fhir.us.core 6.1.0 — 1,204 resources loaded.") %}{% endcall %}
+      {% call ds::alert("warn", "Terminology server unreachable", "Code bindings are not checked until it is back.") %}
+        {% call ds::cluster() %}{% call ds::link_button("Open settings", "#badges") %}{% endcall %}{% endcall %}
+      {% endcall %}
+      {% call ds::alert("danger", "Install failed", "Dependency hl7.terminology.r4#6.0.2 could not be downloaded (HTTP 503).") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ------------------------------------------------------------------ KPIs #}
+<div class="ds-gallery__section" id="kpis" data-ds-section="kpis">
+{% call ds::kpi_row() %}
+  {% call ds::kpi("Resources", "70,048", "across 146 types") %}{% endcall %}
+  {% call ds::kpi("Writes / min", "312", "last 15 minutes", "#kpis") %}{% endcall %}
+  {% call ds::kpi("Validation errors", "4", "since yesterday", "", "danger") %}{% endcall %}
+  {% call ds::kpi("Uptime", "99.98%", "30 days", "", "ok") %}{% endcall %}
+{% endcall %}
+</div>
+
+{# ----------------------------------------------------------------- Cards #}
+<div class="ds-gallery__section" id="cards" data-ds-section="cards">
+{% call ds::grid(2) %}
+  {% call ds::card("Card with a title", "Plain header, padded body.", "card-plain") %}
+    {% call ds::card_body() %}
+      <p>Cards group one topic. Body padding is 16px (20px for settings sections); blocks inside a card are 16px apart (12px dense).</p>
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card() %}
+    {% call ds::card_head("Header with actions", "card_head + card_body + card_foot", "card-actions-title") %}
+      {% call ds::button("Edit", "ghost", "button", "sliders") %}{% endcall %}
+    {% endcall %}
+    {% call ds::card_body() %}
+      <p>The footer carries pagination or secondary actions.</p>
+    {% endcall %}
+    {% call ds::card_foot() %}
+      <span class="ds-gallery__label">Updated 2 min ago</span>
+      {% call ds::cluster() %}{% call ds::button("Discard") %}{% endcall %}{% call ds::button("Save", "primary") %}{% endcall %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card("Dense card", "Tighter gaps for side panels and tiles.", "card-dense", true) %}
+    {% call ds::card_body(true) %}
+      {% call ds::summary(summary, true) %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card("Flush card", "A list runs edge to edge (flush).", "card-flush", false, true) %}
+    {% call ds::table(dense_cols, "Flush card table", true) %}
+      {% for r in rows %}
+      <tr>{% call ds::td_trunc(r.name) %}{% endcall %}<td>{{ r.version }}</td>{% call ds::td_num(r.resources) %}{% endcall %}<td>{% call ds::badge(r.tone, r.state) %}{% endcall %}</td></tr>
+      {% endfor %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ------------------------------------------------------- Toolbar + table #}
+<div class="ds-gallery__section" id="tables" data-ds-section="tables">
+{% call ds::card() %}
+  {% call ds::card_head("Data table (list page)", "toolbar → table → pagination, all inside one card", "tables-title") %}
+    {% call ds::button("Install package", "primary", "button", "plus") %}{% endcall %}
+  {% endcall %}
+  {% call ds::toolbar("Filter packages") %}
+    {% call ds::search("q", "Search packages", "", "Search by name or canonical URL") %}{% endcall %}
+    {% call ds::filter_select("status", "Status", filter_status) %}{% endcall %}
+    {% call ds::filter_select("fhir", "FHIR version", filter_kind) %}{% endcall %}
+    {% call ds::chip("Taiwan", "?chip=tw#tables", true, "12") %}{% endcall %}
+    {% call ds::chip("HL7", "?chip=hl7#tables") %}{% endcall %}
+    {% call ds::toolbar_spacer() %}{% endcall %}
+    {% call ds::link_button("Reset", "/ui/_design#tables", "ghost") %}{% endcall %}
+  {% endcall %}
+  {% call ds::table(cols, "Installed packages", false, true) %}
+    {% for r in rows %}
+    <tr>
+      {% call ds::td_link(r.href, r.name, "", "Package") %}{% endcall %}
+      {% call ds::td_trunc(r.url, "Canonical URL", true) %}{% endcall %}
+      <td data-label="Version">{% call ds::badge("info", r.version) %}{% endcall %}</td>
+      {% call ds::td_num(r.resources, "Resources") %}{% endcall %}
+      <td data-label="Status">{% call ds::badge(r.tone, r.state) %}{% endcall %}</td>
+      {% call ds::td_actions("Actions") %}
+        {% call ds::button("Reinstall", "ghost", "button", "arrow-right", true) %}{% endcall %}
+        {% call ds::button("Uninstall", "ghost", "button", "trash", true) %}{% endcall %}
+      {% endcall %}
+    </tr>
+    {% endfor %}
+  {% endcall %}
+  {% call ds::card_foot() %}
+    {% call ds::pagination("1–4 of 42", "Packages pages", "", "?page=2#tables", "Previous", "Next") %}{% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+<div class="ds-gallery__section" id="tables-states" data-ds-section="tables-states">
+{% call ds::grid(2) %}
+  {% call ds::card("Dense table", "36px rows for long operational lists.", "table-dense") %}
+    {% call ds::table(dense_cols, "Dense packages", true) %}
+      {% for r in rows %}
+      <tr>{% call ds::td_trunc(r.name) %}{% endcall %}<td>{{ r.version }}</td>{% call ds::td_num(r.resources) %}{% endcall %}<td>{% call ds::badge(r.tone, r.state) %}{% endcall %}</td></tr>
+      {% endfor %}
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card("Empty table", "The empty row explains what to do next.", "table-empty") %}
+    {% call ds::table(dense_cols, "Empty packages", false, false, true, "No packages installed yet. Install one from the marketplace or upload a .tgz.") %}{% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ------------------------------------------------------------------ Tabs #}
+<div class="ds-gallery__section" id="tabs" data-ds-section="tabs">
+{% call ds::card() %}
+  {% call ds::card_head("Tabs and segmented control", "Exactly two switches: ds::route_tabs (top of this page) moves between sibling pages; ds::segmented switches the view of one card or filters one list.", "tabs-title") %}{% endcall %}
+  {% call ds::card_body() %}
+    <p class="ds-gallery__label">ds::segmented — view switch</p>
+    {% call ds::segmented(view_tabs, "Endpoint views") %}{% endcall %}
+    <p class="ds-gallery__label">ds::segmented — list filter with counts</p>
+    {% call ds::segmented(segments, "Job state") %}{% endcall %}
+    <p>Every segment is a link (<code>?tab=</code>), so views are bookmarkable and work without JavaScript.</p>
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ------------------------------------------------------- Definition list #}
+<div class="ds-gallery__section" id="summary" data-ds-section="summary">
+{% call ds::grid(2) %}
+  {% call ds::card("Summary panel", "ds::summary(rows) — plain values.", "summary-plain") %}
+    {% call ds::card_body() %}
+      {% call ds::summary(summary) %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+  {% call ds::card("Rich values", "ds::dl + ds::dl_row when a value needs markup.", "summary-rich") %}
+    {% call ds::card_body() %}
+      {% call ds::dl() %}
+        {% call ds::dl_row("Status") %}{% call ds::badge("ok", "Healthy") %}{% endcall %}{% endcall %}
+        {% call ds::dl_row("Validation") %}{% call ds::badge("accent", "log") %}{% endcall %} inherited from server{% endcall %}
+        {% call ds::dl_row("Canonical", true) %}<a href="#summary">http://hl7.org/fhir/us/core</a>{% endcall %}
+        {% call ds::dl_row("Owner") %}Platform team{% endcall %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# ----------------------------------------------------------------- Forms #}
+<div class="ds-gallery__section" id="forms" data-ds-section="forms">
+{% call ds::card() %}
+  {% call ds::card_head("Form fields", "Label above, hint below, error below the hint. Required fields are marked; errors are icon + text and wired with aria-invalid / aria-describedby.", "forms-title") %}{% endcall %}
+  {% call ds::card_body() %}
+    {% call ds::grid(2) %}
+      {% call ds::field_input("Endpoint name", "g_name", "Default endpoint", "text", "Shown in the console only.") %}{% endcall %}
+      {% call ds::field_input("Base path", "g_path", "/fhir/dfault", "text", "Lower-case letters, digits and dashes.", "This path is already used by another endpoint.", true, "", false, true) %}{% endcall %}
+      {% call ds::field_input("Contact e-mail", "g_mail", "", "email", "", "", true, "ops@example.org") %}{% endcall %}
+      {% call ds::field_input("Endpoint id", "g_id", "8f2c6d1e", "text", "Assigned by the server.", "", false, "", true, true) %}{% endcall %}
+      {% call ds::field_select("FHIR version", "g_version", select_opts, "Cannot be changed after resources are stored.") %}{% endcall %}
+      {% call ds::field_select("Storage", "g_storage", filter_kind, "", "Choose a storage backend.", true) %}{% endcall %}
+    {% endcall %}
+    {% call ds::field_textarea("Description", "g_desc", "", 3, "Markdown is not rendered.", "", false, "What this endpoint is for") %}{% endcall %}
+    {% call ds::stack("sm") %}
+      {% call ds::field_checkbox("Accept writes", "g_writes", true, "Turn off to make the endpoint read-only.") %}{% endcall %}
+      {% call ds::field_checkbox("Expose $export", "g_export") %}{% endcall %}
+      {% call ds::field_checkbox("Audit reads (needs an audit sink)", "g_audit", false, "", true) %}{% endcall %}
+    {% endcall %}
+    {% call ds::radio_cards("g_validation", "Validation mode", radio_opts, "Applies to every write on this endpoint.") %}{% endcall %}
+  {% endcall %}
+  {% call ds::card_foot() %}
+    <span class="ds-gallery__label">2 unsaved changes</span>
+    {% call ds::cluster() %}{% call ds::button("Discard") %}{% endcall %}{% call ds::button("Save changes", "primary", "submit") %}{% endcall %}{% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# -------------------------------------------------------- Page templates #}
+<div class="ds-gallery__section" id="page-templates" data-ds-section="page-templates">
+{% call ds::stack("md") %}
+  {% call ds::settings_section("settings-demo", "Settings section", "Settings pages stack one of these per topic: what it controls on the left, the fields on the right, the save action at the end.") %}
+    {% call ds::field_input("Session lifetime (minutes)", "g_session", "480", "number", "Signed-in console sessions end after this long.") %}{% endcall %}
+    {% call ds::field_checkbox("Require two-factor sign-in", "g_2fa", false, "Applies to administrators.") %}{% endcall %}
+    {% call ds::cluster() %}{% call ds::button("Save", "primary", "submit") %}{% endcall %}{% endcall %}
+  {% endcall %}
+  {% call ds::card() %}
+    {% call ds::card_head("Wizard", "ds::steps on top, one card per step, Back / Continue in the footer.", "wizard-title") %}{% endcall %}
+    {% call ds::card_body() %}
+      {% call ds::steps(steps, "Install progress") %}{% endcall %}
+      {% call ds::radio_cards("g_wizard", "Install dependencies", radio_opts) %}{% endcall %}
+    {% endcall %}
+    {% call ds::card_foot() %}
+      {% call ds::button("Back", "secondary", "button", "chevron-left") %}{% endcall %}
+      {% call ds::button("Continue", "primary") %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+  {% call ds::split() %}
+    {% call ds::card() %}
+      {% call ds::empty_state("No subscriptions yet", "Subscriptions notify another system when matching resources change. Create one from a SubscriptionTopic.", "info") %}
+        {% call ds::button("Create subscription", "primary", "button", "plus") %}{% endcall %}
+      {% endcall %}
+    {% endcall %}
+    {% call ds::card("Aside (split)", "ds::split puts a 320px side column next to the main one; it stacks below 1100px.", "aside-demo", true) %}
+      {% call ds::empty_state("Nothing selected", "Pick a row to see its details.", "search", true) %}{% endcall %}
+    {% endcall %}
+  {% endcall %}
+{% endcall %}
+</div>
+
+{# --------------------------------------------------------------- Locales #}
+<div class="ds-gallery__section" id="locales" data-ds-section="locales">
+{% call ds::grid(4) %}
+  {% for l in locales %}
+  <div lang="{{ l.lang }}">
+  {% call ds::card(l.title, l.lang, l.card_id) %}
+    {% call ds::card_body(true) %}
+      {% call ds::segmented(l.tabs, l.tabs_label) %}{% endcall %}
+      {% call ds::cluster("xs") %}{% call ds::badge("accent", l.pill) %}{% endcall %}{% call ds::badge("warn", l.long_label) %}{% endcall %}{% endcall %}
+      {% call ds::field_input(l.long_label, l.field_name, "", "text", l.hint) %}{% endcall %}
+      {% call ds::alert("info", "", l.empty) %}{% endcall %}
+      {% call ds::cluster() %}{% call ds::button(l.save, "primary") %}{% endcall %}{% call ds::button(l.cancel) %}{% endcall %}{% endcall %}
+    {% endcall %}
+    {% call ds::table(l.cols, l.table_label, true) %}
+      <tr>{% call ds::td_trunc(l.long_label) %}{% endcall %}{% call ds::td_num("1,204") %}{% endcall %}</tr>
+    {% endcall %}
+  {% endcall %}
+  </div>
+  {% endfor %}
+{% endcall %}
+</div>
+
+{% endcall %}
+{% endblock %}

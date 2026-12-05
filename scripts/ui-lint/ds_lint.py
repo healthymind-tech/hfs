@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Design-system lint with a ratchet (DESIGN.md § Enforcement).
+
+Scans the console stylesheets and templates for off-system styling and
+compares the findings with the committed baseline (baseline.json next to this
+file). Existing violations are recorded there; CI fails only on NEW ones and
+prints a reminder when baseline entries have been fixed and can be removed.
+
+Rules
+  css-color-literal    hex / rgb() / hsl() outside the token layer
+  css-raw-px-spacing   px values in margin / padding / gap / inset outside the token layer
+  css-important        !important (allowed: [hidden], prefers-reduced-motion)
+  css-page-selector    a selector in the `pages` layer or outside any layer:
+                       page-specific CSS; new ones are not allowed
+  ds-css-scope         ds.css `@layer ds` selectors must target a .ds-* class
+  tpl-table            hand-written <table> outside the ds macros
+  tpl-card             hand-written card markup (class token `card`)
+  tpl-tabs             hand-written tab markup (role="tablist" or a *tabs class)
+  tpl-inline-style     style="…" attribute
+
+ds.css and ds/ templates have a zero baseline: any finding there fails.
+
+Usage
+  python3 scripts/ui-lint/ds_lint.py             # check against the baseline
+  python3 scripts/ui-lint/ds_lint.py --update    # rewrite the baseline (after fixing,
+                                                 #   or with review approval to accept)
+  python3 scripts/ui-lint/ds_lint.py --summary   # counts per rule
+
+Findings are keyed by content (file, rule, selector/property/value), not by
+line number, so unrelated edits that move lines do not trip the ratchet.
+Python 3 standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE = Path(__file__).resolve().parent / "baseline.json"
+
+CSS_FILES = ["crates/ui/assets/app.css", "crates/ui/assets/search.css", "crates/ui/assets/ds.css"]
+ZERO_BASELINE_CSS = {"crates/ui/assets/ds.css"}
+TEMPLATE_ROOTS = ["crates/ui/templates", "crates/hts-ui/templates", "crates/ui-chrome/templates"]
+# The macro library itself (and its symlinked copies) is where the markup is
+# allowed to live.
+TEMPLATE_EXCLUDE = ("crates/ui-chrome/templates/ds/",)
+
+RULES = {
+    "css-color-literal": "colour literal outside the token layer — use a colour token (DESIGN.md § Colour)",
+    "css-raw-px-spacing": "raw px spacing — use --s1…--s7 / --ds-* tokens (DESIGN.md § Spacing)",
+    "css-important": "!important — fix the cascade instead",
+    "css-page-selector": "new page-specific selector — compose the ds macros instead (DESIGN.md § Hard bans)",
+    "ds-css-scope": "ds.css rule must target a .ds-* class",
+    "tpl-table": "hand-written <table> — use ds::table",
+    "tpl-card": "hand-written card markup — use ds::card",
+    "tpl-tabs": "hand-written tabs — use ds::tabs / ds::route_tabs / ds::segmented",
+    "tpl-inline-style": "inline style attribute — use a ds macro or class",
+}
+
+COLOR_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
+PX_RE = re.compile(r"(?<![\w.-])(?!0px)\d*\.?\d+px\b")
+SPACING_PROP_RE = re.compile(
+    r"^(?:margin|padding|gap|row-gap|column-gap|inset|scroll-margin|scroll-padding)(?:-[a-z-]+)?$"
+)
+
+
+# --------------------------------------------------------------------- CSS
+
+
+def strip_comments(text: str) -> str:
+    """Blank out comments, keeping newlines so line numbers survive."""
+    return re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+
+
+def norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def walk_css(text: str):
+    """Yield (kind, context, prelude_or_decl, line) for rules and declarations.
+
+    context is the list of enclosing preludes (at-rules and selectors).
+    """
+    text = strip_comments(text)
+    stack: list[str] = []
+    buf: list[str] = []
+    line = 1
+    buf_line = 1
+    i = 0
+    quote = None
+    paren = 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "\n":
+            line += 1
+        if quote:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < len(text):
+                buf.append(text[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in "\"'":
+            quote = ch
+            buf.append(ch)
+        elif ch == "(":
+            paren += 1
+            buf.append(ch)
+        elif ch == ")":
+            paren = max(0, paren - 1)
+            buf.append(ch)
+        elif ch == "{" and paren == 0:
+            prelude = norm("".join(buf))
+            yield ("open", list(stack), prelude, buf_line)
+            stack.append(prelude)
+            buf = []
+            buf_line = line
+        elif ch == "}" and paren == 0:
+            decl = norm("".join(buf))
+            if decl:
+                yield ("decl", list(stack), decl, buf_line)
+            if stack:
+                stack.pop()
+            buf = []
+            buf_line = line
+        elif ch == ";" and paren == 0:
+            decl = norm("".join(buf))
+            if decl:
+                yield ("decl", list(stack), decl, buf_line)
+            buf = []
+            buf_line = line
+        else:
+            if not buf and ch.isspace():
+                buf_line = line + (0 if ch != "\n" else 0)
+            else:
+                if not buf:
+                    buf_line = line
+                buf.append(ch)
+        i += 1
+
+
+def layer_of(ctx: list[str]) -> str:
+    for p in reversed(ctx):
+        if p.startswith("@layer"):
+            return p.split(None, 1)[1].strip() if " " in p else ""
+    return ""
+
+
+def selector_of(ctx: list[str]) -> str:
+    for p in reversed(ctx):
+        if not p.startswith("@"):
+            return p
+    return ""
+
+
+def media_of(ctx: list[str]) -> str:
+    return " | ".join(p for p in ctx if p.startswith("@") and not p.startswith("@layer"))
+
+
+def scan_css(rel: str, text: str, out: list):
+    for kind, ctx, item, line in walk_css(text):
+        layer = layer_of(ctx)
+        if kind == "open":
+            if item.startswith("@"):
+                continue
+            in_keyframes = any(p.startswith("@keyframes") or p.startswith("@font-face") for p in ctx)
+            if in_keyframes:
+                continue
+            if rel in ZERO_BASELINE_CSS:
+                if layer == "ds":
+                    for sel in item.split(","):
+                        if ".ds-" not in sel:
+                            out.append((rel, "ds-css-scope", f"{media_of(ctx)} :: {norm(sel)}", line))
+                        if "#" in sel:
+                            out.append((rel, "ds-css-scope", f"id selector {norm(sel)}", line))
+                continue
+            if layer in ("pages", ""):
+                out.append((rel, "css-page-selector", f"{layer or '(unlayered)'} | {media_of(ctx)} :: {item}", line))
+            continue
+        # declarations
+        if ":" not in item or item.startswith("@"):
+            continue
+        prop, value = item.split(":", 1)
+        prop, value = prop.strip().lower(), value.strip()
+        if any(p.startswith("@font-face") for p in ctx):
+            continue
+        sel = selector_of(ctx)
+        where = f"{layer or '(unlayered)'} | {media_of(ctx)} :: {sel} {{ {prop}: {value} }}"
+        if layer != "tokens" and COLOR_RE.search(value):
+            out.append((rel, "css-color-literal", where, line))
+        if layer != "tokens" and SPACING_PROP_RE.match(prop) and PX_RE.search(value):
+            out.append((rel, "css-raw-px-spacing", where, line))
+        if "!important" in value:
+            allowed = sel.strip() == "[hidden]" or any("prefers-reduced-motion" in p for p in ctx)
+            if not allowed:
+                out.append((rel, "css-important", where, line))
+
+
+# --------------------------------------------------------------- templates
+
+CLASS_ATTR_RE = re.compile(r"""\bclass\s*=\s*(["'])(.*?)\1""", re.S)
+TABLE_RE = re.compile(r"<table\b", re.I)
+TABLIST_RE = re.compile(r"""role\s*=\s*["']tablist["']""")
+STYLE_RE = re.compile(r"""\sstyle\s*=\s*["']""")
+CARD_TOKEN_RE = re.compile(r"(?<![\w-])card(?![\w-])")
+TABS_TOKEN_RE = re.compile(r"(?<![\w-])[\w-]*tabs(?![\w-])")
+
+
+def scan_template(rel: str, text: str, out: list):
+    def line_at(pos: int) -> int:
+        return text.count("\n", 0, pos) + 1
+
+    for m in TABLE_RE.finditer(text):
+        out.append((rel, "tpl-table", "<table>", line_at(m.start())))
+    for m in TABLIST_RE.finditer(text):
+        out.append((rel, "tpl-tabs", 'role="tablist"', line_at(m.start())))
+    for m in STYLE_RE.finditer(text):
+        out.append((rel, "tpl-inline-style", "style=", line_at(m.start())))
+    for m in CLASS_ATTR_RE.finditer(text):
+        value = re.sub(r"\{\{.*?\}\}|\{%.*?%\}", " ", m.group(2), flags=re.S)
+        if CARD_TOKEN_RE.search(value):
+            out.append((rel, "tpl-card", 'class="card"', line_at(m.start())))
+        for t in TABS_TOKEN_RE.findall(value):
+            if t.startswith("ds-"):
+                continue
+            out.append((rel, "tpl-tabs", f"class {t}", line_at(m.start())))
+
+
+# ------------------------------------------------------------------ driver
+
+
+def collect() -> list:
+    out: list = []
+    for rel in CSS_FILES:
+        p = ROOT / rel
+        if p.exists():
+            scan_css(rel, p.read_text(encoding="utf-8"), out)
+    for root in TEMPLATE_ROOTS:
+        base = ROOT / root
+        for dirpath, dirnames, filenames in os.walk(base):  # does not follow symlinks
+            for name in sorted(filenames):
+                if not name.endswith(".html"):
+                    continue
+                rel = str((Path(dirpath) / name).relative_to(ROOT))
+                if rel.startswith(TEMPLATE_EXCLUDE):
+                    continue
+                scan_template(rel, (Path(dirpath) / name).read_text(encoding="utf-8"), out)
+    return out
+
+
+def key(f) -> str:
+    rel, rule, what, _line = f
+    return f"{rule}\t{rel}\t{what}"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--update", action="store_true", help="rewrite baseline.json from the current findings")
+    ap.add_argument("--summary", action="store_true", help="print counts per rule and exit 0")
+    args = ap.parse_args()
+
+    findings = collect()
+    counts = Counter(key(f) for f in findings)
+    by_key = defaultdict(list)
+    for f in findings:
+        by_key[key(f)].append(f)
+
+    zero = [f for f in findings if f[0] in ZERO_BASELINE_CSS or f[1] == "ds-css-scope"]
+
+    per_rule = Counter(f[1] for f in findings)
+    if args.summary:
+        for rule in RULES:
+            print(f"{rule:22} {per_rule.get(rule, 0):6}")
+        return 0
+
+    if args.update:
+        if zero:
+            for f in zero:
+                print(f"{f[0]}:{f[3]}: {f[1]}: {f[2]}")
+            print("refusing to baseline findings in ds.css / ds macros (zero baseline)")
+            return 1
+        data = {
+            "_comment": "Generated by scripts/ui-lint/ds_lint.py --update. Existing design-system violations; "
+            "CI fails on anything not listed here. Shrink it, never grow it without review.",
+            "totals": {r: per_rule.get(r, 0) for r in RULES},
+            "counts": dict(sorted(counts.items())),
+        }
+        BASELINE.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"baseline written: {sum(counts.values())} findings in {len(counts)} keys")
+        return 0
+
+    base = json.loads(BASELINE.read_text(encoding="utf-8")).get("counts", {}) if BASELINE.exists() else {}
+    gha = os.environ.get("GITHUB_ACTIONS") == "true"
+    new = []
+    for k, n in counts.items():
+        allowed = 0 if k.split("\t")[1] in ZERO_BASELINE_CSS else base.get(k, 0)
+        if n > allowed:
+            new.append((k, n, allowed))
+    fixed = [(k, n, counts.get(k, 0)) for k, n in base.items() if counts.get(k, 0) < n]
+
+    for k, n, allowed in sorted(new):
+        rule, rel, what = k.split("\t", 2)
+        for f in by_key[k]:
+            msg = f"{RULES[rule]} ({n - allowed} new): {what}"
+            if gha:
+                print(f"::error file={rel},line={f[3]},title=ds-lint {rule}::{msg}")
+            else:
+                print(f"{rel}:{f[3]}: {rule}: {msg}")
+    if fixed:
+        total = sum(n - c for _, n, c in fixed)
+        msg = (f"{total} baselined design-system violation(s) are fixed — run "
+               f"`python3 scripts/ui-lint/ds_lint.py --update` and commit baseline.json to lock that in.")
+        print(f"::notice title=ds-lint ratchet::{msg}" if gha else f"note: {msg}")
+    print("ds-lint: " + ", ".join(f"{r}={per_rule.get(r, 0)}" for r in RULES))
+    if new:
+        print(f"ds-lint: FAILED — {sum(n - a for _, n, a in new)} new violation(s). "
+              "Use the ds macros / tokens (DESIGN.md); see /ui/_design.")
+        return 1
+    print("ds-lint: OK (no new violations)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -114,6 +114,10 @@ HFS / Claude Code skills:
 - `/bulk-data-submit` - FHIR Bulk Data Submit `$bulk-submit` ingestion, status, OAuth, JWE, and worker settings.
 - `/docker-and-release` - Docker image builds and release workflow.
 
+## UI work
+
+Read `DESIGN.md` first. Compose console pages (`crates/ui`, `crates/hts-ui`) from the macros in `crates/ui-chrome/templates/ds/macros.html` (`{% import "ds/macros.html" as ds %}`; every state is shown at `/ui/_design`). Never add page-specific CSS, raw colours or px spacing; extend a macro and `crates/ui/assets/ds.css` instead. Run the design checks before pushing: `python3 scripts/ui-lint/ds_lint.py` and the Playwright design specs (DESIGN.md § 8).
+
 ## Environment Setup
 
 ### LLD Linker Configuration

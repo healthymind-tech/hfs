@@ -4,6 +4,7 @@ import { ROUTES, seedBulkImportDetail } from "../pages/routes";
 import { createResource, deleteResources, waitSearchable } from "../pages/api";
 import { expectDetailFieldSpacing } from "../pages/detail-spacing";
 import postcss from "postcss";
+import { recordFindings } from "../pages/ratchet";
 
 // The design-system guard (#543). The stylesheet defines one component
 // vocabulary (crates/ui/README.md, "Component vocabulary"); these tests make
@@ -72,7 +73,8 @@ async function jsHookClasses(request: APIRequestContext, sources: Set<string>): 
 // of several more live `$sql-export` round trips on every run.
 test("every class used on every page matches a rule in app.css", async ({ page, request }) => {
   const defined = new Set<string>();
-  const css = (await stylesheet(request)).replace(/\/\*[\s\S]*?\*\//g, "");
+  // ds.css (the design-system layer, DESIGN.md) defines the ds-* classes.
+  const css = ((await stylesheet(request)) + (await fetchAsset(request, "/ui/assets/ds.css"))).replace(/\/\*[\s\S]*?\*\//g, "");
   for (const m of css.matchAll(/\.(-?[A-Za-z_][A-Za-z0-9_-]*)/g)) defined.add(m[1]);
 
   // One pass over every route: the classes in use, and the scripts each page
@@ -101,6 +103,7 @@ test("every class used on every page matches a rule in app.css", async ({ page, 
       if (!defined.has(cls)) offenders.push(`${route}: .${cls}`);
     }
   }
+  recordFindings(offenders);
   expect(
     offenders,
     `classes with no matching rule in app.css (typo, or a second vocabulary starting):\n${offenders.join("\n")}`,
@@ -114,13 +117,14 @@ test("every page <h1> uses the canonical .page-head__title", async ({ page, requ
     const headings = await page.$$eval("h1", (nodes) =>
       nodes.map((n) => ({ classes: n.className, text: (n.textContent ?? "").trim().slice(0, 40) })),
     );
-    expect(headings.length, `${route} should have exactly one <h1>`).toBe(1);
+    if (headings.length !== 1) offenders.push(`${route}: ${headings.length} <h1> elements (want exactly one)`);
     for (const h of headings) {
       if (!h.classes.split(/\s+/).includes("page-head__title")) {
         offenders.push(`${route}: <h1 class="${h.classes}"> (“${h.text}”)`);
       }
     }
   }
+  recordFindings(offenders);
   expect(offenders, `page titles off the canonical class:\n${offenders.join("\n")}`).toEqual([]);
 });
 
@@ -139,6 +143,7 @@ test("every rendered table uses the canonical .data-table", async ({ page, reque
     );
     for (const table of tables) offenders.push(`${route}: ${table}`);
   }
+  recordFindings(offenders);
   expect(offenders, `tables off the canonical class:\n${offenders.join("\n")}`).toEqual([]);
 });
 
@@ -240,6 +245,7 @@ test("ordinary actions resolve to the canonical button scale on every page", asy
     }
     if (routePrimaryColors.length) primaryColors.set(route, Array.from(new Set(routePrimaryColors)));
   }
+  recordFindings(offenders);
   expect(offenders, `actions off the canonical scale or below 24px:\n${offenders.join("\n")}`).toEqual([]);
 
   const distinctPrimaryColors = new Set(Array.from(primaryColors.values()).flat());
@@ -266,6 +272,7 @@ test("emphasis variants cannot declare geometry and the retired accent variant s
       }
     });
   });
+  recordFindings(offenders);
   expect(offenders, `emphasis variants declaring geometry:\n${offenders.join("\n")}`).toEqual([]);
   expect(contextual, `contextual button geometry outside the icon/backdrop exceptions:\n${contextual.join("\n")}`).toEqual([]);
   expect(css).not.toContain(".btn--accent");
