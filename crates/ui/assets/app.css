@@ -16326,6 +16326,21 @@ details.card[open] > summary.card-head > .disclosure__chevron {
     color: var(--accent);
   }
 
+  /* User menu → language: the segmented switch spans the menu like the
+     sign-out row below it, with equal-width, centred options (it sat
+     left-aligned at its content width, options of uneven widths). */
+  .menu--user .user-menu__seg {
+    display: flex;
+    width: auto;
+    margin: 2px 2px 6px;
+  }
+
+  .menu--user .user-menu__seg a {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 6px;
+  }
+
   .segmented__count,
   .seg__btn .count {
     padding: 0;
