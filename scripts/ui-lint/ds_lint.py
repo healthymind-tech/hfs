@@ -17,6 +17,10 @@ Rules
   tpl-card             hand-written card markup (class token `card`)
   tpl-tabs             hand-written tab markup (role="tablist" or a *tabs class)
   tpl-inline-style     style="…" attribute
+  tpl-script-swap      a page's <script src> without data-swap-safe: the
+                       persistent shell would drop the in-place swap and load
+                       the page as a full document (crates/ui/assets/shell.js).
+                       Layout templates (the document <head>) are exempt.
   tpl-page-layout      a console page template (crates/ui/templates/pages,
                        crates/hts-ui/templates/pages) that does not extend one
                        of the page-type layouts (ds/pages/*.html) or an auth
@@ -65,8 +69,11 @@ RULES = {
     "tpl-card": "hand-written card markup — use ds::card",
     "tpl-tabs": "hand-written tabs — use ds::tabs / ds::route_tabs / ds::segmented",
     "tpl-inline-style": "inline style attribute — use a ds macro or class",
+    "tpl-script-swap": "page <script src> without data-swap-safe — make the script lifecycle-clean (HM.page) and mark it",
     "tpl-page-layout": "page template must extend a page-type layout (ds/pages/*.html) or an auth layout (DESIGN.md § 6)",
 }
+
+SCRIPT_SRC_RE = re.compile(r"<script\b[^>]*\bsrc\s*=[^>]*>", re.I)
 
 # Page templates: every one extends exactly one page-type layout.
 PAGE_ROOTS = ("crates/ui/templates/pages/", "crates/hts-ui/templates/pages/")
@@ -236,6 +243,12 @@ TABS_TOKEN_RE = re.compile(r"(?<![\w-])[\w-]*tabs(?![\w-])")
 def scan_template(rel: str, text: str, out: list):
     def line_at(pos: int) -> int:
         return text.count("\n", 0, pos) + 1
+
+    if "/layouts/" not in rel:
+        for m in SCRIPT_SRC_RE.finditer(text):
+            if not re.search(r"\sdata-swap-safe(?=[\s>=/])", m.group(0)):
+                src = re.search(r"src\s*=\s*\"([^\"]*)\"", m.group(0))
+                out.append((rel, "tpl-script-swap", src.group(1) if src else m.group(0), line_at(m.start())))
 
     if rel.startswith(PAGE_ROOTS) and rel not in PAGE_EXEMPT and not PAGE_LAYOUT_RE.search(text):
         out.append((rel, "tpl-page-layout", "extends", 1))
