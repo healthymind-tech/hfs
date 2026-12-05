@@ -822,3 +822,13 @@
 {% macro copy_value(value, label) %}
 <span class="ds-copy" title="{{ value }}"><code class="ds-copy__value">{{ value }}</code><button type="button" class="btn btn--ghost btn--icon ds-btn ds-copy__btn" data-copy="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{% include "ds/icons/copy.svg" %}</button></span>
 {%- endmacro %}
+
+{#- ========================================================= Page context
+    crumbs(label)  slot: crumb() items — the head_context line of the page
+                   templates (DESIGN.md § 6): the parent pages, or the
+                   endpoint in scope, never the current page (the <h1> is).
+    crumb(text, href="")  one item; without href a plain label.
+-#}
+{% macro crumbs(label) %}<nav class="crumbs ds-crumbs" aria-label="{{ label }}"><ol class="ds-crumbs__list">{{ caller() }}</ol></nav>{% endmacro %}
+
+{% macro crumb(text, href="") %}<li class="ds-crumbs__item">{% if href.is_empty() %}<span>{{ text }}</span>{% else %}<a href="{{ href }}">{{ text }}</a>{% endif %}</li>{% endmacro %}

@@ -2416,3 +2416,6 @@ cql-define-pick-placeholder = Pick a define…
 cql-decl-col-name = Name
 cql-decl-col-value = Value
 cql-decl-col-detail = Detail
+
+# ---- Phase C page templates ----
+hts-detail-description = Description

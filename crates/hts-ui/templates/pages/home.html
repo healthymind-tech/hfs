@@ -1,18 +1,20 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/dashboard.html" %}
 {% import "ds/macros.html" as ds %}
 
-{% block page_head %}
-{% call ds::page_head(chrome.i18n.t("hts-nav-home"), lede=chrome.i18n.t("hts-home-subtitle"), title_id="hts-home-heading") %}
+{#- Terminology overview: Dashboard page template (DESIGN.md § 6). -#}
+{% block head_title %}{{ chrome.i18n.t("hts-nav-home") }}{% endblock %}
+{% block head_actions %}
   {% call ds::link_button(chrome.i18n.t("hts-home-action-browse"), crate::paths::fixed("/ui/hts/code-systems")) %}{% endcall %}
   {% call ds::link_button(chrome.i18n.t("hts-term-import-action"), crate::paths::fixed("/ui/hts/import"), "primary", "plus") %}{% endcall %}
-{% endcall %}
 {% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-home-subtitle") }}{% endblock %}
 
-{% block content %}
+{% block cards %}
 {#-
-  The cards live in `#hts-home-cards`, which polls itself every 15 s
-  (design doc §7.1; see `partials/hts-home-cards.html`). Rendered once on
-  hard navigation so first paint is meaningful with JS off.
+  The KPI row and the chart card live in `#hts-home-cards`, which polls
+  itself every 15 s (design doc §7.1; see `partials/hts-home-cards.html`),
+  so the region spans the dashboard grid (ds-pg-span) and carries both.
+  Rendered once on hard navigation so first paint is meaningful with JS off.
 -#}
 {% include "partials/hts-home-cards.html" %}
 {% endblock %}

@@ -1,12 +1,12 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "ds/macros.html" as ds %}
 
 {#-
   CodeSystem detail page on the console's detail pattern (DESIGN.md § 6):
-  page_head (back link, eyebrow, title, version switcher + Visualize in the
-  action slot) → page_meta (status, version, canonical URL — once each,
-  audit G4-19) → ds::split: the workbench (operation switch as
-  ds::segmented, form, result) beside one facts card.
+  Detail page template: crumbs → title + version switcher / Explore →
+  facts row (status, version, canonical URL — once each, audit G4-19) →
+  the summary panel (facts) → the workbench (operation switch as
+  ds::segmented, form, result).
 
   `#hts-cs-detail-region` is the unit an operation switch swaps (htmx
   boost on the segmented links, hx-select of the same id) so the switch's
@@ -22,39 +22,60 @@
 {%- endif %} · {{ chrome.i18n.t("hts-app-title") }}
 {% endblock %}
 
-{% block page_head %}
+{% block head_context %}{% call ds::crumbs(chrome.i18n.t("breadcrumb-label")) %}{% call ds::crumb(chrome.i18n.t("hts-cs-browser-title"), crate::paths::fixed("/ui/hts/code-systems")) %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{% if let Some(summary) = self.summary() %}{{ summary.heading() }}{% else %}{{ chrome.i18n.t("hts-cs-detail-title-fallback") }}{% endif %}{% endblock %}
+{% block head_actions %}
 {% if let Some(summary) = self.summary() %}
-{% call ds::page_head(summary.heading(), self.lede(), crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title"), "CodeSystem", "", "hts-cs-detail-heading") %}
   {%- let kind = crate::versions::Kind::CodeSystem %}
   {% include "partials/hts-version-switch.html" %}
   {#- Terminology explorer (MedWeave fork, src/explore.rs). -#}
   {% if !summary.url.is_empty() %}
   {% call ds::link_button(chrome.i18n.t("tx-explore-action"), format!("{}/explore?system={}{}", crate::paths::ui(), crate::ds_view::enc_path(summary.url.as_str()), self.version_query()), "secondary", "sliders") %}{% endcall %}
   {% endif %}
-{% endcall %}
+{% endif %}
+{% endblock %}
+{% block head_sub %}
+{% if let Some(summary) = self.summary() %}
 {% call ds::page_meta() %}
   {% if !summary.status.is_empty() %}<span>{% call ds::badge(crate::ds_view::status_tone(summary.status.as_str()), chrome.i18n.t(format!("hts-cs-status-{}", summary.status).as_str())) %}{% endcall %}</span>{% endif %}
   {% if !summary.version.is_empty() %}<span>{{ chrome.i18n.t("hts-detail-version-label") }} <code>{{ summary.version }}</code></span>{% endif %}
   {% if !summary.url.is_empty() %}<span class="ds-mono" title="{{ chrome.i18n.t("hts-detail-canonical-url") }}">{{ summary.url }}</span>{% endif %}
 {% endcall %}
-{% else %}
-{% call ds::page_head(chrome.i18n.t("hts-cs-detail-title-fallback"), "", crate::paths::fixed("/ui/hts/code-systems"), chrome.i18n.t("hts-cs-browser-title"), "", "", "hts-cs-detail-heading") %}{% endcall %}
 {% endif %}
 {% endblock %}
 
-{% block content %}
-<section id="hts-cs-detail" aria-labelledby="hts-cs-detail-heading">
-{% call ds::sections() %}
+{% block notices %}
   {% if let Some(reason) = self.degraded_reason() %}
   {% call ds::alert("warn", chrome.i18n.t("hts-degraded-title"), chrome.i18n.t(format!("hts-degraded-reason-{}", reason).as_str())) %}<p class="ds-alert__text">{{ chrome.i18n.t("hts-degraded-body") }}</p>{% endcall %}
   {% endif %}
-
   {% if let Some(outcome) = self.outcome() %}
     {% include "partials/hts-outcome.html" %}
   {% endif %}
+{% endblock %}
 
-  {% if let Some(summary) = self.summary() %}
-  {% call ds::split() %}
+{% block summary %}
+{% if let Some(summary) = self.summary() %}
+  {#- The facts the head does not already show (G4-19). -#}
+  <dl class="ds-facts" id="hts-cs-facts" aria-label="{{ chrome.i18n.t("hts-cs-detail-facts-summary") }}">
+    <div><dt>{{ chrome.i18n.t("hts-cs-browser-column-name") }}</dt><dd class="ds-mono">{% if summary.name.is_empty() %}&mdash;{% else %}{{ summary.name }}{% endif %}</dd></div>
+    <div><dt>{{ chrome.i18n.t("hts-cs-detail-publisher") }}</dt><dd>{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}</dd></div>
+    <div><dt>{{ chrome.i18n.t("hts-cs-detail-jurisdiction") }}</dt><dd>{%- if summary.jurisdiction.is_empty() -%}&mdash;{%- else -%}{%- for j in summary.jurisdiction %}{% if !loop.first %} · {% endif %}{{ j }}{% endfor -%}{%- endif -%}</dd></div>
+    <div><dt>{{ chrome.i18n.t("hts-cs-detail-content-mode") }}</dt><dd class="ds-mono">{% if summary.content.is_empty() %}&mdash;{% else %}{{ summary.content }}{% endif %}</dd></div>
+    <div><dt>{{ chrome.i18n.t("hts-cs-detail-count") }}</dt><dd>{%- match summary.count -%}{%- when Some(n) -%}{{ chrome.i18n.num(n) }}{%- when None -%}&mdash;{%- endmatch -%}</dd></div>
+    {% if !summary.supersedes.is_empty() %}
+    <div><dt>{{ chrome.i18n.t("hts-cs-detail-supersedes") }}</dt><dd class="ds-mono">{%- for s in summary.supersedes %}{% if !loop.first %} · {% endif %}{{ s }}{% endfor -%}</dd></div>
+    {% endif %}
+    {% if let Some(sb) = summary.superseded_by %}
+    <div><dt>{{ chrome.i18n.t("hts-cs-detail-superseded-by") }}</dt><dd class="ds-mono">{{ sb }}</dd></div>
+    {% endif %}
+    {% if !self.lede().is_empty() %}<div class="detail__field--wide"><dt>{{ chrome.i18n.t("hts-detail-description") }}</dt><dd>{{ self.lede() }}</dd></div>{% endif %}
+  </dl>
+{% endif %}
+{% endblock %}
+
+{% block main %}
+<section id="hts-cs-detail">
+{% if let Some(summary) = self.summary() %}
     <div id="hts-cs-detail-region" class="ds-stack ds-gap-md">
       {% call ds::card() %}
         {% call ds::card_head(self.op_heading(chrome.i18n), "", "hts-workbench-input-heading") %}
@@ -85,26 +106,6 @@
       {% endif %}
     </div>
 
-    {#- The facts the head does not already show (G4-19). -#}
-    {% call ds::card(chrome.i18n.t("hts-cs-detail-facts-summary"), "", "hts-cs-facts", true) %}
-      {% call ds::card_body(true) %}
-      {% call ds::dl(true) %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-browser-column-name"), true) %}{% if summary.name.is_empty() %}&mdash;{% else %}{{ summary.name }}{% endif %}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-publisher")) %}{% if summary.publisher.is_empty() %}&mdash;{% else %}{{ summary.publisher }}{% endif %}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-jurisdiction")) %}{%- if summary.jurisdiction.is_empty() -%}&mdash;{%- else -%}{%- for j in summary.jurisdiction %}{% if !loop.first %} · {% endif %}{{ j }}{% endfor -%}{%- endif -%}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-content-mode"), true) %}{% if summary.content.is_empty() %}&mdash;{% else %}{{ summary.content }}{% endif %}{% endcall %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-count")) %}{%- match summary.count -%}{%- when Some(n) -%}{{ chrome.i18n.num(n) }}{%- when None -%}&mdash;{%- endmatch -%}{% endcall %}
-        {% if !summary.supersedes.is_empty() %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-supersedes"), true) %}{%- for s in summary.supersedes %}{% if !loop.first %} · {% endif %}{{ s }}{% endfor -%}{% endcall %}
-        {% endif %}
-        {% if let Some(sb) = summary.superseded_by %}
-        {% call ds::dl_row(chrome.i18n.t("hts-cs-detail-superseded-by"), true) %}{{ sb }}{% endcall %}
-        {% endif %}
-      {% endcall %}
-      {% endcall %}
-    {% endcall %}
-  {% endcall %}
-  {% endif %}
-{% endcall %}
+{% endif %}
 </section>
 {% endblock %}

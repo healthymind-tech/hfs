@@ -107,6 +107,7 @@ macro in the file. All take already-localized strings.
 |---|---|
 | Page title, lede, primary action, back link | `page_head(title, lede, back_href, back_label, eyebrow, id, title_id)` + slot: actions; `page_meta()` right after it for a one-line facts row (status, URL, version) |
 | Where am I (deep pages) | `breadcrumbs(items: [Crumb], label)` |
+| The page head's context line (page templates) | `crumbs(label)` + slot: `crumb(text, href)` — parents only, never the current page |
 | Sibling pages of a section | `route_tabs(items: [Tab], label)` (also rendered by the shell) |
 | Switch the view of a card, or 2–5 filters of one list | `segmented(items: [Tab], label)` — links, `?tab=`; segments size to their label over a shared minimum width and never break inside a word; when they do not fit (phone, German) the track scrolls inside itself. With route_tabs, the only two switch components |
 | A surface | `card(title, sub, id, dense, flush)`; with actions: `card()` + `card_head(title, sub, id, level)` + `card_body(dense)` + `card_foot()` |
@@ -185,34 +186,66 @@ concatenations or loop references to `&str` — compute them in Rust).
 
 ## 6. Page templates
 
-**Head and route tabs (one rule, every sectioned area).** A page's head goes
-in `{% block page_head %}` of the console layout; the shell renders the
-section's route tabs right after that block, then the page. So every page
-reads: breadcrumb / back link → title (+ actions on its baseline) → lede /
-`page_meta` → route tabs → content. On a sectioned page (endpoint Settings and
-Activity, Data tools, SQL on FHIR, Conformance, Console settings, terminology
-Browse and Loaded & imports) the **title names the sidebar entry** and the
-current route tab names the page — never the tab label again as the `<h1>`.
-A detail page under a section (a back link or breadcrumb to its list: a job,
-a code system, "New export") shows **no** route tabs: it overrides
-`{% block route_tabs %}` with nothing (embedded terminology: the host decides
-from the path, `terminology_console::is_section_page`).
+**Every console page extends exactly one page-type layout and only fills its
+slots.** The layouts live in `crates/ui-chrome/templates/ds/pages/` (linked
+into both consoles as `templates/ds/pages/`), each extends the console's own
+`layouts/base.html` through `ds/pages/page.html`, and each declares its type
+on `<main>` (`class="… ds-pg ds-pg--<type>" data-page-type="<type>"`). The
+geometry is in `ds.css` § page templates and asserted per type on every route
+by `crates/ui/e2e/tests/page-templates.spec.ts`; the design lint fails a
+console page template that does not extend a page layout.
 
-- **List page** — `page_head` (title, lede, primary "New …") → optional
-  `kpi_row` → one `card`: `card_head` (count, secondary actions) → `toolbar` →
-  `table` → `card_foot` with `pagination`. Empty: `table(empty=true)` or an
-  `empty_state` card with the create action.
-- **Detail page** — `breadcrumbs` or the `page_head` back link → `page_head`
-  (eyebrow = resource kind, title = name, status `badge` and actions in the
-  slot) → `route_tabs` (sibling pages) or `segmented` (views) → `split`: main column of cards (`summary`,
-  tables), aside of dense cards.
-- **Settings page** — `page_head` → `sections` of `settings_section`, each
-  ending with its own Save (or one sticky save bar for the whole form);
-  dangerous actions last, in a section with a danger button.
-- **Dashboard** — `page_head` → `kpi_row` → `grid(2|3)` of cards (charts,
-  short tables ≤ 10 rows with a "View all" link in the card head).
-- **Wizard** — `page_head` → one `card`: `steps` → the step's fields →
-  `card_foot` with Back (secondary) and Continue (primary).
+| Type | Layout | For |
+|---|---|---|
+| List | `ds/pages/list.html` | a collection: jobs, users, code systems, packages |
+| Detail | `ds/pages/detail.html` | one thing: a job, a client, a code system, a resource |
+| Settings | `ds/pages/settings.html` | configuration of one thing |
+| Dashboard | `ds/pages/dashboard.html` | an overview of an area |
+| Wizard | `ds/pages/wizard.html` | a task that ends in a submit (create, start, run) |
+| Message | `ds/pages/message.html` | not found, no access, error, feature off |
+| Auth | `layouts/auth.html` / the IdP layout | sign-in and hosted account pages (standalone card) |
+
+**The head (every type, identical geometry).** Three fixed rows:
+
+| Slot | Row | Content |
+|---|---|---|
+| `head_context` | 20 px | `ds::crumbs` + `ds::crumb`: the parent pages (a detail names its list), or the endpoint in scope (`partials/shell/context.html` in the HFS console). Never the current page. Reserved when empty. |
+| `head_title` + `head_actions` | 32 px | the one `<h1>` (one line, ellipsis) and the actions on its baseline — at most one primary |
+| `head_sub` | 20 px | one line: the lede text, or a `ds::page_meta()` facts row (status, URL, version …; a long last fact ellipsizes). Reserved when empty. |
+
+Then the section's route tabs (the shell, 16 px below the head; pages under
+a parent override `{% block route_tabs %}` with nothing), then the body 24 px
+below. On a sectioned page the title names the sidebar entry and the current
+route tab names the page.
+
+**Bodies.**
+
+- **List** — `notices` · `kpis` (optional `ds::kpi_row`) · `rail` (optional
+  type rail, 260 px, left) · **the list card, emitted by the layout**:
+  `toolbar` (one `ds::toolbar` row; filters beyond three go in
+  `ds::more_filters`), `table` (flush `ds::table` / rows partial / an
+  `empty_state`), `foot` (pagination or a count) · `after` (secondary cards).
+- **Detail** — `notices` · **the summary panel, emitted by the layout**:
+  `summary` holds the key facts (`ds::summary`, `ds::dl` or `ds-facts`; all
+  render as one 4 / 2 / 1-column fact grid there) · `views` (optional
+  `ds::segmented`) · `main` (the workbench: a stack of cards).
+- **Settings** — the narrow column (960 px): `notices` · `sections` (a stack
+  of `ds::settings_section`; label column 240 px, fields at the same x on
+  every settings page; dangerous actions last) · `after` (save bar).
+- **Dashboard** — `notices` · `kpis` (one `ds::kpi_row`) · `cards` (a
+  two-up grid; `ds-pg-span` spans the row) · `after` (full-width cards).
+- **Wizard** — the narrow column: `notices` · **the wizard card, emitted by
+  the layout**: `steps` (or a `ds-pg-steps` wrapper inside the form when a
+  script needs the steps in it), `form` (the page's `<form>`: sections
+  inside it lose their own card chrome — no card in a card — and end with
+  `ds::card_foot`: Cancel / Back / Continue) · `after` (the task's result).
+- **Message** — the narrow column, no route tabs: the status code in
+  `head_context`, the situation as the title, one card with a
+  `ds::empty_state` (its slot: the way on).
+
+A page needing an extra class on `<main>` fills `content_extra`. Pages never
+add page CSS: a variant the slots cannot express is a change to the layout
+(and its guard), reviewed like any component.
 
 ## 6a. Audit patterns → components
 

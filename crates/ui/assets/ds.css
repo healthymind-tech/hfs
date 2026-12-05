@@ -38,6 +38,11 @@
     --ds-icon: 16px;
     --ds-border: 1px;
     --ds-gap-2xs: 2px;
+    /* Page templates (DESIGN.md § 6): head rows, rail width. */
+    --ds-pg-context-h: 20px;
+    --ds-pg-title-h: 32px;
+    --ds-pg-sub-h: 20px;
+    --ds-pg-rail-w: 260px;
   }
 }
 
@@ -2420,5 +2425,372 @@
   /* Muted keeps the row's ink; only its dot is neutral (see .ds-status__dot). */
   .ds-status--muted {
     color: inherit;
+  }
+}
+
+@layer ds {
+  /* ===================================================== page templates
+     DESIGN.md § 6. Every console page extends one type layout
+     (crates/ui-chrome/templates/ds/pages/*.html); the layout puts
+     ds-pg ds-pg--<type> + data-page-type on <main> and emits the slots
+     below. The geometry here is what page-templates.spec.ts asserts, per
+     type, on every route — change both together. */
+
+  /* The context line above the title replaces the old top padding. */
+  .content.ds-pg {
+    padding-top: var(--s4);
+  }
+
+  /* ---- head: context line / title + actions / sub line, fixed rows ---- */
+  .ds-pg-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--ds-pg-context-h) minmax(var(--ds-pg-title-h), auto) var(--ds-pg-sub-h);
+    gap: var(--s1);
+    min-height: 0;
+    margin: 0 0 var(--ds-section-gap);
+  }
+
+  .ds-pg-head__context {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    line-height: var(--ds-pg-context-h);
+    white-space: nowrap;
+  }
+
+  .ds-pg-head__context .ds-crumbs {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .ds-pg-head__context .ds-crumbs__list {
+    flex-wrap: nowrap;
+  }
+
+  .ds-pg-head__context .ds-crumbs__item {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ds-pg-head__context a {
+    color: var(--text-2);
+    text-decoration: none;
+  }
+
+  .ds-pg-head__context a:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .ds-pg-head__row {
+    flex-wrap: nowrap;
+    min-height: var(--ds-pg-title-h);
+  }
+
+  .ds-pg-head .ds-page-head__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: var(--ds-pg-title-h);
+  }
+
+  .ds-pg-head__actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .ds-pg-head__actions > form {
+    display: contents;
+  }
+
+  .ds-pg-head__sub {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    line-height: var(--ds-pg-sub-h);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* The facts row on one line: separators sit inside each item (so a long
+     last item — a canonical URL — can ellipsize without losing its "·"). */
+  .ds-pg-head__sub .ds-page-meta {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: 0;
+    clip-path: none;
+    white-space: nowrap;
+  }
+
+  .ds-pg-head__sub .ds-page-meta > * {
+    flex: none;
+    margin-inline-start: 0;
+  }
+
+  .ds-pg-head__sub .ds-page-meta > * + *::before {
+    position: static;
+    display: inline-block;
+    transform: none;
+  }
+
+  .ds-pg-head__sub .ds-page-meta > :first-child::before {
+    content: none;
+  }
+
+  .ds-pg-head__sub .ds-page-meta > :last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+
+  /* Route tabs sit a step closer to the head than content does. */
+  .ds-pg > .ds-pg-head:has(+ .ds-route-tabs) {
+    margin-bottom: var(--s4);
+  }
+
+  .ds-pg > .ds-route-tabs {
+    margin: 0 0 var(--ds-section-gap);
+  }
+
+  /* ---- body: one vertical rhythm ---- */
+  .ds-pg-body,
+  .ds-pg-main,
+  .ds-pg-sections,
+  .ds-pg-after {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ds-section-gap);
+    min-width: 0;
+  }
+
+  /* Narrow reading column: settings and wizards. */
+  .ds-pg--settings > :not(.site-footer),
+  .ds-pg--wizard > :not(.site-footer),
+  .ds-pg--message > :not(.site-footer) {
+    max-width: var(--ds-content-narrow);
+  }
+
+  /* ---- list: rail + the one list card ---- */
+  .ds-pg-list {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ds-section-gap-dense);
+    min-width: 0;
+  }
+
+  .ds-pg-list__rail {
+    flex: none;
+    width: var(--ds-pg-rail-w);
+    position: sticky;
+    top: var(--s4);
+  }
+
+  .ds-pg-list__card {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .ds-pg-toolbar > .ds-toolbar,
+  .ds-pg-toolbar > form > .ds-toolbar {
+    border-bottom: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-pg-toolbar > .ds-card__head {
+    border-bottom: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-pg-table {
+    min-width: 0;
+  }
+
+  .ds-pg-table > .ds-empty,
+  .ds-pg-table > .ds-card__body {
+    padding: var(--ds-card-pad);
+  }
+
+  .ds-pg-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    padding: var(--s3) var(--ds-card-pad);
+    border-top: var(--ds-border) solid var(--surface-border);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  .ds-pg-foot > .ds-card__foot {
+    display: contents;
+  }
+
+  @media (max-width: 1100px) {
+    .ds-pg-list {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .ds-pg-list__rail {
+      position: static;
+      width: auto;
+    }
+  }
+
+  /* ---- detail: the summary panel is one fact grid, whatever list the
+     page fills it with (ds::summary, ds::dl, ds-facts) ---- */
+  .ds-pg-summary > .ds-card__body {
+    gap: var(--s3);
+  }
+
+  .ds-pg-summary :is(.ds-dl, .ds-facts) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s4) var(--s5);
+    margin: 0;
+  }
+
+  .ds-pg-summary .ds-dl__row,
+  .ds-pg-summary .ds-facts > * {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s1);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .ds-pg-summary .ds-dl__row dt,
+  .ds-pg-summary .ds-facts > * > :first-child {
+    color: var(--text-3);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  .ds-pg-summary .detail__field--wide {
+    grid-column: span 2;
+  }
+
+  .ds-pg-summary .ds-dl__row dd {
+    justify-content: flex-start;
+    font-size: var(--fs-sm);
+  }
+
+  @media (max-width: 1100px) {
+    .ds-pg-summary :is(.ds-dl, .ds-facts) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 640px) {
+    .ds-pg-summary :is(.ds-dl, .ds-facts) { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* ---- dashboard: KPI row + two-up grid ---- */
+  .ds-pg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ds-section-gap);
+    align-items: start;
+  }
+
+  .ds-pg-grid > .ds-pg-span {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 1100px) {
+    .ds-pg-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* ---- settings: label / field columns on one x for every section ---- */
+  .ds-pg-sections > .ds-settings {
+    grid-template-columns: var(--ds-settings-intro-w) minmax(0, 1fr);
+  }
+
+  @media (max-width: 900px) {
+    .ds-pg-sections > .ds-settings { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* ---- wizard: the one card ---- */
+  .ds-pg-steps {
+    padding: var(--s3) var(--ds-card-pad);
+    border-bottom: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-pg-wizard > form {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+  }
+
+  /* No card inside the card: sections inside the wizard card are flat
+     bands divided by a hairline. */
+  .ds-pg-wizard :is(.ds-card, .ds-settings) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ds-pg-wizard :is(.ds-card, .ds-settings) + :is(.ds-card, .ds-settings, .ds-fieldset),
+  .ds-pg-wizard .ds-fieldset + :is(.ds-card, .ds-settings) {
+    border-top: var(--ds-border) solid var(--surface-border);
+  }
+
+  .ds-pg-wizard .ds-card__foot {
+    justify-content: flex-end;
+  }
+
+  /* ---- message: one centred card ---- */
+  .ds-pg-message {
+    padding: var(--s6) var(--ds-card-pad);
+  }
+
+  /* ---- phone: head rows may wrap; gutters from .content ---- */
+  @media (max-width: 640px) {
+    .ds-pg-head {
+      grid-template-rows: var(--ds-pg-context-h) minmax(var(--ds-pg-title-h), auto) minmax(var(--ds-pg-sub-h), auto);
+    }
+
+    .ds-pg-head__row {
+      flex-wrap: wrap;
+    }
+
+    .ds-pg-head .ds-page-head__title {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .ds-pg-head__sub {
+      white-space: normal;
+    }
+
+    .ds-pg-head__sub .ds-page-meta {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* Empty slots take no room (last: beats each slot's own display). */
+  .ds-pg-summary:not(:has(.ds-card__body *)),
+  .ds-pg-views:not(:has(*)),
+  .ds-pg-after:not(:has(*)),
+  .ds-pg-kpis:not(:has(*)),
+  .ds-pg-grid:not(:has(*)),
+  .ds-pg-toolbar:not(:has(*)),
+  .ds-pg-foot:not(:has(*)),
+  .ds-pg-steps:not(:has(*)),
+  .ds-pg-list__rail:not(:has(*)) {
+    display: none;
   }
 }

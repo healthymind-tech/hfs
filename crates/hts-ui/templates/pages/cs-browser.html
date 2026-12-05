@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/list.html" %}
 {% import "ds/macros.html" as ds %}
 
 {% block title %}{{ chrome.i18n.t("hts-cs-browser-title") }} · {{ chrome.i18n.t("hts-app-title") }}{% endblock %}
@@ -19,12 +19,10 @@
     • paging is Previous / Next page links in the card foot.
 -#}
 
-{% block page_head %}
-{% call ds::page_head(chrome.section_title("hts-nav-group-browse", "hts-cs-browser-title"), lede=chrome.i18n.t("hts-cs-browser-subtitle"), title_id="hts-cs-browser-heading") %}{% endcall %}
-{% endblock %}
+{% block head_title %}{{ chrome.section_title("hts-nav-group-browse", "hts-cs-browser-title") }}{% endblock %}
+{% block head_sub %}{{ chrome.i18n.t("hts-cs-browser-subtitle") }}{% endblock %}
 
-{% block content %}
-{% call ds::card() %}
+{% block toolbar %}
   {% call ds::toolbar(chrome.i18n.t("hts-cs-browser-filter-legend"), crate::paths::fixed("/ui/hts/code-systems"), "get", "hts-cs-filters", crate::paths::fixed("/ui/hts/code-systems/rows"), "#hts-cs-rows") %}
     {% call ds::search("name", chrome.i18n.t("hts-cs-browser-filter-name"), view.filter_value("name"), chrome.i18n.t("hts-browser-search-name"), "filter-name") %}{% endcall %}
     {% call ds::filter_select("sort", chrome.i18n.t("hts-browser-sort"), view.sort_items(chrome.i18n), "hts-cs-sort") %}{% endcall %}
@@ -39,6 +37,6 @@
     <input type="hidden" name="status" value="{{ view.filter_value("status") }}">
     <input type="hidden" name="_count" value="{{ view.filters.effective_count() }}">
   {% endcall %}
-  {% include "partials/hts-cs-rows.html" %}
-{% endcall %}
 {% endblock %}
+
+{% block table %}{% include "partials/hts-cs-rows.html" %}{% endblock %}

@@ -1,0 +1,21 @@
+{#- ==================================================== Page template: Wizard
+    A task that ends in a submit (create an endpoint, start an export, run
+    a batch), in the narrow reading column.
+      [notices]   alerts
+      THE WIZARD CARD (emitted here):
+        steps     ds::steps / steps_links / wizard_steps; hidden when empty
+        form      the step's fields; pages put their <form> here, with
+                  ds::card_body for the fields and ds::card_foot for Back
+                  (secondary) and Continue / Submit (primary)
+      [after]     the result of the task (outcome card, response)
+-#}
+{% extends "ds/pages/page.html" %}
+{% block content_class %}{% block content_extra %}{% endblock %} ds-pg ds-pg--wizard" data-page-type="wizard{% endblock %}
+{% block body %}
+{% block notices %}{% endblock %}
+<section class="card ds-card ds-pg-card ds-pg-wizard" id="page-card">
+  <div class="ds-pg-steps">{% block steps %}{% endblock %}</div>
+  {% block form %}{% endblock %}
+</section>
+<div class="ds-pg-after">{% block after %}{% endblock %}</div>
+{% endblock %}

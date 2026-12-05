@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/settings.html" %}
 {% import "ds/macros.html" as ds %}
 {% import "partials/components.html" as ui %}
 
@@ -14,18 +14,18 @@
 
 {% block title %}{{ i18n.t("console-settings-auth-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block breadcrumb %}{% endblock %}
+{% block head_context %}{% include "partials/shell/context.html" %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-nav-group-console") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("console-settings-auth-lede") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-nav-group-console"), lede=i18n.t("console-settings-auth-lede")) %}{% endcall %}
-{% endblock %}
-
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% if let Some(message) = notice %}<div id="settings-notice">{% call ds::alert("ok", "", message.clone()) %}{% endcall %}</div>{% endif %}
 {% if let Some(message) = error %}<div id="settings-error">{% call ds::alert("danger", "", message.clone()) %}{% endcall %}</div>{% endif %}
 {% if !persistent %}{% call ds::alert("warn", "", i18n.t("console-settings-not-persistent")) %}{% endcall %}{% endif %}
 {% if !break_glass_available %}{% call ds::alert("warn", "", i18n.t("console-settings-no-break-glass")) %}{% endcall %}{% endif %}
+{% endblock %}
+
+{% block sections %}
 
 <form method="post" action="/ui/settings/auth" class="ds-fieldset ds-fieldset--sections" id="settings-auth-form" data-unsaved-form>
   {{ csrf_html|safe }}
@@ -133,5 +133,4 @@
   </form>
 {% endcall %}
 {% endif %}
-{% endcall %}
 {% endblock %}

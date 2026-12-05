@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/wizard.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 
@@ -12,13 +12,12 @@
 
 {% block title %}{{ i18n.t("mgr-new-title") }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(i18n.t("mgr-new-title"), i18n.t("mgr-new-lede"), "/ui", i18n.t("mgr-all-endpoints")) %}{% endcall %}
-{% endblock %}
+{% block head_context %}{% call ds::crumbs(i18n.t("mgr-breadcrumb")) %}{% call ds::crumb(i18n.t("mgr-all-endpoints"), "/ui") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ i18n.t("mgr-new-title") }}{% endblock %}
+{% block head_sub %}{{ i18n.t("mgr-new-lede") }}{% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block notices %}
 {% let form_id = "new-endpoint" %}{% let anyway_key = "verify-block-create-anyway" %}
 {% include "partials/manager/verify-block.html" %}
 {% if errors.len() > 0 %}
@@ -32,10 +31,12 @@
 {% endcall %}
 </div>
 {% endif %}
+{% endblock %}
 
+{% block form %}
 <form method="post" action="/ui/endpoints" class="wizard ds-fieldset ds-fieldset--sections" id="new-endpoint" novalidate data-wizard data-unsaved-form>
   {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
-  {% call ds::wizard_steps(self.step_items(), i18n.t("mgr-new-title")) %}{% endcall %}
+  <div class="ds-pg-steps">{% call ds::wizard_steps(self.step_items(), i18n.t("mgr-new-title")) %}{% endcall %}</div>
 
   <div data-wizard-step>
   {% call ds::card() %}
@@ -169,16 +170,11 @@
   {% endcall %}
   </div>
 
-  {% call ds::card() %}
   {% call ds::card_foot() %}
     {% call ds::link_button(i18n.t("action-cancel"), "/ui", variant="ghost") %}{% endcall %}
-    {% call ds::cluster("sm") %}
-      <button type="button" class="btn ds-btn" data-wizard-back hidden><span>{{ i18n.t("mgr-back") }}</span></button>
-      <button type="button" class="btn btn--primary ds-btn" data-wizard-next hidden><span>{{ i18n.t("mgr-next") }}</span>{% call ui::icon("arrow-right") %}{% endcall %}</button>
-      <button type="submit" class="btn btn--primary ds-btn" data-wizard-submit>{% call ui::icon("check") %}{% endcall %}<span>{{ i18n.t("mgr-action-create") }}</span></button>
-    {% endcall %}
-  {% endcall %}
+    <button type="button" class="btn ds-btn" data-wizard-back hidden><span>{{ i18n.t("mgr-back") }}</span></button>
+    <button type="button" class="btn btn--primary ds-btn" data-wizard-next hidden><span>{{ i18n.t("mgr-next") }}</span>{% call ui::icon("arrow-right") %}{% endcall %}</button>
+    <button type="submit" class="btn btn--primary ds-btn" data-wizard-submit>{% call ui::icon("check") %}{% endcall %}<span>{{ i18n.t("mgr-action-create") }}</span></button>
   {% endcall %}
 </form>
-{% endcall %}
 {% endblock %}

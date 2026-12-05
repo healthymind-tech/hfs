@@ -285,6 +285,59 @@
 </div>
 {% endmacro %}
 
+{#- The endpoint head as page-template slots (DESIGN.md § 6): ep_context in
+    head_context, ep_actions in head_actions, ep_meta in head_sub. -#}
+{% macro ep_context(head, is_home=false) %}
+<nav class="crumbs ds-crumbs" aria-label="{{ i18n.t("mgr-breadcrumb") }}">
+  <ol class="ds-crumbs__list">
+    <li class="ds-crumbs__item"><a href="/ui">{{ i18n.t("mgr-all-endpoints") }}</a></li>
+    {%- if !is_home %}
+    <li class="ds-crumbs__item"><a href="/ui/e/{{ head.name }}">{{ head.display_name }}</a></li>
+    {%- endif %}
+  </ol>
+</nav>
+{% endmacro %}
+
+{% macro ep_actions(head, can_admin=false) %}
+      <a class="btn btn--ghost ds-btn" href="/ui/e/{{ head.name }}/data/resources">{% call icon("layers") %}{% endcall %}<span>{{ i18n.t("mgr-action-browse-data") }}</span></a>
+      {%- if can_admin %}
+      {%- if head.is_default || head.env_managed %}
+      {#- One action only: a plain button, not a one-item ⋮ menu (G2-46). -#}
+      <a class="btn btn--ghost ds-btn" href="/ui/e/{{ head.name }}/duplicate">{% call icon("duplicate") %}{% endcall %}<span>{{ i18n.t("mgr-action-duplicate") }}</span></a>
+      {%- else %}
+      <details class="menu menu--actions">
+        <summary class="btn btn--ghost btn--icon" aria-label="{{ i18n.t_arg("mgr-more-actions", "endpoint", head.display_name.clone()) }}" title="{{ i18n.t_arg("mgr-more-actions", "endpoint", head.display_name.clone()) }}">{% call icon("dots-vertical") %}{% endcall %}</summary>
+        <div class="menu__panel">
+          <a class="menu__option" href="/ui/e/{{ head.name }}/duplicate">{% call icon("duplicate") %}{% endcall %}<span class="menu__option-text">{{ i18n.t("mgr-action-duplicate") }}</span></a>
+          <form method="post" action="/ui/e/{{ head.name }}/status" class="inline-form">
+            {% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}
+            <input type="hidden" name="revision" value="{{ head.revision }}">
+            {% if head.enabled %}
+            <input type="hidden" name="action" value="disable">
+            <button type="submit" class="menu__option menu__option--danger" data-confirm="{{ i18n.t_arg("mgr-confirm-disable", "endpoint", head.name.clone()) }}">{% call icon("power") %}{% endcall %}<span class="menu__option-text">{{ i18n.t("mgr-action-disable") }}</span></button>
+            {% else %}
+            <input type="hidden" name="action" value="enable">
+            <button type="submit" class="menu__option">{% call icon("power") %}{% endcall %}<span class="menu__option-text">{{ i18n.t("mgr-action-enable") }}</span></button>
+            {% endif %}
+          </form>
+        </div>
+      </details>
+      {%- endif %}
+      {%- endif %}
+{% endmacro %}
+
+{% macro ep_meta(head) %}
+<div class="ds-page-meta">
+  <span class="status status--{{ head.status.tone }}"><span class="dot dot--{{ head.status.tone }}" aria-hidden="true"></span>{{ i18n.t(head.status.key) }}</span>
+  <span class="copy" title="{{ head.base_url }}"><code class="copy__value">{{ head.base_url }}</code><button type="button" class="copy__btn" data-copy="{{ head.base_url }}" aria-label="{{ i18n.t("mgr-copy-base-url") }}" title="{{ i18n.t("mgr-copy-base-url") }}">{% call icon("copy") %}{% endcall %}</button></span>
+  <span title="{{ i18n.t("mgr-field-fhir-version") }}">FHIR {{ head.fhir_version }}</span>
+  <span>{{ i18n.t(head.auth.key) }}{% if head.auth.inherited %}<span class="meta-line__inh">{{ i18n.t("mgr-inherited-short") }}</span>{% endif %}</span>
+  <span>{{ i18n.t(head.validation.key) }}{% if head.validation.inherited %}<span class="meta-line__inh">{{ i18n.t("mgr-inherited-short") }}</span>{% endif %}</span>
+  {% if head.env_managed %}<span class="status status--warn">{% call icon("lock") %}{% endcall %}{{ i18n.t("mgr-env-managed") }}</span>{% endif %}
+  <span class="ds-page-meta__muted">r{{ head.revision }}&nbsp;·&nbsp;{{ i18n.t_arg("mgr-updated-at", "at", head.updated.clone()) }}{% if !head.updated_by.is_empty() %}&nbsp;·&nbsp;{{ head.updated_by }}{% endif %}</span>
+</div>
+{% endmacro %}
+
 {#-
   A Verify panel (configure-then-verify, UX-02/07/08): the button that runs
   a full check of the settings above it, an optional token test, and the

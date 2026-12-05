@@ -1,0 +1,43 @@
+{#- ===================================================== Page template: frame
+    The one page frame every console page type builds on (DESIGN.md § 6,
+    "Page templates"). Never extended by a page directly: a page extends
+    exactly one type layout — ds/pages/list.html, detail.html, settings.html,
+    dashboard.html, wizard.html or message.html — and only fills its slots.
+
+    Resolves "layouts/base.html" in the console that compiles it (helios-ui
+    or helios-hts-ui, both link this folder as templates/ds), so it uses no
+    template variables of its own.
+
+    Head slots (identical geometry on every page, enforced by
+    crates/ui/e2e/tests/page-templates.spec.ts):
+      head_context  one line above the title: breadcrumbs (ds::crumbs) — the
+                    parent pages, or the endpoint in scope. Reserved even when
+                    empty, so every title sits at the same height.
+      head_title    the page's single <h1> text.
+      head_actions  actions on the title's baseline (one primary at most).
+      head_sub      one line under the title: the lede text, or a
+                    ds::page_meta() facts row (status, URL, version). Reserved
+                    even when empty.
+    The shell renders the section's route tabs after the head (block
+    route_tabs, overridden with nothing by pages under a parent).
+
+    The type layout declares the type on <main> through content_class
+    (class ds-pg--<type> + data-page-type). A page needing an extra class on
+    <main> (e.g. the fixed-height app layout) fills content_extra.
+-#}
+{% extends "layouts/base.html" %}
+
+{% block page_head %}
+<header class="page-head ds-page-head ds-pg-head" id="page-head">
+  <div class="ds-pg-head__context">{% block head_context %}{% endblock %}</div>
+  <div class="ds-page-head__row ds-pg-head__row">
+    <h1 class="page-head__title ds-page-head__title">{% block head_title %}{% endblock %}</h1>
+    <div class="ds-page-head__actions ds-pg-head__actions">{% block head_actions %}{% endblock %}</div>
+  </div>
+  <div class="ds-pg-head__sub">{% block head_sub %}{% endblock %}</div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="ds-pg-body" id="page-body">{% block body %}{% endblock %}</div>
+{% endblock %}

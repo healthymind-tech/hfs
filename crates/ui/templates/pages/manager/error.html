@@ -1,21 +1,16 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/message.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 {#- Manager error page: unknown endpoint (404), role too low (403), backend
-    down (503) — the standard page head with the code as eyebrow. -#}
+    down (503) — Message page template, the code on the context line. -#}
 {% block title %}{{ i18n.t(title_key) }} — {{ i18n.t("app-short-name") }}{% endblock %}
-{% block route_tabs %}{% endblock %}
-{% block page_head %}
-{% call ds::page_head(i18n.t(title_key), i18n.t(text_key), "", "", code.to_string(), "error-page") %}
+{% block head_context %}<span class="ds-mono">{{ code }}</span>{% endblock %}
+{% block head_title %}{{ i18n.t(title_key) }}{% endblock %}
+{% block message %}<div id="error-page">
+{% call ds::empty_state(i18n.t(text_key), "", "alert") %}
   {% call ds::link_button(i18n.t(back_key), self.back_href.clone(), variant="primary") %}{% endcall %}
 {% endcall %}
-{% endblock %}
-{% block content %}
 {% if !detail.is_empty() %}
-{% call ds::card() %}
-  {% call ds::card_body() %}
-  <details class="ds-disclosure"><summary>{{ i18n.t("mgr-error-details") }}</summary><pre class="code-block" tabindex="0">{{ detail }}</pre></details>
-  {% endcall %}
-{% endcall %}
+<details class="ds-disclosure"><summary>{{ i18n.t("mgr-error-details") }}</summary><pre class="code-block" tabindex="0">{{ detail }}</pre></details>
 {% endif %}
-{% endblock %}
+</div>{% endblock %}

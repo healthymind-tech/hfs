@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/dashboard.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 
@@ -11,17 +11,19 @@
 
 {% block title %}{{ head.display_name }} — {{ i18n.t("app-short-name") }}{% endblock %}
 
-{% block page_head %}
-{% call ui::ep_head(head, head.display_name.clone(), true, can_admin) %}{% endcall %}
-{% endblock %}
-{% block content %}
-{% call ds::sections() %}
-{% include "partials/manager/notices.html" %}
+{% block head_context %}{% call ui::ep_context(head, true) %}{% endcall %}{% endblock %}
+{% block head_title %}{{ head.display_name }}{% endblock %}
+{% block head_actions %}{% call ui::ep_actions(head, can_admin) %}{% endcall %}{% endblock %}
+{% block head_sub %}{% call ui::ep_meta(head) %}{% endcall %}{% endblock %}
 
+{% block notices %}
+{% include "partials/manager/notices.html" %}
 {% if let Some(prov) = provisioning %}
 {% include "partials/manager/provision-progress.html" %}
 {% endif %}
+{% endblock %}
 
+{% block kpis %}
 {% call ds::kpi_row() %}
   {% if let Some(n) = resources %}
   {% call ds::kpi(i18n.t("mgr-stat-resources"), i18n.num(n), self.types_sub(), format!("/ui/e/{}/data/resources", self.head.name)) %}{% endcall %}
@@ -40,14 +42,16 @@
   {% endif %}
   {% call ds::kpi(i18n.t("mgr-nav-sync"), i18n.num(sync_rows.len()), i18n.t("mgr-home-sync-sub"), format!("/ui/e/{}/sync", self.head.name)) %}{% endcall %}
 {% endcall %}
+{% endblock %}
 
-{% call ds::grid(2) %}
+{% block cards %}
   {% call ds::card(id="cfg") %}
     {% call ds::card_head(i18n.t("mgr-home-config"), id="cfg-title") %}
       {% call ds::link_button(i18n.t("mgr-action-edit"), format!("/ui/e/{}/config", self.head.name), variant="ghost") %}{% endcall %}
     {% endcall %}
     {% call ds::card_body() %}
     {% call ds::dl(true) %}
+      {% if !head.description.is_empty() %}{% call ds::dl_row(i18n.t("mgr-field-description")) %}{{ head.description }}{% endcall %}{% endif %}
       {% for row in summary %}
       {% call ds::dl_row(i18n.t(row.label_key)) %}
         {%- if row.label_key == "mgr-field-auth-mode" %}<a href="{{ row.href }}">{% call ui::pill(head.auth) %}{% endcall %}</a>{% if !row.value.is_empty() %} <code class="ds-mono">{{ row.value }}</code>{% endif %}
@@ -117,8 +121,9 @@
     {% endcall %}
     {% endif %}
   {% endcall %}
-{% endcall %}
+{% endblock %}
 
+{% block after %}
 {% call ds::card(id="sync", flush=true) %}
   {% call ds::card_head(i18n.t("mgr-nav-sync"), id="sync-title") %}
     {% call ds::link_button(i18n.t("mgr-action-view-all"), format!("/ui/e/{}/sync", self.head.name), variant="ghost") %}{% endcall %}
@@ -128,6 +133,5 @@
   {% else %}
   {% include "partials/manager/sync-table.html" %}
   {% endif %}
-{% endcall %}
 {% endcall %}
 {% endblock %}

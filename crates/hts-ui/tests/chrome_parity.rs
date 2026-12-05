@@ -252,24 +252,25 @@ const CS_DETAIL: &str = include_str!("../templates/pages/cs-detail.html");
 const VS_DETAIL: &str = include_str!("../templates/pages/vs-detail.html");
 const CM_DETAIL: &str = include_str!("../templates/pages/cm-detail.html");
 
-/// Assert one detail template carries the console's detail-page back link.
+/// Assert one detail template carries the console's way back to its list.
 ///
-/// Phase B: every terminology detail page opens with `ds::page_head` in the
-/// `page_head` block, its back link (`back_href` + `back_label`) pointing at
-/// the browser — the chevron `.back-link` every console detail page has.
+/// Phase C: every terminology detail page extends the Detail page template
+/// (`ds/pages/detail.html`) and names its parent list in the
+/// `head_context` slot — a `ds::crumb` linking the browser — the same
+/// context line every console detail page has (DESIGN.md § 6).
 fn assert_back_link(source: &str, page: &str, href: &str, key: &str) {
+    assert!(
+        source.contains("{% extends \"ds/pages/detail.html\" %}"),
+        "{page} must extend the Detail page template",
+    );
     let head = source
-        .find("{% block page_head %}")
-        .unwrap_or_else(|| panic!("{page} must put its head in the page_head block"));
-    let marker = format!("crate::paths::fixed(\"{href}\"), chrome.i18n.t(\"{key}\")");
+        .find("{% block head_context %}")
+        .unwrap_or_else(|| panic!("{page} must fill the head_context slot"));
+    let marker = format!("ds::crumb(chrome.i18n.t(\"{key}\"), crate::paths::fixed(\"{href}\"))");
     let back = source
         .find(&marker)
-        .unwrap_or_else(|| panic!("{page} must pass the back link `{marker}` to ds::page_head"));
-    assert!(head < back, "{page}'s back link belongs to its page head");
-    assert!(
-        source[head..back].contains("ds::page_head("),
-        "{page}'s head is a ds::page_head",
-    );
+        .unwrap_or_else(|| panic!("{page} must name its list `{marker}` in head_context"));
+    assert!(head < back, "{page}'s crumb belongs to its head_context");
     assert!(
         !source.contains("class=\"row-link\"") && !source.contains("page-head__back"),
         "{page} must not hand-write the old back link",

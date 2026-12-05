@@ -1,4 +1,4 @@
-{% extends "layouts/base.html" %}
+{% extends "ds/pages/detail.html" %}
 {% import "partials/components.html" as ui %}
 {% import "ds/macros.html" as ds %}
 {#- A sync job: back link to the list, the name as title (its id as a
@@ -6,8 +6,9 @@
     rows with the raw JSON collapsed (G5-27). -#}
 {% block title %}{{ row.name }} — {{ i18n.t("sync-title") }} — {{ i18n.t("app-title") }}{% endblock %}
 
-{% block page_head %}
-{% call ds::page_head(row.name, "", "/ui/sync", i18n.t("sync-title")) %}
+{% block head_context %}{% call ds::crumbs(i18n.t("breadcrumb-label")) %}{% call ds::crumb(i18n.t("sync-title"), "/ui/sync") %}{% endcall %}{% endcall %}{% endblock %}
+{% block head_title %}{{ row.name }}{% endblock %}
+{% block head_actions %}
   {% if active %}
   <form method="post" action="/ui/sync/{{ row.id }}/cancel">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn ds-btn" type="submit">{% call ui::icon("stop-circle") %}{% endcall %}<span>{{ i18n.t("sync-action-cancel") }}</span></button></form>
   {% else %}
@@ -15,17 +16,25 @@
   <form method="post" action="/ui/sync/{{ row.id }}/run">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--primary ds-btn" type="submit">{% call ui::icon("sync") %}{% endcall %}<span>{{ i18n.t("sync-action-run") }}</span></button></form>
   {% endif %}
   <form method="post" action="/ui/sync/{{ row.id }}/delete" data-confirm="{{ i18n.t("sync-delete-confirm") }}">{% if let Some(token) = status.csrf_token() %}<input type="hidden" name="_csrf" value="{{ token }}">{% endif %}<button class="btn btn--danger ds-btn" type="submit">{% call ui::icon("trash") %}{% endcall %}<span>{{ i18n.t("sync-action-delete") }}</span></button></form>
-{% endcall %}
+{% endblock %}
+{% block head_sub %}
 {% call ds::page_meta() %}
   {% if row.run_id.is_empty() %}{% call ds::badge("muted", row.state) %}{% endcall %}{% else %}{% call ui::pill_raw(row.tone(), row.icon(), row.state) %}{% endcall %}{% endif %}
-  <span>{{ lede }}</span>
   <code class="ds-mono">{{ row.id }}</code>
+  <span>{{ lede }}</span>
 {% endcall %}
 {% endblock %}
 {% block route_tabs %}{% endblock %}
 
-{% block content %}
-{% call ds::sections() %}
+{% block summary %}
+  {% call ds::summary(summary, true) %}{% endcall %}
+  <details class="ds-disclosure">
+    <summary>{{ i18n.t("sync-raw-definition") }}</summary>
+    <pre class="code-block" tabindex="0">{{ definition }}</pre>
+  </details>
+{% endblock %}
+
+{% block main %}
 {% call ds::card(flush=true) %}
   {% call ds::card_head(i18n.t("sync-runs")) %}{% endcall %}
   {% if runs.is_empty() %}
@@ -45,15 +54,4 @@
   {% endif %}
 {% endcall %}
 
-{% call ds::card() %}
-  {% call ds::card_head(i18n.t("sync-definition")) %}{% endcall %}
-  {% call ds::card_body() %}
-  {% call ds::summary(summary, true) %}{% endcall %}
-  <details class="ds-disclosure">
-    <summary>{{ i18n.t("sync-raw-definition") }}</summary>
-    <pre class="code-block" tabindex="0">{{ definition }}</pre>
-  </details>
-  {% endcall %}
-{% endcall %}
-{% endcall %}
 {% endblock %}
