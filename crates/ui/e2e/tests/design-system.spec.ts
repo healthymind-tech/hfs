@@ -547,7 +547,7 @@ test("every exercised detail field gets external spacing from its direct parent"
 
     await page.goto("/ui/compartments", { waitUntil: "networkidle" });
     await expectDetailFieldSpacing(page, "Compartments definition");
-    await page.locator(".tabs .tab").last().click();
+    await page.locator(".cmp-tabs .segmented__item").last().click();
     const tester = page.locator("form.tester");
     await expect(tester).toBeVisible();
     await expect(tester.locator(":scope > .detail__field").first()).toBeVisible();

@@ -2023,7 +2023,7 @@ async fn search_parameters_page_serves_the_registry_view() {
     assert!(html.contains("<title>Search Parameters — MedWeave</title>"));
     assert!(html.contains(r#"<h1 class="page-head__title">Search Parameters</h1>"#));
     assert!(html.contains(
-        r#"<table class="data-table" data-row-navigation aria-label="Search Parameters">"#
+        r#"<table class="data-table sp-table" data-row-navigation aria-label="Search Parameters">"#
     ));
     assert!(
         html.contains(
@@ -2134,7 +2134,7 @@ async fn search_parameters_without_a_selection_render_no_detail_column() {
                 "{uri}: {col}"
             );
             assert!(
-                html.contains(&format!(r#"<td class="{col}">"#)),
+                html.contains(&format!(r#"<td class="{col}""#)),
                 "{uri}: {col}"
             );
         }

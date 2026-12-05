@@ -45,9 +45,10 @@
     {% call ui::checkbox(i18n.t("mgr-dup-auth"), "duplicate_auth", auth, i18n.t("mgr-dup-auth-hint")) %}{% endcall %}
     {% call ui::checkbox(i18n.t("mgr-dup-keep-in-sync"), "duplicate_keep_in_sync", keep_in_sync, i18n.t("mgr-dup-keep-in-sync-hint")) %}{% endcall %}
   {% endcall %}
-  <div class="save-bar">
+  {#- A create form, never "dirty": its actions are a static row, not the
+      settings pages' floating save bar (hidden until something changes). -#}
+  <div class="form-actions">
     <a class="btn" href="/ui/e/{{ head.name }}">{{ i18n.t("action-cancel") }}</a>
-    <span class="save-bar__spacer"></span>
     <button type="submit" class="btn btn--primary">{% call ui::icon("duplicate") %}{% endcall %}{{ i18n.t("mgr-action-duplicate") }}</button>
   </div>
 </form>

@@ -1973,6 +1973,7 @@ vscan-unavailable = Validation scans need the endpoint manager (HFS_MANAGER=on).
 vscan-start-title = Start a scan
 vscan-types = Resource types
 vscan-types-hint = Leave every box empty to scan all types.
+vscan-types-text-hint = Comma-separated resource types; leave empty to scan all types.
 vscan-types-total = { $total } current resources in all.
 vscan-advanced = Speed limits
 vscan-defaults = Server defaults:
@@ -2077,6 +2078,29 @@ vscan-skipped-packages = { $n ->
 vscan-skipped-audit = { $n ->
     [one] { $count } AuditEvent skipped
    *[other] { $count } AuditEvents skipped
+}
+vscan-settings-label = Validator:
+vscan-tabs-label = Scan results
+vscan-history-tab = History
+vscan-group-errors = Errors
+vscan-group-warnings = Warnings
+vscan-group-info = Information
+vscan-group-kinds = { $count ->
+    [one] { $count } kind of issue
+   *[other] { $count } kinds of issue
+}
+vscan-show-more = Show all
+vscan-kpi-of = of { $planned } planned
+vscan-kpi-invalid-sub = Refused by enforce on update
+vscan-kpi-warnings-sub = Valid, with warnings
+vscan-kpi-skipped = Skipped
+vscan-kpi-skipped-sub = Package resources and AuditEvents
+vscan-types-show-all = Show all { $count } types
+vscan-types-only-findings = Only types with findings
+vscan-types-all-clean = Every scanned type is clean.
+vscan-types-hidden = { $count ->
+    [one] { $count } type without findings is hidden.
+   *[other] { $count } types without findings are hidden.
 }
 
 ## Shared typed FHIR inputs (assets/fhir-inputs.js)

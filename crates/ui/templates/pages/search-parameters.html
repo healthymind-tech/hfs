@@ -8,7 +8,7 @@
 
 {% block content %}
 <section class="page-head page-head--row" id="sp-head" data-md-sync>
-  <div>
+  <div class="page-head__text">
     <h1 class="page-head__title">{{ i18n.t("sp-heading") }}</h1>
     <p class="page-head__lede">{{ i18n.t("sp-lede") }}</p>
     {% if view.versions.len() > 1 %}
@@ -19,7 +19,7 @@
     </nav>
     {% endif %}
   </div>
-  <a class="btn btn--primary" href="{{ self.editor_href("") }}" data-editor-link>{{ i18n.t("sp-new") }}</a>
+  <a class="btn btn--primary" href="{{ self.editor_href("") }}" data-editor-link><span class="icon">{% include "icons/plus.svg" %}</span>{{ i18n.t("sp-new") }}</a>
 </section>
 
 {% if !view.spec_loaded %}
@@ -85,26 +85,30 @@
   </aside>
 
   <div class="filter-center" data-md-list>
-    <section class="card facets" aria-label="{{ i18n.t("sp-facet-type-label") }}">
-      <span class="facet-label">{{ i18n.t("sp-facet-type") }}</span>
-      {% for f in view.facets_type %}
-      <a class="chip" href="{{ f.href }}"{% if f.pressed %} aria-current="true"{% endif %}>
-        <span>{{ f.label }}</span><span class="count">{{ i18n.num(f.count) }}</span>
-      </a>
-      {% endfor %}
-    </section>
-    <section class="card facets" aria-label="{{ i18n.t("sp-facet-source-label") }}">
-      <span class="facet-label">{{ i18n.t("sp-facet-source") }}</span>
-      {% for f in view.facets_source %}
-      <a class="chip" href="{{ f.href }}"{% if f.pressed %} aria-current="true"{% endif %}>
-        <span>{% if f.key.is_empty() %}{{ f.label }}{% else %}{{ i18n.t(f.key.as_str()) }}{% endif %}</span><span class="count">{{ i18n.num(f.count) }}</span>
-      </a>
-      {% endfor %}
-    </section>
-
     <section class="card">
+      {#- One toolbar over the table (the Resources results-card pattern):
+          the type and source facets side by side, then the count. -#}
+      <div class="toolbar sp-toolbar">
+        <div class="facets facets--bare sp-toolbar__group" role="group" aria-label="{{ i18n.t("sp-facet-type-label") }}">
+          <span class="facet-label">{{ i18n.t("sp-facet-type") }}</span>
+          {% for f in view.facets_type %}
+          <a class="chip" href="{{ f.href }}"{% if f.pressed %} aria-current="true"{% endif %}>
+            <span>{{ f.label }}</span><span class="count">{{ i18n.num(f.count) }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        <div class="facets facets--bare sp-toolbar__group" role="group" aria-label="{{ i18n.t("sp-facet-source-label") }}">
+          <span class="facet-label">{{ i18n.t("sp-facet-source") }}</span>
+          {% for f in view.facets_source %}
+          <a class="chip" href="{{ f.href }}"{% if f.pressed %} aria-current="true"{% endif %}>
+            <span>{% if f.key.is_empty() %}{{ f.label }}{% else %}{{ i18n.t(f.key.as_str()) }}{% endif %}</span><span class="count">{{ i18n.num(f.count) }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        <span class="toolbar__count muted">{{ i18n.t_arg("sp-total", "count", view.total) }}</span>
+      </div>
       <div class="table-wrap" tabindex="0">
-        <table class="data-table" data-row-navigation aria-label="{{ i18n.t("sp-heading") }}">
+        <table class="data-table sp-table" data-row-navigation aria-label="{{ i18n.t("sp-heading") }}">
           <thead>
             <tr>
               <th>{{ i18n.t("sp-col-code") }}</th>
@@ -118,14 +122,14 @@
             {% for row in view.rows %}
             <tr{% if row.selected %} aria-selected="true"{% endif %}>
               <td>
-                <a class="row-link" href="{{ row.href }}">
+                <a class="row-link" href="{{ row.href }}" title="{{ row.url }}">
                   <span class="code">{{ row.code }}</span>
-                  <span class="url">{{ row.url }}</span>
+                  <span class="url sp-table__url">{{ row.url }}</span>
                 </a>
               </td>
               <td class="md-col-type"><span class="tag tag--type">{{ row.type_label }}</span></td>
-              <td class="md-col-base">{{ row.bases }}</td>
-              <td class="md-col-expr"><span class="url">{{ row.expression }}</span></td>
+              <td class="md-col-base" title="{{ row.bases }}">{{ row.bases }}</td>
+              <td class="md-col-expr"><code class="url sp-table__expr" title="{{ row.expression }}">{{ row.expression }}</code></td>
               <td>
                 <span class="tag tag--{{ row.source }}">{{ i18n.t(row.source_key) }}</span>
                 {% for chip in row.chips %}

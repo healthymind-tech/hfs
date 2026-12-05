@@ -5,23 +5,25 @@
 {% block title %}{{ i18n.t("cmp-heading") }} — {{ i18n.t("app-title") }}{% endblock %}
 
 {% block content %}
-<section class="page-head">
-  <h1 class="page-head__title">{{ i18n.t("cmp-heading") }}</h1>
-  <p class="page-head__lede">{{ i18n.t("cmp-lede") }}</p>
-  <div class="page-head__actions">
-    <a class="btn btn--primary" href="{{ self.editor_href("") }}" data-editor-link>{{ i18n.t("cmp-new") }}</a>
+<section class="page-head page-head--row">
+  <div class="page-head__text">
+    <h1 class="page-head__title">{{ i18n.t("cmp-heading") }}</h1>
+    <p class="page-head__lede">{{ i18n.t("cmp-lede") }}</p>
+    {% if view.versions.len() > 1 %}
+    <nav class="version-switch" aria-label="{{ i18n.t("sp-version-label") }}">
+      {% for v in view.versions %}
+      <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
   </div>
-  {% if view.versions.len() > 1 %}
-  <nav class="version-switch" aria-label="{{ i18n.t("sp-version-label") }}">
-    {% for v in view.versions %}
-    <a href="{{ v.href }}"{% if v.current %} aria-current="true"{% endif %}>{{ v.label }}</a>
-    {% endfor %}
-  </nav>
-  {% endif %}
+  <div class="page-head__actions">
+    <a class="btn btn--primary" href="{{ self.editor_href("") }}" data-editor-link><span class="icon">{% include "icons/plus.svg" %}</span>{{ i18n.t("cmp-new") }}</a>
+  </div>
 </section>
 
 <div class="filter-layout filter-layout--two" hx-boost="true" data-ws>
-  <aside class="card filter-rail" id="ws-rail" aria-label="{{ i18n.t("cmp-rail-label") }}">
+  <aside class="filter-rail" id="ws-rail" aria-label="{{ i18n.t("cmp-rail-label") }}">
     <div class="filter-rail__top">
       <div class="filter-rail__heading">{{ i18n.t("cmp-rail-heading") }}</div>
       {% call ws::rail_toggle("ws-rail") %}{% endcall %}
@@ -38,14 +40,22 @@
   </aside>
 
   <div class="filter-center">
-    <nav class="card tabs" aria-label="{{ i18n.t("cmp-tabs-label") }}">
+    <nav class="cmp-tabs" aria-label="{{ i18n.t("cmp-tabs-label") }}">
+      {#- Phones hide the rail; this opens it as a sheet (workspace.js). -#}
+      <button type="button" class="rail-toggle ws-title__rail" data-rail-toggle aria-controls="ws-rail" aria-expanded="false"
+              aria-label="{{ i18n.t("ws-rail-expand") }}" title="{{ i18n.t("ws-rail-expand") }}"
+              data-label-collapse="{{ i18n.t("ws-rail-collapse") }}" data-label-expand="{{ i18n.t("ws-rail-expand") }}">
+        <span class="icon" aria-hidden="true">{% include "icons/panel-left.svg" %}</span>
+      </button>
+      <div class="segmented">
       {% for tab in view.tabs %}
-      <a class="tab" href="{{ tab.href }}"{% if tab.current %} aria-current="true"{% endif %}>
+      <a class="segmented__item" href="{{ tab.href }}"{% if tab.current %} aria-current="true"{% endif %}>
         {% if tab.key == "definition" %}{{ i18n.t("cmp-tab-definition") }}
         {% else if tab.key == "members" %}{{ i18n.t("cmp-tab-members") }}
         {% else %}{{ i18n.t("cmp-tab-tester") }}{% endif %}
       </a>
       {% endfor %}
+      </div>
     </nav>
 
     <section class="card panel">

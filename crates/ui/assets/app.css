@@ -1344,32 +1344,36 @@ html.theme-fade *::after {
   box-shadow: var(--surface-shadow);
 }
 
+/* Stat tiles share the endpoint-home KPI tile's geometry (.kpi-grid / .kpi):
+   one tile size, one gap across Home, Dashboard, Subscriptions, Tenants. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-  margin-bottom: 24px;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
 .stat {
-  padding: 16px 20px;
-  min-height: 121px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
 }
 
 .stat__label {
   display: block;
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--muted);
 }
 
 .stat__value {
   display: block;
-  margin-top: 10px;
   font-size: var(--fs-2xl);
-  font-weight: 500;
-  letter-spacing: -0.7px;
-  color: var(--text);
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  color: var(--text-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The single accent moment on a stat tile — used sparingly (currently only
@@ -1381,8 +1385,7 @@ html.theme-fade *::after {
 
 .stat__sub {
   display: block;
-  margin-top: 6px;
-  font-size: var(--fs-xs);
+  font-size: 12.5px;
   color: var(--muted);
 }
 }
@@ -2597,14 +2600,20 @@ body:has(.run-busy:not([hidden])) #run-notice > * {
 
 .history__type,
 .history__id {
-  height: 38px;
-  padding: 0 8px;
+  height: 36px;
+  padding: 0 10px;
   font: inherit;
   font-size: var(--fs-sm);
   color: var(--text);
-  background: transparent;
-  border: 0;
-  outline: none;
+  background: var(--surface);
+  border: 1px solid var(--border-strong, var(--surface-border));
+  border-radius: var(--r-sm);
+}
+
+.history__type:focus-visible,
+.history__id:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
 }
 
 .history__type {
@@ -6512,7 +6521,7 @@ details.card > summary.card-head::-webkit-details-marker {
 /* Page head with an action on the right (Create new). */
 .page-head--row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
@@ -17765,54 +17774,64 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   color: var(--text-strong);
 }
 
-/* ---- Validation scan (/ui/e/{ep}/data/validation-scan, src/validation_scan.rs) ---- */
+/* ---- Validation scan (/ui/e/{ep}/data/validation-scan, src/validation_scan.rs) ----
+   Page head (scan options in the head's dialog, validator settings as one
+   meta line), the selected scan's summary card (verdict, progress, KPI
+   tiles), a segmented tab strip and one result panel. Built on the shared
+   card / card-head / card__body / kpi / segmented / data-table pieces; only
+   what is unique to this page lives here. */
 @layer pages {
-.vscan-top {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-4);
-  align-items: start;
-  margin-bottom: var(--space-4);
+.vscan-head__meta {
+  margin-top: var(--space-2);
 }
 
-.vscan-top > .card,
-.vscan-tables > .card {
-  margin: 0;
+.vscan-head__meta-label {
+  color: var(--text-3);
 }
 
-.vscan-start,
-.vscan-settings {
-  min-width: 0;
+/* The scan options dialog: wider than the default addbox so the type grid
+   fits three columns. */
+.vscan-new[open] > .vscan-new__panel {
+  width: min(720px, calc(100vw - 32px));
 }
 
 .vscan-start__form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
-.vscan-types {
+.vscan-group-field {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vscan-group-field > .mfield__hint {
+  margin: 0;
 }
 
 .vscan-types__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: var(--space-1) var(--space-3);
-  max-height: 240px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 2px var(--space-4);
+  max-height: 260px;
   overflow: auto;
-  padding: var(--space-2);
-  border: 1px solid var(--surface-border);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
   border-radius: var(--r-sm);
+  background: var(--surface-2);
 }
 
 .vscan-type {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
+  min-height: 28px;
   font-size: var(--fs-sm);
   min-width: 0;
 }
@@ -17825,52 +17844,25 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
 .vscan-type__count {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
-.vscan-excludes {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.vscan-exclude {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
-}
-
-.vscan-excludes > .mfield__hint {
-  margin: 0 0 var(--space-1) calc(var(--space-2) + 1em);
-}
-
-.vscan-skipped {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-.vscan-skipped > li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.vscan-advanced {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
 }
 
 .vscan-advanced > summary {
   cursor: pointer;
   font-size: var(--fs-sm);
-  color: var(--muted);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.vscan-advanced[open] > summary {
+  margin-bottom: var(--space-2);
 }
 
 .vscan-advanced__row {
@@ -17889,6 +17881,7 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
+  margin: 0;
 }
 
 .vscan-start__actions > .mfield__hint {
@@ -17896,36 +17889,27 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   margin-right: auto;
 }
 
-.vscan-settings__lede {
-  margin-top: 0;
+/* Key/value lists inside a padded body or dialog: the shared summary list
+   without its own inset, optionally in two columns at desktop width. */
+.summary-list--flush {
+  padding: 0;
 }
 
-.vscan-kv {
-  margin: 0;
-  display: grid;
-  gap: var(--space-2);
+@media (min-width: 1100px) {
+  .summary-list--cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+
+  .summary-list--cols > .summary-list__row:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+  }
 }
 
-.vscan-kv__row {
-  display: grid;
-  grid-template-columns: minmax(120px, 40%) minmax(0, 1fr);
-  gap: var(--space-3);
-  font-size: var(--fs-sm);
-}
-
-.vscan-kv__row > dt {
-  color: var(--muted);
-}
-
-.vscan-kv__row > dd {
-  margin: 0;
-  color: var(--text);
-  overflow-wrap: anywhere;
+.vscan-pre {
   white-space: pre-line;
-}
-
-.vscan-kv__mono {
-  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 .vscan-status {
@@ -17935,29 +17919,18 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   margin-bottom: var(--space-4);
 }
 
-.vscan-status > .card {
-  margin: 0;
-}
-
 .vscan-run__head {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .vscan-run__head > h2 {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .vscan-run__when {
   font-size: var(--fs-sm);
   font-weight: 400;
-  color: var(--muted);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -17967,63 +17940,197 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   gap: var(--space-2);
 }
 
+.vscan-run__actions > form {
+  margin: 0;
+}
+
+.vscan-summary__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.vscan-summary__body > .notice {
+  margin: 0;
+}
+
 .vscan-verdict {
-  margin: var(--space-3) 0;
-  font-size: var(--fs-md, 14px);
   font-weight: 600;
+}
+
+/* KPI tiles inside the summary card: the shared .kpi, flat on the card. */
+.vscan-kpis {
+  margin: 0;
+  gap: var(--space-3);
+}
+
+.vscan-kpis > .kpi {
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+}
+
+.vscan-kpis > .kpi:hover {
+  border-color: var(--accent);
+}
+
+.vscan-kpis .kpi__value {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.vscan-failures__head .card-head__meta {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+@media (min-width: 900px) {
+  .vscan-issues .vscan-path {
+    white-space: nowrap;
+  }
+}
+
+.kpi--danger > .kpi__value {
+  color: var(--danger-text);
+}
+
+.kpi--warn > .kpi__value {
+  color: var(--warn-text);
+}
+
+.kpi--ok > .kpi__value {
+  color: var(--ok-text);
+}
+
+.vscan-skipped {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.vscan-skipped > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .vscan-run__settings > summary {
   cursor: pointer;
   font-size: var(--fs-sm);
-  color: var(--muted);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.vscan-run__settings[open] > summary {
   margin-bottom: var(--space-2);
 }
 
-.vscan-tables {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+.vscan-tabs > .segmented {
+  height: 36px;
 }
 
-.vscan-tables .num,
-.vscan-status td.num,
-.vscan-status th.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.vscan-tabs .segmented__item {
+  height: 32px;
+}
+
+.vscan-panel {
+  margin: 0;
+}
+
+.vscan-group + .vscan-group {
+  border-top: 1px solid var(--border);
+}
+
+.vscan-group__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.vscan-code {
   white-space: nowrap;
+  font-weight: 500;
 }
 
 .vscan-path {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .vscan-sample {
   font-size: var(--fs-xs);
-  color: var(--muted);
+  color: var(--text-2);
   overflow-wrap: anywhere;
+  min-width: 16em;
+}
+
+/* A long message: two lines, the rest one click away (native disclosure). */
+.vscan-clamp > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.vscan-clamp > summary::-webkit-details-marker {
+  display: none;
+}
+
+.vscan-clamp:not([open]) .vscan-clamp__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.vscan-clamp__more {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+.vscan-clamp[open] .vscan-clamp__more {
+  display: none;
+}
+
+.vscan-panel td > .tag:first-child,
+.vscan-group__title > .tag {
+  margin-left: 0;
+}
+
+.vscan-row--clean > td {
+  color: var(--text-3);
+}
+
+.vscan-empty {
+  margin: 0;
+  text-align: center;
 }
 
 .vscan-note {
-  margin: var(--space-2) 0 0;
+  margin: 0;
+  border-top: 1px solid var(--border);
 }
 
 .vscan-history__current > td {
   background: var(--accent-soft);
 }
 
-.vscan-failures {
-  margin-bottom: var(--space-4);
-}
-
-.vscan-failures__head {
-  display: flex;
+.vscan-failures__head > h2 {
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .vscan-failures__downloads {
@@ -18032,32 +18139,37 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 }
 
 .vscan-filter {
-  display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
-  margin-bottom: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
 }
 
-.vscan-filter > .mfield {
-  flex: 0 1 220px;
+.vscan-filter__field {
+  flex: 0 1 240px;
   margin: 0;
+}
+
+.vscan-filter__actions {
+  display: flex;
+  gap: var(--space-2);
 }
 
 .vscan-list {
   list-style: none;
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .vscan-item {
-  padding: var(--space-3);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.vscan-item:last-child {
+  border-bottom: 0;
 }
 
 .vscan-item__head {
@@ -18069,13 +18181,21 @@ html[data-nav-dir]::view-transition-old(hm-main) {
 
 .vscan-item__ref {
   font-family: var(--font-mono);
+  font-size: var(--fs-sm);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .vscan-item__meta {
   font-size: var(--fs-xs);
-  color: var(--muted);
+  color: var(--text-3);
+}
+
+.vscan-item__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
 .vscan-item__issues {
@@ -18084,30 +18204,51 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
   font-size: var(--fs-sm);
 }
 
-.vscan-item__code {
+.vscan-issue {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas: "sev code path" ". msg msg";
+  align-items: baseline;
+  gap: 2px var(--space-2);
+}
+
+.vscan-issue > .tag {
+  grid-area: sev;
+}
+
+.vscan-issue > .vscan-item__code {
+  grid-area: code;
+  white-space: nowrap;
   font-weight: 600;
 }
 
-.vscan-item__msg {
-  color: var(--text);
+.vscan-issue > .vscan-path {
+  grid-area: path;
+}
+
+.vscan-issue > .vscan-item__msg {
+  grid-area: msg;
+  color: var(--text-2);
   overflow-wrap: anywhere;
 }
 
 .vscan-item__more,
 .vscan-list__empty {
-  color: var(--muted);
+  color: var(--text-3);
   font-size: var(--fs-sm);
 }
 
+.vscan-list__empty {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
 .vscan-pager {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  border-top: 1px solid var(--border);
 }
 
 /* Endpoint validation settings: the last scan, shown while Enforce is
@@ -18121,9 +18262,33 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   display: flex;
 }
 
-@media (max-width: 900px) {
-  .vscan-top {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 640px) {
+  .vscan-summary__body {
+    padding: var(--space-3);
+  }
+
+  .vscan-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vscan-tabs > .segmented {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    height: auto;
+  }
+
+  .vscan-filter__field {
+    flex: 1 1 100%;
+  }
+
+  .vscan-item__tags {
+    margin-left: 0;
+  }
+
+  .vscan-issue {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "sev code" "path path" "msg msg";
   }
 }
 }
@@ -19953,5 +20118,411 @@ html[data-nav-dir]::view-transition-old(hm-main) {
   /* Detail pages' version switcher sits in the page-head action area. */
   .page-head__actions > details.version-switch {
     margin-top: 0;
+  }
+}
+/* ==========================================================================
+   [hm/ui-consistency] Conformance → Search Parameters results card
+   (pages/search-parameters.html): the Resources results-card pattern — ONE
+   toolbar row of facet groups over a dense table whose rows stay two short
+   lines (code + canonical URL, each on one line, full text in the title).
+   ========================================================================== */
+@layer pages {
+  .sp-toolbar {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sp-toolbar__group {
+    padding: 0;
+  }
+
+  .sp-toolbar > .toolbar__count {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .sp-table {
+    table-layout: fixed;
+  }
+
+  .sp-table td {
+    overflow: hidden;
+  }
+
+  .sp-table td.md-col-base {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .sp-table__url,
+  .sp-table__expr {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+  }
+
+  .sp-table__expr {
+    background: none;
+    padding: 0;
+  }
+
+  .sp-table th:first-child {
+    width: 28%;
+  }
+
+  .sp-table .md-col-type {
+    width: 116px;
+  }
+
+  .sp-table td > .tag:first-child {
+    margin-left: 0;
+  }
+
+  .sp-table .md-col-base {
+    width: 15%;
+  }
+
+  .sp-table th:last-child {
+    width: 128px;
+  }
+
+  .sp-table td:last-child {
+    overflow: visible;
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Shared page-head text column and the in-page tab
+   strips that use the one segmented control (Compartments, Validation
+   scan): the text column takes the free width and may shrink, so the
+   actions stay beside it on desktop and drop under it on a phone.
+   ========================================================================== */
+@layer pages {
+  .page-head__text {
+    flex: 1 1 32rem;
+    min-width: 0;
+  }
+
+  .cmp-tabs {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  /* Without JavaScript the rail is always shown, so its sheet button is moot. */
+  html:not(.js) .cmp-tabs > .ws-title__rail {
+    display: none;
+  }
+
+  /* History: Instance / Type feed / System feed, the same segmented strip
+     (role=tab buttons, history.js) as IG Packages. */
+  .history-tabs {
+    display: flex;
+    width: max-content;
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Status tags keep their status colour. The console
+   redesign's neutral `.tag` (pages layer, above) out-ranked every status
+   variant defined in the components layer, so "failed", "invalid",
+   "active", "stored", "conflict"… all rendered as the same grey pill. One
+   colour per meaning, with the AA-contrast text tokens.
+   ========================================================================== */
+@layer pages {
+  .tag--danger,
+  .tag--failed,
+  .tag--conflict,
+  .tag--excluded {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .tag--warn,
+  .tag--draft,
+  .tag--unsaved,
+  .tag--in-progress,
+  .tag--config,
+  .tag--overrides,
+  .tag--duplicate,
+  .tag--shadowed {
+    background: var(--warn-soft);
+    color: var(--warn-text);
+  }
+
+  .tag--ok,
+  .tag--active,
+  .tag--complete,
+  .tag--member,
+  .tag--matched {
+    background: var(--ok-soft);
+    color: var(--ok-text);
+  }
+
+  /* Capability Statement interaction chips are categories (read / write /
+     delete), not statuses: they stay neutral, or 147 rows of nine chips
+     read as a rainbow. */
+  .cap-interaction-tags > .tag,
+  .cap-resource-card .data-table .tag {
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Modal dialogs (`details.addbox--modal`): while open,
+   the trigger summary is the full-viewport backdrop. The console
+   redesign's 32px `.btn` geometry and primary fill (pages layer) out-ranked
+   the components-layer backdrop rule, so an open dialog left a blue,
+   still-labelled 32px bar at the top of the screen instead of a scrim.
+   ========================================================================== */
+@layer pages {
+  .addbox--modal[open] > summary.btn {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--scrim);
+    box-shadow: none;
+    color: transparent;
+    cursor: default;
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Two related form cards side by side at desktop width
+   (Sync → New job: source and target), one column below 1200px.
+   ========================================================================== */
+@layer pages {
+  .form-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .form-pair > .card {
+    margin: 0;
+  }
+
+  @media (min-width: 1200px) {
+    .form-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Route tabs on a phone: the strip wraps instead of
+   scrolling sideways with a hidden scrollbar, which cut the last tab in
+   half ("Compartments", "SQL Export") with nothing showing it scrolls.
+   ========================================================================== */
+@layer pages {
+  @media (max-width: 640px) {
+    .route-tabs {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+
+    .route-tab {
+      height: 34px;
+    }
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] An empty table on a narrow screen keeps its empty-
+   state sentence readable: the 600px scroll minimum is for rows of data, and
+   with only the empty row it pushed the sentence off the right edge
+   ("No submissions yet. Creat…").
+   ========================================================================== */
+@layer pages {
+  @media (max-width: 900px) {
+    .table-wrap > .data-table:not(.data-table--stack):has(> tbody > .data-table__empty:only-child) {
+      min-width: 0;
+    }
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Console settings → "Register these addresses": the
+   label and value cells share one row height, so the row's hairline is one
+   continuous line (the copy button made the value cell taller and the
+   centred grid stepped the divider by 7px), and the list keeps a 16px gap
+   before the next field.
+   ========================================================================== */
+@layer pages {
+  .verify-effective .register-uris {
+    align-items: stretch;
+    margin-bottom: var(--space-4);
+  }
+
+  .verify-effective .register-uris > dt {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Sync run (/ui/sync/runs/{id}): the summary sits in a
+   padded body with its counters as a row of inset tiles (tabular figures),
+   and on a phone each log entry is a "time · level" line over a full-width
+   message instead of a label/value grid that broke words mid-token.
+   ========================================================================== */
+@layer pages {
+  .sync-run__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .sync-run__body > .notice,
+  .sync-run__phase {
+    margin: 0;
+  }
+
+  .sync-counters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .sync-counters > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: var(--space-3);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+
+  .sync-counters dt {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .sync-counters dd {
+    margin: 0;
+    font-size: var(--fs-lg, 16px);
+    font-weight: 600;
+    color: var(--text-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sync-log__at {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sync-log__level {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .sync-log tbody tr:not(.data-table__empty) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 2px var(--space-2);
+    }
+
+    .sync-log td {
+      display: block;
+      padding: 0;
+    }
+
+    .sync-log td.sync-log__at,
+    .sync-log td.sync-log__level {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+
+    .sync-log td.sync-log__msg {
+      grid-column: 1 / -1;
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Labelled values written as <dt>/<dd> (CQL library
+   facts) take the same label/value look as the <span>/<div> pair: no
+   browser dd indent. Sections that follow a facts card get the 24px rhythm.
+   ========================================================================== */
+@layer pages {
+  .detail__field > dt {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .detail__field > dd {
+    margin: 0;
+  }
+
+  .content > .card + .cql-lib,
+  .content > .card + .notice,
+  .content > .notice + .cql-lib {
+    margin-top: var(--space-5);
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Stacked tables on a phone: a cell with several
+   children (a slug and a button, a URL and a tag) keeps them all in the
+   value column instead of spilling the extra ones under the label.
+   ========================================================================== */
+@layer pages {
+  @media (max-width: 640px) {
+    .data-table--stack td[data-label] > * {
+      grid-column: 2;
+      min-width: 0;
+    }
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Capability Statement → Operations: the definition
+   URL uses its column on one line instead of the 40ch cap that broke it
+   mid-word ("…/Operatio" / "nDefinition/export") beside empty space.
+   ========================================================================== */
+@layer pages {
+  .cap-operations-card .data-table .url {
+    max-width: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+/* ==========================================================================
+   [hm/ui-consistency] Table cards are flush: a `.table-card` that opens with
+   a card head and holds a table drops its 20px gutter, so the head's
+   divider and the table run edge to edge (the Resources / IG Packages
+   pattern) instead of floating inset with a short divider. Anything else
+   in the card keeps the 16px inset.
+   ========================================================================== */
+@layer pages {
+  .table-card:has(> .card-head):has(> .table-wrap) {
+    padding: 0;
+  }
+
+  .table-card:has(> .card-head):has(> .table-wrap) > .card-head {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .table-card:has(> .card-head):has(> .table-wrap) > :is(.toolbar, form, p, ul, .notice, nav):not(.table-foot) {
+    margin: var(--space-3) var(--space-4);
   }
 }

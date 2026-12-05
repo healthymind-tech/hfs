@@ -63,6 +63,8 @@
         </div>
       </td>
     </tr>
+    {% else %}
+    <tr class="data-table__empty"><td colspan="6">{{ i18n.t("console-users-empty") }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -105,6 +107,8 @@
       <td><form method="post" action="/ui/settings/bindings/delete" class="inline-form">{{ csrf_html|safe }}
         <input type="hidden" name="subject" value="{{ b.subject }}"><input type="hidden" name="endpoint" value="{{ b.endpoint }}">
         <button class="btn" type="submit">{{ i18n.t("console-users-delete") }}</button></form></td></tr>
+    {% else %}
+    <tr class="data-table__empty"><td colspan="4">{{ i18n.t("console-bindings-empty") }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

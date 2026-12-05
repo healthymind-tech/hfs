@@ -2,7 +2,7 @@
 
 {% block content %}
 <section class="page-head">
-  <h1 class="page-head__title">{{ i18n.t("nav-home") }}</h1>
+  <h1 class="page-head__title">{% if status.manager_on() %}{{ i18n.t("nav-dashboard") }}{% else %}{{ i18n.t("nav-home") }}{% endif %}</h1>
 </section>
 
 {#

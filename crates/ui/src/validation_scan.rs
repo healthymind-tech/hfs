@@ -84,6 +84,12 @@ pub(crate) struct ViewQuery {
     /// An error to show (after a refused action).
     #[serde(default)]
     error: Option<String>,
+    /// The result tab: `issues`, `types`, `failures` or `history`.
+    #[serde(default)]
+    tab: Option<String>,
+    /// `1`: the "by type" tab lists every type, not only those with findings.
+    #[serde(default)]
+    all: Option<String>,
 }
 
 impl ViewQuery {
@@ -94,15 +100,59 @@ impl ViewQuery {
             code: clean(&self.code),
         }
     }
+
+    /// The result tab this view opens on. A filter or a page of the
+    /// failure list (the deep links of the issue and type tables, and the
+    /// old `#vscan-failures` links) opens the failure list.
+    fn tab(&self) -> Tab {
+        match self.tab.as_deref() {
+            Some("issues") => Tab::Issues,
+            Some("types") => Tab::Types,
+            Some("failures") => Tab::Failures,
+            Some("history") => Tab::History,
+            _ => {
+                let f = self.filter();
+                if f.resource_type.is_some() || f.code.is_some() || self.page.unwrap_or(1) > 1 {
+                    Tab::Failures
+                } else {
+                    Tab::Issues
+                }
+            }
+        }
+    }
+
+    fn all_types(&self) -> bool {
+        self.all.as_deref() == Some("1")
+    }
+}
+
+/// The result tabs of a scan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Tab {
+    Issues,
+    Types,
+    Failures,
+    History,
+}
+
+impl Tab {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Tab::Issues => "issues",
+            Tab::Types => "types",
+            Tab::Failures => "failures",
+            Tab::History => "history",
+        }
+    }
 }
 
 fn enc(s: &str) -> String {
     form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
-/// `?scan=…&type=…&code=…&page=…` for links within the page.
-fn query_string(scan: &str, filter: &FailureFilter, page: u64) -> String {
-    let mut q = format!("?scan={}", enc(scan));
+/// `?scan=…&tab=…&type=…&code=…&page=…` for links within the page.
+fn query_string(scan: &str, tab: Tab, filter: &FailureFilter, page: u64) -> String {
+    let mut q = format!("?scan={}&tab={}", enc(scan), tab.as_str());
     if let Some(t) = &filter.resource_type {
         q.push_str(&format!("&type={}", enc(t)));
     }
@@ -199,6 +249,20 @@ fn settings_rows(i18n: &I18n, s: &Value) -> Vec<SettingRow> {
     rows
 }
 
+/// "Enforce · Built-in first, then terminology server · FHIR 4.0.1": the
+/// validator settings at a glance, for the line under the page title.
+fn settings_digest(i18n: &I18n, s: &Value) -> Vec<String> {
+    let text = |k: &str| s.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let mut parts = vec![i18n.t(&format!("mgr-validation-mode-{}", text("mode")))];
+    if !text("terminology").is_empty() {
+        parts.push(i18n.t(&format!("mgr-term-check-{}", text("terminology"))));
+    }
+    if !text("fhirVersion").is_empty() {
+        parts.push(format!("FHIR {}", text("fhirVersion")));
+    }
+    parts
+}
+
 /// A scan state's pill tone and icon.
 fn look(state: ScanState) -> (&'static str, &'static str) {
     match state {
@@ -224,11 +288,12 @@ pub(crate) struct TypeRow {
     pub invalid: String,
     pub invalid_n: u64,
     pub warnings: String,
+    pub warnings_n: u64,
     pub skipped: String,
     pub href: String,
 }
 
-/// One row of the "by issue" table.
+/// One row of the "by issue" tables.
 pub(crate) struct IssueRow {
     pub severity: String,
     pub tone: &'static str,
@@ -237,10 +302,45 @@ pub(crate) struct IssueRow {
     pub count: String,
     pub resources: String,
     pub sample: String,
+    /// The example message is long enough to clamp behind a disclosure.
+    pub long: bool,
     pub href: Option<String>,
 }
 
-/// The live part of a scan: state, progress, verdict, totals.
+/// The issue rows of one severity.
+pub(crate) struct IssueGroup {
+    /// `error`, `warning` or `information`.
+    pub severity: String,
+    pub tone: &'static str,
+    /// "Errors · 3 kinds".
+    pub title: String,
+    pub rows: Vec<IssueRow>,
+}
+
+/// One tab of the result tab strip.
+pub(crate) struct TabLink {
+    pub key: &'static str,
+    pub label: String,
+    pub count: Option<String>,
+    pub href: String,
+    pub current: bool,
+}
+
+/// One KPI tile of the summary.
+pub(crate) struct Kpi {
+    pub id: &'static str,
+    pub label: String,
+    pub value: String,
+    pub sub: String,
+    pub tone: &'static str,
+    pub href: String,
+}
+
+/// Messages longer than this clamp to two lines with a "show all" toggle.
+const LONG_MESSAGE: usize = 140;
+
+/// The live part of a scan: state, progress, verdict, KPI tiles, the
+/// result tabs and — on the issue and type tabs — that tab's table.
 #[derive(Template)]
 #[template(path = "partials/validation_scan_status.html")]
 pub(crate) struct StatusFragment {
@@ -267,8 +367,18 @@ pub(crate) struct StatusFragment {
     pub can_cancel: bool,
     pub can_run: bool,
     pub csrf: Option<String>,
+    pub kpis: Vec<Kpi>,
+    pub tab: &'static str,
+    pub tabs: Vec<TabLink>,
+    /// The type rows shown (only those with findings unless `all_types`).
     pub types: Vec<TypeRow>,
-    pub issues: Vec<IssueRow>,
+    pub all_types: bool,
+    /// "N types without findings are hidden" (empty when none is hidden).
+    pub types_hidden: String,
+    /// The link that flips `all_types`.
+    pub types_toggle: String,
+    pub types_toggle_label: String,
+    pub issue_groups: Vec<IssueGroup>,
     pub issues_more: String,
     pub dropped_note: String,
     /// "N package resources skipped" / "N AuditEvents skipped" lines.
@@ -280,13 +390,10 @@ pub(crate) struct StatusFragment {
 }
 
 impl StatusFragment {
-    fn new(
-        i18n: I18n,
-        rt: &RequestTenant,
-        s: &ScanRecord,
-        filter: &FailureFilter,
-        can_run: bool,
-    ) -> Self {
+    fn new(i18n: I18n, rt: &RequestTenant, s: &ScanRecord, q: &ViewQuery, can_run: bool) -> Self {
+        let filter = q.filter();
+        let tab = q.tab();
+        let all_types = q.all_types();
         let c = &s.counters;
         let (tone, icon) = look(s.state);
         let base = data_href(rt, "/validation-scan");
@@ -314,9 +421,30 @@ impl StatusFragment {
         } else {
             i18n.t("vscan-progress-planning")
         };
-        let types = c
+        let link =
+            |tab: Tab, f: &FailureFilter| format!("{base}{}", query_string(&s.id, tab, f, 1));
+        let none = FailureFilter::default();
+
+        // By type: the types with findings, worst first; every type on demand.
+        let mut typed: Vec<(&String, &helios_validation_scan::TypeCounts)> =
+            c.by_type.iter().collect();
+        if !all_types {
+            typed.retain(|(_, n)| n.invalid > 0 || n.warnings_only > 0);
+            typed.sort_by(|a, b| {
+                b.1.invalid
+                    .cmp(&a.1.invalid)
+                    .then(b.1.warnings_only.cmp(&a.1.warnings_only))
+                    .then(a.0.cmp(b.0))
+            });
+        }
+        let with_findings = c
             .by_type
-            .iter()
+            .values()
+            .filter(|n| n.invalid > 0 || n.warnings_only > 0)
+            .count() as u64;
+        let types_hidden = c.by_type.len() as u64 - with_findings;
+        let types = typed
+            .into_iter()
             .map(|(t, n)| TypeRow {
                 resource_type: t.clone(),
                 planned: num(n.planned),
@@ -324,66 +452,172 @@ impl StatusFragment {
                 invalid: num(n.invalid),
                 invalid_n: n.invalid,
                 warnings: num(n.warnings_only),
+                warnings_n: n.warnings_only,
                 skipped: num(n.skipped),
-                href: format!(
-                    "{base}{}#vscan-failures",
-                    query_string(
-                        &s.id,
-                        &FailureFilter {
-                            resource_type: Some(t.clone()),
-                            code: filter.code.clone(),
-                        },
-                        1
-                    )
+                href: link(
+                    Tab::Failures,
+                    &FailureFilter {
+                        resource_type: Some(t.clone()),
+                        code: None,
+                    },
                 ),
             })
             .collect();
+        let types_toggle = {
+            let mut h = link(Tab::Types, &none);
+            if !all_types {
+                h.push_str("&all=1");
+            }
+            h
+        };
+        let types_toggle_label = if all_types {
+            i18n.t("vscan-types-only-findings")
+        } else {
+            i18n.t_arg("vscan-types-show-all", "count", c.by_type.len() as u64)
+        };
+
+        // By issue: grouped by severity, most widespread first.
         let sorted = c.issues_sorted();
         let shown = 50usize;
-        let issues = sorted
-            .iter()
-            .take(shown)
-            .map(|i| {
-                let error = i.severity == "error" || i.severity == "fatal";
-                let root = i.path.split('.').next().unwrap_or("").to_string();
-                IssueRow {
-                    severity: i.severity.clone(),
-                    tone: match i.severity.as_str() {
-                        "error" | "fatal" => "danger",
-                        "warning" => "warn",
-                        _ => "muted",
-                    },
-                    code: i.code.clone(),
-                    path: i.path.clone(),
-                    count: num(i.count),
-                    resources: num(i.resources),
-                    sample: i.sample.clone(),
-                    // Only errors make a resource fail; a warning's code
-                    // would filter the list to nothing useful.
-                    href: error.then(|| {
-                        format!(
-                            "{base}{}#vscan-failures",
-                            query_string(
-                                &s.id,
-                                &FailureFilter {
-                                    resource_type: (!root.is_empty()).then_some(root),
-                                    code: Some(i.code.clone()),
-                                },
-                                1
-                            )
-                        )
-                    }),
-                }
-            })
-            .collect();
+        let mut issue_groups: Vec<IssueGroup> = Vec::new();
+        for i in sorted.iter().take(shown) {
+            let error = i.severity == "error" || i.severity == "fatal";
+            let sev = if error { "error" } else { i.severity.as_str() };
+            let root = i.path.split('.').next().unwrap_or("").to_string();
+            let row = IssueRow {
+                severity: i.severity.clone(),
+                tone: match sev {
+                    "error" => "danger",
+                    "warning" => "warn",
+                    _ => "muted",
+                },
+                code: i.code.clone(),
+                path: i.path.clone(),
+                count: num(i.count),
+                resources: num(i.resources),
+                sample: i.sample.clone(),
+                long: i.sample.chars().count() > LONG_MESSAGE,
+                // Only errors make a resource fail; a warning's code
+                // would filter the list to nothing useful.
+                href: error.then(|| {
+                    link(
+                        Tab::Failures,
+                        &FailureFilter {
+                            resource_type: (!root.is_empty()).then_some(root),
+                            code: Some(i.code.clone()),
+                        },
+                    )
+                }),
+            };
+            match issue_groups.last_mut() {
+                Some(g) if g.severity == sev => g.rows.push(row),
+                _ => issue_groups.push(IssueGroup {
+                    severity: sev.to_string(),
+                    tone: row.tone,
+                    title: String::new(),
+                    rows: vec![row],
+                }),
+            }
+        }
+        for g in &mut issue_groups {
+            let key = match g.severity.as_str() {
+                "error" => "vscan-group-errors",
+                "warning" => "vscan-group-warnings",
+                _ => "vscan-group-info",
+            };
+            g.title = i18n.t_arg("vscan-group-kinds", "count", g.rows.len() as u64);
+            g.title = format!("{} · {}", i18n.t(key), g.title);
+        }
         let hidden = sorted.len().saturating_sub(shown) as u64 + c.issues_untracked;
+
+        let tabs = vec![
+            TabLink {
+                key: "issues",
+                label: i18n.t("vscan-by-issue"),
+                count: Some(num(sorted.len() as u64)),
+                href: link(Tab::Issues, &none),
+                current: tab == Tab::Issues,
+            },
+            TabLink {
+                key: "types",
+                label: i18n.t("vscan-by-type"),
+                count: Some(num(with_findings)),
+                href: link(Tab::Types, &none),
+                current: tab == Tab::Types,
+            },
+            TabLink {
+                key: "failures",
+                label: i18n.t("vscan-failures"),
+                count: Some(num(c.invalid)),
+                href: link(Tab::Failures, &filter),
+                current: tab == Tab::Failures,
+            },
+            TabLink {
+                key: "history",
+                label: i18n.t("vscan-history-tab"),
+                count: None,
+                href: link(Tab::History, &none),
+                current: tab == Tab::History,
+            },
+        ];
+        let skipped_n = c.skipped_package + c.skipped_audit_events;
+        let kpis = vec![
+            Kpi {
+                id: "scanned",
+                label: i18n.t("vscan-col-scanned"),
+                value: num(c.scanned),
+                sub: if c.planned > 0 {
+                    i18n.t_arg("vscan-kpi-of", "planned", num(c.planned))
+                } else {
+                    i18n.t("vscan-progress-planning")
+                },
+                tone: "",
+                href: {
+                    let mut h = link(Tab::Types, &none);
+                    h.push_str("&all=1");
+                    h
+                },
+            },
+            Kpi {
+                id: "invalid",
+                label: i18n.t("vscan-col-invalid"),
+                value: num(c.invalid),
+                sub: i18n.t("vscan-kpi-invalid-sub"),
+                tone: if c.invalid > 0 { "danger" } else { "ok" },
+                href: link(Tab::Failures, &none),
+            },
+            Kpi {
+                id: "warnings",
+                label: i18n.t("vscan-col-warnings"),
+                value: num(c.warnings_only),
+                sub: i18n.t("vscan-kpi-warnings-sub"),
+                tone: if c.warnings_only > 0 { "warn" } else { "" },
+                href: link(Tab::Issues, &none),
+            },
+            Kpi {
+                id: "skipped",
+                label: i18n.t("vscan-kpi-skipped"),
+                value: num(skipped_n),
+                sub: i18n.t("vscan-kpi-skipped-sub"),
+                tone: "",
+                href: {
+                    let mut h = link(Tab::Types, &none);
+                    h.push_str("&all=1");
+                    h
+                },
+            },
+        ];
         StatusFragment {
             id: s.id.clone(),
             poll: live.then(|| {
-                format!(
+                let mut h = format!(
                     "/ui/validation-scan/status{}",
-                    query_string(&s.id, filter, 1)
-                )
+                    query_string(&s.id, tab, &filter, 1)
+                );
+                if all_types {
+                    h.push_str("&all=1");
+                }
+                h
             }),
             state: i18n.t(&format!("vscan-state-{}", s.state.as_str())),
             tone,
@@ -405,8 +639,19 @@ impl StatusFragment {
             can_cancel: can_run && s.state.is_active(),
             can_run,
             csrf: rt.csrf.clone(),
+            kpis,
+            tab: tab.as_str(),
+            tabs,
             types,
-            issues,
+            all_types,
+            types_hidden: if !all_types && types_hidden > 0 {
+                i18n.t_arg("vscan-types-hidden", "count", types_hidden)
+            } else {
+                String::new()
+            },
+            types_toggle,
+            types_toggle_label,
+            issue_groups,
             issues_more: if hidden > 0 {
                 i18n.t_arg("vscan-issues-more", "count", num(hidden))
             } else {
@@ -492,6 +737,8 @@ pub(crate) struct FailureIssue {
     pub code: String,
     pub path: String,
     pub message: String,
+    /// Long enough to clamp behind a disclosure.
+    pub long: bool,
 }
 
 /// One failing resource.
@@ -580,6 +827,7 @@ async fn failures_view(
                         code: i.code.clone(),
                         path: i.path.clone(),
                         message: i.message.clone(),
+                        long: i.message.chars().count() > LONG_MESSAGE,
                     })
                     .collect(),
             }
@@ -610,7 +858,7 @@ async fn failures_view(
         poll: s.state.is_live().then(|| {
             format!(
                 "/ui/validation-scan/failures{}",
-                query_string(&s.id, &filter, page)
+                query_string(&s.id, Tab::Failures, &filter, page)
             )
         }),
         filter_type: filter.resource_type.clone().unwrap_or_default(),
@@ -636,13 +884,13 @@ async fn failures_view(
         prev: (page > 1).then(|| {
             format!(
                 "{base}{}#vscan-failures",
-                query_string(&s.id, &filter, page - 1)
+                query_string(&s.id, Tab::Failures, &filter, page - 1)
             )
         }),
         next: (page < pages).then(|| {
             format!(
                 "{base}{}#vscan-failures",
-                query_string(&s.id, &filter, page + 1)
+                query_string(&s.id, Tab::Failures, &filter, page + 1)
             )
         }),
         csv: export("csv"),
@@ -650,7 +898,7 @@ async fn failures_view(
         clear: (filter.resource_type.is_some() || filter.code.is_some()).then(|| {
             format!(
                 "{base}{}#vscan-failures",
-                query_string(&s.id, &FailureFilter::default(), 1)
+                query_string(&s.id, Tab::Failures, &FailureFilter::default(), 1)
             )
         }),
         base,
@@ -698,6 +946,10 @@ struct ScanPage {
     history: Vec<HistoryRow>,
     validate_href: String,
     settings_href: String,
+    /// The result tab shown (`issues`, `types`, `failures`, `history`).
+    tab: &'static str,
+    /// One-line digest of the validator settings for the page head.
+    settings_digest: Vec<String>,
 }
 
 fn can_run(rt: &RequestTenant) -> bool {
@@ -738,6 +990,8 @@ async fn page(
         history: Vec::new(),
         validate_href: data_href(&rt, "/validate"),
         settings_href,
+        tab: "issues",
+        settings_digest: Vec::new(),
     };
     let Some(svc) = service() else {
         return render(page);
@@ -747,6 +1001,7 @@ async fn page(
     };
     page.available = true;
     page.settings = settings_rows(&i18n, &preview);
+    page.settings_digest = settings_digest(&i18n, &preview);
     let d = svc.config().defaults;
     page.defaults = i18n.t_args(
         "vscan-limits",
@@ -806,13 +1061,15 @@ async fn page(
         })
         .collect();
     if let Some(s) = selected {
-        let filter = q.filter();
-        let frag = StatusFragment::new(I18n::new(locale), &rt, &s, &filter, page.can_run);
+        let frag = StatusFragment::new(I18n::new(locale), &rt, &s, &q, page.can_run);
         page.status_html = frag.render().unwrap_or_default();
-        page.failures_html = failures_view(&svc, I18n::new(locale), &rt, &s, &q)
-            .await
-            .render()
-            .unwrap_or_default();
+        if q.tab() == Tab::Failures {
+            page.failures_html = failures_view(&svc, I18n::new(locale), &rt, &s, &q)
+                .await
+                .render()
+                .unwrap_or_default();
+        }
+        page.tab = q.tab().as_str();
     }
     render(page)
 }
@@ -832,7 +1089,7 @@ async fn status_fragment(
                 I18n::new(locale),
                 &rt,
                 &s,
-                &q.filter(),
+                &q,
                 can_run(&rt),
             ));
             // Only a live scan's page polls. The first poll that finds it
