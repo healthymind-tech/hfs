@@ -100,7 +100,7 @@
     <div class="field" role="group" aria-labelledby="translate-direction-label">
       <span class="field__label" id="translate-direction-label">{{ chrome.i18n.t("hts-cm-translate-direction-legend") }}</span>
       <div class="seg-radios">
-        <label class="chip">
+        <label>
           <input type="radio" name="direction" value="forward"
                  {% if direction == TranslateDirection::Forward %} checked{% endif %}
                  hx-get="{{ crate::paths::ui() }}/concept-maps/{{ id }}/translate?direction=forward"
@@ -111,7 +111,7 @@
                  hx-params="none">
           {{ chrome.i18n.t("hts-cm-translate-direction-forward") }}
         </label>
-        <label class="chip">
+        <label>
           <input type="radio" name="direction" value="reverse"
                  {% if direction == TranslateDirection::Reverse %} checked{% endif %}
                  hx-get="{{ crate::paths::ui() }}/concept-maps/{{ id }}/translate?direction=reverse"
@@ -161,11 +161,8 @@
       direction toggle made the target. Rendered as its own
       `.card-head` + `.panel` pair, the same two-band idiom
       `hts-cs-validate-input.html` uses for its Coding group. -#}
-  <div class="card-head">
-    <h3>{{ chrome.i18n.t("hts-cm-translate-target-legend") }}</h3>
-  </div>
-
   <div class="panel">
+    <h3 class="form-section__title form-subhead">{{ chrome.i18n.t("hts-cm-translate-target-legend") }}</h3>
     <div class="field">
       <label class="field__label" for="translate-target-system">{{ chrome.i18n.t("hts-cm-translate-target-system") }}</label>
       <input class="field__input" id="translate-target-system" name="targetSystem" type="text" autocomplete="off" spellcheck="false"

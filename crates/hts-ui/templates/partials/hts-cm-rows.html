@@ -36,7 +36,9 @@
     {% include "partials/hts-outcome.html" %}
   {% endif %}
 
-  <section class="card">
+  {#- Sits inside the browser page's one `.card.table-card`, under the
+      filters; the htmx swap replaces only this block. -#}
+  <div class="table-card__rows">
     {#- Match count up front (UIF defect 3): it used to appear only in the
         foot, below 25 rows. -#}
     {% if let Some(page) = view.page() %}{% if let Some(total) = page.total %}
@@ -87,19 +89,21 @@
                     a screen reader announce "S colon <uri>", and the
                     prefixes double as visual anchors so the operator
                     can eye-scan a column of vertically-aligned pairs.
-                    Empty sides render an em-dash rather than being
-                    dropped so alignment stays consistent across rows.
+                    Empty sides render an em-dash so a one-sided map stays
+                    aligned; a map with neither side is a single em-dash.
                   -#}
+                  {% if row.source_uri.is_empty() && row.target_uri.is_empty() %}&mdash;{% else %}
                   <div class="cm-mapping">
                     <span class="cm-mapping__line">
                       <span class="cm-mapping__prefix" aria-label="{{ chrome.i18n.t("hts-cm-browser-column-source") }}">{{ chrome.i18n.t("hts-cm-browser-mapping-source-prefix") }}</span>
-                      {% if row.source_uri.is_empty() %}&mdash;{% else %}<code class="url">{{ row.source_uri }}</code>{% endif %}
+                      {% if row.source_uri.is_empty() %}&mdash;{% else %}<code class="url" title="{{ row.source_uri }}">{{ row.source_uri }}</code>{% endif %}
                     </span>
                     <span class="cm-mapping__line">
                       <span class="cm-mapping__prefix" aria-label="{{ chrome.i18n.t("hts-cm-browser-column-target") }}">{{ chrome.i18n.t("hts-cm-browser-mapping-target-prefix") }}</span>
-                      {% if row.target_uri.is_empty() %}&mdash;{% else %}<code class="url">{{ row.target_uri }}</code>{% endif %}
+                      {% if row.target_uri.is_empty() %}&mdash;{% else %}<code class="url" title="{{ row.target_uri }}">{{ row.target_uri }}</code>{% endif %}
                     </span>
                   </div>
+                  {% endif %}
                 </td>
                 <td data-label="{{ chrome.i18n.t("hts-cm-browser-column-status") }}">
                   {% if row.status.is_empty() %}
@@ -173,5 +177,5 @@
       </div>
       {% endif %}
     {% endif %}
-  </section>
+  </div>
 </div>

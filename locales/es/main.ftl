@@ -59,16 +59,16 @@ resource-count = { $count ->
 ## Exploración de terminología
 
 terminology-heading = Servidor de terminología
-terminology-lede = Conecta HFS con un servidor de terminología FHIR.
+terminology-lede = Conecte HFS con un servidor de terminología FHIR.
 terminology-configured-heading = Servidor de terminología configurado
 terminology-configured-body = HFS_TERMINOLOGY_SERVER apunta a una URL válida.
 terminology-configured-open = Abrir servidor de terminología
 terminology-invalid-heading = HFS_TERMINOLOGY_SERVER no es válida.
-terminology-invalid-body = Usa una URL HTTP o HTTPS absoluta con un host. Se permiten rutas y una barra final. No incluyas credenciales, parámetros de consulta ni fragmentos.
-terminology-invalid-note = Actualiza la variable de entorno y luego reinicia HFS.
+terminology-invalid-body = Use una URL HTTP o HTTPS absoluta con un host. Se permiten rutas y una barra final. No incluya credenciales, parámetros de consulta ni fragmentos.
+terminology-invalid-note = Actualice la variable de entorno y luego reinicie HFS.
 terminology-setup-heading = Conectar un servidor de terminología
-terminology-setup-body = Define HFS_TERMINOLOGY_SERVER con la URL base del servidor de terminología FHIR que debe usar HFS.
-terminology-setup-note = Define la variable en el entorno desde el que se inicia HFS y luego reinicia el servidor.
+terminology-setup-body = Defina HFS_TERMINOLOGY_SERVER con la URL base del servidor de terminología FHIR que debe usar HFS.
+terminology-setup-note = Defina la variable en el entorno desde el que se inicia HFS y luego reinicie el servidor.
 terminology-search-label = Buscar CodeSystems y ValueSets
 terminology-search-placeholder = p. ej. 73211009, «diabetes», http://snomed.info/sct
 terminology-display-language = Idioma de visualización
@@ -123,7 +123,7 @@ nav-tenants = Tenants
 ## Mantenimiento de tenants (/ui/tenants)
 
 tenants-title = Mantenimiento de tenants
-tenants-lede = Aprovisiona, inspecciona y elimina los tenants entre los que este servidor aísla los datos.
+tenants-lede = Aprovisione, inspeccione y elimine los tenants entre los que este servidor aísla los datos.
 tenants-unavailable = El registro de tenants no está disponible en este backend de almacenamiento.
 tenants-stat-total = Tenants totales
 tenants-stat-total-sub = { $count ->
@@ -207,9 +207,9 @@ card-resource-types = Tipos de recursos
 card-resource-types-sub = usados para { $version }
 card-stored-resources = Recursos almacenados
 card-stored-resources-sub = en el tenant activo
-card-export-jobs = Trabajos de exportación
+card-export-jobs = Exportaciones
 card-export-jobs-sub = en ejecución ({ $queued } en cola)
-card-import-jobs = Trabajos de importación
+card-import-jobs = Importaciones
 card-import-jobs-sub = activos
 card-jobs-unavailable = no disponible
 card-uptime = Tiempo activo
@@ -226,7 +226,7 @@ chart-empty = Nada que graficar todavía: los recursos almacenados aparecerán a
 chart-sample-note = Datos de muestra: esta build no tiene proveedor de métricas en vivo, así que el gráfico de abajo es un marcador de posición, no mediciones.
 chart-pending-note = Todavía se están recopilando las cifras en vivo de este intervalo. No se grafica nada hasta que lleguen: no se muestran números de relleno.
 chart-pending-empty = Esperando las cifras en vivo…
-chart-pending-retry = Reintentar ahora
+chart-pending-retry = Reintentar
 # #1078: cifras medidas, pero contadas a partir de contadores de escritura en
 # memoria, no de una lectura exacta del almacenamiento. Etiqueta, no aviso.
 chart-approximate-note = Aproximado: contado a partir de las escrituras recientes y aún en conciliación con el almacenamiento.
@@ -256,7 +256,7 @@ footer-copyright = © { $year } { -org-name }
 ## Historial y versiones (#236)
 
 history-heading = Historial y versiones
-history-lede = Compara dos versiones de un recurso. El almacenamiento está totalmente versionado; esto lo lee con la API estándar _history y vread.
+history-lede = Compare dos versiones de un recurso. El almacenamiento está totalmente versionado; esto lo lee con la API estándar _history y vread.
 history-type-label = Tipo de recurso
 history-id-label = Id del recurso
 history-id-placeholder = id del recurso
@@ -275,9 +275,9 @@ history-op-version = versión
 history-from = Desde
 history-to = Hasta
 history-show-metadata = Mostrar cambios de metadatos
-history-empty = Carga un recurso y elige dos versiones para comparar.
+history-empty = Cargue un recurso y elija dos versiones para comparar.
 history-load-error = No se pudo cargar el historial de ese recurso.
-history-not-found = No hay historial para ese recurso — revisa el tipo y el id.
+history-not-found = No hay historial para ese recurso — revise el tipo y el id.
 history-feed-resource = Recurso
 history-feed-version = Versión
 history-feed-interaction = Interacción
@@ -303,7 +303,7 @@ queries-delete = Eliminar
 ## Visor de SearchParameters (#238)
 
 sp-heading = Parámetros de búsqueda
-sp-lede = Explora los parámetros con los que este servidor resuelve las búsquedas, filtrados por tipo de recurso base. Los parámetros almacenados se pueden crear, editar y eliminar; el registro recoge los cambios por tenant.
+sp-lede = Explore los parámetros con los que este servidor resuelve las búsquedas, filtrados por tipo de recurso base. Los parámetros almacenados se pueden crear, editar y eliminar; el registro recoge los cambios por tenant.
 sp-version-label = Versión FHIR
 sp-degraded = Los parámetros de búsqueda no se pudieron cargar de este servidor en este momento — la auto-llamada a /SearchParameter falló (con autenticación habilitada esto suele significar que el token de servicio saliente falta o es inválido). La página reintenta en la siguiente petición.
 sp-degraded-unsupported = Los parámetros de búsqueda no se pueden listar en este almacenamiento: la llamada a /SearchParameter respondió 501 Not Implemented porque el backend no tiene búsqueda para este tipo.
@@ -412,13 +412,13 @@ queries-url-label = URL de búsqueda FHIR
 queries-url-placeholder = GET /Patient?name=smith&birthdate=ge1980-01-01
 queries-recent = Recientes
 queries-recent-heading = Búsquedas recientes
-queries-recent-empty = Aún no hay búsquedas recientes — ejecuta una para registrarla aquí.
-queries-invalid-url = Escribe una búsqueda como GET /Patient?name=smith — el tipo de recurso sale de la ruta.
-queries-invalid-fhir-escape = Esta consulta contiene un escape FHIR no válido. Corrige el valor escapado antes de editarlo visualmente.
+queries-recent-empty = Aún no hay búsquedas recientes — ejecute una para registrarla aquí.
+queries-invalid-url = Escriba una búsqueda como GET /Patient?name=smith — el tipo de recurso sale de la ruta.
+queries-invalid-fhir-escape = Esta consulta contiene un escape FHIR no válido. Corrija el valor escapado antes de editarlo visualmente.
 
 queries-conditions = Condiciones
 queries-add-condition = Añadir condición
-queries-includes = Includes
+queries-includes = Inclusiones
 queries-result-controls = Controles de resultado
 queries-remove = Quitar
 queries-match-is = es
@@ -491,7 +491,7 @@ queries-has-where = donde su
 queries-add-has = ⧉ Filtrar un recurso que enlaza aquí
 queries-param-placeholder = parámetro
 queries-param-none = Ningún parámetro coincide
-queries-param-unknown = No es un parámetro de búsqueda de {"{type}"}. Elige uno de la lista.
+queries-param-unknown = No es un parámetro de búsqueda de {"{type}"}. Elija uno de la lista.
 queries-value-placeholder = valor
 queries-results = Resultados
 queries-results-total = { $count } resultados
@@ -501,7 +501,7 @@ queries-results-empty = Sin resultados.
 queries-searching = Buscando…
 queries-search-elapsed = { $seconds } segundos transcurridos
 queries-search-cancel = Cancelar
-queries-search-slow = Esta búsqueda está tardando más de lo esperado. Puedes seguir esperando o cancelarla.
+queries-search-slow = Esta búsqueda está tardando más de lo esperado. Puede seguir esperando o cancelarla.
 queries-search-keep-waiting = Seguir esperando
 queries-results-previous = Resultados anteriores
 queries-col-updated = Actualizado
@@ -517,7 +517,7 @@ queries-rail-filter = Filtrar tipos
 ## Búsqueda — lenguaje natural y constructor visual (#255)
 
 search-heading = Buscar
-search-lede = Describe lo que buscas, o arma la consulta a mano. En ambos casos obtienes una búsqueda FHIR que puedes leer, corregir y ejecutar.
+search-lede = Describa lo que busca o arme la consulta a mano. En ambos casos obtiene una búsqueda FHIR que puede leer, corregir y ejecutar.
 search-query-tag = CONSULTA
 search-copy = Copiar la consulta
 
@@ -526,26 +526,26 @@ search-mode-nl = Lenguaje natural
 search-mode-builder = Constructor visual
 
 search-nl-label = Describe la búsqueda
-search-nl-placeholder = Describe lo que buscas — p. ej. pacientes de apellido Smith nacidos después de 1980
-search-nl-hint = Tu texto y los parámetros de búsqueda de este servidor van al modelo de lenguaje. Los datos de pacientes nunca. La consulta que escribe se muestra abajo para que la revises y la ejecutes.
+search-nl-placeholder = Describa lo que busca — p. ej. pacientes de apellido Smith nacidos después de 1980
+search-nl-hint = Su texto y los parámetros de búsqueda de este servidor van al modelo de lenguaje; los datos de pacientes, nunca. La consulta generada se muestra abajo para que la revise y la ejecute.
 search-nl-working = Traduciendo…
-search-nl-caveats = Ten en cuenta:
-search-nl-unsupported = Eso no es una búsqueda que este servidor pueda ejecutar. Prueba describiendo los registros que quieres encontrar.
+search-nl-caveats = Tenga en cuenta:
+search-nl-unsupported = Eso no es una búsqueda que este servidor pueda ejecutar. Pruebe a describir los registros que quiere encontrar.
 
 search-nl-example-1 = Pacientes mujeres mayores de 65 con diagnóstico de diabetes
 search-nl-example-2 = Observaciones de los últimos 30 días, las más recientes primero
 search-nl-example-3 = Encuentros en Boston General todavía en curso
 
 search-setup-heading = La búsqueda en lenguaje natural está disponible
-search-setup-body = Convierte descripciones en lenguaje llano en consultas de búsqueda FHIR. Necesita una clave de API de un modelo de lenguaje — el servidor la lee del entorno y nunca llega a esta página. Mientras no haya una, usa el constructor visual de abajo.
-search-setup-key-placeholder = tu clave de API
-search-setup-disable = Para eliminar la función por completo — endpoint, página y este aviso — define HFS_NL_SEARCH_ENABLED=false.
+search-setup-body = Convierte descripciones en lenguaje llano en consultas de búsqueda FHIR. Necesita una clave de API de un modelo de lenguaje — el servidor la lee del entorno y nunca llega a esta página. Mientras no haya una, use el constructor visual de abajo.
+search-setup-key-placeholder = su clave de API
+search-setup-disable = Para eliminar la función por completo — endpoint, página y este aviso — defina HFS_NL_SEARCH_ENABLED=false.
 search-setup-docs = Leer el instructivo
 
 ## Editor de recursos (#264)
 
 editor-heading = Editor de recursos
-editor-lede = Edita un recurso contra su esquema: añade cualquier elemento que el esquema permita, a cualquier profundidad — incluidas extensiones, en cualquier nodo que las acepte.
+editor-lede = Edite un recurso contra su esquema: añada cualquier elemento que el esquema permita, a cualquier profundidad — incluidas extensiones, en cualquier nodo que las acepte.
 editor-title = Editar recurso
 editor-view-label = Cómo editar
 editor-view-form = Formulario guiado
@@ -570,11 +570,11 @@ confirm-dialog-ok = Confirmar
 editor-load-error = No se pudo cargar ese recurso.
 editor-load-not-found = No existe ningún { $type } con id { $id } en este servidor — compruebe el id o vuelva a la lista.
 editor-confirm-delete = ¿Eliminar este recurso? No se puede deshacer.
-editor-invalid-json = Eso no es JSON válido, así que no puede editarse como formulario. Tu texto queda intacto.
-editor-source-hint = Edita aquí o en el formulario guiado: los dos muestran siempre el mismo documento.
+editor-invalid-json = Eso no es JSON válido, así que no puede editarse como formulario. Su texto queda intacto.
+editor-source-hint = Edite aquí o en el formulario guiado: los dos muestran siempre el mismo documento.
 editor-format = Formatear
 editor-format-title = Formatear el documento (Shift+Alt+F)
-editor-format-invalid = Corrige los errores de sintaxis del JSON antes de formatear.
+editor-format-invalid = Corrija los errores de sintaxis del JSON antes de formatear.
 
 editor-add = Añadir elemento
 editor-add-close = Cerrar
@@ -583,7 +583,7 @@ editor-add-undo = Deshacer
 editor-collection-add = Añadir
 editor-add-undo-pending = Deshacer no está disponible mientras se actualiza el formulario.
 editor-add-undo-unavailable = Deshacer ya no está disponible porque el documento cambió.
-editor-update-failed = No se pudo actualizar el formulario. Reintenta el campo modificado antes de añadir o eliminar un elemento.
+editor-update-failed = No se pudo actualizar el formulario. Reintente el campo modificado antes de añadir o eliminar un elemento.
 editor-add-elements = Elementos
 editor-add-extensions = Extensiones
 editor-must-support-badge = MS
@@ -600,7 +600,7 @@ editor-deferred-hint = Los códigos se verifican contra el value set al guardar 
 editor-must-support-hint = Must-support: se espera que los consumidores de este perfil manejen este elemento
 editor-add-filter = Filtrar elementos y extensiones
 editor-add-another = añadir otro
-editor-pick-type = Elige un tipo…
+editor-pick-type = Elija un tipo…
 editor-extension-url = URL de la extensión
 editor-add-extension = Añadir extensión
 
@@ -628,15 +628,15 @@ editor-versions-none = Sin versiones anteriores.
 ## Espacio de recursos (#282)
 
 resources-heading = Recursos
-resources-lede = Explora, busca, crea y edita recursos FHIR. Busca en lenguaje natural o arma la consulta a mano, y abre cualquier resultado para editarlo.
+resources-lede = Explore, busque, cree y edite recursos FHIR. Busque en lenguaje natural o arme la consulta a mano, y abra cualquier resultado para editarlo.
 resources-create = Crear recurso
 resources-create-typed = Crear { $type }
-resources-create-invalid-type = Este tipo de recurso no está disponible en la versión FHIR seleccionada. Corrige la consulta o elige un tipo de la lista.
-resources-create-not-advertised = Este servidor no permite crear este tipo de recurso. Aún puedes buscarlo.
+resources-create-invalid-type = Este tipo de recurso no está disponible en la versión FHIR seleccionada. Corrija la consulta o elija un tipo de la lista.
+resources-create-not-advertised = Este servidor no permite crear este tipo de recurso. Aún puede buscarlo.
 resources-create-schema-unavailable = Este tipo de recurso no tiene un esquema de edición en la versión FHIR seleccionada, por lo que la UI no puede crearlo de forma segura.
-resources-create-metadata-unavailable = Las capacidades del servidor no están disponibles. La creación seguirá desactivada hasta que la UI pueda verificarlas.
-resources-save-blocked = Corrige los problemas de validación antes de guardar.
-resources-save-invalid = El JSON no es válido — corrígelo antes de guardar.
+resources-create-metadata-unavailable = Las capacidades del servidor no están disponibles. La creación seguirá deshabilitada hasta que la UI pueda verificarlas.
+resources-save-blocked = Corrija los problemas de validación antes de guardar.
+resources-save-invalid = El JSON no es válido — corríjalo antes de guardar.
 resources-edit-title = Editar recurso
 resources-tab-edit = Editar
 resources-tab-history = Historial
@@ -651,11 +651,11 @@ nav-menu-open = Abrir el menú de navegación
 nav-menu-close = Cerrar el menú de navegación
 nav-main = Navegación principal
 
-batch-heading = Batch / Transaction
-batch-lede = Sube un Bundle FHIR, revisa las acciones que va a ejecutar, ejecútalo contra este servidor y lee el resultado de cada entrada.
+batch-heading = Lote / Transacción
+batch-lede = Suba un Bundle FHIR, revise las acciones que va a ejecutar, ejecútelo contra este servidor y lea el resultado de cada entrada.
 batch-upload = Subir
-batch-drop-hint = Suelta aquí un fichero JSON de bundle
-batch-drop-browse = o haz clic para explorar
+batch-drop-hint = Suelte aquí un archivo JSON de bundle
+batch-drop-browse = o haga clic para explorar
 batch-invalid-json = Ese fichero no es JSON válido.
 batch-not-a-bundle = Ese JSON no es un Bundle FHIR.
 batch-bad-type = Aquí solo se ejecutan Bundles de tipo batch o transaction.
@@ -683,7 +683,7 @@ batch-read-failed = No se pudo leer el archivo.
 ## Bulk Import workspace (#527)
 
 bulk-import-title = Importación masiva
-bulk-import-lede = Envía conjuntos de datos FHIR precoordinados a un Data Recipient con la operación $bulk-submit de Bulk Data.
+bulk-import-lede = Envíe conjuntos de datos FHIR precoordinados a un Data Recipient con la operación $bulk-submit de Bulk Data.
 bulk-import-detail-lede = Los manifests, el estado y el registro de ejecución de este envío.
 bulk-import-new = Nueva submission
 bulk-import-create-title = Crear Bulk Submission
@@ -693,7 +693,7 @@ bulk-import-auth-none = Ninguna
 bulk-import-auth-none-hint = No se enviará cabecera de autorización.
 bulk-import-auth-backend = Autenticación backend services
 bulk-import-auth-backend-hint = Obtiene un token de acceso y lo envía como Bearer en la cabecera de autorización.
-bulk-import-field-client-id = Client ID
+bulk-import-field-client-id = ID de cliente
 bulk-import-field-client-id-hint = Registre este proveedor de datos con el receptor y obtenga un client ID.
 bulk-import-field-token-url = URL del token
 bulk-import-field-token-url-hint = URL del endpoint de token del servidor de autorización.
@@ -761,7 +761,7 @@ ui-combobox-added = Añadido
 ui-combobox-removed = Quitado
 ui-combobox-loading = Cargando sugerencias…
 ui-combobox-results-updated = Sugerencias disponibles:
-ui-combobox-error = No se pudieron cargar las sugerencias. Inténtalo de nuevo.
+ui-combobox-error = No se pudieron cargar las sugerencias. Inténtelo de nuevo.
 ui-combobox-name-now = ahora { $name }
 ui-combobox-footer-total = { $count } coincidencias · desplázate para ver más
 ui-combobox-footer-more = Hay más coincidencias · desplázate para ver más
@@ -778,7 +778,7 @@ editor-hint-instant = FHIR instant: timestamp completo con zona horaria, p. ej. 
 subs-title = Suscripciones
 subs-lede = Vista de solo lectura del motor de suscripciones: cada suscripción registrada, su canal, estado en vivo y contadores de entrega.
 subs-unavailable = El motor de suscripciones no está habilitado en este servidor.
-subs-unavailable-how = Actívalo arrancando HFS con:
+subs-unavailable-how = Actívelo iniciando HFS con:
 subs-empty = No hay suscripciones registradas para este tenant.
 subs-card-failing = Fallando
 subs-card-failing-sub = Requiere atención
@@ -809,7 +809,7 @@ subs-state-off = Apagada
 ## Bulk Export workspace (#537)
 
 bulk-export-title = Exportación masiva
-bulk-export-lede = Extrae datos de este servidor como archivos NDJSON con la operación $export de FHIR Bulk Data.
+bulk-export-lede = Extraiga datos de este servidor como archivos NDJSON con la operación $export de FHIR Bulk Data.
 bulk-export-active-title = Exportaciones
 bulk-export-new = Nueva exportación
 bulk-export-unavailable = El backend de almacenamiento no aloja el settings store; no se pueden rastrear los trabajos de exportación.
@@ -817,22 +817,22 @@ bulk-export-scope = ¿Qué desea exportar?
 bulk-export-scope-system = Todo
 bulk-export-scope-system-hint = El servidor completo — cada tipo de recurso que seleccione abajo.
 bulk-export-scope-patient = Pacientes
-bulk-export-scope-patient-hint = Todos los pacientes, o solo los que elijas, con los registros que les pertenecen. Nada ajeno a pacientes.
+bulk-export-scope-patient-hint = Todos los pacientes, o solo los que elija, con los registros que les pertenecen. Nada ajeno a pacientes.
 bulk-export-scope-group = Grupo
 bulk-export-scope-group-hint = Solo los miembros de una cohorte ya definida.
 bulk-export-field-group-id = ID del grupo
 bulk-export-field-group-id-hint = Requerido para el alcance Grupo: el id del Group FHIR a exportar.
 bulk-export-field-patients = Pacientes
 bulk-export-field-patients-placeholder = Buscar pacientes
-bulk-export-field-patients-hint = Busca por nombre, apellido o identificador exacto. Déjalo vacío para exportar todos los pacientes.
+bulk-export-field-patients-hint = Busque por nombre, apellido o identificador exacto. Déjelo vacío para exportar todos los pacientes.
 bulk-export-field-patients-fallback-placeholder = IDs FHIR de pacientes
-bulk-export-field-patients-fallback-hint = Ingresa IDs lógicos FHIR exactos separados por comas o saltos de línea. Déjalo vacío para exportar todos los pacientes.
-bulk-export-field-patients-id-only-hint = Busca por ID FHIR exacto. Déjalo vacío para exportar todos los pacientes.
+bulk-export-field-patients-fallback-hint = Introduzca IDs lógicos FHIR exactos separados por comas o saltos de línea. Déjelo vacío para exportar todos los pacientes.
+bulk-export-field-patients-id-only-hint = Busque por ID FHIR exacto. Déjelo vacío para exportar todos los pacientes.
 bulk-export-patient-options-empty = No se encontraron pacientes coincidentes.
-bulk-export-patient-invalid = Ingresa solo IDs lógicos de Patient válidos, separados por comas o saltos de línea.
+bulk-export-patient-invalid = Introduzca solo IDs lógicos de Patient válidos, separados por comas o saltos de línea.
 bulk-export-field-name = Nombre
 bulk-export-field-name-placeholder = Registro de diabetes 2024
-bulk-export-name-required = Ingresa un nombre para esta exportación.
+bulk-export-name-required = Introduzca un nombre para esta exportación.
 bulk-export-types = Tipos de recurso
 bulk-export-all-resources = Todos los recursos
 bulk-export-narrow = Acotar
@@ -845,7 +845,7 @@ bulk-export-since-week = Últimos 7 días
 bulk-export-since-month = Últimas 4 semanas
 bulk-export-since-custom = Personalizado
 bulk-export-field-since-custom = Instante personalizado
-bulk-export-since-invalid = Ingresa un instante FHIR válido, como 2026-08-01T00:00:00Z.
+bulk-export-since-invalid = Introduzca un instante FHIR válido, como 2026-08-01T00:00:00Z.
 bulk-export-field-until = Hasta
 bulk-export-field-until-hint = Límite superior opcional. RFC 3339, p. ej. 2026-08-01T00:00:00Z.
 bulk-export-until-before-since = «Hasta» no puede ser anterior a «Desde».
@@ -885,7 +885,7 @@ bulk-export-delete = Eliminar
 bulk-export-delete-aria = Eliminar la exportación { $name }
 bulk-export-delete-warning = ¿Eliminar { $name } y sus archivos de salida del servidor? Esta acción no se puede deshacer.
 bulk-export-delete-confirm = Eliminar exportación
-bulk-export-delete-cancel = Conservar exportación
+bulk-export-delete-cancel = Conservar
 bulk-export-delete-error = No se pudo eliminar la exportación de forma segura. Se conservó la tarjeta para que pueda volver a intentarlo.
 bulk-export-detail-job-heading = Trabajo
 bulk-export-detail-field-scope = Alcance
@@ -917,7 +917,7 @@ cap-resources-heading = Capacidades por recurso
 cap-filter-placeholder = Filtrar tipos…
 cap-col-type = Tipo
 cap-col-interactions = Interacciones
-cap-col-search-params = Parámetros de búsqueda
+cap-col-search-params = Parámetros
 cap-col-includes = Includes
 cap-col-revincludes = Revincludes
 cap-resources-empty = Ningún tipo de recurso coincide con el filtro.
@@ -925,7 +925,7 @@ cap-raw-toggle = CapabilityStatement en bruto (JSON)
 cap-raw-load = Abrir JSON sin formato
 cap-raw-loading = Cargando JSON resaltado…
 cap-raw-plain = Alternativa en JSON sin formato. El resaltado se carga de forma incremental cuando JavaScript está disponible.
-cap-json-load-error = No se pudo cargar esta sección JSON. Ciérrala y vuelve a abrirla para reintentar.
+cap-json-load-error = No se pudo cargar esta sección JSON. Ciérrela y vuelva a abrirla para reintentar.
 cap-json-truncated = visualización truncada
 cap-json-path-too-deep = se alcanzó la profundidad máxima de expansión
 cap-json-pagination-label = Elementos JSON
@@ -936,8 +936,8 @@ cap-json-expand-all = Expandir todo
 cap-json-expanding = Expandiendo el JSON visible…
 cap-json-expand-complete = Todo el JSON está expandido.
 cap-json-expand-partial = Se expandieron las páginas actuales hasta el límite seguro. Los nodos restantes permanecen colapsados.
-cap-json-limit-reached = Se alcanzó el límite de visualización del JSON. Colapsa otra rama antes de cargar más.
-cap-json-expand-error = No se pudo expandir el árbol JSON. Se conservó la vista actual; inténtalo de nuevo.
+cap-json-limit-reached = Se alcanzó el límite de visualización del JSON. Contraiga otra rama antes de cargar más.
+cap-json-expand-error = No se pudo expandir el árbol JSON. Se conservó la vista actual; inténtelo de nuevo.
 cap-unavailable = No se pudo obtener la CapabilityStatement del servidor — la autollamada puede necesitar un token saliente cuando la autenticación está activada.
 
 ## Etiquetas genéricas de desplegable JSON (#898) — usadas por las respuestas raw en HTS-UI.
@@ -951,16 +951,16 @@ json-fold-plain = JSON plano de reserva. El resaltado se carga incrementalmente 
 
 
 sql-vd-title = Definiciones de vistas
-sql-vd-lede = Crea y gestiona las ViewDefinitions con las que SQL on FHIR aplana recursos.
+sql-vd-lede = Cree y gestione las ViewDefinitions con las que SQL on FHIR aplana recursos.
 
 sql-queries-title = Consultas SQL
-sql-queries-lede = SQL ad hoc sobre las tablas planas que producen tus view definitions. Los resultados se actualizan mientras escribes.
+sql-queries-lede = SQL ad hoc sobre las tablas planas que producen sus view definitions. Los resultados se actualizan mientras escribe.
 
 sql-views-title = Vistas SQL
-sql-views-lede = Vistas con nombre que otras consultas y exportaciones pueden seleccionar. Define el SQL una vez; las columnas que produce se convierten en una tabla que cualquiera puede usar.
+sql-views-lede = Vistas con nombre que otras consultas y exportaciones pueden seleccionar. Defina el SQL una vez; las columnas que produce se convierten en una tabla que cualquiera puede usar.
 
 sql-export-title = Exportación SQL
-sql-export-lede = Ejecuta ViewDefinitions, consultas SQL y vistas SQL almacenadas como un trabajo $sql-export de larga duración y descarga los archivos de salida.
+sql-export-lede = Ejecute ViewDefinitions, consultas SQL y vistas SQL almacenadas como un trabajo $sql-export de larga duración y descarga los archivos de salida.
 sql-export-active-title = Exportaciones SQL
 
 ## Espacio de definiciones de vistas (#649)
@@ -969,10 +969,10 @@ vd-new = Crear nueva
 vd-new-title = Nueva definición de vista
 vd-rail-label = Definiciones de vistas
 vd-rail-heading = Definiciones de vistas
-vd-rail-all-heading = Todas las definiciones de vistas
+vd-rail-all-heading = Todas las ViewDefinitions
 vd-filter = Filtrar vistas
 vd-none = Aún no hay definiciones de vistas.
-vd-empty-lede = Crea tu primera ViewDefinition con «Crear nueva».
+vd-empty-lede = Cree su primera ViewDefinition con «Crear nueva».
 vd-degraded = No se pudo cargar la lista de definiciones de vistas.
 vd-saved = Guardado.
 vd-run-failed = No se pudo ejecutar la vista.
@@ -984,7 +984,7 @@ vd-delete = Eliminar
 vd-delete-confirm = ¿Eliminar la definición de vista «{ $name }»? Esta acción no se puede deshacer.
 vd-delete-failed = No se pudo eliminar la definición de vista.
 vd-json-heading = Definición (JSON)
-vd-run-hint = Se ejecuta mientras escribes: los resultados siguen la definición actual, esté guardada o no
+vd-run-hint = Se ejecuta mientras escribe: los resultados siguen la definición actual, esté guardada o no
 vd-results-heading = Resultados
 vd-results-empty = La vista no produjo filas.
 vd-results-meta = { $rows } filas · { $ms } ms
@@ -1065,8 +1065,8 @@ sql-rail-clear-filter = Quitar el filtro
 sql-rail-selection-filtered = No aparece en la lista filtrada por «{ $filter }».
 sql-queries-empty-title = Aún no hay consultas SQL
 sql-views-empty-title = Aún no hay vistas SQL
-sql-queries-empty-lede = Escribe tu primera consulta con «Crear nueva». Se ejecuta contra las tablas planas de cada view definition activa.
-sql-views-empty-lede = Define tu primera vista con «Crear nueva». Sus columnas se convierten en una tabla que otras consultas y exportaciones pueden seleccionar.
+sql-queries-empty-lede = Escriba su primera consulta con «Crear nueva». Se ejecuta contra las tablas planas de cada view definition activa.
+sql-views-empty-lede = Defina su primera vista con «Crear nueva». Sus columnas se convierten en una tabla que otras consultas y exportaciones pueden seleccionar.
 sql-queries-editor-heading = SQL
 sql-views-editor-heading = Definición de vista (SQL)
 sql-queries-results-heading = Resultados
@@ -1074,22 +1074,22 @@ sql-views-results-heading = Vista previa
 sql-queries-run-failed = No se pudo ejecutar la consulta.
 sql-views-run-failed = No se pudo ejecutar la vista.
 lib-degraded = No se pudo cargar la lista de bibliotecas.
-lib-run-hint = Se ejecuta mientras escribes: los resultados siguen el SQL actual, esté guardado o no
+lib-run-hint = Se ejecuta mientras escribe: los resultados siguen el SQL actual, esté guardado o no
 lib-sql-attachment-unreadable = Adjunto SQL ilegible: la tarjeta SQL conserva su último texto legible; escribir aquí lo repara
 lib-delete-confirm = ¿Eliminar «{ $name }»? Esta acción no se puede deshacer.
 lib-delete-failed = No se pudo eliminar la biblioteca.
 lib-details-heading = Detalles
 lib-details-json-heading = Library (JSON)
 lib-details-json-note = El adjunto SQL (content[].data) forma parte de este documento. La tarjeta SQL de abajo edita el mismo adjunto.
-lib-details-new-lede = Cámbiale el nombre y haz que relatedArtifact[0] apunte a una ViewDefinition que exista.
+lib-details-new-lede = Cámbiele el nombre y haga que relatedArtifact[0] apunte a una ViewDefinition que exista.
 lib-save-wrong-kind = El tipo de Library de SQL on FHIR debe ser «{ $code }» para guardarla aquí.
-lib-save-view-parameters = Un SQL View no puede declarar parámetros (perfil SQLView, Library.parameter 0..0). Quita parameter[] en Detalles.
+lib-save-view-parameters = Un SQL View no puede declarar parámetros (perfil SQLView, Library.parameter 0..0). Quite parameter[] en Detalles.
 
 ## Tarjeta Parameters (#841, solo SQL Query)
 
-lib-params-heading = Parameters
+lib-params-heading = Parámetros
 lib-params-meta = declarado en la Library · los valores de abajo son solo para esta ejecución
-lib-params-empty = No hay parámetros declarados. Añade uno aquí o en Detalles.
+lib-params-empty = No hay parámetros declarados. Añada uno aquí o en Detalles.
 lib-params-hint = :{ $name } se usa en el SQL pero no está declarado en la Library.
 lib-params-declare = Declarar :{ $name }
 lib-params-add-toggle = Añadir parámetro
@@ -1100,7 +1100,7 @@ lib-params-add-invalid-name = Los nombres de parámetro deben coincidir con ^[A-
 lib-params-add-duplicate = Ya existe un parámetro llamado { $name }
 lib-params-add-unknown-type = Tipo de parámetro desconocido
 lib-run-waiting = Esperando un valor para { $names } — los resultados de abajo son de la última ejecución correcta.
-lib-run-unknown-table = Tabla desconocida { $name } — línea { $line }. Decláralo en Reads from o corrige el nombre. Tu SQL no ha cambiado; los resultados de abajo son de la última ejecución correcta.
+lib-run-unknown-table = Tabla desconocida { $name } — línea { $line }. Declárela en Lee de o corrija el nombre. Su SQL no ha cambiado; los resultados de abajo son de la última ejecución correcta.
 lib-run-unknown-table-more = Tabla desconocida { $name } — línea { $line }.
 
 ## Panel de tablas (#842, ambos tipos) — Reads from / Used by / Columns
@@ -1112,7 +1112,7 @@ lib-tables-kind-view-definition = ViewDefinition
 lib-tables-kind-value-set = ValueSet
 lib-tables-kind-concept-map = ConceptMap
 lib-tables-target-not-found = No encontrado
-lib-tables-target-not-found-detail = Ninguna ViewDefinition, SQL View, ValueSet ni ConceptMap responde a { $resource }. Corrige el canónico en Details o quita la fila.
+lib-tables-target-not-found-detail = Ninguna ViewDefinition, SQL View, ValueSet ni ConceptMap responde a { $resource }. Corrija el canónico en Detalles o quite la fila.
 lib-tables-target-not-a-table = No es una tabla
 lib-tables-target-not-a-table-detail = Solo se puede leer una ViewDefinition, una SQL View, un ValueSet o un ConceptMap.
 lib-tables-target-unresolved = Sin consultar
@@ -1122,14 +1122,14 @@ lib-tables-add-table-placeholder = Añadir una tabla…
 lib-tables-add-table-fallback-placeholder = ViewDefinition/{"{"}id{"}"} o Library/{"{"}id{"}"}
 lib-tables-alias-label = Alias
 lib-tables-add-submit = Añadir
-lib-tables-add-hint = Busca una view definition o SQL view; el alias toma su nombre por defecto.
-lib-tables-add-error-required = Elige una view definition o una SQL view
+lib-tables-add-hint = Busque una view definition o SQL view; el alias toma su nombre por defecto.
+lib-tables-add-error-required = Elija una view definition o una SQL view
 lib-tables-add-error-alias-required = El alias es obligatorio
 lib-tables-add-error-alias-invalid = El alias debe coincidir con ^[A-Za-z][A-Za-z0-9_]*$
 lib-tables-add-error-alias-duplicate = El alias { $alias } ya está declarado
 lib-tables-options-empty = Sin coincidencias.
 lib-tables-unknown = Tabla desconocida
-lib-tables-unknown-detail = Se usa en el SQL pero no está declarada. Elige una view definition o SQL view, o corrige el nombre.
+lib-tables-unknown-detail = Se usa en el SQL pero no está declarada. Elija una view definition o SQL view, o corrija el nombre.
 lib-tables-declare = Declarar { $name }
 lib-tables-declare-short = Declarar
 lib-tables-remove-row = Quitar { $alias }
@@ -1141,8 +1141,8 @@ lib-used-by-export-kind = Exportación SQL
 lib-columns-heading = Columnas
 lib-columns-meta-query = lo que produce la consulta
 lib-columns-meta-view = lo que produce la vista
-lib-columns-empty-query = Ejecuta la consulta para ver sus columnas.
-lib-columns-empty-view = Ejecuta la vista para ver sus columnas.
+lib-columns-empty-query = Ejecute la consulta para ver sus columnas.
+lib-columns-empty-view = Ejecute la vista para ver sus columnas.
 lib-columns-col-name = Columna
 lib-columns-col-type = Tipo
 lib-columns-col-from = De
@@ -1173,25 +1173,25 @@ sql-export-format-csv-hint = Fila de encabezado más una línea por fila. Se abr
 sql-export-format-json-hint = Un único arreglo JSON por salida. El más fácil de inspeccionar a mano.
 sql-export-format-parquet-hint = Columnar y tipado. El mejor para motores de análisis.
 sql-export-empty-heading = Aún no hay nada que exportar
-sql-export-empty-body = Cada ViewDefinition, consulta SQL y vista SQL almacenada aparece aquí como un elemento exportable. Crea uno primero.
+sql-export-empty-body = Cada ViewDefinition, consulta SQL y vista SQL almacenada aparece aquí como un elemento exportable. Cree uno primero.
 sql-export-filter-empty = Ningún elemento coincide
 
 ## Generador de exportaciones SQL — "Acotar" y "Avanzado" (#836)
 
 sql-export-narrow-title = Acotar
-sql-export-narrow-meta = opcional — déjalo vacío para exportar todo
+sql-export-narrow-meta = opcional — déjelo vacío para exportar todo
 sql-export-field-patients = Pacientes
 sql-export-field-patients-placeholder = Buscar pacientes
-sql-export-field-patients-hint = Busca por nombre, apellido o identificador exacto. Déjalo vacío para exportar todos los pacientes.
+sql-export-field-patients-hint = Busque por nombre, apellido o identificador exacto. Déjelo vacío para exportar todos los pacientes.
 sql-export-field-patients-fallback-placeholder = IDs FHIR de pacientes
-sql-export-field-patients-fallback-hint = Ingresa IDs lógicos FHIR exactos separados por comas o saltos de línea. Déjalo vacío para exportar todos los pacientes.
-sql-export-field-patients-id-only-hint = Busca por ID FHIR exacto. Déjalo vacío para exportar todos los pacientes.
+sql-export-field-patients-fallback-hint = Introduzca IDs lógicos FHIR exactos separados por comas o saltos de línea. Déjelo vacío para exportar todos los pacientes.
+sql-export-field-patients-id-only-hint = Busque por ID FHIR exacto. Déjelo vacío para exportar todos los pacientes.
 sql-export-field-groups = Grupos
 sql-export-field-groups-placeholder = Buscar grupos
-sql-export-field-groups-hint-r4 = Busca por ID FHIR exacto o identificador.
-sql-export-field-groups-hint-r5 = Busca por nombre, ID FHIR exacto o identificador.
+sql-export-field-groups-hint-r4 = Busque por ID FHIR exacto o identificador.
+sql-export-field-groups-hint-r5 = Busque por nombre, ID FHIR exacto o identificador.
 sql-export-field-groups-fallback-placeholder = IDs FHIR de grupos
-sql-export-field-groups-fallback-hint = Ingresa IDs FHIR o identificadores exactos separados por comas o saltos de línea.
+sql-export-field-groups-fallback-hint = Introduzca IDs FHIR o identificadores exactos separados por comas o saltos de línea.
 sql-export-group-options-empty = No se encontraron grupos coincidentes.
 sql-export-field-since = Desde
 sql-export-since-all = Todo el tiempo
@@ -1200,12 +1200,12 @@ sql-export-since-week = Últimos 7 días
 sql-export-since-month = Últimas 4 semanas
 sql-export-since-custom = Personalizado
 sql-export-field-since-custom = Instante personalizado
-sql-export-since-invalid = Ingresa un instante FHIR válido, como 2026-08-01T00:00:00Z.
-sql-export-patient-invalid = Ingresa solo IDs lógicos de Patient válidos, separados por comas o saltos de línea.
-sql-export-group-invalid = Ingresa solo IDs lógicos de Group válidos, separados por comas o saltos de línea.
+sql-export-since-invalid = Introduzca un instante FHIR válido, como 2026-08-01T00:00:00Z.
+sql-export-patient-invalid = Introduzca solo IDs lógicos de Patient válidos, separados por comas o saltos de línea.
+sql-export-group-invalid = Introduzca solo IDs lógicos de Group válidos, separados por comas o saltos de línea.
 sql-export-advanced = Avanzado
 sql-export-field-tracking-id = Id de seguimiento
-sql-export-field-tracking-id-hint = Etiqueta opcional para tus propios registros, válida para cualquier formato. Se muestra en el detalle de la exportación y se devuelve como clientTrackingId al terminar.
+sql-export-field-tracking-id-hint = Etiqueta opcional para sus propios registros, válida para cualquier formato. Se muestra en el detalle de la exportación y se devuelve como clientTrackingId al terminar.
 sql-export-tracking-id-too-long = El id de seguimiento debe tener 200 caracteres o menos.
 sql-export-field-header = Incluir una fila de encabezado
 sql-export-field-header-hint = (solo CSV — se ignora para otros formatos)
@@ -1258,12 +1258,12 @@ sql-export-kind-view-definition = { $count ->
    *[other] { $count } ViewDefinitions
 }
 sql-export-kind-sql-query = { $count ->
-    [one] { $count } SQL Query
-   *[other] { $count } SQL Queries
+    [one] { $count } consulta SQL
+   *[other] { $count } consultas SQL
 }
 sql-export-kind-sql-view = { $count ->
-    [one] { $count } SQL View
-   *[other] { $count } SQL Views
+    [one] { $count } vista SQL
+   *[other] { $count } vistas SQL
 }
 sql-export-files-count = { $count ->
     [one] { $count } archivo
@@ -1443,9 +1443,9 @@ sql-param-default = predeterminado
 
 
 ## Autenticación solo con bearer (#1560): auth activa, sin inicio de sesión de navegador
-auth-bearer-only = La autenticación está habilitada en este servidor, pero no hay un inicio de sesión de navegador configurado. Las páginas que llaman a la API FHIR desde el navegador — Recursos, Batch / Transaction, consultas guardadas y preferencias — se rechazan con 401. Configura HFS_UI_LOGIN_CLIENT_ID para habilitar el inicio de sesión, o usa la API directamente con un token bearer.
-batch-sign-in-required = Este servidor no tiene un inicio de sesión de navegador configurado, así que esta página no puede autenticar la petición. Configura HFS_UI_LOGIN_CLIENT_ID para ejecutar bundles desde aquí.
-batch-too-large = El bundle supera el tamaño que acepta este servidor. Divídelo en bundles más pequeños o aumenta HFS_MAX_BODY_SIZE en el servidor.
+auth-bearer-only = La autenticación está habilitada en este servidor, pero no hay un inicio de sesión de navegador configurado. Las páginas que llaman a la API FHIR desde el navegador — Recursos, Batch / Transaction, consultas guardadas y preferencias — se rechazan con 401. Configure HFS_UI_LOGIN_CLIENT_ID para habilitar el inicio de sesión, o use la API directamente con un token bearer.
+batch-sign-in-required = Este servidor no tiene un inicio de sesión de navegador configurado, así que esta página no puede autenticar la petición. Configure HFS_UI_LOGIN_CLIENT_ID para ejecutar bundles desde aquí.
+batch-too-large = El bundle supera el tamaño que acepta este servidor. Divídalo en bundles más pequeños o aumente HFS_MAX_BODY_SIZE en el servidor.
 
 ## Batch / Transaction: modo pegar y comprobaciones en el cliente (p1-ui)
 batch-mode-label = Entrada del Bundle
@@ -1643,7 +1643,7 @@ packages-opt-terminology = Terminología (CodeSystem, ValueSet, ConceptMap)
 packages-opt-terminology-auto = El servidor de terminología (este servidor si no hay ninguno)
 packages-opt-terminology-hfs = Solo este servidor
 packages-opt-terminology-both = Ambos
-packages-replan = Actualizar el plan
+packages-replan = Actualizar plan
 packages-next = Siguiente
 packages-back-step = Atrás
 packages-start-install = Instalar
@@ -1721,7 +1721,7 @@ packages-removed = Eliminado: %deleted% recursos borrados, %kept% conservados.
 ## Administrator sign-in (HFS_ADMIN_PASSWORD / HTS_ADMIN_PASSWORD), shared by
 ## both consoles: /ui/admin/login and /ui/hts/login.
 admin-login-title = Inicio de sesión de administrador
-admin-login-lede = Instalar paquetes, gestionar inquilinos, importar terminología y las demás páginas de administración requieren la contraseña de administrador.
+admin-login-lede = Instalar paquetes, gestionar tenants, importar terminología y las demás páginas de administración requieren la contraseña de administrador.
 admin-login-user = Nombre de usuario
 admin-login-password = Contraseña
 admin-login-submit = Iniciar sesión
@@ -1752,11 +1752,11 @@ tenants-delete-impact = { $count ->
     } Al darlo de baja se quita del registro de tenants; sus datos almacenados se conservan salvo que se purguen vía API.
 tenants-delete-type-id = Escriba { $id } para confirmar
 tenants-delete-submit = Dar de baja
-batch-connection-dropped = La conexión se cerró antes de que el servidor respondiera. Si tu sesión ha caducado, vuelve a iniciar sesión; también puede que el bundle supere el tamaño que acepta este servidor.
+batch-connection-dropped = La conexión se cerró antes de que el servidor respondiera. Si su sesión ha caducado, vuelva a iniciar sesión; también puede que el bundle supere el tamaño que acepta este servidor.
 
 # SQL Library selection and unavailable collection states (#1884).
-sql-library-select-title = Selecciona una consulta o vista
-sql-library-select-lede = Elige un elemento de la lista o crea uno nuevo.
+sql-library-select-title = Seleccione una consulta o vista
+sql-library-select-lede = Elija un elemento de la lista o cree uno nuevo.
 sql-library-unavailable-title = La selección no está disponible
 sql-library-unavailable-lede = No se pudieron verificar las consultas y vistas disponibles.
 
@@ -1811,9 +1811,9 @@ prov-eta-min = { $n ->
 prov-eta-unknown = Calculando el tiempo restante…
 prov-started = Iniciado { $at }
 prov-retry = Reintentar
-prov-target-holds-data = El inquilino { $tenant } aún contiene datos sobrantes (probablemente de un endpoint eliminado), así que no se copió nada. Purgue los datos sobrantes y reintente.
+prov-target-holds-data = El tenant { $tenant } aún contiene datos sobrantes (probablemente de un endpoint eliminado), así que no se copió nada. Purgue los datos sobrantes y reintente.
 prov-purge-retry = Purgar sobrantes y reintentar
-prov-purge-retry-confirm = ¿Eliminar permanentemente todo lo del inquilino { $tenant } y copiar de nuevo? No se puede deshacer.
+prov-purge-retry-confirm = ¿Eliminar permanentemente todo lo del tenant { $tenant } y copiar de nuevo? No se puede deshacer.
 prov-delete = Eliminar endpoint
 prov-cancel = Cancelar la copia
 prov-cancel-confirm = ¿Cancelar la copia? No se conserva nada de lo copiado; el endpoint sigue en aprovisionamiento hasta que lo reintente o lo elimine.
@@ -1825,7 +1825,7 @@ prov-types = { $count ->
 
 ## List-and-editor workspace (hm/vd-layout): rail toggle, quick switcher, editor/form split.
 ws-rail-collapse = Contraer la lista
-ws-rail-expand = Mostrar la lista
+ws-rail-expand = Mostrar lista
 ws-switch-vd = Cambiar de definición de vista
 ws-switch-lib = Cambiar a otro elemento
 ws-switch-filter = Filtrar por nombre
@@ -1979,7 +1979,7 @@ fhir-input-not-in-list = Elija un valor de la lista.
 fhir-input-no-matches = Sin resultados.
 fhir-input-type-to-search = Escriba para buscar…
 fhir-input-searching = Buscando…
-fhir-input-unavailable = Conjunto de valores no disponible: escriba un código.
+fhir-input-unavailable = Value set no disponible: escriba un código.
 fhir-input-too-many = Mostrando { $shown } de { $total }: escriba para acotar.
 fhir-input-max-items = Como máximo { $max } seleccionados.
 fhir-input-use-typed = Usar «{ $text }»
@@ -1998,7 +1998,7 @@ editor-date-datetime = Fecha y hora
 editor-date-zone = Zona horaria
 editor-date-apply = Usar
 editor-choose-code = Elegir…
-editor-code-not-listed = no está en el conjunto de valores
+editor-code-not-listed = no está en el value set
 editor-search-or-type = Buscar o escribir…
 editor-quantity-value = valor
 editor-quantity-unit = unidad
@@ -2076,7 +2076,7 @@ sv-value-control = Asistente de valor
 sv-param-info = Acerca de este parámetro
 sv-info-type = Tipo
 sv-info-modifiers = Modificadores
-sv-info-binding = Conjunto de valores
+sv-info-binding = Value set
 sv-info-targets = Destinos
 
 ## Endpoint switcher (crates/ui/src/manager/switch.rs): the toast after a
@@ -2105,10 +2105,7 @@ cql-filter-reset = Restablecer
 cql-engine-on = Las Library con solo CQL se compilan a ELM con el motor CQL configurado.
 cql-engine-off = No hay motor CQL configurado (HFS_CQL_ENGINE_URL): las Library sin ELM publicado muestran solo su código CQL.
 cql-map-graph = Relaciones
-cql-map-shown = { $count ->
-    [one] { $count } mostrado
-   *[other] { $count } mostrados
-}
+cql-map-shown = Mostrados: { $count }
 cql-map-too-big = Demasiados artefactos para el grafo de relaciones. Restrinja el filtro para verlo.
 cql-map-empty = No hay relaciones que dibujar.
 cql-legend = Leyenda
@@ -2146,7 +2143,7 @@ cql-no-source = Esta Library no tiene código CQL.
 cql-decl-title = Declaraciones
 cql-decl-empty = Sin declaraciones.
 cql-decl-includes = Inclusiones
-cql-decl-valuesets = Conjuntos de valores
+cql-decl-valuesets = Value sets
 cql-decl-codes = Códigos
 cql-decl-codesystems = Sistemas de códigos
 cql-decl-parameters = Parámetros
@@ -2225,7 +2222,7 @@ cql-js-cached = en caché
 cql-js-meta-dataType = Tipo de datos
 cql-js-meta-profile = Perfil
 cql-js-meta-codePath = Ruta del código
-cql-js-meta-valueSet = Conjunto de valores
+cql-js-meta-valueSet = Value set
 cql-js-meta-code = Código
 cql-js-meta-library = Library
 cql-js-meta-context = Contexto

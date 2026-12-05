@@ -25,18 +25,18 @@
 </section>
 
 {% if let Some(n) = notice %}
-<p class="notice" role="status" data-flash="notice">{{ chrome.i18n.t(format!("hts-term-notice-{}", n).as_str()) }}</p>
+<p class="notice notice--ok" role="status" data-flash="notice">{{ chrome.i18n.t(format!("hts-term-notice-{}", n).as_str()) }}</p>
 {% endif %}
 {% if let Some(e) = error %}
-<p class="alert" role="alert" data-flash="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>
+<p class="notice notice--danger" role="alert" data-flash="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>
 {% endif %}
 
 {% if let Some(u) = unavailable %}
   {% include "partials/hts-admin-unavailable.html" %}
 {% else %}
-<div class="page-tabs" role="tablist" aria-label="{{ chrome.i18n.t("hts-term-title") }}" data-page-tabs>
-  <button type="button" class="page-tab" role="tab" id="hts-tab-loaded" aria-controls="hts-panel-loaded" aria-selected="true">{{ chrome.i18n.t("hts-term-tab-loaded") }}</button>
-  <button type="button" class="page-tab" role="tab" id="hts-tab-maint" aria-controls="hts-panel-maint" aria-selected="false">{{ chrome.i18n.t("hts-term-tab-maint") }}</button>
+<div class="batch-tabs" role="tablist" aria-label="{{ chrome.i18n.t("hts-term-title") }}" data-page-tabs>
+  <button type="button" class="batch-tab" role="tab" id="hts-tab-loaded" aria-controls="hts-panel-loaded" aria-selected="true">{{ chrome.i18n.t("hts-term-tab-loaded") }}</button>
+  <button type="button" class="batch-tab" role="tab" id="hts-tab-maint" aria-controls="hts-panel-maint" aria-selected="false">{{ chrome.i18n.t("hts-term-tab-maint") }}</button>
 </div>
 <div class="page-tabpanel" id="hts-panel-loaded" role="tabpanel" aria-labelledby="hts-tab-loaded">
 <div id="hts-term-body"
@@ -76,30 +76,33 @@
       default order; sizes need the full scan and follow later. The notice
       says which one is still running and disappears when both are done. -#}
   {% if counts_pending %}
-  <p class="notice" role="status" data-stats="pending"><span class="spinner" aria-hidden="true"></span> {{ chrome.i18n.t("hts-term-stats-pending") }}</p>
+  <p class="notice notice--info" role="status" data-stats="pending"><span class="spinner" aria-hidden="true"></span> {{ chrome.i18n.t("hts-term-stats-pending") }}</p>
   {% else if stats_pending %}
-  <p class="notice" role="status" data-stats="sizes-pending"><span class="spinner" aria-hidden="true"></span> {{ chrome.i18n.t("hts-term-sizes-pending") }}</p>
+  <p class="notice notice--info" role="status" data-stats="sizes-pending"><span class="spinner" aria-hidden="true"></span> {{ chrome.i18n.t("hts-term-sizes-pending") }}</p>
   {% endif %}
 
   <section class="card table-card">
     {#- Sort and the stub checkbox apply on change (htmx swaps the body and
         pushes the URL); Apply / Enter still submit natively without JS. -#}
-    <form class="toolbar toolbar--filters" method="get" action="{{ crate::paths::manage() }}" aria-label="{{ chrome.i18n.t("hts-term-filter") }}"
+    <form class="filter-form" method="get" action="{{ crate::paths::manage() }}" aria-label="{{ chrome.i18n.t("hts-term-filter") }}"
           hx-get="{{ crate::paths::manage() }}" hx-trigger="change from:select, change from:input[type=checkbox]"
           hx-target="#hts-term-body" hx-select="#hts-term-body" hx-swap="outerHTML" hx-push-url="true">
-      <label class="toolbar__search">
-        <input type="search" name="q" value="{{ q }}" placeholder="{{ chrome.i18n.t("hts-term-filter-placeholder") }}" aria-label="{{ chrome.i18n.t("hts-term-filter-placeholder") }}" autocomplete="off" spellcheck="false">
+      <label class="field">
+        <span class="field__label">{{ chrome.i18n.t("hts-term-filter") }}</span>
+        <input class="field__input" type="search" name="q" value="{{ q }}" placeholder="{{ chrome.i18n.t("hts-term-filter-placeholder") }}" autocomplete="off" spellcheck="false">
       </label>
-      <label class="toolbar__select">
-        <span class="visually-hidden">{{ chrome.i18n.t("hts-browser-sort") }}</span>
-        <select name="sort" aria-label="{{ chrome.i18n.t("hts-browser-sort") }}">
+      <div class="field filter-form__fixed">
+        <label class="field__label" for="hts-term-sort">{{ chrome.i18n.t("hts-browser-sort") }}</label>
+        <select class="field__input" id="hts-term-sort" name="sort">
           <option value="concepts"{% if sort == "concepts" %} selected{% endif %}>{{ chrome.i18n.t("hts-term-sort-concepts") }}</option>
           <option value="size"{% if sort == "size" %} selected{% endif %}>{{ chrome.i18n.t("hts-term-sort-size") }}</option>
           <option value="name"{% if sort == "name" %} selected{% endif %}>{{ chrome.i18n.t("hts-browser-sort-name") }}</option>
         </select>
-      </label>
-      <label class="chip"><input type="checkbox" name="all" value="1"{% if show_all %} checked{% endif %}> {{ chrome.i18n.t("hts-term-show-all") }}</label>
-      <button class="btn" type="submit">{{ chrome.i18n.t("hts-term-filter-apply") }}</button>
+      </div>
+      <div class="filter-form__actions">
+        <label class="mcheck filter-form__check"><input class="mcheck__input" type="checkbox" name="all" value="1"{% if show_all %} checked{% endif %}> <span class="mcheck__label">{{ chrome.i18n.t("hts-term-show-all") }}</span></label>
+        <button class="btn" type="submit">{{ chrome.i18n.t("hts-term-filter-apply") }}</button>
+      </div>
     </form>
     <div class="table-wrap" tabindex="0">
       <table class="data-table data-table--stack" aria-describedby="hts-term-heading" id="hts-term-table">

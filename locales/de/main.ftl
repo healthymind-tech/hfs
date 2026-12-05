@@ -123,7 +123,7 @@ nav-tenants = Mandanten
 ## Mandantenverwaltung (/ui/tenants)
 
 tenants-title = Mandantenverwaltung
-tenants-lede = Tenants anlegen, prüfen und löschen, zwischen denen dieser Server Daten isoliert.
+tenants-lede = Mandanten anlegen, prüfen und löschen, zwischen denen dieser Server Daten isoliert.
 tenants-unavailable = Die Mandantenregistrierung ist auf diesem Speicher-Backend nicht verfügbar.
 tenants-stat-total = Mandanten gesamt
 tenants-stat-total-sub = { $count ->
@@ -134,7 +134,7 @@ tenants-stat-resources = Gespeicherte Ressourcen
 tenants-stat-resources-sub = über alle Mandanten
 tenants-search-placeholder = Nach Name oder Mandanten-ID suchen…
 tenants-add = Mandant hinzufügen
-tenants-add-title = Einen Mandanten hinzufügen
+tenants-add-title = Mandant hinzufügen
 tenants-field-id = Mandanten-ID
 tenants-field-id-hint = Wird in der API verwendet (Header X-Tenant-ID, URL-Präfix, JWT-Claim).
 tenants-field-name = Anzeigename (optional)
@@ -192,9 +192,9 @@ tenants-count-present-note = Enthält Daten; dieser Speicher zählt sie nicht
 tenants-count-stale = möglicherweise veraltet
 tenants-count-approx = ungefähr, keine exakte Zählung aktiver Ressourcen
 
-tenant-heading = Tenants
-tenant-all = Alle Tenants
-tenant-search-placeholder = Tenants durchsuchen
+tenant-heading = Mandanten
+tenant-all = Alle Mandanten
+tenant-search-placeholder = Mandanten durchsuchen
 
 theme-toggle-system = Design: System folgen
 theme-toggle-light = Design: hell
@@ -206,10 +206,10 @@ fhir-version-heading = FHIR-Version
 card-resource-types = Ressourcentypen
 card-resource-types-sub = verwendet für { $version }
 card-stored-resources = Gespeicherte Ressourcen
-card-stored-resources-sub = im aktiven Tenant
-card-export-jobs = Export-Jobs
+card-stored-resources-sub = im aktiven Mandanten
+card-export-jobs = Exportaufträge
 card-export-jobs-sub = laufend ({ $queued } in der Warteschlange)
-card-import-jobs = Import-Jobs
+card-import-jobs = Importaufträge
 card-import-jobs-sub = aktiv
 card-jobs-unavailable = nicht verfügbar
 card-uptime = Betriebszeit
@@ -226,7 +226,7 @@ chart-empty = Noch nichts darzustellen — gespeicherte Ressourcen erscheinen hi
 chart-sample-note = Beispieldaten: dieser Build hat keinen Live-Metrikanbieter, das Diagramm unten ist also ein Platzhalter und keine Messung.
 chart-pending-note = Die Live-Zahlen für dieses Zeitfenster werden noch erhoben. Bis sie eintreffen wird nichts dargestellt — es werden keine Platzhalterzahlen gezeigt.
 chart-pending-empty = Warten auf die Live-Zahlen…
-chart-pending-retry = Jetzt erneut versuchen
+chart-pending-retry = Erneut versuchen
 # #1078: gemessen, aber aus Schreibzählern im Speicher statt aus einem exakten
 # Speicherlesevorgang gezählt. Eine Kennzeichnung, keine Warnung.
 chart-approximate-note = Näherungswert: aus den jüngsten Schreibvorgängen gezählt und noch nicht mit dem Speicher abgeglichen.
@@ -290,7 +290,7 @@ history-metadata-hidden = { $count ->
     [one] { $count } Metadatenänderung ausgeblendet
    *[other] { $count } Metadatenänderungen ausgeblendet
 }
-history-textual = Vollständigen Text-Diff anzeigen
+history-textual = Vollständigen Diff anzeigen
 history-only-metadata = Zwischen diesen Versionen änderten sich nur die Metadaten.
 history-identical = Diese beiden Versionen sind identisch.
 history-deleted = { $version } ist eine Löschung — es gibt nichts zu vergleichen.
@@ -303,7 +303,7 @@ queries-delete = Löschen
 ## SearchParameter-Ansicht (#238)
 
 sp-heading = Suchparameter
-sp-lede = Durchsuche die Parameter, mit denen dieser Server Suchen auflöst, gefiltert nach Basis-Ressourcentyp. Gespeicherte Parameter lassen sich anlegen, bearbeiten und löschen; die Registry übernimmt Änderungen pro Tenant.
+sp-lede = Durchsuchen Sie die Parameter, mit denen dieser Server Suchen auflöst, gefiltert nach Basis-Ressourcentyp. Gespeicherte Parameter lassen sich anlegen, bearbeiten und löschen; die Registry übernimmt Änderungen pro Mandant.
 sp-version-label = FHIR-Version
 sp-degraded = Die Suchparameter konnten gerade nicht von diesem Server geladen werden — der Selbstaufruf an /SearchParameter schlug fehl (bei aktivierter Authentifizierung fehlt meist das ausgehende Service-Token oder es ist ungültig). Die Seite versucht es bei der nächsten Anfrage erneut.
 sp-degraded-unsupported = Suchparameter lassen sich auf diesem Speicher nicht auflisten: der Aufruf von /SearchParameter antwortete 501 Not Implemented, weil das Backend für diesen Typ keine Suche hat.
@@ -371,11 +371,11 @@ cmp-rail-heading = Compartments
 cmp-degraded = Die Compartment-Definitionen konnten gerade nicht von diesem Server geladen werden — der Selbstaufruf an /CompartmentDefinition schlug fehl (bei aktivierter Authentifizierung fehlt meist das ausgehende Service-Token oder es ist ungültig). Die Seite versucht es bei der nächsten Anfrage erneut.
 cmp-degraded-unsupported = Compartment-Definitionen lassen sich auf diesem Speicher nicht auflisten: der Aufruf von /CompartmentDefinition antwortete 501 Not Implemented, weil das Backend für diesen Typ keine Suche hat.
 cmp-empty = Auf diesem Server sind für diese FHIR-Version keine Compartment-Definitionen gespeichert, daher gibt es nichts aufzulisten.
-cmp-rail-note = Die Definitionen sind gespeicherte Ressourcen, beim Start aus der FHIR-Spezifikation angelegt. Bearbeiten und Löschen wirken hier pro Tenant.
+cmp-rail-note = Die Definitionen sind gespeicherte Ressourcen, beim Start aus der FHIR-Spezifikation angelegt. Bearbeiten und Löschen wirken hier pro Mandant.
 cmp-tabs-label = Compartment-Bereiche
 cmp-tab-definition = Definition
 cmp-tab-members = Mitglieder
-cmp-tab-tester = Tester
+cmp-tab-tester = Test
 cmp-field-code = Code
 cmp-field-status = Status
 cmp-field-url = Kanonische URL
@@ -412,9 +412,9 @@ queries-url-label = FHIR-Such-URL
 queries-url-placeholder = GET /Patient?name=smith&birthdate=ge1980-01-01
 queries-recent = Zuletzt
 queries-recent-heading = Letzte Suchen
-queries-recent-empty = Noch keine letzten Suchen — führe eine aus, um sie hier einzutragen.
-queries-invalid-url = Gib eine Suche wie GET /Patient?name=smith ein — der Ressourcentyp kommt aus dem Pfad.
-queries-invalid-fhir-escape = Diese Abfrage enthält eine ungültige FHIR-Escapesequenz. Korrigiere den maskierten Wert, bevor du ihn visuell bearbeitest.
+queries-recent-empty = Noch keine letzten Suchen — führen Sie eine aus, um sie hier einzutragen.
+queries-invalid-url = Geben Sie eine Suche wie GET /Patient?name=smith ein — der Ressourcentyp kommt aus dem Pfad.
+queries-invalid-fhir-escape = Diese Abfrage enthält eine ungültige FHIR-Escapesequenz. Korrigieren Sie den maskierten Wert, bevor Sie ihn visuell bearbeiten.
 
 queries-conditions = Bedingungen
 queries-add-condition = Bedingung hinzufügen
@@ -424,7 +424,7 @@ queries-remove = Entfernen
 queries-match-is = ist
 queries-or = + oder
 plain-pill = In einfachen Worten
-plain-find = Finde {"{type}"}-Einträge
+plain-find = {"{type}"}-Einträge finden
 plain-read = {"{type}"} {"{id}"} öffnen
 plain-clause = {"{path}"} {"{verb}"} {"{value}"}
 plain-clause-no-value = {"{path}"} {"{verb}"}
@@ -491,7 +491,7 @@ queries-has-where = wobei ihr
 queries-add-has = ⧉ Eine hierher verweisende Ressource filtern
 queries-param-placeholder = Parameter
 queries-param-none = Keine passenden Parameter
-queries-param-unknown = Kein Suchparameter für {"{type}"}. Wähle einen aus der Liste.
+queries-param-unknown = Kein Suchparameter für {"{type}"}. Wählen Sie einen aus der Liste.
 queries-value-placeholder = Wert
 queries-results = Ergebnisse
 queries-results-total = { $count } Ergebnisse
@@ -571,10 +571,10 @@ editor-load-error = Diese Ressource konnte nicht geladen werden.
 editor-load-not-found = Auf diesem Server gibt es keine Ressource { $type } mit der ID { $id } — prüfen Sie die ID oder gehen Sie zur Liste zurück.
 editor-confirm-delete = Diese Ressource löschen? Das lässt sich nicht rückgängig machen.
 editor-invalid-json = Das ist kein gültiges JSON und kann daher nicht als Formular bearbeitet werden. Ihr Text bleibt unverändert.
-editor-source-hint = Bearbeite hier oder im geführten Formular: beide zeigen immer dasselbe Dokument.
+editor-source-hint = Bearbeiten Sie hier oder im geführten Formular: beide zeigen immer dasselbe Dokument.
 editor-format = Formatieren
 editor-format-title = Dokument formatieren (Shift+Alt+F)
-editor-format-invalid = Behebe zuerst die JSON-Syntaxfehler, bevor du formatierst.
+editor-format-invalid = Beheben Sie zuerst die JSON-Syntaxfehler, bevor Sie formatieren.
 
 editor-add = Element hinzufügen
 editor-add-close = Schließen
@@ -652,7 +652,7 @@ nav-menu-close = Navigationsmenü schließen
 nav-main = Hauptnavigation
 
 batch-heading = Batch / Transaction
-batch-lede = Lade ein FHIR-Bundle hoch, prüfe die auszuführenden Aktionen, führe es gegen diesen Server aus und lies das Ergebnis jedes Eintrags.
+batch-lede = Laden Sie ein FHIR-Bundle hoch, prüfen Sie die auszuführenden Aktionen, führen Sie es gegen diesen Server aus und lesen Sie das Ergebnis jedes Eintrags.
 batch-upload = Hochladen
 batch-drop-hint = Bundle-JSON-Datei hier ablegen
 batch-drop-browse = oder klicken zum Durchsuchen
@@ -685,9 +685,9 @@ batch-read-failed = Die Datei konnte nicht gelesen werden.
 bulk-import-title = Massenimport
 bulk-import-lede = Vorkoordinierte FHIR-Datensätze mit der Bulk-Data-Operation $bulk-submit an einen Data Recipient senden.
 bulk-import-detail-lede = Manifeste, Status und Ausführungsprotokoll dieser Übermittlung.
-bulk-import-new = Neue Submission
-bulk-import-create-title = Bulk Submission anlegen
-bulk-import-field-name = Name der Submission
+bulk-import-new = Neue Übermittlung
+bulk-import-create-title = Übermittlung anlegen
+bulk-import-field-name = Name der Übermittlung
 bulk-import-auth = Authentifizierung
 bulk-import-auth-none = Keine
 bulk-import-auth-none-hint = Es wird kein Authorization-Header gesendet.
@@ -702,25 +702,25 @@ bulk-import-test-auth = Authentifizierung testen
 bulk-import-test-auth-ok = Authentifizierung erfolgreich.
 bulk-import-create-submit = Senden
 bulk-import-advanced = Erweiterte Optionen
-bulk-import-unavailable = Das Storage-Backend hostet keinen Settings-Store; Submissions können nicht gespeichert werden.
-bulk-import-save-failed = Die Submission konnte nicht gespeichert werden. Das Server-Log enthält die Details.
-bulk-import-submissions = Submissions
+bulk-import-unavailable = Das Storage-Backend hostet keinen Settings-Store; Übermittlungen können nicht gespeichert werden.
+bulk-import-save-failed = Die Übermittlung konnte nicht gespeichert werden. Das Server-Log enthält die Details.
+bulk-import-submissions = Übermittlungen
 bulk-import-records = Einträge
 bulk-import-col-name = Name
 bulk-import-col-status = Status
 bulk-import-col-created = Erstellt
 bulk-import-col-destination = Ziel
-bulk-import-empty = Noch keine Submissions. Legen Sie eine an, um zu beginnen.
-bulk-import-all = Alle Submissions
+bulk-import-empty = Noch keine Übermittlungen. Legen Sie eine an, um zu beginnen.
+bulk-import-all = Alle Übermittlungen
 bulk-import-status-not-started = Nicht gestartet
 bulk-import-status-in-progress = In Bearbeitung
 bulk-import-status-stopped = Angehalten
 bulk-import-status-completed = Abgeschlossen
 bulk-import-status-failed = Fehlgeschlagen
-bulk-import-status-error = Die letzte Statusänderung hat den Datenempfänger nicht erreicht, diese Submission ist daher unverändert – bitte erneut versuchen. ({ $detail })
+bulk-import-status-error = Die letzte Statusänderung hat den Datenempfänger nicht erreicht, diese Übermittlung ist daher unverändert – bitte erneut versuchen. ({ $detail })
 bulk-import-status-pending = Die letzte Statusänderung hat den Datenempfänger nicht erreicht; sie bleibt vorgemerkt und wird automatisch erneut gesendet, solange diese Seite geöffnet ist. ({ $detail })
 bulk-import-detail-recipient = Datenempfänger
-bulk-import-detail-id = Submission-ID
+bulk-import-detail-id = Übermittlungs-ID
 bulk-import-detail-submitter = Einreicher
 bulk-import-detail-created = Erstellt
 bulk-import-detail-status = Status
@@ -729,7 +729,7 @@ bulk-import-abort = Abbrechen
 bulk-import-mark-completed = Als abgeschlossen markieren
 bulk-import-delete = Löschen
 bulk-import-edit = Bearbeiten
-bulk-import-edit-title = Submission bearbeiten
+bulk-import-edit-title = Übermittlung bearbeiten
 bulk-import-edit-submit = Änderungen speichern
 bulk-import-field-manifest-url = Manifest-URL
 bulk-import-field-manifest-url-hint = URL eines Bulk-Export-Manifests mit einem vorkoordinierten FHIR-Datensatz.
@@ -737,7 +737,7 @@ bulk-import-field-output-format = Format
 bulk-import-field-output-format-hint = Das Format der Bulk-Data-Dateien im Manifest.
 bulk-import-field-headers = Header für Dateiabrufe
 bulk-import-field-headers-hint = HTTP-Header, die der Empfänger beim Abruf einer Datendatei verwenden soll, je Zeile "Name: Wert".
-bulk-import-log = Submission-Protokoll
+bulk-import-log = Übermittlungsprotokoll
 bulk-import-log-empty = Noch nichts übermittelt.
 bulk-import-field-submitter-system = Einreicher-System
 bulk-import-field-submitter-value = Einreicher-Wert
@@ -844,7 +844,7 @@ bulk-export-since-day = Letzter Tag
 bulk-export-since-week = Letzte 7 Tage
 bulk-export-since-month = Letzte 4 Wochen
 bulk-export-since-custom = Benutzerdefiniert
-bulk-export-field-since-custom = Benutzerdefinierter Zeitpunkt
+bulk-export-field-since-custom = Eigener Zeitpunkt
 bulk-export-since-invalid = Geben Sie einen gültigen FHIR-Zeitpunkt ein, zum Beispiel 2026-08-01T00:00:00Z.
 bulk-export-field-until = Bis
 bulk-export-field-until-hint = Optionale Obergrenze. RFC 3339, z. B. 2026-08-01T00:00:00Z.
@@ -898,7 +898,7 @@ bulk-export-detail-outputs-empty = Der Export hat keine Ausgabedateien erzeugt.
 
 # CapabilityStatement-Seite (#653)
 cap-title = Capability Statement
-cap-lede = Was dieser Server aktuell leistet, für den gewählten Tenant und die FHIR-Version — live aus /metadata zusammengesetzt.
+cap-lede = Was dieser Server aktuell leistet, für den gewählten Mandanten und die FHIR-Version — live aus /metadata zusammengesetzt.
 cap-summary-heading = Server-Übersicht
 cap-summary-description = Beschreibung
 cap-summary-url = Basis-URL
@@ -922,7 +922,7 @@ cap-col-includes = Includes
 cap-col-revincludes = Revincludes
 cap-resources-empty = Kein Ressourcentyp entspricht dem Filter.
 cap-raw-toggle = Rohes CapabilityStatement (JSON)
-cap-raw-load = Unformatiertes JSON öffnen
+cap-raw-load = Roh-JSON öffnen
 cap-raw-loading = Hervorgehobenes JSON wird geladen…
 cap-raw-plain = Fallback als unformatiertes JSON. Mit JavaScript wird die Hervorhebung schrittweise geladen.
 cap-json-load-error = Dieser JSON-Abschnitt konnte nicht geladen werden. Zum Wiederholen schließen und erneut öffnen.
@@ -951,13 +951,13 @@ json-fold-plain = Roh-JSON-Fallback. Hervorhebung wird inkrementell geladen, wen
 
 
 sql-vd-title = View-Definitionen
-sql-vd-lede = Erstelle und verwalte die ViewDefinitions, mit denen SQL on FHIR Ressourcen abflacht.
+sql-vd-lede = Erstellen und verwalten Sie die ViewDefinitions, mit denen SQL on FHIR Ressourcen abflacht.
 
 sql-queries-title = SQL-Abfragen
-sql-queries-lede = Ad-hoc-SQL über die flachen Tabellen, die deine View-Definitionen erzeugen. Die Ergebnisse aktualisieren sich während der Eingabe.
+sql-queries-lede = Ad-hoc-SQL über die flachen Tabellen, die Ihre View-Definitionen erzeugen. Die Ergebnisse aktualisieren sich während der Eingabe.
 
 sql-views-title = SQL-Views
-sql-views-lede = Benannte Views, aus denen andere Abfragen und Exporte auswählen. Definiere das SQL einmal; die erzeugten Spalten werden zu einer Tabelle, die alle nutzen können.
+sql-views-lede = Benannte Views, aus denen andere Abfragen und Exporte auswählen. Definieren Sie das SQL einmal; die erzeugten Spalten werden zu einer Tabelle, die alle nutzen können.
 
 sql-export-title = SQL-Export
 sql-export-lede = Führt gespeicherte ViewDefinitions, SQL-Abfragen und SQL-Views als langlaufenden $sql-export-Auftrag aus und lädt die Ausgabedateien herunter.
@@ -972,7 +972,7 @@ vd-rail-heading = View-Definitionen
 vd-rail-all-heading = Alle View-Definitionen
 vd-filter = Views filtern
 vd-none = Noch keine View-Definitionen.
-vd-empty-lede = Lege mit „Neu erstellen" die erste ViewDefinition an.
+vd-empty-lede = Legen Sie mit „Neu erstellen" die erste ViewDefinition an.
 vd-degraded = Die Liste der View-Definitionen konnte nicht geladen werden.
 vd-saved = Gespeichert.
 vd-run-failed = Die View konnte nicht ausgeführt werden.
@@ -984,7 +984,7 @@ vd-delete = Löschen
 vd-delete-confirm = View-Definition „{ $name }" löschen? Das kann nicht rückgängig gemacht werden.
 vd-delete-failed = Die View-Definition konnte nicht gelöscht werden.
 vd-json-heading = Definition (JSON)
-vd-run-hint = Läuft während der Eingabe – die Ergebnisse folgen der aktuellen Definition, gespeichert oder nicht
+vd-run-hint = Live – folgt der aktuellen Definition
 vd-results-heading = Ergebnisse
 vd-results-empty = Die View hat keine Zeilen erzeugt.
 vd-results-meta = { $rows } Zeilen · { $ms } ms
@@ -1069,8 +1069,8 @@ sql-rail-clear-filter = Filter entfernen
 sql-rail-selection-filtered = Nicht in der nach „{ $filter }“ gefilterten Liste.
 sql-queries-empty-title = Noch keine SQL-Abfragen
 sql-views-empty-title = Noch keine SQL-Views
-sql-queries-empty-lede = Lege mit „Neu erstellen" deine erste Abfrage an. Sie läuft gegen die flachen Tabellen jeder aktiven View-Definition.
-sql-views-empty-lede = Lege mit „Neu erstellen" deinen ersten View an. Seine Spalten werden zu einer Tabelle, aus der andere Abfragen und Exporte auswählen können.
+sql-queries-empty-lede = Legen Sie mit „Neu erstellen" Ihre erste Abfrage an. Sie läuft gegen die flachen Tabellen jeder aktiven View-Definition.
+sql-views-empty-lede = Legen Sie mit „Neu erstellen" Ihren ersten View an. Seine Spalten werden zu einer Tabelle, aus der andere Abfragen und Exporte auswählen können.
 sql-queries-editor-heading = SQL
 sql-views-editor-heading = View-Definition (SQL)
 sql-queries-results-heading = Ergebnisse
@@ -1078,7 +1078,7 @@ sql-views-results-heading = Vorschau
 sql-queries-run-failed = Die Abfrage konnte nicht ausgeführt werden.
 sql-views-run-failed = Die View konnte nicht ausgeführt werden.
 lib-degraded = Die Bibliotheksliste konnte nicht geladen werden.
-lib-run-hint = Läuft während der Eingabe – die Ergebnisse folgen dem aktuellen SQL, gespeichert oder nicht
+lib-run-hint = Live – folgt dem aktuellen SQL
 lib-sql-attachment-unreadable = SQL-Attachment nicht lesbar: Die SQL-Karte behält ihren letzten lesbaren Text; Tippen hier repariert es
 lib-delete-confirm = „{ $name }" löschen? Das kann nicht rückgängig gemacht werden.
 lib-delete-failed = Die Bibliothek konnte nicht gelöscht werden.
@@ -1091,7 +1091,7 @@ lib-save-view-parameters = Ein SQL View kann keine Parameter deklarieren (SQLVie
 
 ## Parameters-Karte (#841, nur SQL Query)
 
-lib-params-heading = Parameters
+lib-params-heading = Parameter
 lib-params-meta = auf der Library deklariert · die Werte unten gelten nur für diesen Lauf
 lib-params-empty = Keine Parameter deklariert. Fügen Sie hier oder in Details einen hinzu.
 lib-params-hint = :{ $name } wird im SQL verwendet, ist aber auf der Library nicht deklariert.
@@ -1203,7 +1203,7 @@ sql-export-since-day = Letzter Tag
 sql-export-since-week = Letzte 7 Tage
 sql-export-since-month = Letzte 4 Wochen
 sql-export-since-custom = Benutzerdefiniert
-sql-export-field-since-custom = Benutzerdefinierter Zeitpunkt
+sql-export-field-since-custom = Eigener Zeitpunkt
 sql-export-since-invalid = Geben Sie einen gültigen FHIR-Zeitpunkt ein, zum Beispiel 2026-08-01T00:00:00Z.
 sql-export-patient-invalid = Geben Sie nur gültige logische Patient-IDs ein, getrennt durch Kommas oder Zeilenumbrüche.
 sql-export-group-invalid = Geben Sie nur gültige logische Group-IDs ein, getrennt durch Kommas oder Zeilenumbrüche.
@@ -1262,12 +1262,12 @@ sql-export-kind-view-definition = { $count ->
    *[other] { $count } ViewDefinitions
 }
 sql-export-kind-sql-query = { $count ->
-    [one] { $count } SQL Query
-   *[other] { $count } SQL Queries
+    [one] { $count } SQL-Abfrage
+   *[other] { $count } SQL-Abfragen
 }
 sql-export-kind-sql-view = { $count ->
-    [one] { $count } SQL View
-   *[other] { $count } SQL Views
+    [one] { $count } SQL-View
+   *[other] { $count } SQL-Views
 }
 sql-export-files-count = { $count ->
     [one] { $count } Datei
@@ -1741,7 +1741,7 @@ product-switch-label = Konsole wechseln
 product-switch-fhir = FHIR-Server
 product-switch-terminology = Terminologie
 product-switch-new-tab = Öffnet in einem neuen Tab
-breadcrumb-label = Brotkrumen-Navigation
+breadcrumb-label = Pfadnavigation
 editor-new-title = Neue Ressource: { $type }
 editor-crumb-new = Neu
 history-heading-for = Verlauf · { $subject }
@@ -1760,7 +1760,7 @@ batch-connection-dropped = Die Verbindung wurde geschlossen, bevor der Server ge
 
 # SQL Library selection and unavailable collection states (#1884).
 sql-library-select-title = Abfrage oder Ansicht auswählen
-sql-library-select-lede = Wähle einen Eintrag aus der Liste oder erstelle einen neuen.
+sql-library-select-lede = Wählen Sie einen Eintrag aus der Liste oder erstellen Sie einen neuen.
 sql-library-unavailable-title = Die Auswahl ist nicht verfügbar
 sql-library-unavailable-lede = Die verfügbaren Abfragen und Ansichten konnten nicht überprüft werden.
 
@@ -1816,7 +1816,7 @@ prov-eta-unknown = Restzeit wird geschätzt…
 prov-started = Gestartet { $at }
 prov-retry = Erneut versuchen
 prov-target-holds-data = Mandant { $tenant } enthält noch übrig gebliebene Daten (vermutlich eines gelöschten Endpunkts), daher wurde nichts kopiert. Übrige Daten löschen und erneut versuchen.
-prov-purge-retry = Übrige Daten löschen und erneut versuchen
+prov-purge-retry = Reste löschen und wiederholen
 prov-purge-retry-confirm = Alles im Mandanten { $tenant } endgültig löschen und erneut kopieren? Dies kann nicht rückgängig gemacht werden.
 prov-delete = Endpunkt löschen
 prov-cancel = Kopie abbrechen
@@ -1882,7 +1882,7 @@ vscan-no = Nein
 vscan-none = Keine
 vscan-unlimited = ohne Limit
 vscan-limits = { $concurrency } gleichzeitig · { $rate } pro Sekunde · { $page } pro Seite
-vscan-limits-label = Limits
+vscan-limits-label = Grenzen
 vscan-started-by = Gestartet von
 vscan-none-yet-title = Noch kein Lauf
 vscan-none-yet = Starten Sie einen Lauf, um zu sehen, wie viele gespeicherte Ressourcen der Modus „Erzwingen“ beim Aktualisieren ablehnen würde.
@@ -1951,7 +1951,7 @@ vscan-exclude-packages-hint = Konformitätsressourcen und Beispiele, die ein ins
 vscan-exclude-audit = AuditEvent überspringen
 vscan-exclude-audit-hint = Der Server schreibt Audit-Ereignisse und ändert sie nie, daher kann Enforce sie nicht betreffen. Wird AuditEvent oben ausgewählt, wird es trotzdem geprüft.
 vscan-exclude-packages-short = Paketressourcen überspringen
-vscan-exclude-audit-short = AuditEvent überspringen
+vscan-exclude-audit-short = Ohne AuditEvent
 vscan-col-skipped = Übersprungen (Paket)
 vscan-skipped-packages = { $n ->
     [one] { $count } Paketressource übersprungen
@@ -2129,7 +2129,7 @@ cql-field-using = Datenmodell
 cql-field-elm = ELM
 cql-field-description = Beschreibung
 cql-field-used-by = Verwendet von
-cql-field-libraries = Libraries
+cql-field-libraries = Bibliotheken
 cql-elm-embedded = Mit der Library veröffentlicht
 cql-elm-engine = Von der CQL-Engine kompiliert
 cql-elm-none = Nicht verfügbar

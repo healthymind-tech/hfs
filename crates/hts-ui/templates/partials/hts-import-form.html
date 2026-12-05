@@ -86,8 +86,8 @@
              name="bundle_file"
              accept=".json,application/json,application/fhir+json"
              hidden>
-      <p class="notice" id="hts-import-file-success" role="status" style="background:var(--ok-soft);color:var(--ok);margin-top:8px" hidden></p>
-      <p class="alert" id="hts-import-file-error" role="alert" hidden></p>
+      <p class="notice notice--ok" id="hts-import-file-success" role="status" style="margin-top:8px" hidden></p>
+      <p class="notice notice--danger" id="hts-import-file-error" role="alert" hidden></p>
       <span class="field__hint">{{ chrome.i18n.t("hts-import-file-hint") }}</span>
     </div>
 
@@ -96,14 +96,14 @@
         {{ chrome.i18n.t("hts-import-bundle-textarea-label") }}
       </label>
       <textarea id="hts-import-bundle"
-                class="editor__source"
+                class="field__input mono"
                 name="bundle"
                 rows="16"
                 aria-label="{{ chrome.i18n.t("hts-import-bundle-textarea-label") }}"
                 spellcheck="false"
                 autocorrect="off"
                 autocapitalize="off"></textarea>
-      <p class="editor__source-hint">{{ chrome.i18n.t("hts-import-bundle-hint") }}</p>
+      <p class="field__hint">{{ chrome.i18n.t("hts-import-bundle-hint") }}</p>
     </div>
   </div>
 </form>

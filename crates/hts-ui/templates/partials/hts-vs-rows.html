@@ -28,7 +28,9 @@
     {% include "partials/hts-outcome.html" %}
   {% endif %}
 
-  <section class="card">
+  {#- Sits inside the browser page's one `.card.table-card`, under the
+      filters; the htmx swap replaces only this block. -#}
+  <div class="table-card__rows">
     {#- Match count up front (UIF defect 3): it used to appear only in the
         foot, below 25 rows. -#}
     {% if let Some(page) = view.page() %}{% if let Some(total) = page.total %}
@@ -73,7 +75,7 @@
                 </td>
                 <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-title") }}">{% if row.title.is_empty() %}&mdash;{% else %}{{ row.title }}{% endif %}</td>
                 <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-url") }}">{% if row.url.is_empty() %}&mdash;{% else %}<span class="url url--clip" title="{{ row.url }}">{{ row.url }}</span>{% endif %}</td>
-                <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-version") }}">{% if row.version.is_empty() %}&mdash;{% else %}{{ row.version }}{% endif %}{% if !row.date.is_empty() %} <span class="cell-sub">{{ row.date }}</span>{% endif %}</td>
+                <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-version") }}"><span class="cell-version">{% if row.version.is_empty() %}&mdash;{% else %}{{ row.version }}{% endif %}{% if !row.date.is_empty() %} <span class="cell-sub">{{ row.date }}</span>{% endif %}</span></td>
                 <td data-label="{{ chrome.i18n.t("hts-vs-browser-column-status") }}">
                   {% if row.status.is_empty() %}
                     &mdash;
@@ -145,5 +147,5 @@
       </div>
       {% endif %}
     {% endif %}
-  </section>
+  </div>
 </div>

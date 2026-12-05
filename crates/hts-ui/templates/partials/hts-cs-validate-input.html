@@ -33,19 +33,16 @@
   <div class="panel">
     <div class="field" role="group" aria-labelledby="validate-mode-label">
       <span class="field__label" id="validate-mode-label">{{ chrome.i18n.t("hts-cs-validate-mode-legend") }}</span>
-      <div class="facets facets--bare">
-        <label class="chip"><input type="radio" name="mode" value="code"{% if mode == ValidateInputMode::Code %} checked{% endif %}> {{ chrome.i18n.t("hts-cs-validate-mode-code") }}</label>
-        <label class="chip"><input type="radio" name="mode" value="coding"{% if mode == ValidateInputMode::Coding %} checked{% endif %}> {{ chrome.i18n.t("hts-cs-validate-mode-coding") }}</label>
+      <div class="seg-radios">
+        <label><input type="radio" name="mode" value="code"{% if mode == ValidateInputMode::Code %} checked{% endif %}> {{ chrome.i18n.t("hts-cs-validate-mode-code") }}</label>
+        <label><input type="radio" name="mode" value="coding"{% if mode == ValidateInputMode::Coding %} checked{% endif %}> {{ chrome.i18n.t("hts-cs-validate-mode-coding") }}</label>
       </div>
     </div>
   </div>
 
   <div class="validate-mode-panel validate-mode-panel--code">
-    <div class="card-head">
-      <h3>{{ chrome.i18n.t("hts-cs-validate-code-legend") }}</h3>
-    </div>
-
     <div class="panel">
+      <h3 class="form-section__title form-subhead">{{ chrome.i18n.t("hts-cs-validate-code-legend") }}</h3>
       <div class="builder-grid">
         <div class="field">
           <label class="field__label" for="validate-code">{{ chrome.i18n.t("hts-cs-validate-code") }}</label>
@@ -66,11 +63,8 @@
   </div>
 
   <div class="validate-mode-panel validate-mode-panel--coding">
-    <div class="card-head">
-      <h3>{{ chrome.i18n.t("hts-cs-validate-coding-legend") }}</h3>
-    </div>
-
     <div class="panel">
+      <h3 class="form-section__title form-subhead">{{ chrome.i18n.t("hts-cs-validate-coding-legend") }}</h3>
       <div class="builder-grid">
         <div class="field">
           <label class="field__label" for="validate-coding-system">{{ chrome.i18n.t("hts-cs-validate-coding-system") }}</label>

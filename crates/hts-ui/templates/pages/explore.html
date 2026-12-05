@@ -26,36 +26,51 @@
     {% include "partials/hts-outcome.html" %}
   {% endif %}
 
-  <header class="page-head page-head--back-link tx-ex-head">
-    <a class="back-link" href="{{ crate::paths::ui() }}/code-systems">
-      <span aria-hidden="true">{% include "icons/chevron-left.svg" %}</span>
-      <span>{{ chrome.i18n.t("hts-cs-browser-title") }}</span>
-    </a>
-    <div class="page-head__copy page-head__copy--spaced">
-      <span class="stat__label">{{ chrome.i18n.t("tx-explore-eyebrow") }}</span>
+  {#- The console detail head: back link, title (version, explorer kind),
+      lede, the CodeSystem page as the action, and one line of facts. -#}
+  <header class="page-head page-head--row tx-ex-head">
+    <div>
+      <p class="page-head__back"><a href="{{ crate::paths::ui() }}/code-systems">← {{ chrome.i18n.t("hts-cs-browser-title") }}</a></p>
       <h1 id="tx-explore-heading" class="page-head__title">
         {{ title }}
-        {% if !version.is_empty() %}<span class="tag tag--param">v{{ version }}</span>{% endif %}
+        {%- if !version.is_empty() %} <span class="muted">{{ version }}</span>{% endif %}
         <span class="tag tag--config tx-ex-kind" data-kind="{{ kind }}">{{ chrome.i18n.t(self.kind_label_key().as_str()) }}</span>
       </h1>
       <p class="page-head__lede">{{ chrome.i18n.t(format!("tx-explore-lede-{}", self.kind).as_str()) }}</p>
-      <div class="facets facets--bare">
-        {% if let Some(n) = concepts %}
-        <span class="chip">{{ chrome.i18n.t("tx-explore-concepts") }} <span class="count">{{ chrome.i18n.num(*n) }}</span></span>
-        {% endif %}
-        {% if !hierarchy_meaning.is_empty() %}
-        <span class="chip">hierarchyMeaning <span class="count">{{ hierarchy_meaning }}</span></span>
-        {% endif %}
-        {% if !content.is_empty() && content != "complete" %}
-        <span class="chip">{{ chrome.i18n.t("hts-cs-detail-content-mode") }} <span class="count">{{ content }}</span></span>
-        {% endif %}
-        <code class="url tx-ex-url">{{ system }}</code>
-        {% if !cs_id.is_empty() %}
-        <a class="btn btn--sm" href="{{ crate::paths::ui() }}/code-systems/{{ cs_id|urlencode_strict }}/lookup">{{ chrome.i18n.t("tx-explore-open-cs") }}</a>
-        {% endif %}
-      </div>
+    </div>
+    <div class="page-head__actions">
+      {% if !cs_id.is_empty() %}
+      <a class="btn" href="{{ crate::paths::ui() }}/code-systems/{{ cs_id|urlencode_strict }}/lookup">{{ chrome.i18n.t("tx-explore-open-cs") }}</a>
+      {% endif %}
     </div>
   </header>
+
+  <section class="card panel" aria-label="{{ chrome.i18n.t("tx-explore-eyebrow") }}">
+    <div class="kv-grid kv-grid--facts kv-grid--flush">
+      <div class="detail__field">
+        <span>{{ chrome.i18n.t("hts-detail-canonical-url") }}</span>
+        <code class="url">{{ system }}</code>
+      </div>
+      {% if let Some(n) = concepts %}
+      <div class="detail__field">
+        <span>{{ chrome.i18n.t("tx-explore-concepts") }}</span>
+        <div>{{ chrome.i18n.num(*n) }}</div>
+      </div>
+      {% endif %}
+      {% if !hierarchy_meaning.is_empty() %}
+      <div class="detail__field">
+        <span>hierarchyMeaning</span>
+        <code>{{ hierarchy_meaning }}</code>
+      </div>
+      {% endif %}
+      {% if !content.is_empty() && content != "complete" %}
+      <div class="detail__field">
+        <span>{{ chrome.i18n.t("hts-cs-detail-content-mode") }}</span>
+        <code>{{ content }}</code>
+      </div>
+      {% endif %}
+    </div>
+  </section>
 
   {% if !config_json.is_empty() %}
   <div class="tx-ex" id="tx-explorer" data-kind="{{ kind }}" aria-busy="true">
@@ -64,7 +79,7 @@
       <span class="tx-ex-skel" style="width:48%"></span>
       <span class="tx-ex-skel" style="width:36%"></span>
     </div>
-    <noscript><p class="notice">{{ chrome.i18n.t("tx-explore-noscript") }}</p></noscript>
+    <noscript><p class="notice notice--info">{{ chrome.i18n.t("tx-explore-noscript") }}</p></noscript>
   </div>
   <script type="application/json" id="tx-explorer-config">{{ config_json|safe }}</script>
   <script src="{{ crate::paths::assets() }}/term-explorer.js" defer></script>

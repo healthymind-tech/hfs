@@ -105,13 +105,13 @@
     -#}
     <div class="field" role="group" aria-labelledby="expand-mode-label">
       <span class="field__label" id="expand-mode-label">{{ chrome.i18n.t("hts-vs-expand-mode-legend") }}</span>
-      <div class="facets facets--bare">
-        <label class="chip">
+      <div class="seg-radios">
+        <label>
           <input type="radio" name="mode" value="flat"
                  {% match tree_mode %}{% when Some(true) %}{% when _ %} checked{% endmatch %}>
           {{ chrome.i18n.t("hts-vs-expand-mode-flat") }}
         </label>
-        <label class="chip">
+        <label>
           <input type="radio" name="mode" value="tree"
                  {% match tree_mode %}{% when Some(true) %} checked{% when _ %}{% endmatch %}>
           {{ chrome.i18n.t("hts-vs-expand-mode-tree") }}

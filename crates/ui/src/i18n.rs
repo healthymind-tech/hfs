@@ -817,47 +817,216 @@ mod tests {
         }
     }
 
-    /// `en` is the source of truth: every locale must define exactly the
-    /// same message and term set (locales/README.md).
+    /// `en` is the source of truth: every locale must carry every catalog
+    /// file `en` has, define exactly the same message and term set in it, and
+    /// keep each message's Fluent structure (locales/README.md). A missing
+    /// file or key would silently render English inside a translated page,
+    /// so CI fails on it here.
     #[test]
     fn catalogs_share_the_same_key_set() {
-        use fluent_syntax::ast::Entry;
+        use fluent_syntax::ast::{
+            CallArguments, Entry, Expression, InlineExpression, Pattern, PatternElement,
+        };
         use std::collections::BTreeSet;
-        use std::path::Path;
+        use std::path::{Path, PathBuf};
 
-        let keys_of = |locale: &str, file: &str| -> BTreeSet<String> {
-            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../locales")
-                .join(locale)
-                .join(file);
+        /// Variables, message/term references and whether a selector is used.
+        #[derive(Default, Debug)]
+        struct Shape {
+            vars: BTreeSet<String>,
+            refs: BTreeSet<String>,
+            select: bool,
+        }
+
+        fn walk_args(args: &CallArguments<String>, shape: &mut Shape) {
+            for arg in &args.positional {
+                walk_inline(arg, shape);
+            }
+            for named in &args.named {
+                walk_inline(&named.value, shape);
+            }
+        }
+        fn walk_inline(expr: &InlineExpression<String>, shape: &mut Shape) {
+            match expr {
+                InlineExpression::VariableReference { id } => {
+                    shape.vars.insert(id.name.clone());
+                }
+                InlineExpression::MessageReference { id, attribute } => {
+                    let name = match attribute {
+                        Some(a) => format!("{}.{}", id.name, a.name),
+                        None => id.name.clone(),
+                    };
+                    shape.refs.insert(name);
+                }
+                InlineExpression::TermReference { id, arguments, .. } => {
+                    shape.refs.insert(format!("-{}", id.name));
+                    if let Some(args) = arguments {
+                        walk_args(args, shape);
+                    }
+                }
+                InlineExpression::FunctionReference { arguments, .. } => {
+                    walk_args(arguments, shape)
+                }
+                InlineExpression::Placeable { expression } => walk_expr(expression, shape),
+                InlineExpression::StringLiteral { .. } | InlineExpression::NumberLiteral { .. } => {
+                }
+            }
+        }
+        fn walk_expr(expr: &Expression<String>, shape: &mut Shape) {
+            match expr {
+                Expression::Select { selector, variants } => {
+                    shape.select = true;
+                    walk_inline(selector, shape);
+                    for variant in variants {
+                        walk_pattern(&variant.value, shape);
+                    }
+                }
+                Expression::Inline(inline) => walk_inline(inline, shape),
+            }
+        }
+        fn walk_pattern(pattern: &Pattern<String>, shape: &mut Shape) {
+            for element in &pattern.elements {
+                if let PatternElement::Placeable { expression } = element {
+                    walk_expr(expression, shape);
+                }
+            }
+        }
+        fn shape_of(pattern: Option<&Pattern<String>>) -> Option<Shape> {
+            pattern.map(|p| {
+                let mut shape = Shape::default();
+                walk_pattern(p, &mut shape);
+                shape
+            })
+        }
+
+        /// Entry id → (value shape, attribute name → attribute shape).
+        type Catalog = BTreeMap<String, (Option<Shape>, BTreeMap<String, Shape>)>;
+
+        let root: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
+        let files_of = |locale: &str| -> BTreeSet<String> {
+            std::fs::read_dir(root.join(locale))
+                .unwrap_or_else(|e| panic!("read locales/{locale}: {e}"))
+                .filter_map(|entry| {
+                    let name = entry.ok()?.file_name().into_string().ok()?;
+                    name.ends_with(".ftl").then_some(name)
+                })
+                .collect()
+        };
+        let catalog_of = |locale: &str, file: &str| -> Catalog {
+            let path = root.join(locale).join(file);
             let source = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
             let resource = fluent_syntax::parser::parse(source)
                 .unwrap_or_else(|(_, errors)| panic!("{locale}/{file}: {errors:?}"));
-            resource
-                .body
-                .iter()
-                .filter_map(|entry| match entry {
-                    Entry::Message(m) => Some(m.id.name.clone()),
-                    Entry::Term(t) => Some(format!("-{}", t.id.name)),
-                    _ => None,
-                })
-                .collect()
-        };
-
-        // Catalogs every locale carries (the console's other catalogs are
-        // en + zh-Hant only and fall back to English elsewhere).
-        for file in ["main.ftl", "idp-access.ftl", "idp-scopes.ftl"] {
-            let en = keys_of("en", file);
-            assert!(!en.is_empty());
-            for locale in ["es", "de", "zh-Hant"] {
-                assert_eq!(
-                    en,
-                    keys_of(locale, file),
-                    "{locale}/{file} must define the same key set as en/{file}"
+            let mut catalog = Catalog::new();
+            for entry in &resource.body {
+                let (id, value, attributes) = match entry {
+                    Entry::Message(m) => (m.id.name.clone(), m.value.as_ref(), &m.attributes),
+                    Entry::Term(t) => (format!("-{}", t.id.name), Some(&t.value), &t.attributes),
+                    _ => continue,
+                };
+                let attrs = attributes
+                    .iter()
+                    .map(|a| (a.id.name.clone(), shape_of(Some(&a.value)).unwrap()))
+                    .collect();
+                let previous = catalog.insert(id.clone(), (shape_of(value), attrs));
+                assert!(
+                    previous.is_none(),
+                    "{locale}/{file}: `{id}` is defined twice"
                 );
             }
+            catalog
+        };
+
+        let en_files = files_of("en");
+        assert!(en_files.contains("main.ftl"));
+        let mut problems = Vec::new();
+        for locale in ["es", "de", "zh-Hant"] {
+            // Chinese does not inflect for number, so zh-Hant may drop a
+            // plural selector and the count it selects on; es and de must
+            // keep every variable and every selector en has.
+            let strict = locale != "zh-Hant";
+            let files = files_of(locale);
+            for file in files.difference(&en_files) {
+                problems.push(format!("{locale}/{file} has no en counterpart"));
+            }
+            for file in &en_files {
+                if !files.contains(file) {
+                    problems.push(format!("{locale}/{file} is missing (en/{file} exists)"));
+                    continue;
+                }
+                let en = catalog_of("en", file);
+                let tr = catalog_of(locale, file);
+                for id in en.keys().filter(|id| !tr.contains_key(*id)) {
+                    problems.push(format!("{locale}/{file}: missing `{id}`"));
+                }
+                for id in tr.keys().filter(|id| !en.contains_key(*id)) {
+                    problems.push(format!("{locale}/{file}: `{id}` is not in en"));
+                }
+                for (id, (en_value, en_attrs)) in &en {
+                    let Some((tr_value, tr_attrs)) = tr.get(id) else {
+                        continue;
+                    };
+                    if en_attrs.keys().ne(tr_attrs.keys()) {
+                        problems.push(format!(
+                            "{locale}/{file}: `{id}` attributes {:?} differ from en {:?}",
+                            tr_attrs.keys().collect::<Vec<_>>(),
+                            en_attrs.keys().collect::<Vec<_>>()
+                        ));
+                    }
+                    let mut parts = vec![(String::new(), en_value.as_ref(), tr_value.as_ref())];
+                    for (name, shape) in en_attrs {
+                        parts.push((format!(".{name}"), Some(shape), tr_attrs.get(name)));
+                    }
+                    for (part, en_shape, tr_shape) in parts {
+                        let (en_shape, tr_shape) = match (en_shape, tr_shape) {
+                            (Some(e), Some(t)) => (e, t),
+                            (None, None) => continue,
+                            (e, _) => {
+                                problems.push(format!(
+                                    "{locale}/{file}: `{id}{part}` value presence differs from en \
+                                     (en has a value: {})",
+                                    e.is_some()
+                                ));
+                                continue;
+                            }
+                        };
+                        let vars_ok = if strict {
+                            en_shape.vars == tr_shape.vars
+                        } else {
+                            tr_shape.vars.is_subset(&en_shape.vars)
+                        };
+                        if !vars_ok {
+                            problems.push(format!(
+                                "{locale}/{file}: `{id}{part}` variables {:?} vs en {:?}",
+                                tr_shape.vars, en_shape.vars
+                            ));
+                        }
+                        if !tr_shape.refs.is_subset(&en_shape.refs)
+                            || (strict && tr_shape.refs != en_shape.refs)
+                        {
+                            problems.push(format!(
+                                "{locale}/{file}: `{id}{part}` references {:?} vs en {:?}",
+                                tr_shape.refs, en_shape.refs
+                            ));
+                        }
+                        // A translation may add a selector (e.g. Spanish
+                        // agreement on an en-invariant count), never drop one.
+                        if strict && en_shape.select && !tr_shape.select {
+                            problems.push(format!(
+                                "{locale}/{file}: `{id}{part}` drops the selector en uses"
+                            ));
+                        }
+                    }
+                }
+            }
         }
+        assert!(
+            problems.is_empty(),
+            "{} catalog parity problem(s):\n{}",
+            problems.len(),
+            problems.join("\n")
+        );
     }
 
     /// Every resource-access key the templates and the handler use exists.

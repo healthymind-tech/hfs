@@ -36,7 +36,7 @@
 </section>
 
 {% if let Some(e) = flash_error %}
-<p class="alert" role="alert" data-flash="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>
+<p class="notice notice--danger" role="alert" data-flash="error">{{ chrome.i18n.t("hts-admin-request-failed") }} {{ e }}</p>
 {% endif %}
 
 {#-

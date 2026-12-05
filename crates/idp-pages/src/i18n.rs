@@ -1,6 +1,7 @@
-//! English and Traditional Chinese for the hosted pages (design D-9).
+//! English, Spanish, German and Traditional Chinese for the hosted pages
+//! (design D-9) — the same four languages as the console.
 //!
-//! The catalogs live in this crate (`locales/{en,zh-Hant}/idp.ftl`) so the
+//! The catalogs live in this crate (`locales/{en,es,de,zh-Hant}/idp.ftl`) so the
 //! console's own catalog-parity tests are unaffected. The language follows
 //! the console: `?lang=` (persisted in the shared `hfs_lang` cookie by the
 //! language control), then that cookie, then `ui_locales` of the
@@ -23,6 +24,8 @@ static_loader! {
 }
 
 static EN: LanguageIdentifier = langid!("en");
+static ES: LanguageIdentifier = langid!("es");
+static DE: LanguageIdentifier = langid!("de");
 static ZH_HANT: LanguageIdentifier = langid!("zh-Hant");
 
 /// The cookie the console's language control writes.
@@ -40,7 +43,8 @@ impl Default for I18n {
     }
 }
 
-/// `en` / `zh-Hant` for a BCP-47 tag (`zh`, `zh-TW`, `zh-Hant-TW`, … → zh-Hant).
+/// `en` / `es` / `de` / `zh-Hant` for a BCP-47 tag (`de-AT` → de, `es-419` → es;
+/// `zh`, `zh-TW`, `zh-Hant-TW`, … → zh-Hant).
 fn match_tag(tag: &str) -> Option<&'static LanguageIdentifier> {
     let t = tag.trim().to_ascii_lowercase();
     if t.is_empty() {
@@ -48,6 +52,12 @@ fn match_tag(tag: &str) -> Option<&'static LanguageIdentifier> {
     }
     if t == "en" || t.starts_with("en-") {
         return Some(&EN);
+    }
+    if t == "es" || t.starts_with("es-") {
+        return Some(&ES);
+    }
+    if t == "de" || t.starts_with("de-") {
+        return Some(&DE);
     }
     if t == "zh" || t.starts_with("zh-hant") || t == "zh-tw" || t == "zh-hk" || t == "zh-mo" {
         return Some(&ZH_HANT);
@@ -213,11 +223,18 @@ mod tests {
         };
         let en = keys("en");
         assert!(en.len() > 40);
-        assert_eq!(
-            en,
-            keys("zh-Hant"),
-            "zh-Hant must define the same keys as en"
-        );
+        for l in ["es", "de", "zh-Hant"] {
+            assert_eq!(en, keys(l), "{l} must define the same keys as en");
+        }
+        for (locale, l) in [(&ES, "es"), (&DE, "de")] {
+            let i18n = I18n { locale };
+            assert_eq!(i18n.t("idp-brand"), "MedWeave");
+            assert!(
+                i18n.t_arg("idp-apps-granted", "date", "2026-01-02")
+                    .contains("2026-01-02"),
+                "{l}: idp-apps-granted must interpolate the date"
+            );
+        }
         let zh = I18n { locale: &ZH_HANT };
         for k in &plain("zh-Hant") {
             assert_ne!(zh.t(k), *k, "{k} unresolved in zh-Hant");
