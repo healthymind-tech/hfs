@@ -1,12 +1,12 @@
-//! Fluent catalog invariants for `locales/{en,es,de,zh-Hant}/main.ftl`.
+//! Fluent catalog invariants for `locales/{en,es,de,zh-Hant}/*.ftl`.
 //!
 //! Every user-visible string in the HTS UI is a catalog key (#551 D5), and
 //! `I18n::t` renders an unknown key *as the key itself* rather than crashing.
 //! That failure mode is invisible in a passing render test, so the catalogs
 //! are checked structurally here instead:
 //!
-//! - all four locales define exactly the same key set, so switching language
-//!   can never drop a label;
+//! - all four locales carry every catalog file `en` has and define exactly
+//!   the same key set, so switching language can never drop a label;
 //! - every `.ftl` still parses, so a bad edit fails the ring rather than
 //!   silently truncating the catalog at the malformed entry.
 //!
@@ -20,12 +20,24 @@ use std::collections::BTreeSet;
 
 const LOCALES: [&str; 4] = ["en", "es", "de", "zh-Hant"];
 
-/// Message and term identifiers defined by one catalog.
+/// Catalog files of one locale (`main.ftl`, `terminology.ftl`, …).
+fn files_of(locale: &str) -> BTreeSet<String> {
+    let dir = format!("../../locales/{locale}");
+    std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{dir} must be readable: {e}"))
+        .filter_map(|entry| {
+            let name = entry.ok()?.file_name().into_string().ok()?;
+            name.ends_with(".ftl").then_some(name)
+        })
+        .collect()
+}
+
+/// Message and term identifiers defined by one catalog, across every file
+/// `en` carries (the console shares one catalog split over several files;
+/// unified-server design §9.3).
 fn key_set(locale: &str) -> BTreeSet<String> {
-    // The terminology keys live in their own file of the one catalog
-    // (unified-server design §9.3); the parity rule covers both files.
     let mut keys = BTreeSet::new();
-    for file in ["main.ftl", "terminology.ftl"] {
+    for file in files_of("en") {
         let path = format!("../../locales/{locale}/{file}");
         let source = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("{path} must be readable: {e}"));
@@ -36,12 +48,24 @@ fn key_set(locale: &str) -> BTreeSet<String> {
             panic!("{path} failed to parse: {errors:?}");
         });
         keys.extend(resource.body.iter().filter_map(|entry| match entry {
-            ast::Entry::Message(m) => Some(m.id.name.to_string()),
-            ast::Entry::Term(t) => Some(format!("-{}", t.id.name)),
+            ast::Entry::Message(m) => Some(format!("{file}:{}", m.id.name)),
+            ast::Entry::Term(t) => Some(format!("{file}:-{}", t.id.name)),
             _ => None,
         }));
     }
     keys
+}
+
+#[test]
+fn every_locale_carries_every_catalog_file() {
+    let en = files_of("en");
+    for locale in LOCALES.iter().filter(|l| **l != "en") {
+        assert_eq!(
+            files_of(locale),
+            en,
+            "locales/{locale}/ must carry exactly the catalog files of locales/en/"
+        );
+    }
 }
 
 #[test]
@@ -54,12 +78,12 @@ fn every_locale_defines_the_same_key_set() {
         let extra: Vec<&String> = other.difference(&en).collect();
         assert!(
             missing.is_empty(),
-            "locales/{locale}/main.ftl is missing {} key(s) present in en: {missing:?}",
+            "locales/{locale} is missing {} key(s) present in en: {missing:?}",
             missing.len(),
         );
         assert!(
             extra.is_empty(),
-            "locales/{locale}/main.ftl defines {} key(s) that no longer exist in en \
+            "locales/{locale} defines {} key(s) that no longer exist in en \
              (renamed or pruned upstream?): {extra:?}",
             extra.len(),
         );
@@ -98,8 +122,9 @@ fn the_home_chart_keys_exist_in_every_locale() {
         let keys = key_set(locale);
         for key in CHART_KEYS {
             assert!(
-                keys.contains(key),
-                "`{key}` is missing from locales/{locale}/main.ftl",
+                keys.iter()
+                    .any(|k| k.split_once(':').map(|(_, id)| id) == Some(key)),
+                "`{key}` is missing from locales/{locale}/",
             );
         }
     }

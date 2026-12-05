@@ -1234,8 +1234,8 @@ async fn the_export_builder_uses_the_localized_shared_back_link() {
         (
             "es",
             "Exportaciones",
-            "Ingresa un nombre para esta exportación.",
-            "Ingresa un instante FHIR válido",
+            "Introduzca un nombre para esta exportación.",
+            "Introduzca un instante FHIR válido",
         ),
         (
             "de",
@@ -3935,7 +3935,7 @@ async fn patient_copy_is_localized_and_the_placeholder_stays_generic_after_downg
         (
             "es",
             "Buscar pacientes",
-            "Busca por ID FHIR exacto.",
+            "Busque por ID FHIR exacto.",
             "IDs FHIR de pacientes",
         ),
         (

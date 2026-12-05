@@ -418,7 +418,10 @@ async fn the_detail_page_uses_the_shared_full_width_components() {
     assert!(back_link_position < copy_position);
     // One-shot: the header carries no action slot — Add Manifest is gone.
     assert!(!header.contains(r#"class="page-head__action""#));
-    for (lang, label) in [("es", "Todas las submissions"), ("de", "Alle Submissions")] {
+    for (lang, label) in [
+        ("es", "Todas las submissions"),
+        ("de", "Alle Übermittlungen"),
+    ] {
         let (status, localized_html) = get(&ctx, &format!("{detail_path}?lang={lang}")).await;
         assert_eq!(status, StatusCode::OK);
         assert_back_link(&localized_html, label);
